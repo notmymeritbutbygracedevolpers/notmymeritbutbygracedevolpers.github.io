@@ -1054,7 +1054,7 @@
         <h2 id="audit-title" style="font-size:16px">Question Mismatch / New Question Detected</h2>
         <span id="audit-badge" class="badge warning">NEW / MISMATCH</span>
       </div>
-      <div id="audit-subtitle" class="muted">Select the correct option(s) below. The app will tap them on the phone, save the update to your live database, and continue Auto-Run.</div>
+      <div id="audit-subtitle" class="muted">Auto-Run is PAUSED. This question and all tappable options have been auto-captured into Level Audit Review. Select the answer below (or answer on phone), then tap Start / Resume to move to the next question.</div>
     </div>
     <div class="modal-body">
       <div id="audit-prompt" class="audit-prompt-box"></div>
@@ -1074,7 +1074,7 @@
         </div>
         <div class="row">
           <button id="btn-audit-abort" class="btn small danger" type="button">Stop Run</button>
-          <button id="btn-audit-save" class="btn filled" type="button">Tap, Save &amp; Continue</button>
+          <button id="btn-audit-save" class="btn filled" type="button">Tap &amp; Save (Stay Paused)</button>
         </div>
       </div>
     </div>
@@ -1125,7 +1125,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.5.1';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2916,16 +2916,21 @@ const Runner = {
         best = gBest;
       }
     }
-    if (!best || best.score < 0.45) {
+    if (!best || best.score < 0.52) {
       job.unmatched++;
       Log.warn(`FORM_STEP but no fixture item matched (best ${best ? `${best.step.id} ${best.score.toFixed(2)}` : '—'}).`);
+      // Always auto-capture the new question from live tappable elements into Level Audit Review
+      LiveAudit.captureLiveQuestion(job, ui, null, 'NEW_QUESTION');
       if (opt('opt-audit-popup')) {
         job.unmatched = 0;
         const handled = await LiveAudit.promptUser(job, ui, null, 'NEW_QUESTION');
         if (handled === 'abort') throw new StopError('Stopped at audit popup');
+        // Stay paused so user can verify/answer and tap Resume/Start when ready
+        this.pause('New question captured & paused — tap Resume / Start (or Space) to continue Auto-Run.');
+        await this.gate();
         await this.pace(1.5); return;
       }
-      if (job.unmatched >= 3) { job.unmatched = 0; this.pause('Unrecognised form step — answer it on the mirror, then Resume (Space).'); }
+      if (job.unmatched >= 2) { job.unmatched = 0; this.pause('Unrecognised form step captured — answer on phone, then tap Resume / Start.'); await this.gate(); }
       await this.pace(2); return;
     }
     job.unmatched = 0;
@@ -2948,9 +2953,12 @@ const Runner = {
         : await this.execOrdering(job, step, best, ui);
     res.ms = Math.round(performance.now() - t0);
     if ((res.status === 'not-found' || res.status === 'low-confidence') && opt('opt-audit-popup')) {
+      LiveAudit.captureLiveQuestion(job, ui, best, res.status === 'not-found' ? 'OPTION_MISMATCH' : 'LOW_CONFIDENCE');
       const handled = await LiveAudit.promptUser(job, ui, best, res.status === 'not-found' ? 'OPTION_MISMATCH' : 'LOW_CONFIDENCE');
       if (handled === 'abort') throw new StopError('Stopped at audit popup');
       if (handled === 'saved') { res.status = 'pass'; res.conf = 1; res.note = 'Updated live via audit popup'; }
+      this.pause('Mismatch handled & paused — tap Resume / Start (or Space) to continue Auto-Run.');
+      await this.gate();
     }
     job.lastStepId = step.id; job.lastStatus = res.status;
     this.record(job, best, res);
@@ -3412,7 +3420,7 @@ const UI = {
     const s = Runner.status; const b = $('run-status-badge');
     b.textContent = { idle: 'Idle', running: 'Running', paused: 'Paused', breakpoint: 'Breakpoint' }[s];
     b.className = `badge ${{ idle: '', running: 'success', paused: 'warning', breakpoint: 'error' }[s]}`;
-    $('btn-run-start').disabled = s !== 'idle';
+    $('btn-run-start').disabled = (s !== 'idle' && s !== 'paused');
     const p = $('btn-run-pause'); p.disabled = s === 'idle' || s === 'breakpoint';
     p.innerHTML = `<svg><use href="#ico-${s === 'paused' ? 'play' : 'pause'}" /></svg>${s === 'paused' ? 'Resume' : 'Pause'}`;
     $('btn-run-stop').disabled = s === 'idle';
@@ -3930,16 +3938,59 @@ const LiveAudit = {
   revResolve: null,
   lastJob: null,
   lastScore: null,
+  inferActiveTier(job, ident) {
+    if (ident?.cand?.tier) return ident.cand.tier;
+    const prev = this.getCurrentLevelItems(job);
+    if (prev.length && prev[prev.length - 1].tier) return prev[prev.length - 1].tier;
+    return 'Familiar';
+  },
   extractLiveScreen(ui) {
     const action = findActionButton(ui);
     const rows = contentRows(ui, { action });
-    const pool = optionPool(rows);
+    let pool = optionPool(rows);
+    // Fallback: if optionPool missed tappable cards, include all interactive content rows
+    if (pool.length < 2) {
+      const interactive = rows.filter((r) => r.interactive && r.text && r.text.length >= 2 && (!action || r.target !== action.target));
+      if (interactive.length >= 2) pool = interactive;
+    }
     const poolSet = new Set(pool.map((r) => r.target));
-    const promptCands = ui.labels.filter((l) => !poolSet.has(l.target) && l.node.bounds.cy < (pool[0]?.bounds.y1 || ui.H * 0.45) && l.text.length >= 12 && !/^\d+\s*\/\s*\d+$/.test(l.text) && !/select multiple/i.test(l.text));
+    const topY = pool[0]?.bounds.y1 || ui.H * 0.45;
+    const promptCands = ui.labels.filter((l) =>
+      !poolSet.has(l.target) &&
+      l.node.bounds.cy < topY &&
+      l.text.length >= 10 &&
+      !/^\d+\s*\/\s*\d+$/.test(l.text) &&
+      !/select multiple|choose one|tap to/i.test(l.text)
+    );
     promptCands.sort((a, b) => b.text.length - a.text.length);
-    const prompt = promptCands[0]?.text || ui.labels.find((l) => l.text.length >= 12)?.text || 'Unrecognized Question';
+    const prompt = promptCands[0]?.text || ui.labels.find((l) => !poolSet.has(l.target) && l.text.length >= 10)?.text || 'Unrecognized Question';
     const isMulti = ui.labels.some((l) => /select multiple/i.test(l.text)) || pool.some((r) => /CheckBox/i.test(r.target.className));
-    return { prompt, options: pool.map((r) => r.text), rows: pool, action, isMulti };
+    const options = pool.map((r) => r.text.trim()).filter(Boolean);
+    return { prompt: prompt.trim(), options, rows: pool, action, isMulti };
+  },
+  captureLiveQuestion(job, ui, ident, reason) {
+    const live = this.extractLiveScreen(ui);
+    const tier = this.inferActiveTier(job, ident);
+    const pNorm = norm(live.prompt);
+    const existing = this.levelItems.find((x) => x.jobKey === job.key && (ident ? x.id === ident.step.id : norm(x.prompt) === pNorm));
+    const stepId = ident ? ident.step.id : (existing?.id || `CH${String(job.suite?.index || 0).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_NEW_${String(this.levelItems.length + 1).padStart(2, '0')}`);
+    const type = ident ? ident.step.type : (live.isMulti ? 'multi' : 'single');
+    const rec = {
+      id: stepId, jobKey: job.key, jobTitle: job.title, tier, type,
+      prompt: live.prompt,
+      options: live.options.length ? live.options : (ident?.step?.options || []),
+      expected: existing?.expected?.length ? existing.expected : (ident?.step?.expected || []),
+      matched: [],
+      conf: 0,
+      status: 'not-found',
+      changeTag: ident ? 'UPDATED' : 'NEW',
+      note: `Auto-captured (${reason}) — edit in Level Audit Review if needed`
+    };
+    const idx = this.levelItems.findIndex((x) => x.id === stepId && x.tier === tier);
+    if (idx >= 0) this.levelItems[idx] = rec; else this.levelItems.push(rec);
+    this.lastJob = job;
+    Log.ok(`Auto-captured ${rec.changeTag} item ${stepId} (${rec.options.length} tappable options) into Level Audit Review.`);
+    return { live, rec, tier, stepId };
   },
   recordStep(job, ident, res, ui) {
     const st = ident.step;
@@ -3986,8 +4037,9 @@ const LiveAudit = {
     Fixture.renderBadges();
   },
   async promptUser(job, ui, ident, reason) {
+    Runner.pause(`${reason} — Auto-Run paused. Answer below or on phone, then tap Start / Resume.`);
     if (opt('opt-chime')) Chime.play();
-    const live = this.extractLiveScreen(ui);
+    const { live, tier: capTier, stepId: capStepId } = this.captureLiveQuestion(job, ui, ident, reason);
     const modal = $('audit-modal');
     $('audit-badge').textContent = reason;
     $('audit-title').textContent = ident ? `Mismatch on ${ident.step.id} (${ident.cand.tier})` : `New / Unrecognized Question (${job.title})`;
@@ -4045,8 +4097,8 @@ const LiveAudit = {
         const pickedIdx = getPickedIndices();
         if (!pickedIdx.length) { Toast.show('Select at least one correct option first'); return; }
         const pickedTexts = pickedIdx.map((i) => live.options[i]);
-        const tier = ident?.cand?.tier || 'Familiar';
-        const stepId = ident ? ident.step.id : `CH${String(job.suite?.index || 0).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_NEW_${Date.now().toString().slice(-3)}`;
+        const tier = capTier;
+        const stepId = capStepId;
         const newItem = { id: stepId, type: typeSel.value, prompt: live.prompt, options: live.options, expected: pickedTexts, _changeTag: ident ? 'UPDATED' : 'NEW' };
         this.upsertFixtureItem(job, tier, newItem);
         const rec = { id: stepId, jobKey: job.key, jobTitle: job.title, tier, type: newItem.type, prompt: live.prompt, options: live.options, expected: pickedTexts, matched: pickedTexts, conf: 1, status: 'pass', changeTag: newItem._changeTag, note: 'Live user-selected' };
@@ -4247,7 +4299,7 @@ const FocusDock = {
     ['dock-opt-clear-wrong', 'opt-clear-wrong']
   ],
   init() {
-    $('dock-btn-start').onclick = () => Runner.start();
+    $('dock-btn-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
     $('dock-btn-pause').onclick = () => Runner.togglePause();
     $('dock-btn-step').onclick = () => Runner.step();
     $('dock-btn-stop').onclick = () => Runner.stop();
@@ -4274,7 +4326,7 @@ const FocusDock = {
       b.textContent = { idle: 'Idle', running: 'Running', paused: 'Paused', breakpoint: 'Breakpoint' }[s];
       b.className = `badge ${{ idle: '', running: 'success', paused: 'warning', breakpoint: 'error' }[s]}`;
     }
-    const st = document.getElementById('dock-btn-start'); if (st) st.disabled = s !== 'idle';
+    const st = document.getElementById('dock-btn-start'); if (st) st.disabled = (s !== 'idle' && s !== 'paused');
     const pa = document.getElementById('dock-btn-pause');
     if (pa) {
       pa.disabled = s === 'idle' || s === 'breakpoint';
@@ -4443,7 +4495,7 @@ function wire() {
   $('btn-toolbar-action').onclick = () => Studio.toolbarAction();
   for (const b of $('mode-seg').querySelectorAll('button')) b.onclick = () => UI.setMode(b.dataset.mode);
   for (const b of $('speed-seg').querySelectorAll('button')) b.onclick = () => UI.setSpeed(b.dataset.speed);
-  $('btn-run-start').onclick = () => Runner.start();
+  $('btn-run-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
   $('btn-run-pause').onclick = () => Runner.togglePause();
   $('btn-run-step').onclick = () => Runner.step();
   $('btn-run-stop').onclick = () => Runner.stop();
