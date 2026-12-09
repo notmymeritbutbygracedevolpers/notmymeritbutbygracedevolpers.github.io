@@ -153,40 +153,38 @@
   .banner b { display: block; margin-bottom: 2px; }
   .banner .x { margin-left: auto; background: none; border: 0; color: inherit; cursor: pointer; font-size: 18px; line-height: 1; opacity: .8; flex: none; padding: 2px 6px; }
 
-  /* ============ Root Studio Shell (Container-Query Driven) ============ */
+  /* ============ Root Studio Shell ============ */
   .studio {
-    container-type: inline-size;
-    container-name: studio;
-    flex: 1; width: 100%; max-width: 1920px; margin: 0 auto;
-    padding: 16px;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    align-items: start;
+    flex: 1; width: 100%; max-width: 1920px; margin: 0 auto; padding: 12px 16px 24px;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start;
   }
-  @container studio (min-width: 960px) {
+  @media (min-width: 1000px) {
     .studio {
-      grid-template-columns: clamp(420px, 42cqi, 640px) minmax(0, 1fr);
-      padding: 16px 20px 24px;
+      grid-template-columns: clamp(340px, min(calc((100vh - 358px) * .46 + 90px), 42vw), 720px) minmax(0, 1fr);
+      padding: 16px 20px 28px;
     }
   }
 
-  /* ============ Right Column Structured Stack ============ */
-  .workspace {
-    container-type: inline-size;
-    container-name: workspace;
-    display: flex; flex-direction: column; gap: 16px; min-width: 0;
+  /* ============ Workspace (right side): nav + grouped sections ============ */
+  .workspace { container: workspace / inline-size; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .ws-nav {
+    position: sticky; top: calc(var(--header-h, 0px) + 8px); z-index: 20;
+    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 6px;
+    background: color-mix(in srgb, var(--surface-low) 97%, transparent); backdrop-filter: blur(12px);
+    border: 1px solid var(--outline-variant); border-radius: var(--pill);
   }
-  .hud-step-pair {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
-    align-items: stretch;
+  .ws-nav::-webkit-scrollbar { display: none; }
+  .ws-nav a {
+    flex: none; text-decoration: none; color: var(--on-surface-variant); font: 700 12px/1 var(--font);
+    padding: 9px 14px; border-radius: var(--pill); transition: background .2s, color .2s; white-space: nowrap;
   }
-  @container workspace (min-width: 680px) {
-    .hud-step-pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
+  .ws-nav a:hover, .ws-nav a:focus-visible { background: var(--secondary-container); color: var(--on-secondary-container); outline: none; }
+  .workspace > *, .ws-col > *, .ws-bottom > * { scroll-margin-top: calc(var(--header-h, 0px) + 72px); }
+  .ws-top, .ws-bottom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+  .ws-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  @container workspace (min-width: 860px) {
+    .ws-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ws-bottom { grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); align-items: stretch; }
   }
 
   /* ============ Consistent Cards (Container-Query Adaptive) ============ */
@@ -209,28 +207,17 @@
   .stack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 
   /* ============ Big Sticky Phone Mirror Column ============ */
-  .phone-col {
-    position: relative;
-    min-width: 0;
+  .phone-col { position: relative; min-width: 0; }
+  @media (min-width: 1000px) and (min-height: 760px) {
+    .phone-col { position: sticky; top: calc(var(--header-h, 68px) + 12px); }
   }
-  @container studio (min-width: 960px) {
-    .phone-col {
-      position: sticky;
-      top: calc(var(--header-h, 68px) + 12px);
-      max-height: calc(100vh - var(--header-h, 68px) - 24px);
-    }
-  }
-  .phone-head-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .phone-head-actions { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; flex: none; }
   #phone-stage {
-    width: 100%;
-    height: clamp(360px, 58vh, 680px);
-    display: flex; align-items: center; justify-content: center;
-    min-width: 0; overflow: hidden;
+    margin: 8px; height: clamp(380px, 62vh, 760px);
+    display: flex; align-items: center; justify-content: center; min-width: 0;
   }
-  @container studio (min-width: 960px) {
-    #phone-stage {
-      height: clamp(420px, calc(100vh - var(--header-h, 68px) - 188px), 940px);
-    }
+  @media (min-width: 1000px) {
+    #phone-stage { height: clamp(380px, calc(100vh - var(--header-h, 68px) - 262px), 1300px); }
   }
   .phone-frame {
     position: relative; background: var(--phone-bezel); border-radius: 26px; padding: 0;
@@ -247,28 +234,31 @@
   .hwkeys {
     display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 100%;
   }
-  @container card (max-width: 390px) {
+  .hwkeys .btn { font-size: 15px; }
+  .hwkeys .btn[data-key="24"], .hwkeys .btn[data-key="25"] { font-size: 12px; }
+  @container card (max-width: 460px) {
+    .phone-head-actions .btn-lbl, .phone-head-actions .lbl-hide { display: none; }
+    .phone-head-actions .btn.small:not(#btn-mirror-toggle) { width: 32px; min-width: 32px; padding: 0; }
+  }
+  @container card (max-width: 270px) {
     .hwkeys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  .hwkeys .btn { min-height: 36px; padding: 4px 4px; font-size: 11.5px; border-radius: var(--r-sm); }
+  .hwkeys .btn { min-height: 36px; padding: 4px 2px; font-size: 11.5px; white-space: nowrap; border-radius: var(--r-sm); }
   .hwkeys .btn:active { border-radius: var(--pill); }
   .phone-tools { display: flex; gap: 8px; flex-wrap: wrap; }
-  .phone-tools .btn { flex: 1 1 130px; }
+  .phone-col h2 { flex-wrap: nowrap; }
+  .phone-tools .btn { flex: 1 1 120px; white-space: nowrap; }
 
   /* Focus Mode: expands phone mirror to near full screen */
   body.phone-focused .phone-col {
     position: fixed;
     inset: 12px;
     top: 12px;
-    max-height: none;
+    max-height: none; overflow: auto;
     z-index: 55;
     box-shadow: 0 0 0 100vmax var(--scrim), var(--shadow);
   }
-  body.phone-focused #phone-stage {
-    flex: 1 1 auto;
-    height: calc(100vh - 178px);
-    min-height: 260px;
-  }
+  body.phone-focused #phone-stage { flex: 1 1 auto; height: calc(100vh - 240px); min-height: 260px; }
 
   /* ============ Segmented buttons (Container-Adaptive) ============ */
   .seg {
@@ -287,6 +277,10 @@
     .seg { border-radius: var(--pill); flex-wrap: nowrap; }
     .seg button { flex: 1 1 0; border-bottom: 0; }
     .seg button:last-child { border-right: 0; }
+  }
+
+  @container card (max-width: 439px) {
+    #mode-seg button { flex: 1 1 calc(50% - 1px); }
   }
 
   /* ============ Run Action Buttons ============ */
@@ -349,7 +343,7 @@
     grid-auto-rows: max-content;
     align-items: stretch;
     gap: 10px;
-    max-height: 360px;
+    max-height: 420px;
     overflow-y: auto;
     overflow-x: hidden;
     padding: 3px;
@@ -416,9 +410,10 @@
   }
   .tabs button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
   .tabpanel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  pre.console { margin: 0; }
   .console {
     background: var(--console-bg); color: var(--console-fg); border-radius: var(--r-md);
-    padding: 10px 12px; height: 280px; overflow-y: auto; overflow-x: hidden;
+    padding: 10px 12px; height: 340px; overflow-y: auto; overflow-x: hidden;
     font: 11.5px/1.55 var(--mono); border: 1px solid var(--outline-variant);
     white-space: pre-wrap; overflow-wrap: anywhere;
   }
@@ -462,6 +457,15 @@
     opacity: 1; visibility: visible; pointer-events: auto;
     transform: translate(-50%, 0);
     transition: opacity .25s var(--ease-std), transform .3s var(--ease-spring), visibility 0s;
+  }
+  @media (max-width: 700px) {
+    .topbar { position: static; padding: 10px 12px; }
+    .top-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .top-actions .chip { grid-column: 1 / -1; justify-content: center; }
+    .top-actions .btn { width: 100%; }
+    #banner-stack { padding: 0 12px; }
+    .studio { padding: 12px; gap: 12px; }
+    .card { padding: 14px; }
   }
   footer { text-align: center; font-size: 11.5px; color: var(--on-surface-variant); padding: 6px 16px 18px; overflow-wrap: anywhere; }
   ::-webkit-scrollbar { width: 10px; height: 10px; } ::-webkit-scrollbar-thumb { background: var(--outline-variant); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
@@ -527,7 +531,7 @@
     <h2><span class="grow">Phone Mirror</span>
       <span class="phone-head-actions">
         <button id="btn-focus-toggle" class="btn small outline" type="button" title="Expand phone mirror (Esc to exit)" aria-pressed="false"><svg><use href="#ico-expand" /></svg><span class="btn-lbl">Focus</span></button>
-        <button id="btn-overlay-toggle" class="btn small tonal" type="button" title="Toggle debug overlay (H)" aria-pressed="true"><svg><use href="#ico-eye" /></svg>Overlay</button>
+        <button id="btn-overlay-toggle" class="btn small tonal" type="button" title="Toggle debug overlay (H)" aria-pressed="true"><svg><use href="#ico-eye" /></svg><span class="lbl-hide">Overlay</span></button>
         <button id="btn-mirror-toggle" class="btn small outline" type="button" aria-pressed="true">Mirror On</button>
       </span>
     </h2>
@@ -539,21 +543,26 @@
     </div>
     <div class="mirror-meta"><span id="mirror-res">— × —</span><span id="mirror-fps">0.0 fps</span><span id="mirror-queue">queue 0</span></div>
     <div class="hwkeys" role="group" aria-label="Hardware keys">
-      <button id="hw-back" class="btn tonal" type="button" data-key="4" title="Back">◁ Back</button>
-      <button id="hw-home" class="btn tonal" type="button" data-key="3" title="Home">○ Home</button>
-      <button id="hw-recents" class="btn tonal" type="button" data-key="187" title="Recents">□ Recent</button>
+      <button id="hw-back" class="btn tonal" type="button" data-key="4" title="Back" aria-label="Back">◁</button>
+      <button id="hw-home" class="btn tonal" type="button" data-key="3" title="Home" aria-label="Home">○</button>
+      <button id="hw-recents" class="btn tonal" type="button" data-key="187" title="Recents" aria-label="Recent apps">□</button>
       <button id="hw-volup" class="btn outline" type="button" data-key="24" title="Volume up">Vol+</button>
       <button id="hw-voldown" class="btn outline" type="button" data-key="25" title="Volume down">Vol−</button>
       <button id="hw-power" class="btn outline" type="button" data-key="26" title="Power">⏻</button>
     </div>
     <div class="phone-tools">
-      <button id="btn-dump-now" class="btn small outline" type="button"><svg><use href="#ico-refresh" /></svg>Dump UI &amp; Classify</button>
+      <button id="btn-dump-now" class="btn small outline" type="button"><svg><use href="#ico-refresh" /></svg>Dump &amp; Classify</button>
       <button id="btn-toolbar-action" class="btn small outline" type="button" title="Trigger post-suite toolbar action (Y)"><svg><use href="#ico-bolt" /></svg>Toolbar Action</button>
     </div>
   </section>
 
   <!-- ================= RIGHT: STRUCTURED WORKSPACE ================= -->
   <div class="workspace">
+    <nav class="ws-nav" aria-label="Jump to section">
+      <a href="#card-run">Run</a><a href="#card-hud">Live HUD</a><a href="#card-step">Current Step</a><a href="#card-suites">Suites</a><a href="#card-device">Device</a><a href="#card-tabs">Telemetry</a>
+    </nav>
+    <div class="ws-top">
+    <div class="ws-col">
     <!-- 1. Run Control -->
     <section class="card" id="card-run">
       <h2><span class="grow">Run Control</span><span id="run-status-badge" class="badge">Idle</span></h2>
@@ -592,9 +601,10 @@
         <label class="switch"><span class="lbl">Breakpoint chime<small>WebAudio, scenario mode</small></span><input type="checkbox" id="opt-chime" checked /></label>
       </div>
     </section>
+    </div>
 
     <!-- 2. Live HUD + Current Step -->
-    <div class="hud-step-pair">
+    <div class="ws-col">
       <section class="card hi" id="card-hud">
         <h2><span class="grow">Live HUD</span><span id="hud-mode" class="badge primary">AUTO · HUMAN</span></h2>
         <div class="hud-state">
@@ -634,6 +644,7 @@
         </div>
       </section>
     </div>
+    </div>
 
     <!-- 3. Suite Picker -->
     <section class="card" id="card-suites">
@@ -651,6 +662,7 @@
       <div id="suite-tiles" class="tiles" role="group" aria-label="Selectable suites and scenarios"></div>
     </section>
 
+    <div class="ws-bottom">
     <!-- 4. Device Guard -->
     <section class="card" id="card-device">
       <h2><span class="grow">Device Guard</span><span id="guard-status" class="badge">—</span></h2>
@@ -720,6 +732,7 @@
         </div>
       </div>
     </section>
+    </div>
   </div>
 </main>
 
@@ -3488,6 +3501,7 @@ function wire() {
   const topbarEl = document.querySelector('.topbar');
   if (topbarEl) ro.observe(topbarEl);
   window.addEventListener('resize', () => Layout.fit());
+  { const bar = document.querySelector('.topbar'); const setH = () => document.documentElement.style.setProperty('--header-h', getComputedStyle(bar).position === 'sticky' ? `${bar.offsetHeight}px` : '0px'); new ResizeObserver(setH).observe(bar); window.addEventListener('resize', setH); setH(); }
   ADB.queue.onChange = () => { $('hud-queue').textContent = String(ADB.queue.depth); };
 }
 async function boot() {
