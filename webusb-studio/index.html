@@ -631,6 +631,18 @@
   .rev-opt { padding: 4px 8px; border-radius: var(--r-xs); background: var(--surface-c); overflow-wrap: anywhere; }
   .rev-opt.is-exp { background: var(--success-container); color: var(--on-success-container); font-weight: 700; }
   .rev-opt.is-wrong { background: var(--error-container); color: var(--on-error-container); font-weight: 600; }
+
+  /* ============ Side-by-Side Quick Q&A Editor & Level Review Panel ============ */
+  .qa-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .qa-list { display: flex; flex-direction: column; gap: 8px; max-height: 460px; overflow-y: auto; padding-right: 4px; }
+  .qa-card {
+    background: var(--surface-low); border: 1.5px solid var(--outline-variant); border-radius: var(--r-md);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .qa-card.is-new { border-color: var(--tertiary); background: color-mix(in srgb, var(--tertiary-container) 22%, var(--surface-low)); }
+  .qa-card.is-upd { border-color: var(--warning); background: color-mix(in srgb, var(--warning-container) 22%, var(--surface-low)); }
+  .qa-card.is-fail { border-color: var(--error); background: color-mix(in srgb, var(--error-container) 30%, var(--surface-low)); }
+
   .sheet-bar {
     display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-md);
     background: var(--surface-low); border: 1px solid var(--outline-variant);
@@ -902,6 +914,27 @@
       </section>
     </div>
 
+    <!-- 2b. Side-by-Side Quick Q&A Editor & Level Review (Same Frame as Phone Mirror) -->
+    <section class="card" id="card-qa-editor">
+      <h2>
+        <span class="grow">Quick Q&amp;A Editor &amp; Level Review</span>
+        <span id="qa-count-badge" class="badge primary">0 items</span>
+        <button id="btn-qa-capture" class="btn small filled" type="button" title="Capture the question &amp; tappable options currently visible on the Phone Mirror">+ Capture Screen Now</button>
+      </h2>
+      <div class="row">
+        <select id="qa-chapter-select" class="field" style="flex:1 1 200px;height:36px;font-size:12.5px" aria-label="Select chapter to review and edit"></select>
+        <input id="qa-search" class="field" style="flex:1 1 180px;height:36px;font-size:12.5px" placeholder="Search prompt, option, or ID…" autocomplete="off" />
+      </div>
+      <div class="qa-tabs" id="qa-tier-tabs" role="group" aria-label="Filter by level">
+        <button type="button" class="chip on" data-tier="current" aria-pressed="true">Current Run</button>
+        <button type="button" class="chip" data-tier="Familiar" aria-pressed="false">Familiar</button>
+        <button type="button" class="chip" data-tier="Proficient" aria-pressed="false">Proficient</button>
+        <button type="button" class="chip" data-tier="Expert" aria-pressed="false">Expert</button>
+        <button type="button" class="chip" data-tier="flagged" aria-pressed="false">New / Updated</button>
+      </div>
+      <div id="qa-editor-list" class="qa-list"></div>
+    </section>
+
     <!-- 3. Suite Picker -->
     <section class="card" id="card-suites">
       <h2>
@@ -1125,7 +1158,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '2.5.1';
+const APP_VERSION = '2.6.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2229,11 +2262,14 @@ function identifyStep(ui, candidates, ctx = {}) {
     const fp = fingerprint(rows, opts);
     let score;
     let ctxSim = 0;
+    const isBinary = opts.length === 2 && opts.every((o) => /^(yes|no|true|false)$/i.test(norm(o)));
     if (c.context) {
       if (ctx.activeContext) ctxSim = ctx.activeContext === c.context ? 1 : sim(ctx.activeContext.contextText || '', c.context.contextText || '');
       for (const l of visibleContext) ctxSim = Math.max(ctxSim, sim(l.text, c.context.contextText || ''));
-      score = 0.4 * prompt + 0.4 * fp + 0.2 * ctxSim;
-    } else score = 0.5 * prompt + 0.5 * fp;
+      score = isBinary ? (0.65 * prompt + 0.15 * fp + 0.2 * ctxSim) : (0.4 * prompt + 0.4 * fp + 0.2 * ctxSim);
+    } else {
+      score = isBinary ? (0.85 * prompt + 0.15 * fp) : (0.5 * prompt + 0.5 * fp);
+    }
     if (ctx.done?.has(c.step.id)) score -= 0.04;
     out.push({ cand: c, step: c.step, score: clamp(score, 0, 1), prompt, fp, ctxSim, promptNode, rows, action });
   }
@@ -2916,7 +2952,8 @@ const Runner = {
         best = gBest;
       }
     }
-    if (!best || best.score < 0.52) {
+    const isBestBinary = best && best.step.options.length === 2 && best.step.options.every((o) => /^(yes|no|true|false)$/i.test(norm(o)));
+    if (!best || best.score < 0.52 || (isBestBinary && best.prompt < 0.62) || (!isBestBinary && best.prompt < 0.38)) {
       job.unmatched++;
       Log.warn(`FORM_STEP but no fixture item matched (best ${best ? `${best.step.id} ${best.score.toFixed(2)}` : '—'}).`);
       // Always auto-capture the new question from live tappable elements into Level Audit Review
@@ -3673,7 +3710,9 @@ const Env = {
    21b. LIVE AUDIT POPUP, LEVEL GREEN/RED REVIEW, DOC/PDF/JSON EXPORTER & SHEETS SYNC
    ===================================================================== */
 const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+  var lock = LockService.getScriptLock();
   try {
+    lock.waitLock(15000);
     var payload = JSON.parse(e.postData.contents);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var logSheet = ss.getSheetByName('Live_Run_Log') || ss.insertSheet('Live_Run_Log');
@@ -3681,40 +3720,52 @@ const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
     var dashSheet = ss.getSheetByName('Dashboard');
     var now = new Date().toISOString();
 
-    // Build lookup map of existing Question IDs in Verified_Answer_Bank for shuffle-proof upsert
     var bankData = bankSheet.getDataRange().getValues();
-    var bankRowById = {};
+    var bankById = {};
     for (var b = 1; b < bankData.length; b++) {
       var existingId = String(bankData[b][3] || '').trim();
-      if (existingId) bankRowById[existingId] = b + 1;
+      if (existingId) {
+        bankById[existingId] = {
+          row: b + 1,
+          tag: String(bankData[b][5] || '').trim(),
+          exp: String(bankData[b][8] || '').trim()
+        };
+      }
     }
 
     if (Array.isArray(payload.items)) {
       payload.items.forEach(function(it) {
         var optsStr = (it.options || []).join(' | ');
         var expStr = (it.expected || []).join(' | ');
+        var status = String(it.status || '').toUpperCase();
+        var incomingTag = String(it.changeTag || 'VERIFIED').toUpperCase();
         logSheet.appendRow([
           now, payload.chapterIndex || '', payload.chapterTitle || '', it.tier || payload.tier || '',
-          it.id || '', it.type || '', it.status || '', it.conf != null ? it.conf : '',
+          it.id || '', it.type || '', status, it.conf != null ? it.conf : '',
           it.prompt || '', optsStr, expStr, it.note || ''
         ]);
-        // Upsert every verified/updated/new item into Verified_Answer_Bank (no duplicates on shuffled retakes)
-        if (it.id && (it.status === 'PASS' || it.status === 'CORRECT' || it.changeTag === 'UPDATED' || it.changeTag === 'NEW')) {
+        if (it.id && (status === 'PASS' || status === 'CORRECT' || incomingTag === 'UPDATED' || incomingTag === 'NEW')) {
+          var prev = bankById[it.id];
+          var finalTag = incomingTag;
+          if (prev && (prev.tag === 'NEW' || prev.tag === 'UPDATED') && (incomingTag === 'MATCH' || incomingTag === 'VERIFIED')) {
+            finalTag = prev.tag;
+          }
+          var finalExp = expStr || (prev ? prev.exp : '');
           var rowVals = [
             payload.chapterIndex || '', payload.chapterTitle || '', it.tier || payload.tier || '',
-            it.id, it.type || '', it.changeTag || 'VERIFIED', it.prompt || '', optsStr, expStr, now
+            it.id, it.type || '', finalTag, it.prompt || '', optsStr, finalExp, now
           ];
-          if (bankRowById[it.id]) {
-            bankSheet.getRange(bankRowById[it.id], 1, 1, 10).setValues([rowVals]);
+          if (prev) {
+            bankSheet.getRange(prev.row, 1, 1, 10).setValues([rowVals]);
+            prev.tag = finalTag; prev.exp = finalExp;
           } else {
             bankSheet.appendRow(rowVals);
-            bankRowById[it.id] = bankSheet.getLastRow();
+            bankById[it.id] = { row: bankSheet.getLastRow(), tag: finalTag, exp: finalExp };
           }
         }
       });
     }
 
-    // Update Dashboard for ANY N/N score (12/12, 13/13, 9/9, etc.)
     if (dashSheet && payload.chapterTitle && payload.scoreText) {
       var data = dashSheet.getDataRange().getValues();
       var target = String(payload.chapterTitle).toLowerCase().trim();
@@ -3724,7 +3775,7 @@ const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
           var tier = String(payload.tier || '').toLowerCase();
           var col = tier.indexOf('fam') >= 0 ? 3 : tier.indexOf('pro') >= 0 ? 5 : tier.indexOf('exp') >= 0 ? 7 : 0;
           if (col > 0) {
-            dashSheet.getRange(r + 1, col).setValue(payload.scoreText);
+            dashSheet.getRange(r + 1, col).setNumberFormat('@').setValue(String(payload.scoreText));
             dashSheet.getRange(r + 1, col + 1).setValue(payload.fullMarks ? 'Mastered' : 'In Progress');
             dashSheet.getRange(r + 1, 11).setValue(now);
           }
@@ -3735,6 +3786,8 @@ const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  } finally {
+    lock.releaseLock();
   }
 }`;
 
@@ -3780,7 +3833,7 @@ const SheetSync = {
     };
     this.setStatus('Syncing…', 'warning');
     try {
-      await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
+      await fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(payload) });
       this.setStatus(`Synced ${items.length} (${scoreText})`, 'success');
       Log.ok(`Synced ${items.length} item(s) for ${payload.chapterTitle} (${tier} · ${scoreText}) to Google Sheet.`);
       if (!silent) Toast.show(`Synced ${items.length} rows (${scoreText}) to Google Sheet`);
@@ -3990,6 +4043,7 @@ const LiveAudit = {
     if (idx >= 0) this.levelItems[idx] = rec; else this.levelItems.push(rec);
     this.lastJob = job;
     Log.ok(`Auto-captured ${rec.changeTag} item ${stepId} (${rec.options.length} tappable options) into Level Audit Review.`);
+    if (typeof QuickEditor !== 'undefined') QuickEditor.render();
     return { live, rec, tier, stepId };
   },
   recordStep(job, ident, res, ui) {
@@ -4003,6 +4057,7 @@ const LiveAudit = {
     const idx = this.levelItems.findIndex((x) => x.id === rec.id && x.tier === rec.tier);
     if (idx >= 0) this.levelItems[idx] = rec; else this.levelItems.push(rec);
     this.lastJob = job;
+    if (typeof QuickEditor !== 'undefined') QuickEditor.render();
   },
   getCurrentLevelItems(job) {
     if (!job) return this.levelItems;
@@ -4352,6 +4407,151 @@ const FocusDock = {
   }
 };
 
+
+/* =====================================================================
+   21d. SIDE-BY-SIDE QUICK Q&A EDITOR & LIVE SCREEN CAPTURE (SAME FRAME AS MIRROR)
+   ===================================================================== */
+const QuickEditor = {
+  tier: 'current',
+  init() {
+    this.populateChapters();
+    const sel = $('qa-chapter-select');
+    sel.addEventListener('change', () => this.render());
+    $('qa-search').addEventListener('input', () => this.render());
+    for (const b of $('qa-tier-tabs').querySelectorAll('button')) {
+      b.onclick = () => {
+        this.tier = b.dataset.tier;
+        for (const x of $('qa-tier-tabs').querySelectorAll('button')) {
+          x.classList.toggle('on', x === b);
+          x.setAttribute('aria-pressed', String(x === b));
+        }
+        this.render();
+      };
+    }
+    $('btn-qa-capture').onclick = () => this.captureFromPhone();
+    this.render();
+  },
+  populateChapters() {
+    const sel = document.getElementById('qa-chapter-select');
+    if (!sel) return;
+    const prev = sel.value;
+    const suites = Fixture.db?.suites || [];
+    sel.textContent = '';
+    suites.forEach((s) => {
+      const o = document.createElement('option');
+      o.value = String(s.index);
+      o.textContent = `Ch ${String(s.index).padStart(2, '0')}: ${s.title}`;
+      sel.appendChild(o);
+    });
+    if (prev && suites.some((s) => String(s.index) === prev)) sel.value = prev;
+    else if (suites.length >= 4) sel.value = '4';
+  },
+  activeSuite() {
+    const idx = +($('qa-chapter-select')?.value || 4);
+    return Fixture.db?.suites?.find((s) => s.index === idx) || Fixture.db?.suites?.[0] || null;
+  },
+  async captureFromPhone() {
+    if (!ADB.connected) { Toast.show('Connect your USB phone first'); return; }
+    try {
+      const ui = await Runner.perceive({ candidates: Fixture.entries() });
+      const suite = this.activeSuite();
+      const tier = ['Familiar', 'Proficient', 'Expert'].includes(this.tier) ? this.tier : (LiveAudit.inferActiveTier(LiveAudit.lastJob, null) || 'Familiar');
+      const fakeJob = LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite };
+      const { rec } = LiveAudit.captureLiveQuestion(fakeJob, ui, null, 'MANUAL_CAPTURE');
+      // Also save immediately into the fixture under the selected tier so it is editable right away
+      LiveAudit.upsertFixtureItem(fakeJob, tier, {
+        id: rec.id, type: rec.type, prompt: rec.prompt, options: rec.options, expected: rec.expected, _changeTag: 'NEW'
+      });
+      this.render();
+      Toast.show(`Captured "${rec.prompt.slice(0, 40)}…" (${rec.options.length} options) into ${tier}`);
+    } catch (e) {
+      Log.error(`Manual capture failed: ${e.message}`);
+      Toast.show(`Capture failed: ${e.message}`);
+    }
+  },
+  render() {
+    const list = document.getElementById('qa-editor-list');
+    if (!list) return;
+    const suite = this.activeSuite();
+    const q = norm($('qa-search')?.value || '');
+    list.textContent = '';
+    let rows = [];
+    if (this.tier === 'current') {
+      const cur = LiveAudit.levelItems.filter((x) => !suite || x.jobKey === `S:${suite.index}`);
+      rows = cur.map((it) => ({ ...it, _tier: it.tier, _fromLive: true }));
+    } else if (suite) {
+      for (const [tName, arr] of Object.entries(suite.tiers || {})) {
+        if (this.tier !== 'flagged' && tName !== this.tier) continue;
+        for (const st of arr) {
+          if (this.tier === 'flagged' && !st._changeTag) continue;
+          rows.push({
+            id: st.id, tier: tName, _tier: tName, type: st.type, prompt: st.prompt,
+            options: st.options || [], expected: st.expected || [],
+            changeTag: st._changeTag || 'MATCH', status: st.expected?.length ? 'pass' : 'not-found'
+          });
+        }
+      }
+    }
+    if (q) rows = rows.filter((r) => norm(`${r.id} ${r.prompt} ${(r.options || []).join(' ')}`).includes(q));
+    const badge = document.getElementById('qa-count-badge');
+    if (badge) badge.textContent = `${rows.length} item${rows.length === 1 ? '' : 's'}`;
+    if (!rows.length) {
+      list.innerHTML = `<div class="muted" style="padding:8px">No questions in <b>${esc(this.tier)}</b> yet. Switch tabs above (Familiar / Proficient / Expert) or click <b>+ Capture Screen Now</b> while viewing a question on the Phone Mirror.</div>`;
+      return;
+    }
+    rows.forEach((it, idx) => {
+      const card = document.createElement('div');
+      const cls = it.status !== 'pass' ? 'is-fail' : it.changeTag === 'NEW' ? 'is-new' : it.changeTag === 'UPDATED' ? 'is-upd' : '';
+      card.className = `qa-card ${cls}`;
+      const expSet = new Set((it.expected || []).map(norm));
+      const inputType = it.type === 'single' ? 'radio' : 'checkbox';
+      const optsHtml = (it.options || []).map((o, oi) => {
+        const chk = expSet.has(norm(o)) ? 'checked' : '';
+        return `<label class="audit-opt-row ${chk ? 'checked' : ''}" style="padding:6px 9px;gap:8px">
+          <input type="${inputType}" name="qa-${idx}-${esc(it.id)}" value="${oi}" ${chk} />
+          <span style="font-size:12px">${esc(o)}</span>
+        </label>`;
+      }).join('');
+      card.innerHTML = `
+        <div class="rev-head">
+          <span class="mono" style="font-size:11.5px;font-weight:700">${esc(it.id)} <span class="badge">${esc(it._tier)}</span> <span class="badge">${esc(it.type)}</span></span>
+          <span class="row" style="gap:6px">
+            ${it.changeTag && it.changeTag !== 'MATCH' ? `<span class="badge ${it.changeTag === 'NEW' ? 'tertiary' : 'warning'}">${esc(it.changeTag)}</span>` : ''}
+            <button type="button" class="btn small filled qa-save-btn">Save &amp; Sync</button>
+          </span>
+        </div>
+        <div style="font-weight:600;font-size:12.5px">${esc(it.prompt)}</div>
+        <div class="stack" style="gap:5px">${optsHtml}</div>`;
+      for (const inp of card.querySelectorAll('input')) {
+        inp.addEventListener('change', () => {
+          for (const lbl of card.querySelectorAll('.audit-opt-row')) lbl.classList.toggle('checked', lbl.querySelector('input').checked);
+        });
+      }
+      card.querySelector('.qa-save-btn').onclick = () => {
+        const picks = [...card.querySelectorAll('input:checked')].map((x) => it.options[+x.value]);
+        if (!picks.length) { Toast.show('Select at least one correct option'); return; }
+        const targetJob = LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite };
+        const newTag = it.changeTag === 'NEW' ? 'NEW' : 'UPDATED';
+        LiveAudit.upsertFixtureItem(targetJob, it._tier, {
+          id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: picks, _changeTag: newTag
+        });
+        // Update live levelItems too if present
+        const li = LiveAudit.levelItems.find((x) => x.id === it.id);
+        if (li) { li.expected = picks; li.status = 'pass'; li.changeTag = newTag; }
+        // Fast non-blocking background sync to Google Sheet
+        if (SheetSync.url) {
+          SheetSync.syncItems(targetJob, [{ ...it, tier: it._tier, expected: picks, status: 'pass', changeTag: newTag, conf: 1, note: 'Updated via Quick Q&A Editor' }], null, true);
+        }
+        Runner.done.delete(it.id);
+        Log.ok(`Saved ${it.id} (${it._tier}) & synced in background.`);
+        Toast.show(`Saved & synced ${it.id}!`);
+        this.render();
+      };
+      list.appendChild(card);
+    });
+  }
+};
+
 /* =====================================================================
    22. STUDIO CONTROLLER (connect / disconnect / detect)
    ===================================================================== */
@@ -4367,7 +4567,7 @@ const Studio = {
   onFixtureChanged() {
     Runner.selection = new Set(Runner.buildJobs(null).map((j) => j.key));
     Runner.lastAnalysis = null;
-    ProgressTracker.init(); UI.renderTiles(); HUD.update();
+    ProgressTracker.init(); if (typeof QuickEditor !== 'undefined') { QuickEditor.populateChapters(); QuickEditor.render(); } UI.renderTiles(); HUD.update();
     if (!$('inspector-modal').classList.contains('hidden')) Inspector.render();
   },
   async detectOnce() {
@@ -4607,7 +4807,7 @@ function wire() {
   ADB.queue.onChange = () => { $('hud-queue').textContent = String(ADB.queue.depth); };
 }
 async function boot() {
-  Theme.init(); Overlay.init(); Overrides.load(); Shell.init(); SheetSync.init(); FocusDock.init();
+  Theme.init(); Overlay.init(); Overrides.load(); Shell.init(); SheetSync.init(); FocusDock.init(); QuickEditor.init();
   wire(); Touch.init();
   Settings.load();
   Env.check();
