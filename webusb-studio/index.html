@@ -611,6 +611,18 @@
   .audit-opt-row:hover { background: var(--surface-high); }
   .audit-opt-row.checked { background: var(--tertiary-container); color: var(--on-tertiary-container); border-color: var(--tertiary); }
   .audit-opt-row input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--primary); cursor: pointer; }
+  .audit-ord-row {
+    display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: var(--r-md);
+    background: var(--surface-low); border: 1.5px solid var(--tertiary);
+  }
+  .audit-ord-num {
+    width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; flex: none;
+    background: var(--primary); color: var(--on-primary); font: 800 12px/1 var(--mono);
+  }
+  .audit-ord-txt { flex: 1; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+  .audit-ord-btns { display: inline-flex; gap: 4px; flex: none; }
+  .audit-ord-btns .btn.small { min-height: 28px; padding: 2px 8px; font-size: 12px; }
+
   .audit-opt-row span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
   .rev-card {
     border-radius: var(--r-md); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
@@ -1215,7 +1227,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.2.1</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.3.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1302,7 +1314,8 @@
         <button id="btn-rev-copy" class="btn small tonal" type="button">Copy Report</button>
         <button id="btn-rev-sync" class="btn small tonal" type="button">Sync All</button>
         <button id="btn-rev-export" class="btn small tertiary" type="button"><svg><use href="#ico-download" /></svg>Export ▾</button>
-        <button id="btn-rev-continue" class="btn small filled" type="button" style="margin-left:auto">Continue / Next Level</button>
+        <button id="btn-rev-stop" class="btn small danger" type="button" style="margin-left:auto">Stop Run</button>
+        <button id="btn-rev-continue" class="btn small filled" type="button">Continue / Next Level</button>
       </div>
     </div>
     <div id="rev-body" class="modal-body"></div>
@@ -1338,7 +1351,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.2.1';
+const APP_VERSION = '3.3.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2432,7 +2445,7 @@ function contentRows(ui, { promptNode = null, action = null } = {}) {
   const yMax = action ? action.bounds.y1 + 2 : ui.H * 0.985;
   return ui.rows.filter((r) => r.bounds.cy > yMin && r.bounds.cy < yMax && (!action || r.target !== action.target) && r.bounds.h < ui.H * 0.5 && r.bounds.w > 0);
 }
-function optionPool(rows) { const inter = rows.filter((r) => r.interactive); return inter.length >= 2 ? inter : rows; }
+function optionPool(rows) { const clean = rows.filter((r) => !/^(put in (the )?correct order|drag and drop|select multiple|choose one)/i.test(dedupeText(r.text))); const inter = clean.filter((r) => r.interactive); return inter.length >= 2 ? inter : clean; }
 function fingerprint(rows, options) {
   const pool = optionPool(rows);
   if (!pool.length || !options.length) return 0;
@@ -2723,9 +2736,8 @@ const Mirror = {
     this.running = true; this.errors = 0;
     while (ADB.connected && this.enabled) {
       if (document.hidden) { await sleep(400); continue; }
-      // Never starve active Auto-Run ADB commands: yield if queued & smart-throttle during Auto-Run
-      if (Runner.status === 'running' && ADB.queue.depth > 0) { await sleep(100); continue; }
-      if (Runner.status === 'running' && Runner.mode === 'auto') { await sleep(950); if (ADB.queue.depth > 0) continue; }
+      // Yield only when multiple ADB commands are queued; keep screen visualization snappy
+      if (Runner.status === 'running' && ADB.queue.depth > 1) { await sleep(80); continue; }
       try {
         let bytes = await ADB.run(`${this.service}:screencap -p`, { binary: true, quiet: true, timeoutMs: 15000, label: 'screencap', priority: false });
         let png = fixPng(bytes);
@@ -2738,8 +2750,8 @@ const Mirror = {
         if (++this.errors <= 3) Log.warn(`Mirror frame failed: ${e.message}`);
         await sleep(Math.min(4000, 400 * this.errors));
       }
-      // Fast live viewing when idle; gentle cadence during Auto-Run so quiz automation runs 2-3x faster
-      await sleep(Runner.status === 'running' ? (Runner.speed === 'turbo' ? 650 : 380) : 10);
+      // Low-latency live screen refresh without starving ADB queue
+      await sleep(Runner.status === 'running' ? (Runner.speed === 'turbo' ? 220 : 140) : 25);
     }
     this.running = false;
   },
@@ -2904,7 +2916,7 @@ const Runner = {
   get delayMs() { return SPEEDS[this.speed].ms; },
   thr(job) { return job?.kind === 'scenario' ? Fixture.ui.scenarioConfidenceThreshold : Math.min(0.8, Fixture.ui.scenarioConfidenceThreshold); },
   progress() { this.lastProgressAt = Date.now(); this.watchdogHits = 0; },
-  async pace(mult = 1) { await sleep(this.delayMs * mult); await this.gate(); },
+  async pace(mult = 1, { gate = true } = {}) { await sleep(this.delayMs * mult); if (gate) await this.gate(); else if (this.stopFlag) throw new StopError(this.stopReason); },
   async gate() {
     if (this.stopFlag) throw new StopError(this.stopReason);
     while (this.pauseFlag) {
@@ -2924,6 +2936,7 @@ const Runner = {
   },
   togglePause() { if (this.status === 'idle') { Toast.show('No active run — press Start'); return; } if (this.bp) { Toast.show('Breakpoint: confirm a candidate, skip, or abort'); return; } this.pauseFlag ? this.resume() : this.pause(); },
   stop(reason = 'Stopped by user') {
+    if (typeof LiveAudit !== 'undefined') LiveAudit.cancelPending();
     if (this.status === 'idle') return;
     this.stopFlag = true; this.stopReason = reason; this.pauseFlag = false;
     this.waiters.splice(0).forEach((f) => f());
@@ -2989,12 +3002,12 @@ const Runner = {
     Overlay.set({ cls: ui.cls, rows: ui.rows, action: ui.cls.action, matches: [], ordering: null, breakpoint: null, marks: [], region: null });
     return ui;
   },
-  async tapAt(x, y, why) { await Act.tap(x + jit(), y + jit(), { why }); this.progress(); await this.pace(); },
-  async tapNode(hit, why) { const b = hit.bounds || hit.target.bounds; await this.tapAt(b.cx, b.cy, why); },
-  async tapRow(row, why) {
+  async tapAt(x, y, why, opts = {}) { await Act.tap(x + jit(), y + jit(), { why }); this.progress(); await this.pace(1, opts); },
+  async tapNode(hit, why, opts = {}) { const b = hit.bounds || hit.target.bounds; await this.tapAt(b.cx, b.cy, why, opts); },
+  async tapRow(row, why, opts = {}) {
     const b = row.bounds || { x1: row.tap.x - 50, w: 100 };
     const tx = Math.round(Math.min(row.tap.x, b.x1 + Math.max(96, Math.min(260, b.w * 0.35))));
-    await this.tapAt(tx, row.tap.y, why);
+    await this.tapAt(tx, row.tap.y, why, opts);
   },
   async scroll(ui, rows, dir, why) {
     const scrollers = ui.nodes.filter((n) => n.scrollable && n.bounds.h > ui.H * 0.15).sort((a, b) => b.bounds.w * b.bounds.h - a.bounds.w * a.bounds.h);
@@ -3175,8 +3188,14 @@ const Runner = {
     job.unmatched = 0;
     const step = best.step;
     if (job.lastStepId === step.id) {
+      if (job.lastStatus === 'skipped') {
+        // User skipped this step and resumed: wait for the phone screen to change instead of re-pausing
+        this.progress();
+        await this.pace(1.5);
+        return;
+      }
       job.repeat = (job.repeat || 0) + 1;
-      if (['not-found', 'skipped', 'paused'].includes(job.lastStatus) || job.repeat >= 2) {
+      if (['not-found', 'paused'].includes(job.lastStatus) || job.repeat >= 2) {
         job.repeat = 0; job.lastStatus = 'paused';
         this.pause(`"${step.id}" is still on screen after the last attempt — complete it on the mirror, then Resume (Space).`);
         await this.gate();
@@ -3199,7 +3218,9 @@ const Runner = {
         res.status = 'pass'; res.conf = 1; res.note = 'Updated live via audit popup';
         this.resume();
       } else {
-        this.pause('Mismatch skipped — answer on phone, then tap Resume / Start (or Space).');
+        res.status = 'skipped'; res.note = 'Skipped at audit popup';
+        job.lastStepId = step.id; job.lastStatus = 'skipped';
+        this.pause('Mismatch skipped — answer on phone, then tap Resume (or Space).');
         await this.gate();
       }
     }
@@ -3226,11 +3247,11 @@ const Runner = {
     if (choice.skip) return { ...m, skipped: true };
     return { ...choice.cand, manual: true, candidates: m.candidates };
   },
-  async advance(job, knownAction = null) {
+  async advance(job, knownAction = null, opts = {}) {
     // Fast-path: reuse already-located bottom action button to skip a redundant ~1.2s XML dump
     if (knownAction && knownAction.bounds) {
       await sleep(120);
-      await this.tapNode(knownAction, `advance ("${knownAction.text}") [fast]`);
+      await this.tapNode(knownAction, `advance ("${knownAction.text}", opts) [fast]`);
       return { ok: true, ui: null };
     }
     let ui2 = await this.perceive({ candidates: job.cands });
@@ -3244,7 +3265,7 @@ const Runner = {
     }
     if (!act) { Log.warn('Action button (Next/Submit) not found.'); return { ok: false, ui: ui2 }; }
     if (!act.enabled) return { ok: false, disabled: true, ui: ui2, act };
-    await this.tapNode(act, `advance ("${act.text}")`);
+    await this.tapNode(act, `advance ("${act.text}", opts)`);
     return { ok: true, ui: ui2 };
   },
 
@@ -3370,12 +3391,12 @@ const Runner = {
     const order = this.yOrder(cards);
     Overlay.set({ ordering: { cards: cards.map((c, i) => ({ row: c?.row, rank: i + 1, inPlace: !!c && order.indexOf(i) === i })) }, matches: [] });
   },
-  async drag(src, dst, dir, why, motion = false) {
+  async drag(src, dst, dir, why, motion = false, opts = {}) {
     const sx = src.handle ? src.handle.bounds.cx : src.bounds.cx; const sy = src.handle ? src.handle.bounds.cy : src.bounds.cy;
     const ty = dir === 'up' ? dst.bounds.y1 + dst.bounds.h * 0.25 : dst.bounds.y2 - dst.bounds.h * 0.25;
     if (motion) await Act.motionDrag(Math.round(sx), Math.round(sy), Math.round(sx), Math.round(ty), { why });
     else await Act.swipe(sx, sy, sx, ty, Math.max(450, Fixture.ui.dragDurationMs * (this.speed === 'turbo' ? 0.65 : 1)), { why });
-    this.progress(); await this.pace(1.5);
+    this.progress(); await this.pace(1.5, opts);
   },
   async execOrdering(job, step, ident, ui) {
     const exp = step.expected; const n = exp.length; const thr = this.thr(job);
@@ -3686,7 +3707,9 @@ const UI = {
     const s = Runner.status; const b = $('run-status-badge');
     b.textContent = { idle: 'Idle', running: 'Running', paused: 'Paused', breakpoint: 'Breakpoint' }[s];
     b.className = `badge ${{ idle: '', running: 'success', paused: 'warning', breakpoint: 'error' }[s]}`;
-    $('btn-run-start').disabled = (s !== 'idle' && s !== 'paused');
+    const startBtn = $('btn-run-start');
+    startBtn.disabled = (s !== 'idle' && s !== 'paused');
+    startBtn.innerHTML = `<svg><use href="#ico-play" /></svg>${s === 'paused' ? 'Resume' : 'Start'}`;
     const p = $('btn-run-pause'); p.disabled = s === 'idle' || s === 'breakpoint';
     p.innerHTML = `<svg><use href="#ico-${s === 'paused' ? 'play' : 'pause'}" /></svg>${s === 'paused' ? 'Resume' : 'Pause'}`;
     $('btn-run-stop').disabled = s === 'idle';
@@ -4383,6 +4406,22 @@ const LiveAudit = {
   revResolve: null,
   lastJob: null,
   lastScore: null,
+  cancelPending() {
+    if (this.activeResolve) {
+      const r = this.activeResolve;
+      this.activeResolve = null;
+      if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('audit-modal');
+      $('audit-modal')?.classList.add('hidden');
+      r('abort');
+    }
+    if (this.revResolve) {
+      const r = this.revResolve;
+      this.revResolve = null;
+      if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('level-review-modal');
+      $('level-review-modal')?.classList.add('hidden');
+      r('stop');
+    }
+  },
   inferActiveTier(job, ident) {
     if (ident?.cand?.tier) return ident.cand.tier;
     const prev = this.getCurrentLevelItems(job);
@@ -4395,7 +4434,7 @@ const LiveAudit = {
     if (/^(question\s*)?\d+\s*\/\s*\d+$/.test(t)) return true;
     if (/^(back|next|go back|start quiz|retake test|review results|proceed to next level|continue|finish|submit|done|close|cancel|ok)$/.test(t)) return true;
     if (/^(wrong|correct)(\s*[-–—]\s*(see why|learn more))?(\s*>)?$/.test(t)) return true;
-    if (/^(see why|learn more|select multiple|choose one|tap to)/.test(t)) return true;
+    if (/^(see why|learn more|select multiple|choose one|tap to|put in (the )?correct order|drag and drop|arrange (these|the) steps)/.test(t)) return true;
     return false;
   },
   extractLiveScreen(ui) {
@@ -4441,8 +4480,9 @@ const LiveAudit = {
       cleanPool.push(r);
       options.push(txt);
     }
-    const isMulti = ui.labels.some((l) => /select multiple/i.test(l.text)) || cleanPool.some((r) => /CheckBox/i.test(r.target.className));
-    return { prompt, options, rows: cleanPool, action, isMulti };
+    const isOrdering = ui.labels.some((l) => /put in .*order|drag and drop/i.test(l.text)) || cleanPool.some((r) => !!r.handle);
+    const isMulti = !isOrdering && (ui.labels.some((l) => /select multiple/i.test(l.text)) || cleanPool.some((r) => /CheckBox/i.test(r.target.className)));
+    return { prompt, options, rows: cleanPool, action, isMulti, isOrdering };
   },
   captureLiveQuestion(job, ui, ident, reason) {
     const live = this.extractLiveScreen(ui);
@@ -4612,7 +4652,7 @@ const LiveAudit = {
     }
   },
   async promptUser(job, ui, ident, reason) {
-    Runner.pause(`${reason} — Auto-Run paused. Answer below or on phone, then tap Start / Resume.`);
+    Runner.pause(`${reason} — Auto-Run paused. Answer below or on phone, then tap Resume.`);
     if (opt('opt-chime')) Chime.play();
     const { live, tier: capTier, stepId: capStepId } = this.captureLiveQuestion(job, ui, ident, reason);
     const modal = $('audit-modal');
@@ -4620,11 +4660,39 @@ const LiveAudit = {
     $('audit-title').textContent = ident ? `Mismatch on ${ident.step.id} (${ident.cand.tier})` : `New / Unrecognized Question (${job.title})`;
     $('audit-prompt').textContent = live.prompt;
     const typeSel = $('audit-type');
-    typeSel.value = ident ? ident.step.type : (live.isMulti ? 'multi' : 'single');
+    typeSel.value = ident ? ident.step.type : (live.isOrdering ? 'ordering' : live.isMulti ? 'multi' : 'single');
     const optBox = $('audit-options'); optBox.textContent = '';
+
+    // Mutable ordering state for drag-and-drop questions
+    let orderedOpts = [...live.options];
+    if (typeSel.value === 'ordering' && ident?.step?.expected?.length) {
+      // Pre-sort live options by best match to expected order if available
+      const exp = ident.step.expected;
+      orderedOpts.sort((a, b) => {
+        const bestIdx = (txt) => {
+          let bi = 999, bs = 0;
+          exp.forEach((e, idx) => { const s = sim(txt, e); if (s > bs) { bs = s; bi = idx; } });
+          return bs >= 0.4 ? bi : 999;
+        };
+        return bestIdx(a) - bestIdx(b);
+      });
+    }
+
     const renderOpts = () => {
-      const isSingle = typeSel.value === 'single';
+      const mode = typeSel.value;
       optBox.textContent = '';
+      if (mode === 'ordering') {
+        orderedOpts.forEach((optText, idx) => {
+          const row = document.createElement('div'); row.className = 'audit-ord-row';
+          row.innerHTML = `<span class="audit-ord-num">${idx + 1}</span><span class="audit-ord-txt">${esc(optText)}</span><span class="audit-ord-btns"><button type="button" class="btn small outline ord-up" ${idx === 0 ? 'disabled' : ''}>↑</button><button type="button" class="btn small outline ord-dn" ${idx === orderedOpts.length - 1 ? 'disabled' : ''}>↓</button><button type="button" class="btn small danger ord-rm" title="Remove non-option line">✕</button></span>`;
+          row.querySelector('.ord-up').onclick = () => { if (idx > 0) { [orderedOpts[idx - 1], orderedOpts[idx]] = [orderedOpts[idx], orderedOpts[idx - 1]]; renderOpts(); } };
+          row.querySelector('.ord-dn').onclick = () => { if (idx < orderedOpts.length - 1) { [orderedOpts[idx + 1], orderedOpts[idx]] = [orderedOpts[idx], orderedOpts[idx + 1]]; renderOpts(); } };
+          row.querySelector('.ord-rm').onclick = () => { orderedOpts.splice(idx, 1); renderOpts(); };
+          optBox.appendChild(row);
+        });
+        return;
+      }
+      const isSingle = mode === 'single';
       live.options.forEach((optText, idx) => {
         const lbl = document.createElement('label'); lbl.className = 'audit-opt-row';
         const inp = document.createElement('input');
@@ -4641,19 +4709,23 @@ const LiveAudit = {
     modal.classList.remove('hidden');
     if (typeof FocusDockHost !== 'undefined') FocusDockHost.attachModal('audit-modal');
 
-    const getPickedIndices = () => [...optBox.querySelectorAll('input:checked')].map((i) => +i.value);
+    const getPickedTexts = () => typeSel.value === 'ordering'
+      ? [...orderedOpts]
+      : [...optBox.querySelectorAll('input:checked')].map((i) => live.options[+i.value]);
+
     const copyQuestionAndOptions = () => {
-      const picked = getPickedIndices().map((i) => live.options[i]);
+      const picked = getPickedTexts();
       const lines = [
         `**${job.title} (${ident ? ident.step.id : 'NEW'} · ${typeSel.value})**`,
         `Question: ${live.prompt}`,
         `Options:`
       ];
-      live.options.forEach((o, i) => {
-        const mark = picked.includes(o) ? ' [SELECTED]' : '';
+      (typeSel.value === 'ordering' ? orderedOpts : live.options).forEach((o, i) => {
+        const mark = typeSel.value !== 'ordering' && picked.includes(o) ? ' [SELECTED]' : '';
         lines.push(`${i + 1}. ${o}${mark}`);
       });
-      if (!picked.length) lines.push('', 'Which option(s) are correct?');
+      if (typeSel.value === 'ordering') lines.push('', 'Confirm the correct top-to-bottom order (1 → N).');
+      else if (!picked.length) lines.push('', 'Which option(s) are correct?');
       const text = lines.join('\n');
       if (navigator.clipboard?.writeText) {
         navigator.clipboard.writeText(text).then(() => Toast.show('Copied question + all options (1-click)!')).catch(() => Toast.show('Clipboard blocked'));
@@ -4666,32 +4738,94 @@ const LiveAudit = {
 
     return await new Promise((resolve) => {
       this.activeResolve = resolve;
-      const closeWith = (val) => { if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('audit-modal'); modal.classList.add('hidden'); this.activeResolve = null; resolve(val); };
+      const closeWith = (val) => {
+        if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('audit-modal');
+        modal.classList.add('hidden');
+        this.activeResolve = null;
+        resolve(val);
+      };
       $('btn-audit-skip').onclick = () => closeWith('skip');
       $('btn-audit-abort').onclick = () => closeWith('abort');
       $('btn-audit-save').onclick = async () => {
-        const pickedIdx = getPickedIndices();
-        if (!pickedIdx.length) { Toast.show('Select at least one correct option first'); return; }
-        const pickedTexts = pickedIdx.map((i) => live.options[i]);
+        const pickedTexts = getPickedTexts();
+        if (!pickedTexts.length) { Toast.show(typeSel.value === 'ordering' ? 'Keep at least one item in order' : 'Select at least one correct option first'); return; }
         const tier = capTier;
         const stepId = capStepId;
-        const newItem = { id: stepId, type: typeSel.value, prompt: live.prompt, options: live.options, expected: pickedTexts, _changeTag: ident ? 'UPDATED' : 'NEW' };
+        const finalOpts = typeSel.value === 'ordering' ? [...orderedOpts] : live.options;
+        const newItem = { id: stepId, type: typeSel.value, prompt: live.prompt, options: finalOpts, expected: pickedTexts, _changeTag: ident ? 'UPDATED' : 'NEW' };
         this.upsertFixtureItem(job, tier, newItem);
-        const rec = { id: stepId, jobKey: job.key, jobTitle: job.title, tier, type: newItem.type, prompt: live.prompt, options: live.options, expected: pickedTexts, matched: pickedTexts, conf: 1, status: 'pass', changeTag: newItem._changeTag, note: 'Live user-selected' };
+        const rec = { id: stepId, jobKey: job.key, jobTitle: job.title, tier, type: newItem.type, prompt: live.prompt, options: finalOpts, expected: pickedTexts, matched: pickedTexts, conf: 1, status: 'pass', changeTag: newItem._changeTag, note: 'Live user-selected' };
         const existingIdx = this.levelItems.findIndex((x) => x.id === stepId);
         if (existingIdx >= 0) this.levelItems[existingIdx] = rec; else this.levelItems.push(rec);
         if (SheetSync.url && opt('opt-auto-sync-sheet')) SheetSync.syncItems(job, [rec], null, true);
+
         if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('audit-modal');
         modal.classList.add('hidden');
+
         try {
-          for (const i of pickedIdx) {
-            const r = live.rows[i];
-            if (r && !r.checked) await Runner.tapRow(r, `audit-select "${live.options[i]}"`);
+          if (Runner.stopFlag) throw new StopError(Runner.stopReason);
+          // Re-dump live UI and re-match selected options by text (never stale coordinates)
+          const freshUi = await Perception.dump();
+          if (Runner.stopFlag) throw new StopError(Runner.stopReason);
+          const freshLive = this.extractLiveScreen(freshUi);
+
+          if (typeSel.value === 'ordering') {
+            // Reorder cards on screen if needed using { gate: false }
+            let curUi = freshUi;
+            let curRows = freshLive.rows;
+            const n = pickedTexts.length;
+            const matchCards = (rows) => pickedTexts.map((txt) => {
+              let best = null, bs = 0;
+              for (const r of rows) { const s = rowSim(r, txt); if (s > bs) { bs = s; best = r; } }
+              return bs >= 0.45 ? best : null;
+            });
+            for (let moves = 0; moves < n * n + 2; moves++) {
+              if (Runner.stopFlag) throw new StopError(Runner.stopReason);
+              const cards = matchCards(curRows);
+              const present = cards.map((c, i) => (c ? { i, y: c.bounds.cy } : null)).filter(Boolean).sort((a, b) => a.y - b.y).map((x) => x.i);
+              const target = present.slice().sort((a, b) => a - b);
+              const pos = present.findIndex((v, k) => v !== target[k]);
+              if (pos < 0) break;
+              const want = target[pos];
+              const j = present.indexOf(want);
+              const aboveIdx = present[j - 1];
+              await Runner.drag(cards[want], cards[aboveIdx], 'up', `audit-reorder "${pickedTexts[want]}"`, false, { gate: false });
+              curUi = await Perception.dump();
+              curRows = this.extractLiveScreen(curUi).rows;
+            }
+            const act = findActionButton(curUi);
+            if (act) await Runner.tapNode(act, `audit-next ("${act.text}")`, { gate: false });
+            else await Runner.advance(job, null, { gate: false });
+          } else {
+            for (const txt of pickedTexts) {
+              if (Runner.stopFlag) throw new StopError(Runner.stopReason);
+              let bestRow = null, bestScore = 0;
+              for (const r of freshLive.rows) {
+                const s = rowSim(r, txt);
+                if (s > bestScore) { bestScore = s; bestRow = r; }
+              }
+              if (bestRow && bestScore >= 0.45 && !bestRow.checked) {
+                await Runner.tapRow(bestRow, `audit-select "${txt}"`, { gate: false });
+              }
+            }
+            await sleep(220);
+            if (Runner.stopFlag) throw new StopError(Runner.stopReason);
+            if (freshLive.action) await Runner.tapNode(freshLive.action, `audit-next ("${freshLive.action.text}")`, { gate: false });
+            else await Runner.advance(job, null, { gate: false });
           }
-          await sleep(220);
-          if (live.action) await Runner.tapNode(live.action, `audit-next ("${live.action.text}")`);
-          else await Runner.advance(job);
-        } catch (e) { Log.warn(`Audit tap error: ${e.message}`); }
+        } catch (e) {
+          if (e instanceof StopError || Runner.stopFlag) {
+            this.activeResolve = null;
+            resolve('abort');
+            return;
+          }
+          Log.warn(`Audit tap error: ${e.message}`);
+        }
+        if (Runner.stopFlag) {
+          this.activeResolve = null;
+          resolve('abort');
+          return;
+        }
         Log.ok(`Saved ${newItem._changeTag} item ${stepId} to live DB & localStorage.`);
         this.activeResolve = null;
         resolve('saved');
@@ -4785,15 +4919,30 @@ const LiveAudit = {
     };
     if (!blocking) {
       $('btn-rev-close').onclick = hideReview;
-      $('btn-rev-continue').onclick = hideReview;
+      $('btn-rev-stop').onclick = () => { hideReview(); Runner.stop('Stopped from Level Audit Review'); };
+      $('btn-rev-continue').onclick = () => { hideReview(); if (Runner.status === 'paused') { Runner.progress(); Runner.resume(); } };
       return Promise.resolve('continue');
     }
+    Runner.pause('Level Audit Review open — inspect results, then click Continue.');
     return new Promise((resolve) => {
       this.revResolve = resolve;
-      const done = (v) => { if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('level-review-modal');
-      modal.classList.add('hidden'); this.revResolve = null; resolve(v); };
-      $('btn-rev-close').onclick = () => done('stop');
-      $('btn-rev-continue').onclick = () => { this.levelItems = []; done('continue'); };
+      const done = (v) => {
+        hideReview();
+        this.revResolve = null;
+        resolve(v);
+      };
+      $('btn-rev-close').onclick = () => {
+        // Close modal without stopping the run (stays paused until user clicks Resume)
+        hideReview();
+        Toast.show('Level Audit closed (run paused — press Resume or reopen Level Audit).');
+      };
+      $('btn-rev-stop').onclick = () => done('stop');
+      $('btn-rev-continue').onclick = () => {
+        this.levelItems = [];
+        Runner.progress();
+        Runner.resume();
+        done('continue');
+      };
     });
   }
 };
@@ -5012,7 +5161,11 @@ const FocusDock = {
       b.textContent = { idle: 'Idle', running: 'Running', paused: 'Paused', breakpoint: 'Breakpoint' }[s];
       b.className = `badge ${{ idle: '', running: 'success', paused: 'warning', breakpoint: 'error' }[s]}`;
     }
-    const st = document.getElementById('dock-btn-start'); if (st) st.disabled = (s !== 'idle' && s !== 'paused');
+    const st = document.getElementById('dock-btn-start');
+    if (st) {
+      st.disabled = (s !== 'idle' && s !== 'paused');
+      st.innerHTML = `<svg><use href="#ico-play" /></svg>${s === 'paused' ? 'Resume' : 'Start'}`;
+    }
     const pa = document.getElementById('dock-btn-pause');
     if (pa) {
       pa.disabled = s === 'idle' || s === 'breakpoint';
@@ -5701,6 +5854,7 @@ const Studio = {
     Mirror.start();
   },
   async disconnect() {
+    if (typeof LiveAudit !== 'undefined') LiveAudit.cancelPending();
     Runner.stop('Disconnected');
     const t = ADB.transport; if (!t) return;
     ADB.queue.flush('disconnect');
@@ -5709,6 +5863,7 @@ const Studio = {
   },
   onClosed(reason) {
     const user = reason === 'user';
+    if (typeof LiveAudit !== 'undefined') LiveAudit.cancelPending();
     ADB.queue.flush(`transport closed: ${reason}`);
     Runner.stop(`ADB closed (${reason})`);
     ADB.transport = null;
@@ -5825,14 +5980,24 @@ function wire() {
 
   // hotkeys
   document.addEventListener('keydown', (e) => {
+    const anyModalOpen = !!document.querySelector('.modal:not(.hidden)') || !!(typeof FocusDockHost !== 'undefined' && FocusDockHost.dockedModalId);
     if (e.key === 'Escape') {
+      if (typeof ExportMenu !== 'undefined' && ExportMenu.open) { ExportMenu.hide(); return; }
       if (!$('inspector-modal').classList.contains('hidden')) { Inspector.close(); return; }
+      if (!$('audit-modal').classList.contains('hidden') || (typeof FocusDockHost !== 'undefined' && FocusDockHost.dockedModalId === 'audit-modal')) {
+        $('btn-audit-skip')?.click();
+        return;
+      }
+      if (!$('level-review-modal').classList.contains('hidden') || (typeof FocusDockHost !== 'undefined' && FocusDockHost.dockedModalId === 'level-review-modal')) {
+        $('btn-rev-close')?.click();
+        return;
+      }
       if (Layout.focused) { Layout.setFocus(false); return; }
     }
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (anyModalOpen) return;
     const tgt = e.target;
-    if (tgt.closest?.('input[type="text"], input:not([type]), input[type="search"], textarea, select, [contenteditable="true"]')) return;
-    if (!$('inspector-modal').classList.contains('hidden')) { if (e.key === 'Escape') Inspector.close(); return; }
+    if (tgt?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === ' ') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); Runner.togglePause(); }
     else if (k === 's') Runner.step();
