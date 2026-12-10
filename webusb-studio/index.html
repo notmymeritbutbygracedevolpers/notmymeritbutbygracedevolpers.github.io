@@ -1228,7 +1228,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.4.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.5.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1399,7 +1399,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.5.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2425,17 +2425,23 @@ function findActionButton(ui) {
    ===================================================================== */
 const FLOW_STATES = ['FORM_STEP', 'DETAIL_DIFF', 'SUMMARY_SCREEN', 'SCENARIO_INTRO', 'SCENARIO_LOBBY', 'MODULE_LANDING', 'LIST_DASHBOARD'];
 const SCORE_RE = /\b(\d{1,4})\s*(?:\/|of|out of)\s*(\d{1,4})\b/i;
+const QUESTION_COUNTER_RE = /\bquestion\s*\d+\s*\/\s*\d+\b/i;
+const QUIZ_INSTR_RE = /^(select\s+(one|multiple)\s+answer|choose\s+one|put\s+in\s+(the\s+)?correct\s+order|drag\s+and\s+drop)/i;
+const isScoreLabel = (t) => SCORE_RE.test(t) && !QUESTION_COUNTER_RE.test(t);
 function classify(ui, ctx = {}) {
   const cfg = Fixture.ui; const db = Fixture.db || { suites: [], scenarios: [] };
   const any = (labels, opts) => findLabels(ui, labels, opts).length > 0;
   const action = findActionButton(ui);
   const content = contentRows(ui, { action });
+  const hasQCounter = ui.labels.some((l) => QUESTION_COUNTER_RE.test(dedupeText(l.text)));
+  const hasQuizInstr = ui.labels.some((l) => QUIZ_INSTR_RE.test(dedupeText(l.text)));
   const sig = {
     action: !!action, actionEnabled: !!action?.enabled,
     optRows: content.filter((r) => r.interactive).length,
     checkables: ui.nodes.filter((n) => n.checkable && n.bounds.w > 0).length,
+    hasQCounter, hasQuizInstr,
     summary: any([cfg.reviewLabel, cfg.proceedLabel, cfg.seeWhyLabel, ...cfg.summaryLabels]),
-    scorePattern: ui.labels.some((l) => SCORE_RE.test(l.text)),
+    scorePattern: ui.labels.some((l) => isScoreLabel(l.text)),
     diff: any(cfg.diffLabels),
     dashHeader: any([cfg.dashboardHeader, cfg.dashboardTab]),
     suiteTitles: db.suites.filter((s) => ui.labels.some((l) => sim(l.text, s.title) >= 0.8)).length,
@@ -2453,12 +2459,16 @@ function classify(ui, ctx = {}) {
     }
   }
   if (ctx.candidates?.length) for (const l of ui.labels) if (l.text.length >= 8) for (const c of ctx.candidates) sig.promptBest = Math.max(sig.promptBest, sim(l.text, c.step.prompt));
+  if (sig.promptBest < 0.55 && (hasQCounter || hasQuizInstr || sig.action)) {
+    const allEntries = Fixture.entries();
+    for (const l of ui.labels) if (l.text.length >= 12) for (const c of allEntries) sig.promptBest = Math.max(sig.promptBest, sim(l.text, c.step.prompt));
+  }
   const sc = {};
   const totalRows = content.length;
-  const formy = sig.action && (sig.optRows >= 2 || sig.checkables >= 2 || (sig.promptBest >= 0.55 && totalRows >= 2));
-  sc.FORM_STEP = formy ? 0.8 + (sig.promptBest >= 0.6 ? 0.1 : 0) + (sig.checkables >= 2 ? 0.05 : 0) : (sig.promptBest >= 0.68 && totalRows >= 2 ? 0.76 : 0);
-  sc.DETAIL_DIFF = sig.diff ? 0.9 : 0;
-  sc.SUMMARY_SCREEN = sig.summary ? 0.82 + (sig.scorePattern ? 0.08 : 0) - (sig.completed ? 0.1 : 0) : (sig.scorePattern && !formy && !sig.action ? 0.6 : 0);
+  const formy = (sig.action && (sig.optRows >= 2 || sig.checkables >= 2 || (sig.promptBest >= 0.55 && totalRows >= 2))) || ((hasQCounter || hasQuizInstr) && totalRows >= 2);
+  sc.FORM_STEP = formy ? Math.min(0.98, 0.82 + (sig.promptBest >= 0.6 ? 0.08 : 0) + (sig.checkables >= 2 ? 0.04 : 0) + (hasQCounter || hasQuizInstr ? 0.04 : 0)) : (sig.promptBest >= 0.68 && totalRows >= 2 ? 0.76 : 0);
+  sc.DETAIL_DIFF = sig.diff ? 0.99 : 0;
+  sc.SUMMARY_SCREEN = sig.summary ? 0.82 + (sig.scorePattern ? 0.08 : 0) - (sig.completed ? 0.1 : 0) : (sig.scorePattern && !formy && !sig.action && !hasQCounter && !hasQuizInstr ? 0.6 : 0);
   sc.SCENARIO_INTRO = sig.contextBest >= 0.55 || (sig.introCue && sig.contextBest >= 0.4) ? (0.78 + 0.15 * clamp((sig.contextBest - 0.55) / 0.45, 0, 1)) * (formy ? 0.5 : 1) : 0;
   sc.SCENARIO_LOBBY = sig.scenarioEntry ? (ctx.phase === 'scenario' ? 0.8 : 0.62) : 0;
   sc.MODULE_LANDING = sig.completed ? 0.85 : sig.start ? 0.76 : 0;
@@ -2978,6 +2988,17 @@ const Runner = {
     this.pauseFlag = true; this.setStatus('paused'); Log.info(`⏸ ${reason}`); UI.setStepNote(reason);
   },
   resume() {
+    if (typeof LiveAudit !== 'undefined' && LiveAudit.revResolve) {
+      const r = LiveAudit.revResolve;
+      LiveAudit.revResolve = null;
+      LiveAudit.levelItems = [];
+      if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('level-review-modal');
+      $('level-review-modal')?.classList.add('hidden');
+      this.pauseFlag = false; this.setStatus('running'); this.lastProgressAt = Date.now();
+      this.waiters.splice(0).forEach((f) => f());
+      r('continue');
+      return;
+    }
     if (!this.pauseFlag) return;
     this.pauseFlag = false; this.setStatus(this.bp ? 'breakpoint' : 'running'); this.lastProgressAt = Date.now();
     this.waiters.splice(0).forEach((f) => f());
@@ -3132,13 +3153,8 @@ const Runner = {
     for (const hl of headerLabels) {
       const matchedSuite = Fixture.db.suites.find((s) => sim(hl.text, s.title) >= 0.80);
       if (matchedSuite && job.key !== `S:${matchedSuite.index}`) {
-        const idx = this.jobs.findIndex((j) => j.key === `S:${matchedSuite.index}`);
-        if (idx >= 0) {
-          this.jobIndex = idx;
-          job = this.jobs[idx];
-          HUD.setJob(`${idx + 1}/${this.jobs.length} ${job.title}`);
-          Log.ok(`Auto-synced landing screen to "${job.title}".`);
-        }
+        job = this.syncJobToCandidate(job, { jobKey: `S:${matchedSuite.index}`, kind: 'suite', jobTitle: matchedSuite.title });
+        Log.ok(`Auto-synced landing screen to "${job.title}".`);
         break;
       }
     }
@@ -3192,11 +3208,30 @@ const Runner = {
     job.kind = cand.kind;
     job.title = cand.jobTitle;
     job.cands = all.filter((e) => e.jobKey === cand.jobKey);
-    if (cand.kind === 'scenario') { job.scenario = cand.context; this.activeContext = cand.context; }
+    if (cand.kind === 'scenario') {
+      job.scenario = cand.context; job.suite = null; this.activeContext = cand.context;
+    } else {
+      job.suite = Fixture.db.suites.find((s) => `S:${s.index}` === cand.jobKey) || job.suite;
+      job.scenario = null; this.activeContext = null;
+    }
+    if (typeof LiveAudit !== 'undefined' && LiveAudit.lastJob?.key !== job.key) {
+      LiveAudit.lastScore = null;
+    }
     HUD.setJob(`Auto: ${job.title}`);
     return job;
   },
   async onFormStep(job, ui) {
+    // Header-first auto-sync: if the phone's top bar shows any of the 17 chapters, sync job immediately
+    const headerLabels = ui.labels.filter((l) => l.node.bounds.cy < ui.H * 0.16 && l.text.length >= 4);
+    for (const hl of headerLabels) {
+      const matchedSuite = Fixture.db.suites.find((s) => sim(hl.text, s.title) >= 0.80);
+      if (matchedSuite && job.key !== `S:${matchedSuite.index}`) {
+        Log.ok(`Header detected chapter "${matchedSuite.title}" — syncing runner from "${job.title}".`);
+        job = this.syncJobToCandidate(job, { jobKey: `S:${matchedSuite.index}`, kind: 'suite', jobTitle: matchedSuite.title });
+        this.phase = 'suite';
+        break;
+      }
+    }
     let ident = identifyStep(ui, job.cands, { activeContext: this.activeContext, done: this.done });
     let best = ident[0];
     if (!best || best.score < 0.60) {
@@ -3507,7 +3542,7 @@ const Runner = {
     const cfg = Fixture.ui;
     if (job.awaitingDiff) { job.awaitingDiff = false; } else {
       job.flows++;
-      const scoreLabel = ui.labels.find((l) => SCORE_RE.test(l.text));
+      const scoreLabel = ui.labels.find((l) => isScoreLabel(l.text));
       const sm = scoreLabel ? SCORE_RE.exec(scoreLabel.text) : null;
       const score = sm ? { got: +sm[1], total: +sm[2] } : null;
       const mism = this.flowMismatches.length || (score && score.got < score.total);
@@ -3521,7 +3556,7 @@ const Runner = {
         Log.warn('Baseline updater: no "see why"/"review" button on the summary screen.');
       }
     }
-    const scoreLabel2 = ui.labels.find((l) => SCORE_RE.test(l.text));
+    const scoreLabel2 = ui.labels.find((l) => isScoreLabel(l.text));
     const sm2 = scoreLabel2 ? SCORE_RE.exec(scoreLabel2.text) : null;
     const scoreObj = sm2 ? { got: +sm2[1], total: +sm2[2], raw: scoreLabel2.text } : null;
     LiveAudit.onLevelComplete(job, scoreObj);
@@ -4897,13 +4932,14 @@ const LiveAudit = {
       return qa - qb;
     });
     const modal = $('level-review-modal');
-    const totalN = scoreObj?.total || items.length;
-    const gotN = scoreObj?.got ?? items.filter((x) => x.status === 'pass').length;
+    const validScore = scoreObj && (items.length > 0 || blocking) ? scoreObj : null;
+    const totalN = validScore?.total || items.length;
+    const gotN = validScore?.got ?? items.filter((x) => x.status === 'pass').length;
     const fullMarks = totalN > 0 && gotN >= totalN;
     $('rev-title').textContent = `Level Audit Review — ${activeJob?.title || 'Current Chapter'}`;
     const sb = $('rev-score-badge');
-    sb.textContent = `${gotN}/${totalN} ${fullMarks ? 'FULL MARKS (100%)' : 'NEEDS REVIEW'}`;
-    sb.className = `badge ${fullMarks ? 'success' : 'error'}`;
+    sb.textContent = totalN > 0 ? `${gotN}/${totalN} ${fullMarks ? 'FULL MARKS (100%)' : 'NEEDS REVIEW'}` : 'NO RUN DATA YET';
+    sb.className = `badge ${totalN === 0 ? 'primary' : fullMarks ? 'success' : 'error'}`;
 
     const searchEl = $('rev-search');
     searchEl.value = '';
