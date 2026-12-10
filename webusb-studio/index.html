@@ -1227,7 +1227,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.3.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.3.1</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1351,7 +1351,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.3.0';
+const APP_VERSION = '3.3.1';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3439,16 +3439,17 @@ const Runner = {
     const final = this.yOrder(cards); const inOrder = final.length === n && final.every((v, k) => v === k);
     const conf = cards.length ? Math.min(...cards.map((c) => (c ? c.conf : 0))) : 0;
     Log[inOrder ? 'ok' : 'warn'](`Ordering ${inOrder ? 'verified' : 'NOT verified'} after ${moves} drag(s), ${fallbacks} fallback(s).`);
-    if (!inOrder && opt('opt-audit-popup')) {
-      Log.warn('Ordering not verified — holding on current question for Audit Popup (NOT tapping Next).');
+    const anyManual = cards.some((c) => c?.manual);
+    const status = !inOrder || missing.length || stuck ? 'not-found' : anyManual ? 'manual' : conf >= thr ? 'pass' : 'low-confidence';
+    if ((status === 'not-found' || status === 'low-confidence') && opt('opt-audit-popup')) {
+      Log.warn(`Ordering ${status} (conf ${conf.toFixed(2)}) — holding on current question for Audit Popup (NOT tapping Next).`);
     } else {
       const adv = await this.advance(job);
       if (adv.disabled) Log.error('Action button disabled after ordering — not advancing.');
     }
-    const anyManual = cards.some((c) => c?.manual);
     return {
       matched: cards.map((c, i) => ({ expected: exp[i], text: c?.row.text || '', conf: c?.conf || 0 })), conf,
-      status: !inOrder || missing.length || stuck ? 'not-found' : anyManual ? 'manual' : conf >= thr ? 'pass' : 'low-confidence',
+      status,
       note: `${moves} drags, ${fallbacks} fallbacks`
     };
   },
