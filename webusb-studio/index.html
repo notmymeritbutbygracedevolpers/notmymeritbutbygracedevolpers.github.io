@@ -648,6 +648,10 @@
   .qa-edit-opt .btn.small { min-height: 28px; padding: 2px 8px; font-size: 11px; }
   .qa-composer { background: color-mix(in srgb, var(--tertiary-container) 26%, var(--surface-low)); border: 1.5px dashed var(--tertiary); border-radius: var(--r-md); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 
+  .qa-card.is-old { border-color: var(--outline); border-style: dashed; opacity: .92; background: color-mix(in srgb, var(--surface-highest) 45%, var(--surface-low)); }
+  .qa-sec-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; border-radius: var(--r-sm); background: var(--surface-high); font-size: 11.5px; font-weight: 700; color: var(--on-surface-variant); margin-top: 4px; }
+  .qa-sec-bar.old { background: color-mix(in srgb, var(--warning-container) 35%, var(--surface-high)); color: var(--on-warning-container); }
+
   .qa-card.is-fail { border-color: var(--error); background: color-mix(in srgb, var(--error-container) 30%, var(--surface-low)); }
 
   .sheet-bar {
@@ -928,6 +932,7 @@
       <h2>
         <span class="grow">Quick Q&amp;A Editor &amp; Level Review</span>
         <span id="qa-count-badge" class="badge primary">0 items</span>
+        <button id="btn-qa-undo" class="btn small outline hidden" type="button" title="Restore the last deleted question(s)">Undo Delete</button>
         <button id="btn-qa-add" class="btn small tertiary" type="button" title="Manually add a new Single, Multi, or Ordering question">+ Add Manual Q</button>
         <button id="btn-qa-clean" class="btn small outline" type="button" title="Remove accidental non-question captures &amp; fix doubled option text">Clean &amp; Dedupe</button>
         <button id="btn-qa-capture" class="btn small filled" type="button" title="Capture the question &amp; tappable options currently visible on the Phone Mirror">+ Capture Screen Now</button>
@@ -942,6 +947,7 @@
         <button type="button" class="chip" data-tier="Proficient" aria-pressed="false">Proficient</button>
         <button type="button" class="chip" data-tier="Expert" aria-pressed="false">Expert</button>
         <button type="button" class="chip" data-tier="flagged" aria-pressed="false">New / Updated</button>
+        <button type="button" class="chip" data-tier="unlisted" aria-pressed="false">Old / Unlisted</button>
       </div>
       <div id="qa-editor-list" class="qa-list"></div>
     </section>
@@ -1169,7 +1175,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '2.8.0';
+const APP_VERSION = '3.0.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -1229,7 +1235,8 @@ const K = {
   shellHist: 'aw_shell_history_v1',
   sheetUrl: 'aw_sheet_webhook_v1',
   auditLog: 'aw_audit_log_v1',
-  progress: 'aw_chapter_progress_v1'
+  progress: 'aw_chapter_progress_v1',
+  syncQueue: 'aw_sheet_sync_queue_v1'
 };
 const LS = {
   get(key, fallback = null) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
@@ -2552,8 +2559,9 @@ const Mirror = {
     this.running = true; this.errors = 0;
     while (ADB.connected && this.enabled) {
       if (document.hidden) { await sleep(400); continue; }
-      // Never starve active Auto-Run ADB commands: yield whenever higher-priority tasks are queued
-      if (Runner.status === 'running' && ADB.queue.depth > 0) { await sleep(80); continue; }
+      // Never starve active Auto-Run ADB commands: yield if queued & smart-throttle during Auto-Run
+      if (Runner.status === 'running' && ADB.queue.depth > 0) { await sleep(100); continue; }
+      if (Runner.status === 'running' && Runner.mode === 'auto') { await sleep(950); if (ADB.queue.depth > 0) continue; }
       try {
         let bytes = await ADB.run(`${this.service}:screencap -p`, { binary: true, quiet: true, timeoutMs: 15000, label: 'screencap', priority: false });
         let png = fixPng(bytes);
@@ -3046,6 +3054,7 @@ const Runner = {
   async advance(job, knownAction = null) {
     // Fast-path: reuse already-located bottom action button to skip a redundant ~1.2s XML dump
     if (knownAction && knownAction.bounds) {
+      await sleep(120);
       await this.tapNode(knownAction, `advance ("${knownAction.text}") [fast]`);
       return { ok: true, ui: null };
     }
@@ -3826,14 +3835,48 @@ const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
 const DEFAULT_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzkBeD3Cz5InOiCZE03vvu_ycVRn2h2uxqvTtaRst21mZpARjsI0fdf6mv2g3e8de0IDg/exec';
 const SheetSync = {
   get url() { return ($('sheet-webhook-url')?.value || DEFAULT_SHEET_WEBHOOK_URL).trim(); },
+  enqueueOffline(payload) {
+    const q = LS.get(K.syncQueue, []);
+    q.push({ payload, at: Date.now() });
+    if (q.length > 100) q.splice(0, q.length - 100);
+    LS.set(K.syncQueue, q);
+    this.setStatus(`Queued (${q.length})`, 'warning');
+  },
+  async flushOfflineQueue() {
+    const q = LS.get(K.syncQueue, []);
+    if (!q.length || !this.url || !navigator.onLine) return;
+    const remaining = [];
+    for (const entry of q) {
+      try {
+        await fetch(this.url, {
+          method: 'POST', mode: 'no-cors', keepalive: true,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(entry.payload)
+        });
+      } catch {
+        remaining.push(entry);
+      }
+    }
+    if (remaining.length) {
+      LS.set(K.syncQueue, remaining);
+      this.setStatus(`Queued (${remaining.length})`, 'warning');
+    } else {
+      LS.del(K.syncQueue);
+      this.setStatus(`Synced (${q.length} queued)`, 'success');
+      Log.ok(`Flushed ${q.length} queued offline Sheet sync(s).`);
+    }
+  },
   init() {
     const saved = LS.get(K.sheetUrl, '');
     $('sheet-webhook-url').value = saved || DEFAULT_SHEET_WEBHOOK_URL;
-    this.setStatus('Connected', 'success');
+    const pending = LS.get(K.syncQueue, []).length;
+    this.setStatus(pending ? `Queued (${pending})` : 'Connected', pending ? 'warning' : 'success');
     $('sheet-webhook-url').addEventListener('change', () => {
       LS.set(K.sheetUrl, this.url);
       this.setStatus(this.url ? 'Connected' : 'Not synced', this.url ? 'success' : '');
     });
+    window.addEventListener('online', () => this.flushOfflineQueue());
+    if (pending && navigator.onLine) setTimeout(() => this.flushOfflineQueue(), 1500);
   },
   setStatus(text, cls = '') {
     for (const id of ['sheet-sync-status', 'hub-sheet-badge']) {
@@ -3890,20 +3933,34 @@ const DocExporter = {
   renderSuiteHtml(suite) {
     const tiers = Object.entries(suite.tiers || {});
     const total = tiers.reduce((a, [, arr]) => a + arr.length, 0);
-    const summaryRows = tiers.map(([t, arr]) => `<tr><td><b>${esc(t)}</b></td><td>${arr.length}</td><td>${arr.filter((x) => x.type === 'single').length} single · ${arr.filter((x) => x.type === 'multi').length} multi · ${arr.filter((x) => x.type === 'ordering').length} ordering</td><td>100% Verified</td></tr>`).join('');
+    const renderQBlock = (st, idx, isOld) => {
+      const expSet = new Set((st.expected || []).map(norm));
+      const runTag = st._runOrder ? ` <span class="tag">[Run #${st._runOrder}]</span>` : '';
+      const chgTag = st._changeTag ? ` <span class="tag">[${esc(st._changeTag)}]</span>` : '';
+      const oldTag = isOld ? ` <span class="tag" style="background:#fde68a;color:#92400e">[OLD / UNLISTED]</span>` : '';
+      const optsHtml = st.type === 'ordering'
+        ? `<ol class="opts">${(st.expected || st.options).map((o) => `<li class="ok"><b>${esc(o)}</b> <span class="lbl">(CORRECT ORDER)</span></li>`).join('')}</ol>`
+        : `<ul class="opts">${(st.options || []).map((o) => {
+            const ok = expSet.has(norm(o));
+            return ok ? `<li class="ok">&#9745; <b>${esc(o)}</b> <span class="lbl">(CORRECT)</span></li>` : `<li>&#9744; ${esc(o)}</li>`;
+          }).join('')}</ul>`;
+      return `<div class="qblock"${isOld ? ' style="border-left:3px dashed #b45309;padding-left:8px;opacity:.9"' : ''}><p class="qprompt"><b>Q${idx + 1} (${esc(st.id)}).</b> ${esc(st.prompt)} <i class="qtype">(Type: ${esc(st.type)})</i>${runTag}${chgTag}${oldTag}</p>${optsHtml}</div>`;
+    };
+    const summaryRows = tiers.map(([t, arr]) => {
+      const act = arr.filter((x) => !x._unlisted);
+      const old = arr.filter((x) => x._unlisted);
+      const oldNote = old.length ? ` · ${old.length} Old/Unlisted` : '';
+      return `<tr><td><b>${esc(t)}</b></td><td>${act.length}${old.length ? ` (+${old.length} old)` : ''}</td><td>${arr.filter((x) => x.type === 'single').length} single · ${arr.filter((x) => x.type === 'multi').length} multi · ${arr.filter((x) => x.type === 'ordering').length} ordering${oldNote}</td><td>100% Verified</td></tr>`;
+    }).join('');
     const sections = tiers.map(([tier, items]) => {
-      const qHtml = items.map((st, idx) => {
-        const expSet = new Set((st.expected || []).map(norm));
-        const tag = st._changeTag ? ` <span class="tag">[${esc(st._changeTag)}]</span>` : '';
-        const optsHtml = st.type === 'ordering'
-          ? `<ol class="opts">${(st.expected || st.options).map((o) => `<li class="ok"><b>${esc(o)}</b> <span class="lbl">(CORRECT ORDER)</span></li>`).join('')}</ol>`
-          : `<ul class="opts">${(st.options || []).map((o) => {
-              const ok = expSet.has(norm(o));
-              return ok ? `<li class="ok">&#9745; <b>${esc(o)}</b> <span class="lbl">(CORRECT)</span></li>` : `<li>&#9744; ${esc(o)}</li>`;
-            }).join('')}</ul>`;
-        return `<div class="qblock"><p class="qprompt"><b>Q${idx + 1} (${esc(st.id)}).</b> ${esc(st.prompt)} <i class="qtype">(Type: ${esc(st.type)})</i>${tag}</p>${optsHtml}</div>`;
-      }).join('');
-      return `<h3>${esc(tier)} (Total Unique: ${items.length})</h3>${qHtml}`;
+      const active = items.filter((x) => !x._unlisted).sort((a, b) => (a._runOrder || 9999) - (b._runOrder || 9999));
+      const unlisted = items.filter((x) => x._unlisted);
+      const activeHtml = active.map((st, idx) => renderQBlock(st, idx, false)).join('');
+      const oldHtml = unlisted.length
+        ? `<h4 style="margin-top:14px;color:#92400e;border-top:1px dashed #b45309;padding-top:8px">Old / Unlisted Questions — Previously in Bank, Not Asked in Latest Run (${unlisted.length})</h4>` +
+          unlisted.map((st, idx) => renderQBlock(st, idx, true)).join('')
+        : '';
+      return `<h3>${esc(tier)} (Active: ${active.length}${unlisted.length ? ` · Old/Unlisted: ${unlisted.length}` : ''})</h3>${activeHtml}${oldHtml}`;
     }).join('');
     return `<section class="chapter"><h1>Chapter ${suite.index}: ${esc(suite.title)} — Complete Exhaustive Q&amp;A Bank (Updated)</h1>
       <p class="meta"><b>Total Unique Questions:</b> ${total} · <b>Generated:</b> ${new Date().toLocaleDateString()}</p>
@@ -4111,16 +4168,47 @@ const LiveAudit = {
   },
   recordStep(job, ident, res, ui) {
     const st = ident.step;
+    const tier = ident.cand.tier || 'Familiar';
     const rec = {
-      id: st.id, jobKey: job.key, jobTitle: job.title, tier: ident.cand.tier || 'Familiar',
+      id: st.id, jobKey: job.key, jobTitle: job.title, tier,
       type: st.type, prompt: st.prompt, options: [...st.options], expected: [...st.expected],
       matched: (res.matched || []).map((m) => m.text).filter(Boolean),
       conf: res.conf || 0, status: res.status, changeTag: st._changeTag || 'MATCH', note: res.note || ''
     };
     const idx = this.levelItems.findIndex((x) => x.id === rec.id && x.tier === rec.tier);
     if (idx >= 0) this.levelItems[idx] = rec; else this.levelItems.push(rec);
+    // Track exact run order on the fixture item immediately & clear unlisted flag
+    const tierOrder = this.levelItems.filter((x) => x.jobKey === job.key && x.tier === tier).findIndex((x) => x.id === rec.id) + 1;
+    st._runOrder = tierOrder;
+    st._unlisted = false;
     this.lastJob = job;
     if (typeof QuickEditor !== 'undefined') QuickEditor.render();
+  },
+  reconcileTierRunOrder(suiteIdx, tier, seenIds) {
+    const suite = Fixture.db?.suites?.find((s) => s.index === suiteIdx);
+    const arr = suite?.tiers?.[tier];
+    if (!arr || !seenIds || !seenIds.length) return { active: 0, unlisted: 0 };
+    const seenMap = new Map(seenIds.map((id, i) => [id, i + 1]));
+    let active = 0, unlisted = 0;
+    for (const st of arr) {
+      if (seenMap.has(st.id)) {
+        st._runOrder = seenMap.get(st.id);
+        st._unlisted = false;
+        active++;
+      } else {
+        st._runOrder = null;
+        st._unlisted = true;
+        unlisted++;
+      }
+    }
+    arr.sort((a, b) => {
+      const au = a._unlisted ? 1 : 0, bu = b._unlisted ? 1 : 0;
+      if (au !== bu) return au - bu;
+      if (a._runOrder != null && b._runOrder != null) return a._runOrder - b._runOrder;
+      return 0;
+    });
+    LS.set(K.fixture, { savedAt: Date.now(), source: 'live-updated', data: Fixture.db });
+    return { active, unlisted };
   },
   getCurrentLevelItems(job) {
     if (!job) return this.levelItems;
@@ -4132,6 +4220,13 @@ const LiveAudit = {
     this.lastScore = scoreObj;
     const items = this.getCurrentLevelItems(job);
     const tier = items[items.length - 1]?.tier || 'Familiar';
+    if (job?.kind === 'suite' && job.suite?.index != null && items.length) {
+      const tierSeen = items.filter((x) => x.tier === tier).map((x) => x.id);
+      if (tierSeen.length) {
+        const rec = this.reconcileTierRunOrder(job.suite.index, tier, tierSeen);
+        if (rec.unlisted > 0) Log.warn(`Level audit: ${rec.active} active question(s) ordered, ${rec.unlisted} old/unlisted question(s) moved to bottom section.`);
+      }
+    }
     const totalN = scoreObj?.total || items.length;
     const gotN = scoreObj?.got ?? items.filter((x) => x.status === 'pass').length;
     if (job?.kind === 'suite' && job.suite && totalN > 0) {
@@ -4165,11 +4260,13 @@ const LiveAudit = {
     LS.set(K.fixture, { savedAt: Date.now(), source: 'live-updated', data: db });
     Fixture.renderBadges();
     if (SheetSync.url) {
-      fetch(SheetSync.url, {
+      const delPayload = { action: 'delete', id: itemId, chapterIndex: suiteIdx, tier };
+      if (!navigator.onLine) SheetSync.enqueueOffline(delPayload);
+      else fetch(SheetSync.url, {
         method: 'POST', mode: 'no-cors', keepalive: true,
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: 'delete', id: itemId, chapterIndex: suiteIdx, tier })
-      }).catch(() => {});
+        body: JSON.stringify(delPayload)
+      }).catch(() => SheetSync.enqueueOffline(delPayload));
     }
   },
   async promptUser(job, ui, ident, reason) {
@@ -4497,6 +4594,7 @@ const QuickEditor = {
   editingId: null,
   showComposer: false,
   composerDraft: null,
+  undoStack: [],
   init() {
     this.populateChapters();
     const sel = $('qa-chapter-select');
@@ -4515,6 +4613,7 @@ const QuickEditor = {
     }
     $('btn-qa-capture').onclick = () => this.captureFromPhone();
     $('btn-qa-clean').onclick = () => this.cleanGarbageAndDedupe();
+    $('btn-qa-undo').onclick = () => this.undoLastDelete();
     $('btn-qa-add').onclick = () => {
       this.showComposer = !this.showComposer;
       if (this.showComposer && !this.composerDraft) {
@@ -4576,6 +4675,35 @@ const QuickEditor = {
   activeSuite() {
     const idx = +($('qa-chapter-select')?.value || 4);
     return Fixture.db?.suites?.find((s) => s.index === idx) || Fixture.db?.suites?.[0] || null;
+  },
+  pushUndo(suiteIdx, items) {
+    if (!items.length) return;
+    this.undoStack.push({ suiteIdx, items: items.map((x) => ({ ...x })) });
+    if (this.undoStack.length > 20) this.undoStack.shift();
+    this.updateUndoBtn();
+  },
+  updateUndoBtn() {
+    const b = document.getElementById('btn-qa-undo');
+    if (!b) return;
+    b.classList.toggle('hidden', !this.undoStack.length);
+    if (this.undoStack.length) b.textContent = `Undo Delete (${this.undoStack.length})`;
+  },
+  undoLastDelete() {
+    const entry = this.undoStack.pop();
+    this.updateUndoBtn();
+    if (!entry) return;
+    const suite = Fixture.db?.suites?.find((s) => s.index === entry.suiteIdx);
+    if (!suite) return;
+    const targetJob = { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite };
+    for (const it of entry.items) {
+      LiveAudit.upsertFixtureItem(targetJob, it._tier || it.tier || 'Familiar', {
+        id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: it.expected, _changeTag: it.changeTag || 'UPDATED'
+      });
+    }
+    if (SheetSync.url) SheetSync.syncItems(targetJob, entry.items, null, true);
+    Toast.show(`Restored ${entry.items.length} deleted question(s)!`);
+    Log.ok(`Undo Delete: restored ${entry.items.length} question(s) to Ch ${suite.index}.`);
+    this.render();
   },
   cleanGarbageAndDedupe() {
     let removed = 0, deduped = 0;
@@ -4679,6 +4807,30 @@ const QuickEditor = {
       addOptBtn.type = 'button'; addOptBtn.className = 'btn small outline'; addOptBtn.textContent = '+ Add Option';
       addOptBtn.onclick = () => { draft.options.push(''); if (draft.type === 'ordering') draft.expectedIdx = draft.options.map((_, i) => i); draw(); };
       metaRow.appendChild(addOptBtn);
+      const pasteBtn = document.createElement('button');
+      pasteBtn.type = 'button'; pasteBtn.className = 'btn small tonal'; pasteBtn.textContent = 'Paste & Parse';
+      pasteBtn.title = 'Paste copied screen text (Question + Options) to auto-fill fields';
+      pasteBtn.onclick = async () => {
+        try {
+          const clip = (await navigator.clipboard.readText() || '').trim();
+          if (!clip) { Toast.show('Clipboard is empty'); return; }
+          const lines = clip.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+          const qLine = lines.find((l) => /^question:/i.test(l));
+          if (qLine) draft.prompt = qLine.replace(/^question:\s*/i, '').trim();
+          else if (lines[0]) draft.prompt = lines[0];
+          const optLines = lines
+            .filter((l) => /^(\d+[.)]|[-•*])\s+/.test(l))
+            .map((l) => l.replace(/^(\d+[.)]|[-•*])\s+/, '').trim())
+            .filter(Boolean);
+          if (optLines.length >= 2) {
+            draft.options = optLines;
+            draft.expectedIdx = draft.type === 'ordering' ? optLines.map((_, i) => i) : [0];
+          }
+          draw();
+          Toast.show(`Parsed prompt + ${optLines.length} option(s) from clipboard!`);
+        } catch (e) { Toast.show('Clipboard read blocked — paste manually'); }
+      };
+      metaRow.appendChild(pasteBtn);
       box.appendChild(metaRow);
 
       const pIn = document.createElement('input');
@@ -4814,31 +4966,79 @@ const QuickEditor = {
     let rows = [];
     if (this.tier === 'current') {
       const cur = LiveAudit.levelItems.filter((x) => !suite || x.jobKey === `S:${suite.index}`);
-      rows = cur.map((it) => ({ ...it, _tier: it.tier, _fromLive: true }));
+      const seenSet = new Set(cur.map((x) => x.id));
+      const activeTier = cur[cur.length - 1]?.tier;
+      rows = cur.map((it, i) => ({ ...it, _tier: it.tier, _fromLive: true, _runOrder: i + 1, _unlisted: false }));
+      // Also append any Old/Unlisted questions from that same tier below the current run list
+      if (suite && activeTier && suite.tiers?.[activeTier]) {
+        for (const st of suite.tiers[activeTier]) {
+          if (!seenSet.has(st.id)) {
+            rows.push({
+              id: st.id, tier: activeTier, _tier: activeTier, type: st.type, prompt: st.prompt,
+              options: st.options || [], expected: st.expected || [],
+              changeTag: st._changeTag || 'MATCH', status: st.expected?.length ? 'pass' : 'not-found',
+              _runOrder: null, _unlisted: true
+            });
+          }
+        }
+      }
     } else if (suite) {
       for (const [tName, arr] of Object.entries(suite.tiers || {})) {
-        if (this.tier !== 'flagged' && tName !== this.tier) continue;
+        if (this.tier !== 'flagged' && this.tier !== 'unlisted' && tName !== this.tier) continue;
         for (const st of arr) {
           if (this.tier === 'flagged' && !st._changeTag) continue;
+          if (this.tier === 'unlisted' && !st._unlisted) continue;
           rows.push({
             id: st.id, tier: tName, _tier: tName, type: st.type, prompt: st.prompt,
             options: st.options || [], expected: st.expected || [],
-            changeTag: st._changeTag || 'MATCH', status: st.expected?.length ? 'pass' : 'not-found'
+            changeTag: st._changeTag || 'MATCH', status: st.expected?.length ? 'pass' : 'not-found',
+            _runOrder: st._runOrder || null, _unlisted: !!st._unlisted
           });
         }
       }
     }
     if (q) rows = rows.filter((r) => norm(`${r.id} ${r.prompt} ${(r.options || []).join(' ')}`).includes(q));
+    // Always order Active (in Run Order #1..N) first, then Old / Unlisted section below
+    const activeRows = rows.filter((r) => !r._unlisted).sort((a, b) => (a._runOrder || 9999) - (b._runOrder || 9999));
+    const oldRows = rows.filter((r) => r._unlisted);
+    rows = [...activeRows, ...oldRows];
+
     const badge = document.getElementById('qa-count-badge');
-    if (badge) badge.textContent = `${rows.length} item${rows.length === 1 ? '' : 's'}`;
+    if (badge) badge.textContent = oldRows.length ? `${activeRows.length} active · ${oldRows.length} old` : `${rows.length} item${rows.length === 1 ? '' : 's'}`;
     if (!rows.length && !this.showComposer) {
       list.innerHTML = `<div class="muted" style="padding:8px">No questions in <b>${esc(this.tier)}</b> yet. Switch tabs above (Familiar / Proficient / Expert), click <b>+ Capture Screen Now</b>, or click <b>+ Add Manual Q</b>.</div>`;
       return;
     }
 
+    if (activeRows.length) {
+      const bar = document.createElement('div');
+      bar.className = 'qa-sec-bar';
+      bar.innerHTML = `<span>Active / Latest Run Questions (${activeRows.length} — in run order)</span>`;
+      list.appendChild(bar);
+    }
+
+    let oldHeaderInserted = false;
     rows.forEach((it, idx) => {
+      if (it._unlisted && !oldHeaderInserted) {
+        oldHeaderInserted = true;
+        const obar = document.createElement('div');
+        obar.className = 'qa-sec-bar old';
+        obar.innerHTML = `<span>Old / Unlisted Questions — Present in Old Bank, Not Asked in Latest Run (${oldRows.length})</span>`;
+        const delAllBtn = document.createElement('button');
+        delAllBtn.type = 'button'; delAllBtn.className = 'btn small danger'; delAllBtn.textContent = `Remove All ${oldRows.length} Old/Unlisted`;
+        delAllBtn.onclick = () => {
+          if (!suite) return;
+          this.pushUndo(suite.index, oldRows);
+          oldRows.forEach((o) => LiveAudit.deleteFixtureItem(suite.index, o._tier, o.id));
+          Log.warn(`Removed ${oldRows.length} Old/Unlisted question(s) from Ch ${suite.index} & synced deletes to Sheet.`);
+          Toast.show(`Removed ${oldRows.length} Old/Unlisted question(s)!`);
+          this.render();
+        };
+        obar.appendChild(delAllBtn);
+        list.appendChild(obar);
+      }
       const card = document.createElement('div');
-      const cls = it.status !== 'pass' ? 'is-fail' : it.changeTag === 'NEW' ? 'is-new' : it.changeTag === 'UPDATED' ? 'is-upd' : '';
+      const cls = it._unlisted ? 'is-old' : it.status !== 'pass' ? 'is-fail' : it.changeTag === 'NEW' ? 'is-new' : it.changeTag === 'UPDATED' ? 'is-upd' : '';
       card.className = `qa-card ${cls}`;
       const isEditing = this.editingId === it.id;
 
@@ -4893,7 +5093,7 @@ const QuickEditor = {
           }).join('');
       card.innerHTML = `
         <div class="rev-head">
-          <span class="mono" style="font-size:11.5px;font-weight:700">${esc(it.id)} <span class="badge">${esc(it._tier)}</span> <span class="badge">${esc(it.type)}</span></span>
+          <span class="mono" style="font-size:11.5px;font-weight:700">${it._runOrder ? `<span class="badge primary">#${it._runOrder}</span> ` : ''}${esc(it.id)} <span class="badge">${esc(it._tier)}</span> <span class="badge">${esc(it.type)}</span>${it._unlisted ? ' <span class="badge warning">OLD / UNLISTED</span>' : ''}</span>
           <span class="row" style="gap:6px">
             ${it.changeTag && it.changeTag !== 'MATCH' ? `<span class="badge ${it.changeTag === 'NEW' ? 'tertiary' : 'warning'}">${esc(it.changeTag)}</span>` : ''}
             <button type="button" class="btn small outline qa-edit-btn" title="Edit prompt, options, type, or order">Edit Text/Opts</button>
@@ -4911,9 +5111,10 @@ const QuickEditor = {
       card.querySelector('.qa-edit-btn').onclick = () => { this.editingId = it.id; this.render(); };
       card.querySelector('.qa-del-btn').onclick = () => {
         if (!suite) return;
+        this.pushUndo(suite.index, [it]);
         LiveAudit.deleteFixtureItem(suite.index, it._tier, it.id);
         Log.warn(`Deleted ${it.id} (${it._tier}) from fixture & synced delete to Sheet.`);
-        Toast.show(`Deleted ${it.id}`);
+        Toast.show(`Deleted ${it.id} (click Undo Delete to restore)`);
         this.render();
       };
       const saveBtn = card.querySelector('.qa-save-btn');
@@ -5182,6 +5383,7 @@ function wire() {
     navigator.usb.addEventListener('connect', (e) => { if (!ADB.connected) Toast.show(`${e.device.productName || 'USB device'} plugged in — press Connect`); });
   }
   window.addEventListener('pagehide', () => {
+    if (Fixture.db) LS.set(K.fixture, { savedAt: Date.now(), source: 'live-updated', data: Fixture.db });
     if (!ADB.connected || !(Guard.animApplied || Guard.stayApplied)) return;
     ADB.queue.flush('pagehide');
     Guard.restoreAll('pagehide'); // best effort; restore journal guarantees replay on next connect
