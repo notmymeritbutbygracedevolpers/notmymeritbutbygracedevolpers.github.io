@@ -875,6 +875,7 @@
     <input type="file" id="file-import-json" accept=".json,application/json" class="hidden" />
     <button id="btn-export-menu" class="btn tertiary" type="button" aria-haspopup="menu" aria-expanded="false"><svg><use href="#ico-download" /></svg>Export ▾</button>
     <button id="btn-inspector" class="btn outline" type="button"><svg><use href="#ico-list" /></svg>Inspector</button>
+    <button id="btn-guide" class="btn outline" type="button" title="How WebUSB E2E Test Studio works &amp; all options explained">? Guide</button>
     <button id="btn-theme" class="btn icon outline" type="button" title="Toggle light/dark theme" aria-label="Toggle light or dark theme"><svg><use id="theme-icon-use" href="#ico-sun" /></svg></button>
   </div>
 </header>
@@ -1227,7 +1228,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.3.1</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.4.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1338,6 +1339,53 @@
   <button id="exp-master-json" class="btn outline menu-item" type="button" role="menuitem"><svg><use href="#ico-download" /></svg>Full Master JSON</button>
 </div>
 
+<!-- How It Works / Guide Modal -->
+<div id="guide-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="row between">
+        <h2 id="guide-title" style="font-size:17px">How WebUSB E2E Test Studio Works — Logic &amp; Options Guide</h2>
+        <button id="btn-guide-close" class="btn small icon outline" type="button" aria-label="Close guide"><svg><use href="#ico-close" /></svg></button>
+      </div>
+      <div class="muted">Complete reference of the automation loop, operating modes, speed profiles, toggles, and audit workflow.</div>
+    </div>
+    <div class="modal-body" style="font-size:13px;line-height:1.5">
+      <div class="fx-item">
+        <div class="p">1. Core Automation Loop (How the Engine Thinks)</div>
+        <div>Every tick runs through a strict FIFO WebUSB ADB queue: <b>Perceive</b> (<code>uiautomator dump</code> XML) → <b>Classify Screen</b> (Dashboard, Suite Landing, Form Step, Summary, or Detail Diff) → <b>Identify Question</b> (fuzzy prompt + option overlap against the active chapter/tier, with global fallback) → <b>Execute</b> (Single-choice radio tap, Multi-select checkbox taps with scroll search, or Ordering drag-and-drop with reverse-drag &amp; long-press fallbacks) → <b>Record &amp; Advance</b>.</div>
+      </div>
+      <div class="fx-item">
+        <div class="p">2. Operating Modes</div>
+        <div><b>Auto-Run:</b> Full hands-free E2E execution across selected suites/tiers. Pauses only on low-confidence mismatches (if Audit Popup is on) or end-of-level review.<br/>
+        <b>Manual Bento:</b> Detects the current question and highlights the expected answer(s) as 1-click tiles in Current Step—you decide when to tap.<br/>
+        <b>Dry-Run:</b> Draws bounding boxes and match confidence on the Phone Mirror overlay with <b>0 taps</b> sent to the phone.<br/>
+        <b>Step-1-Item:</b> Solves exactly one question, then pauses automatically (press <kbd>S</kbd> for next item or <kbd>Space</kbd> to resume).</div>
+      </div>
+      <div class="fx-item">
+        <div class="p">3. Speed Profiles</div>
+        <div><b>Human-Safe (500 ms):</b> Safest pacing for slower phones or heavy animations.<br/>
+        <b>Fast (200 ms):</b> Balanced speed for daily runs.<br/>
+        <b>Hyper-Turbo (180 ms + 0× anim):</b> Automatically sets Android window/transition/animator scales to <code>0</code> via Device Guard and restores your original values on Stop/Disconnect.</div>
+      </div>
+      <div class="fx-item">
+        <div class="p">4. Run Control Option Toggles</div>
+        <div><b>Auto-proceed tiers:</b> Automatically taps <i>Proceed to next level</i> on the Summary screen when more tiers remain.<br/>
+        <b>Retake completed:</b> Taps <i>Retake test</i> on already-completed module landings.<br/>
+        <b>Baseline updater:</b> Visits <i>Review Results</i> on mismatches to learn runtime text aliases.<br/>
+        <b>Post-suite toolbar action:</b> Taps the top-right sync icon after finishing a chapter.<br/>
+        <b>Clear wrong pre-checks:</b> Unchecks any pre-selected wrong checkboxes on multi-select questions.<br/>
+        <b>Breakpoint chime:</b> Plays a WebAudio alert when human input is needed.<br/>
+        <b>Interactive mismatch popup:</b> Holds on the exact question (does NOT tap Next) whenever a question is new or low-confidence so you can select/reorder the answer, save to live DB, sync to Sheet, and advance.<br/>
+        <b>Pause after each level:</b> Opens the Green/Red <i>Level Audit Review</i> sorted by the app's exact <code>Question 1..12</code> order.</div>
+      </div>
+      <div class="fx-item">
+        <div class="p">5. Fixing Mistakes &amp; Shuffled Retakes</div>
+        <div>In <b>Level Audit Review</b>, click <b>Edit / Update Answer</b> on any card (supports Single radio, Multi checkboxes, and Ordering ↑/↓ controls) and click <b>Save &amp; Sync</b>. Then click <b>Reset for Retake</b> to clear the level's done-cache, tap <i>Retake test</i> on the phone, and press <b>Start</b>—the engine will answer the shuffled retake using your updated answers.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div id="dropzone" class="hidden">Drop fixture JSON to import</div>
 <div id="snackbar" role="status" aria-live="polite"></div>
 
@@ -1351,7 +1399,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.3.1';
+const APP_VERSION = '3.4.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3251,7 +3299,7 @@ const Runner = {
     // Fast-path: reuse already-located bottom action button to skip a redundant ~1.2s XML dump
     if (knownAction && knownAction.bounds) {
       await sleep(120);
-      await this.tapNode(knownAction, `advance ("${knownAction.text}", opts) [fast]`);
+      await this.tapNode(knownAction, `advance ("${knownAction.text}") [fast]`, opts);
       return { ok: true, ui: null };
     }
     let ui2 = await this.perceive({ candidates: job.cands });
@@ -4483,7 +4531,12 @@ const LiveAudit = {
     }
     const isOrdering = ui.labels.some((l) => /put in .*order|drag and drop/i.test(l.text)) || cleanPool.some((r) => !!r.handle);
     const isMulti = !isOrdering && (ui.labels.some((l) => /select multiple/i.test(l.text)) || cleanPool.some((r) => /CheckBox/i.test(r.target.className)));
-    return { prompt, options, rows: cleanPool, action, isMulti, isOrdering };
+    let appQNum = null, appQTotal = null;
+    for (const l of ui.labels) {
+      const m = /(?:question\s*)?(\d+)\s*\/\s*(\d+)/i.exec(dedupeText(l.text));
+      if (m && +m[1] >= 1 && +m[2] >= 2 && +m[1] <= +m[2]) { appQNum = +m[1]; appQTotal = +m[2]; break; }
+    }
+    return { prompt, options, rows: cleanPool, action, isMulti, isOrdering, appQNum, appQTotal };
   },
   captureLiveQuestion(job, ui, ident, reason) {
     const live = this.extractLiveScreen(ui);
@@ -4513,14 +4566,18 @@ const LiveAudit = {
   recordStep(job, ident, res, ui) {
     const st = ident.step;
     const tier = ident.cand.tier || 'Familiar';
+    const live = ui ? this.extractLiveScreen(ui) : null;
+    const prevIdx = this.levelItems.findIndex((x) => x.id === st.id && x.tier === tier);
+    const prevQNum = prevIdx >= 0 ? this.levelItems[prevIdx].appQNum : null;
+    const appQNum = live?.appQNum || prevQNum || null;
     const rec = {
       id: st.id, jobKey: job.key, jobTitle: job.title, tier,
       type: st.type, prompt: st.prompt, options: [...st.options], expected: [...st.expected],
       matched: (res.matched || []).map((m) => m.text).filter(Boolean),
-      conf: res.conf || 0, status: res.status, changeTag: st._changeTag || 'MATCH', note: res.note || ''
+      conf: res.conf || 0, status: res.status, changeTag: st._changeTag || 'MATCH', note: res.note || '',
+      appQNum, appQTotal: live?.appQTotal || null
     };
-    const idx = this.levelItems.findIndex((x) => x.id === rec.id && x.tier === rec.tier);
-    if (idx >= 0) this.levelItems[idx] = rec; else this.levelItems.push(rec);
+    if (prevIdx >= 0) this.levelItems[prevIdx] = rec; else this.levelItems.push(rec);
     // Track exact run order on the fixture item immediately & clear unlisted flag
     const tierOrder = this.levelItems.filter((x) => x.jobKey === job.key && x.tier === tier).findIndex((x) => x.id === rec.id) + 1;
     st._runOrder = tierOrder;
@@ -4755,7 +4812,7 @@ const LiveAudit = {
         const finalOpts = typeSel.value === 'ordering' ? [...orderedOpts] : live.options;
         const newItem = { id: stepId, type: typeSel.value, prompt: live.prompt, options: finalOpts, expected: pickedTexts, _changeTag: ident ? 'UPDATED' : 'NEW' };
         this.upsertFixtureItem(job, tier, newItem);
-        const rec = { id: stepId, jobKey: job.key, jobTitle: job.title, tier, type: newItem.type, prompt: live.prompt, options: finalOpts, expected: pickedTexts, matched: pickedTexts, conf: 1, status: 'pass', changeTag: newItem._changeTag, note: 'Live user-selected' };
+        const rec = { id: stepId, jobKey: job.key, jobTitle: job.title, tier, type: newItem.type, prompt: live.prompt, options: finalOpts, expected: pickedTexts, matched: pickedTexts, conf: 1, status: 'pass', changeTag: newItem._changeTag, note: 'Live user-selected', appQNum: live.appQNum || null, appQTotal: live.appQTotal || null };
         const existingIdx = this.levelItems.findIndex((x) => x.id === stepId);
         if (existingIdx >= 0) this.levelItems[existingIdx] = rec; else this.levelItems.push(rec);
         if (SheetSync.url && opt('opt-auto-sync-sheet')) SheetSync.syncItems(job, [rec], null, true);
@@ -4835,7 +4892,10 @@ const LiveAudit = {
   },
   openLevelReview(job, scoreObj, blocking = false) {
     const activeJob = job || this.lastJob || Runner.buildJobs([...Runner.selection])[0] || Runner.buildJobs(null)[0];
-    const items = this.getCurrentLevelItems(activeJob);
+    const items = [...this.getCurrentLevelItems(activeJob)].sort((a, b) => {
+      const qa = a.appQNum || 9999, qb = b.appQNum || 9999;
+      return qa - qb;
+    });
     const modal = $('level-review-modal');
     const totalN = scoreObj?.total || items.length;
     const gotN = scoreObj?.got ?? items.filter((x) => x.status === 'pass').length;
@@ -4859,7 +4919,7 @@ const LiveAudit = {
         const expSet = new Set((it.expected || []).map(norm));
         card.innerHTML = `
           <div class="rev-head">
-            <span class="mono" style="font-weight:700">Q${idx + 1} · ${esc(it.id)} <span class="badge">${esc(it.tier)}</span> <span class="badge">${esc(it.type)}</span></span>
+            <span class="mono" style="font-weight:700">Q${it.appQNum || (idx + 1)} · ${esc(it.id)} <span class="badge">${esc(it.tier)}</span> <span class="badge">${esc(it.type)}</span></span>
             <span class="row" style="gap:6px">
               <span class="badge ${isPass ? 'success' : 'error'}">${isPass ? 'CORRECT' : esc(it.status.toUpperCase())}</span>
               ${it.changeTag && it.changeTag !== 'MATCH' ? `<span class="badge warning">${esc(it.changeTag)}</span>` : ''}
@@ -4867,32 +4927,69 @@ const LiveAudit = {
             </span>
           </div>
           <div style="font-weight:600;font-size:13px">${esc(it.prompt)}</div>
-          <div class="rev-opts">${(it.options || []).map((o) => `<div class="rev-opt ${expSet.has(norm(o)) ? 'is-exp' : ''}">${expSet.has(norm(o)) ? '☑ ' : '☐ '}${esc(o)}</div>`).join('')}</div>
+          <div class="rev-opts">${it.type === 'ordering'
+            ? (it.expected?.length ? it.expected : (it.options || [])).map((o, oi) => `<div class="rev-opt is-exp"><strong>${oi + 1}.</strong> ${esc(o)}</div>`).join('')
+            : (it.options || []).map((o) => `<div class="rev-opt ${expSet.has(norm(o)) ? 'is-exp' : ''}">${expSet.has(norm(o)) ? '☑ ' : '☐ '}${esc(o)}</div>`).join('')
+          }</div>
           <div class="rev-editor hidden stack" style="margin-top:6px;padding-top:8px;border-top:1px solid var(--outline-variant)"></div>`;
         card.querySelector('.rev-edit-btn').onclick = () => {
           const ed = card.querySelector('.rev-editor');
           if (!ed.classList.contains('hidden')) { ed.classList.add('hidden'); return; }
           ed.classList.remove('hidden'); ed.textContent = '';
-          const tip = document.createElement('div'); tip.className = 'muted'; tip.textContent = 'Check the verified "See why" option(s) below and click Save (updates live DB + syncs Sheet for shuffled retakes):'; ed.appendChild(tip);
-          (it.options || []).forEach((o, oi) => {
-            const l = document.createElement('label'); l.className = `audit-opt-row${expSet.has(norm(o)) ? ' checked' : ''}`;
-            const cb = document.createElement('input'); cb.type = it.type === 'single' ? 'radio' : 'checkbox'; cb.name = `rev-ed-${idx}`; cb.value = String(oi); cb.checked = expSet.has(norm(o));
-            cb.onchange = () => { for (const r of ed.querySelectorAll('.audit-opt-row')) r.classList.toggle('checked', r.querySelector('input').checked); };
-            const s = document.createElement('span'); s.textContent = o;
-            l.appendChild(cb); l.appendChild(s); ed.appendChild(l);
-          });
-          const saveB = document.createElement('button'); saveB.type = 'button'; saveB.className = 'btn small filled'; saveB.textContent = 'Save & Sync Correction';
-          saveB.onclick = () => {
-            const picks = [...ed.querySelectorAll('input:checked')].map((x) => it.options[+x.value]);
-            if (!picks.length) { Toast.show('Select at least one option'); return; }
-            it.expected = picks; it.status = 'pass'; it.changeTag = it.changeTag === 'NEW' ? 'NEW' : 'UPDATED'; it.note = 'Corrected after Review Results';
-            this.upsertFixtureItem(activeJob, it.tier, { id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: picks, _changeTag: it.changeTag });
-            if (SheetSync.url) SheetSync.syncItems(activeJob, [it], null, true);
-            Log.ok(`Corrected ${it.id} in live DB & synced to Sheet — next shuffled retake will mark it automatically.`);
-            Toast.show(`Saved & synced correction for ${it.id}`);
-            renderList();
-          };
-          ed.appendChild(saveB);
+          const tip = document.createElement('div'); tip.className = 'muted';
+          if (it.type === 'ordering') {
+            tip.textContent = 'Use ↑ / ↓ to set the exact verified order (1 → N), then click Save & Sync Order:';
+            ed.appendChild(tip);
+            let ordList = [...(it.expected?.length ? it.expected : (it.options || []))];
+            const ordHost = document.createElement('div'); ordHost.className = 'audit-opt-list';
+            const renderOrdEd = () => {
+              ordHost.textContent = '';
+              ordList.forEach((txt, oi) => {
+                const row = document.createElement('div'); row.className = 'audit-ord-row';
+                row.innerHTML = `<span class="audit-ord-num">${oi + 1}</span><span class="audit-ord-txt">${esc(txt)}</span><span class="audit-ord-btns"><button type="button" class="btn small outline ord-up" title="Move up"${oi === 0 ? ' disabled' : ''}>↑</button><button type="button" class="btn small outline ord-dn" title="Move down"${oi === ordList.length - 1 ? ' disabled' : ''}>↓</button><button type="button" class="btn small danger ord-rm" title="Remove">✕</button></span>`;
+                row.querySelector('.ord-up').onclick = () => { if (oi > 0) { [ordList[oi - 1], ordList[oi]] = [ordList[oi], ordList[oi - 1]]; renderOrdEd(); } };
+                row.querySelector('.ord-dn').onclick = () => { if (oi < ordList.length - 1) { [ordList[oi + 1], ordList[oi]] = [ordList[oi], ordList[oi + 1]]; renderOrdEd(); } };
+                row.querySelector('.ord-rm').onclick = () => { if (ordList.length > 2) { ordList.splice(oi, 1); renderOrdEd(); } else Toast.show('Need at least 2 steps'); };
+                ordHost.appendChild(row);
+              });
+            };
+            renderOrdEd();
+            ed.appendChild(ordHost);
+            const saveB = document.createElement('button'); saveB.type = 'button'; saveB.className = 'btn small filled'; saveB.textContent = 'Save & Sync Order';
+            saveB.onclick = () => {
+              if (ordList.length < 2) { Toast.show('Need at least 2 steps'); return; }
+              it.options = [...ordList]; it.expected = [...ordList]; it.status = 'pass';
+              it.changeTag = it.changeTag === 'NEW' ? 'NEW' : 'UPDATED'; it.note = 'Order corrected after Review Results';
+              this.upsertFixtureItem(activeJob, it.tier, { id: it.id, type: 'ordering', prompt: it.prompt, options: [...ordList], expected: [...ordList], _changeTag: it.changeTag });
+              if (SheetSync.url) SheetSync.syncItems(activeJob, [it], null, true);
+              Log.ok(`Corrected ordering for ${it.id} in live DB & synced to Sheet.`);
+              Toast.show(`Saved & synced order for ${it.id}`);
+              renderList();
+            };
+            ed.appendChild(saveB);
+          } else {
+            tip.textContent = 'Check the verified "See why" option(s) below and click Save (updates live DB + syncs Sheet for shuffled retakes):';
+            ed.appendChild(tip);
+            (it.options || []).forEach((o, oi) => {
+              const l = document.createElement('label'); l.className = `audit-opt-row${expSet.has(norm(o)) ? ' checked' : ''}`;
+              const cb = document.createElement('input'); cb.type = it.type === 'single' ? 'radio' : 'checkbox'; cb.name = `rev-ed-${idx}`; cb.value = String(oi); cb.checked = expSet.has(norm(o));
+              cb.onchange = () => { for (const r of ed.querySelectorAll('.audit-opt-row')) r.classList.toggle('checked', r.querySelector('input').checked); };
+              const s = document.createElement('span'); s.textContent = o;
+              l.appendChild(cb); l.appendChild(s); ed.appendChild(l);
+            });
+            const saveB = document.createElement('button'); saveB.type = 'button'; saveB.className = 'btn small filled'; saveB.textContent = 'Save & Sync Correction';
+            saveB.onclick = () => {
+              const picks = [...ed.querySelectorAll('input:checked')].map((x) => it.options[+x.value]);
+              if (!picks.length) { Toast.show('Select at least one option'); return; }
+              it.expected = picks; it.status = 'pass'; it.changeTag = it.changeTag === 'NEW' ? 'NEW' : 'UPDATED'; it.note = 'Corrected after Review Results';
+              this.upsertFixtureItem(activeJob, it.tier, { id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: picks, _changeTag: it.changeTag });
+              if (SheetSync.url) SheetSync.syncItems(activeJob, [it], null, true);
+              Log.ok(`Corrected ${it.id} in live DB & synced to Sheet — next shuffled retake will mark it automatically.`);
+              Toast.show(`Saved & synced correction for ${it.id}`);
+              renderList();
+            };
+            ed.appendChild(saveB);
+          }
         };
         body.appendChild(card);
       });
@@ -5896,6 +5993,9 @@ function wire() {
   $('file-import-json').onchange = (e) => { const f = e.target.files[0]; if (f) importFile(f); e.target.value = ''; };
   $('btn-inspector').onclick = () => Inspector.open();
   $('btn-inspector-close').onclick = () => Inspector.close();
+  $('btn-guide').onclick = () => $('guide-modal').classList.remove('hidden');
+  $('btn-guide-close').onclick = () => $('guide-modal').classList.add('hidden');
+  $('guide-modal').addEventListener('click', (e) => { if (e.target === $('guide-modal')) $('guide-modal').classList.add('hidden'); });
   $('inspector-modal').addEventListener('click', (e) => { if (e.target.id === 'inspector-modal') Inspector.close(); });
   $('inspector-search').addEventListener('input', () => Inspector.render());
   for (const b of $('inspector-filter').querySelectorAll('button')) b.onclick = () => {
