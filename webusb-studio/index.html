@@ -860,7 +860,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.6.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.7.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1231,7 +1231,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.6.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.7.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1402,7 +1402,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.6.0';
+const APP_VERSION = '3.7.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -5431,6 +5431,7 @@ const QuickEditor = {
     if (!sel) return;
     const prev = sel.value;
     const suites = Fixture.db?.suites || [];
+    const scenarios = Fixture.db?.scenarios || [];
     sel.textContent = '';
     suites.forEach((s) => {
       const o = document.createElement('option');
@@ -5438,12 +5439,55 @@ const QuickEditor = {
       o.textContent = `Ch ${String(s.index).padStart(2, '0')}: ${s.title}`;
       sel.appendChild(o);
     });
-    if (prev && suites.some((s) => String(s.index) === prev)) sel.value = prev;
+    if (scenarios.length) {
+      const totalSc = scenarios.reduce((a, sc) => a + (sc.items?.length || 0), 0);
+      const allOpt = document.createElement('option');
+      allOpt.value = 'SC:ALL';
+      allOpt.textContent = `★ All ${scenarios.length} Scenarios (${totalSc} items)`;
+      sel.appendChild(allOpt);
+      scenarios.forEach((sc) => {
+        const o = document.createElement('option');
+        o.value = `SC:${sc.caseIndex}`;
+        o.textContent = `Scenario Case ${String(sc.caseIndex).padStart(2, '0')} (${sc.items?.length || 0} Qs)`;
+        sel.appendChild(o);
+      });
+    }
+    if (prev && [...sel.options].some((o) => o.value === prev)) sel.value = prev;
     else if (suites.length >= 4) sel.value = '4';
   },
+  activeTarget() {
+    const val = $('qa-chapter-select')?.value || '4';
+    const scenarios = Fixture.db?.scenarios || [];
+    if (val === 'SC:ALL') return { kind: 'scenario_all', scenarios };
+    if (val.startsWith('SC:')) {
+      const ci = Number(val.slice(3));
+      const sc = scenarios.find((x) => x.caseIndex === ci) || scenarios[0] || null;
+      return sc ? { kind: 'scenario', scenario: sc } : { kind: 'suite', suite: Fixture.db?.suites?.[0] || null };
+    }
+    const idx = Number(val) || 4;
+    return { kind: 'suite', suite: Fixture.db?.suites?.find((s) => s.index === idx) || Fixture.db?.suites?.[0] || null };
+  },
   activeSuite() {
-    const idx = +($('qa-chapter-select')?.value || 4);
-    return Fixture.db?.suites?.find((s) => s.index === idx) || Fixture.db?.suites?.[0] || null;
+    const t = this.activeTarget();
+    return t.kind === 'suite' ? t.suite : null;
+  },
+  saveScenarioItem(caseIndex, itemObj) {
+    const sc = (Fixture.db?.scenarios || []).find((x) => x.caseIndex === caseIndex);
+    if (!sc) return;
+    if (!sc.items) sc.items = [];
+    const idx = sc.items.findIndex((x) => x.id === itemObj.id);
+    if (idx >= 0) sc.items[idx] = { ...sc.items[idx], ...itemObj };
+    else sc.items.push(itemObj);
+    Fixture.saveLive?.();
+    if (typeof UI !== 'undefined' && UI.renderFixtureMeta) UI.renderFixtureMeta();
+  },
+  deleteScenarioItem(caseIndex, itemId) {
+    const sc = (Fixture.db?.scenarios || []).find((x) => x.caseIndex === caseIndex);
+    if (!sc || !sc.items) return;
+    sc.items = sc.items.filter((x) => x.id !== itemId);
+    LiveAudit.levelItems = LiveAudit.levelItems.filter((x) => x.id !== itemId);
+    Fixture.saveLive?.();
+    if (typeof UI !== 'undefined' && UI.renderFixtureMeta) UI.renderFixtureMeta();
   },
   pushUndo(suiteIdx, items) {
     if (!items.length) return;
@@ -5694,12 +5738,39 @@ const QuickEditor = {
   render() {
     const list = document.getElementById('qa-editor-list');
     if (!list) return;
-    const suite = this.activeSuite();
+    const target = this.activeTarget();
+    const isScenarioView = target.kind === 'scenario' || target.kind === 'scenario_all';
+    const suite = target.kind === 'suite' ? target.suite : null;
     const q = norm($('qa-search')?.value || '');
     list.textContent = '';
 
     // Manual Question Composer at top when toggled
-    if (this.showComposer && suite && this.composerDraft) {
+    if (this.showComposer && isScenarioView && this.composerDraft) {
+      const scTarget = target.kind === 'scenario' ? target.scenario : target.scenarios?.[0];
+      if (scTarget) {
+        const comp = document.createElement('div');
+        comp.className = 'qa-composer';
+        const hdr = document.createElement('div');
+        hdr.className = 'row between';
+        hdr.innerHTML = `<strong style="font-size:12.5px">New Manual Question — Scenario Case ${String(scTarget.caseIndex).padStart(2, '0')}</strong>`;
+        comp.appendChild(hdr);
+        const bodyHost = document.createElement('div');
+        comp.appendChild(bodyHost);
+        this.composerDraft.allowTierChange = false;
+        this.buildEditableBody(bodyHost, this.composerDraft, (saved) => {
+          const newId = `CERT_C${String(scTarget.caseIndex).padStart(2, '0')}_MAN_${String((scTarget.items?.length || 0) + 1).padStart(2, '0')}`;
+          const itemObj = { id: newId, type: saved.type, prompt: saved.prompt, options: saved.options, expected: saved.expected, _changeTag: 'NEW' };
+          this.saveScenarioItem(scTarget.caseIndex, itemObj);
+          const targetJob = { key: `C:${scTarget.caseIndex}`, title: `Scenario ${scTarget.caseIndex}`, kind: 'scenario', scenario: scTarget };
+          if (SheetSync.url) SheetSync.syncItems(targetJob, [{ ...itemObj, tier: 'Scenario', status: 'pass', changeTag: 'NEW', conf: 1, note: 'Added manually via Quick Q&A Editor' }], null, true);
+          this.showComposer = false; this.composerDraft = null;
+          Log.ok(`Added manual scenario question ${newId} & synced.`);
+          Toast.show(`Added & synced ${newId}!`);
+          this.render();
+        }, () => { this.showComposer = false; this.render(); });
+        list.appendChild(comp);
+      }
+    } else if (this.showComposer && suite && this.composerDraft) {
       const comp = document.createElement('div');
       comp.className = 'qa-composer';
       const hdr = document.createElement('div');
@@ -5733,7 +5804,24 @@ const QuickEditor = {
     }
 
     let rows = [];
-    if (this.tier === 'current') {
+    if (isScenarioView) {
+      const scList = target.kind === 'scenario' ? [target.scenario] : (target.scenarios || []);
+      for (const sc of scList) {
+        if (!sc) continue;
+        for (const st of (sc.items || [])) {
+          if (this.tier === 'flagged' && !st._changeTag) continue;
+          if (this.tier === 'unlisted' && !st._unlisted) continue;
+          rows.push({
+            id: st.id, tier: `Case ${String(sc.caseIndex).padStart(2, '0')}`, _tier: `Case ${String(sc.caseIndex).padStart(2, '0')}`,
+            _caseIndex: sc.caseIndex, _contextText: sc.contextText || '', _isScenario: true,
+            type: st.type || 'multi', prompt: st.prompt,
+            options: st.options || [], expected: st.expected || [],
+            changeTag: st._changeTag || 'MATCH', status: st.expected?.length ? 'pass' : 'not-found',
+            _runOrder: st._runOrder || null, _unlisted: !!st._unlisted
+          });
+        }
+      }
+    } else if (this.tier === 'current') {
       const cur = LiveAudit.levelItems.filter((x) => !suite || x.jobKey === `S:${suite.index}`);
       const seenSet = new Set(cur.map((x) => x.id));
       const activeTier = cur[cur.length - 1]?.tier;
@@ -5787,7 +5875,17 @@ const QuickEditor = {
     }
 
     let oldHeaderInserted = false;
+    let lastShownCase = null;
     rows.forEach((it, idx) => {
+      if (it._isScenario && it._caseIndex !== lastShownCase) {
+        lastShownCase = it._caseIndex;
+        const cBar = document.createElement('div');
+        cBar.className = 'qa-sec-bar';
+        cBar.style.flexDirection = 'column';
+        cBar.style.alignItems = 'flex-start';
+        cBar.innerHTML = `<div style="color:var(--primary)">Scenario Case ${String(it._caseIndex).padStart(2, '0')}</div><div style="font-weight:400;font-size:11.5px;line-height:1.4;color:var(--on-surface-variant)">${esc(it._contextText)}</div>`;
+        list.appendChild(cBar);
+      }
       if (it._unlisted && !oldHeaderInserted) {
         oldHeaderInserted = true;
         const obar = document.createElement('div');
@@ -5838,11 +5936,18 @@ const QuickEditor = {
           allowTierChange: false
         };
         this.buildEditableBody(bodyHost, draft, (saved) => {
-          const targetJob = LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite };
+          const scObj = it._isScenario ? (Fixture.db?.scenarios || []).find((x) => x.caseIndex === it._caseIndex) : null;
+          const targetJob = it._isScenario
+            ? { key: `C:${it._caseIndex}`, title: `Scenario ${it._caseIndex}`, kind: 'scenario', scenario: scObj }
+            : (LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite });
           const newTag = it.changeTag === 'NEW' ? 'NEW' : 'UPDATED';
-          LiveAudit.upsertFixtureItem(targetJob, it._tier, {
-            id: it.id, type: saved.type, prompt: saved.prompt, options: saved.options, expected: saved.expected, _changeTag: newTag
-          });
+          if (it._isScenario) {
+            this.saveScenarioItem(it._caseIndex, { id: it.id, type: saved.type, prompt: saved.prompt, options: saved.options, expected: saved.expected, _changeTag: newTag });
+          } else {
+            LiveAudit.upsertFixtureItem(targetJob, it._tier, {
+              id: it.id, type: saved.type, prompt: saved.prompt, options: saved.options, expected: saved.expected, _changeTag: newTag
+            });
+          }
           const li = LiveAudit.levelItems.find((x) => x.id === it.id);
           if (li) { li.type = saved.type; li.prompt = saved.prompt; li.options = saved.options; li.expected = saved.expected; li.status = 'pass'; li.changeTag = newTag; }
           if (SheetSync.url) {
@@ -5891,14 +5996,27 @@ const QuickEditor = {
         });
       }
       card.querySelector('.qa-list-toggle-btn').onclick = () => {
-        if (!suite) return;
         const toListed = !!it._unlisted;
+        if (it._isScenario) {
+          this.saveScenarioItem(it._caseIndex, { id: it.id, _unlisted: !toListed });
+          Toast.show(toListed ? `Moved ${it.id} to Active / Listed!` : `Marked ${it.id} as Old / Unlisted`);
+          this.render();
+          return;
+        }
+        if (!suite) return;
         LiveAudit.setListedStatus(suite.index, it._tier, it.id, toListed);
         Toast.show(toListed ? `Moved ${it.id} to Active / Listed!` : `Marked ${it.id} as Old / Unlisted`);
         this.render();
       };
       card.querySelector('.qa-edit-btn').onclick = () => { this.editingId = it.id; this.render(); };
       card.querySelector('.qa-del-btn').onclick = () => {
+        if (it._isScenario) {
+          this.deleteScenarioItem(it._caseIndex, it.id);
+          Log.warn(`Deleted scenario item ${it.id} (Case ${it._caseIndex}).`);
+          Toast.show(`Deleted ${it.id}`);
+          this.render();
+          return;
+        }
         if (!suite) return;
         this.pushUndo(suite.index, [it]);
         LiveAudit.deleteFixtureItem(suite.index, it._tier, it.id);
@@ -5911,11 +6029,18 @@ const QuickEditor = {
         saveBtn.onclick = () => {
           const picks = [...card.querySelectorAll('input:checked')].map((x) => it.options[+x.value]);
           if (!picks.length) { Toast.show('Select at least one correct option'); return; }
-          const targetJob = LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite };
+          const scObj = it._isScenario ? (Fixture.db?.scenarios || []).find((x) => x.caseIndex === it._caseIndex) : null;
+          const targetJob = it._isScenario
+            ? { key: `C:${it._caseIndex}`, title: `Scenario ${it._caseIndex}`, kind: 'scenario', scenario: scObj }
+            : (LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite });
           const newTag = it.changeTag === 'NEW' ? 'NEW' : 'UPDATED';
-          LiveAudit.upsertFixtureItem(targetJob, it._tier, {
-            id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: picks, _changeTag: newTag
-          });
+          if (it._isScenario) {
+            this.saveScenarioItem(it._caseIndex, { id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: picks, _changeTag: newTag });
+          } else {
+            LiveAudit.upsertFixtureItem(targetJob, it._tier, {
+              id: it.id, type: it.type, prompt: it.prompt, options: it.options, expected: picks, _changeTag: newTag
+            });
+          }
           const li = LiveAudit.levelItems.find((x) => x.id === it.id);
           if (li) { li.expected = picks; li.status = 'pass'; li.changeTag = newTag; }
           if (SheetSync.url) {
@@ -6093,6 +6218,11 @@ function wire() {
         Log.ok(`Target chapter locked to CH${String(idx).padStart(2, '0')} — ${s.title}.`);
         Toast.show(`Target: CH${String(idx).padStart(2, '0')} ${s.title}`);
       }
+    } else if (Runner.targetChapter.startsWith('C:')) {
+      const ci = Number(Runner.targetChapter.slice(2));
+      const qaSel = document.getElementById('qa-chapter-select');
+      if (qaSel) { qaSel.value = `SC:${ci}`; if (typeof QuickEditor !== 'undefined') QuickEditor.render(); }
+      Toast.show(`Target: Scenario Case ${String(ci).padStart(2, '0')}`);
     } else if (Runner.targetChapter === 'AUTO') {
       Toast.show('Target: Auto-Detect from Phone Header');
     }
