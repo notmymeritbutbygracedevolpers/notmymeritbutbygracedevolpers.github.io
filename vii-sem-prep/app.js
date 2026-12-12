@@ -385,6 +385,7 @@
       else if (it.t === 'flow') h += diagFlow(it.steps);
       else if (it.t === 'cycle') h += diagCycle(it.steps);
       else if (it.t === 'tree') h += diagTree(it);
+      else if (it.t === 'svg' && window.DIAGRAMS && DIAGRAMS[it.k]) h += `<figure class="dgm"><div style="max-width:620px;margin:0 auto">${DIAGRAMS[it.k].svg}</div><figcaption class="cap">${esc(it.cap || DIAGRAMS[it.k].cap)}</figcaption></figure>`;
     });
     flush(); return h;
   }
@@ -405,7 +406,7 @@
     const secs = a.sections.map(s => {
       let kids = s.subs.filter(b => b.h).map(b => b.h);
       if (!kids.length) kids = s.subs.flatMap(b => b.items.filter(i => i.t === 'pt' && !i.l).map(i => i.x.split(/[–:;(,=]/)[0].trim())).slice(0, 3);
-      if (!kids.length) kids = s.subs.flatMap(b => b.items.filter(i => i.t !== 'pt').map(i => i.title || i.root || (i.steps ? i.steps.slice(0, 3).join(' → ') : ''))).filter(Boolean).slice(0, 3);
+      if (!kids.length) kids = s.subs.flatMap(b => b.items.filter(i => i.t !== 'pt').map(i => i.title || i.root || i.cap || (i.steps ? i.steps.slice(0, 3).join(' → ') : ''))).filter(Boolean).slice(0, 3);
       return { h: s.h, kids: kids.slice(0, 4) };
     });
     const n = secs.length, W = 1100, H = 820, cx = W / 2, cy = H / 2, RX = 250, RY = 250;
