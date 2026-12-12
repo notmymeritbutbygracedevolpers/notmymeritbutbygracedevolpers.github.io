@@ -80,6 +80,41 @@
   const examDate = () => S.exam || C.exam;
   const T = id => { if (!id) return null; const s = id.split('-')[0]; return C.subjects[s] && C.subjects[s].topics[id]; };
   const subjOf = id => id.split('-')[0];
+  const isStat = id => (C.statTopics || []).includes(id);
+  const MK = (c, id) => c === 'ESSAY' ? (isStat(id) ? 5 : 15) : ({ SN: 5, SA: 2, MCQ: 1 }[c] || 0);
+  const CSH = { ESSAY: 'Essay', SN: 'Short note', SA: 'Short answer', MCQ: 'MCQ', UNK: 'Other' };
+  function askedBadge(id, i) {
+    const t = T(id), as = t && t.asked && t.asked[i]; if (!as) return '';
+    const ks = ['ESSAY', 'SN', 'SA', 'MCQ'].filter(c => as[c]); if (!ks.length) return '';
+    return `<span class="asked" title="Past questions that this part answers">${ks.map(c => `${CSH[c]} ×${as[c]} <i>${MK(c, id)}m</i>`).join(' · ')}</span>`;
+  }
+  function secLink(id, q) {
+    const a = A[id]; if (!a || !q.x || !q.x.length) return '';
+    return `<span class="seclink">${q.x.map(i => `<a href="#/topic/${id}/ans/${i}">→ §${i + 1} ${esc(shortName(a.sections[i].h).slice(0, 38))}</a>`).join(' ')}</span>`;
+  }
+  function patternTable(id) {
+    const t = T(id), p = t.pat || {}; const ks = ['ESSAY', 'SN', 'SA', 'MCQ', 'UNK'].filter(c => p[c]);
+    if (!ks.length) return `<p class="small muted">Not asked yet in the ${SUBJ.reduce((x, s) => x + C.subjects[s].papers, 0)} collected papers – it is in the syllabus, so learn the headings once.</p>`;
+    return `<div class="tablewrap"><table class="pat"><thead><tr><th>Asked as</th><th>Marks</th><th>Times</th><th>Last</th><th>Typical question</th></tr></thead><tbody>${ks.map(c => `<tr><td><b>${CSH[c]}</b>${p[c].dr ? ' <span class="drdot" title="Asked in DRMGR-ERI">DRMGR</span>' : ''}</td><td class="mono">${c === 'UNK' ? '–' : MK(c, id)}</td><td class="mono">${p[c].n}</td><td class="mono">${p[c].y || '–'}</td><td>${esc(p[c].ex)}</td></tr>`).join('')}</tbody></table></div>`;
+  }
+  function studyPlanFor(id) {
+    const a = A[id], t = T(id); if (!a) return '';
+    const whole = ['ESSAY', 'SN', 'SA'].filter(c => t.pat && t.pat[c]).map(c => `${CSH[c]} (${MK(c, id)}m)`).join(', ');
+    return `<div class="small" style="margin:6px 0 4px"><b>What to study</b>${whole ? ` – the whole answer is asked as ${whole}` : ''}:</div>` +
+      a.sections.map((sc, i) => chk(`s:${id}:${i}`, `<a href="#/topic/${id}/ans/${i}">§${i + 1} ${esc(sc.h)}</a> ${askedBadge(id, i)}`)).join('') +
+      (a.defs.length ? `<div class="tiny muted">Start every answer with the definition (${esc(a.defs.map(d => d.by).join(' / '))}).</div>` : '');
+  }
+  function booksCard(id) {
+    const t = T(id), b = (C.books || {})[t.unit]; if (!b || !b.length) return '';
+    return `<div class="card soft"><h3>${ic('book')} Read in your textbook</h3><p class="tiny muted" style="margin-top:0">Opens your own copy in Google Drive (only you can open these links).</p>${b.map(x => `<a class="bookln" href="https://drive.google.com/file/d/${esc(x[2])}/view" target="_blank" rel="noopener noreferrer"><b>${esc(x[0])}</b><span>${esc(x[1])}</span>${ic('arrowr')}</a>`).join('')}</div>`;
+  }
+  function todaysPyqs(id) {
+    const t = T(id); let h = '';
+    ['ESSAY', 'SN', 'SA', 'MCQ'].forEach(c => { const qs = (t.q[c] || []).slice(0, c === 'MCQ' ? 3 : 6); if (!qs.length) return;
+      h += `<div class="tiny muted" style="margin-top:8px;font-weight:800">${CSH[c].toUpperCase()} · ${MK(c, id)} MARKS · ${t.q[c].length} question${t.q[c].length > 1 ? 's' : ''}</div>` +
+        qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${esc((q.s || []).slice(0, 3).join(' · '))} ${secLink(id, q)}</div></div>`).join(''); });
+    return h || '<p class="small muted">No past questions on this topic yet.</p>';
+  }
   const initials = s => s.replace(/\(.*?\)/g, '').split(/[\s/–&,-]+/).filter(w => /^[A-Za-z]/.test(w) && !/^(of|and|the|in|&)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
   const shortName = n => n.split(' (')[0];
   const starHtml = st => st && st !== '·' ? `<span class="stars" aria-label="priority ${st.length} of 3">${st}</span>` : '';
@@ -273,6 +308,8 @@
     h += `<div class="steps">`;
     if (d.kind === 'study') {
       const blocks = d.blocks.map(b => `<div class="small muted" style="margin-top:10px;font-weight:800">${subjChip(b.subj)} Block ${esc(b.slot)}</div>` + (b.topics.length ? b.topics.map(id => tcard(id, true)).join('') : `<p class="small muted">Catch-up slot – finish any pending topics or revise yesterday's.</p>`)).join('');
+      const pyqBody = tids.map(id => `<details class="card flat soft" style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">${subjChip(subjOf(id))} ${esc(shortName(T(id).name))} <span class="small muted">· asked ${T(id).n}×</span></summary>${patternTable(id)}${studyPlanFor(id)}<div class="small" style="margin-top:10px"><b>Past questions</b> (tap → § to jump to the part of the answer):</div>${todaysPyqs(id)}<a class="small" href="#/topic/${id}/pyq">All PYQs of this topic →</a></details>`).join('');
+      h += step(false, "Today's past questions & what to study", 'For each topic: how it is asked and for how many marks, a checklist of answer parts (with the marks each part has earned in past papers), and every past question linked to the part that answers it.', pyqBody);
       h += step(tids.every(learned), 'Learn the topics', 'Open each topic, read the answer heading by heading, look at the mind map, then tick ✓ when you can explain it without looking.', blocks);
       const heads = tids.filter(id => A[id]).map(id => `<details class="card flat soft" style="margin:8px 0"><summary class="small" style="cursor:pointer;font-weight:800">${esc(shortName(T(id).name))} – reveal headings</summary><ol class="ladder">${A[id].sections.map(s => `<li><div>${esc(s.h)}${s.subs.filter(b => b.h).length ? `<small>${s.subs.filter(b => b.h).map(b => esc(b.h)).join(' · ')}</small>` : ''}</div></li>`).join('')}</ol></details>`).join('');
       h += step(!!S.checks['b:' + k], 'Blurt the headings', 'Close the app. On paper, write the main headings and sub-headings of each topic from memory. Then reveal and compare – fill the gaps in red.', heads + chk('b:' + k, '<b>I wrote the headings from memory and checked them</b>', 10));
@@ -395,7 +432,7 @@
     if (a.tip) h += `<div class="tip">${ic('bulb')}<div><b>Examiner's tip:</b> ${esc(a.tip)}</div></div>`;
     a.defs.forEach(d => { const gen = /general/i.test(d.by); h += `<div class="defn"><span class="by">${gen ? 'General definition:' : 'According to ' + esc(d.by) + ','}</span> ${esc(d.x)}</div>`; });
     a.sections.forEach((s, i) => {
-      h += `<div class="ans-sec"><div class="h"><span class="n">${i + 1}</span><h3>${esc(s.h)}</h3></div><div class="ans-body">`;
+      h += `<div class="ans-sec" id="sec-${i}"><div class="h"><span class="n">${i + 1}</span><h3>${esc(s.h)}</h3></div>${askedBadge(id, i) ? `<div class="askrow">${askedBadge(id, i)}</div>` : ''}<div class="ans-body">`;
       s.subs.forEach(b => { if (b.h) h += `<div class="subh">${esc(b.h)}</div>`; h += itemsHtml(b.items); });
       h += `</div></div>`;
     });
@@ -443,6 +480,7 @@
       <button class="btn ok" data-act="rev" data-id="${id}">${ic('repeat')} Revised today</button><span class="small muted">${(st.rev || []).length}/3 revisions${nd ? ' · next ' + fmt(nd) : ''}</span></div>
       <div class="tabs-in" role="tablist">${[['ans', 'Answer', 'book'], ['map', 'Mind map', 'map'], ['mem', 'Memorise', 'brain'], ['quiz', 'Quiz', 'quiz'], ['pyq', 'PYQs', 'file']].map(([k, l, icn]) => `<button role="tab" aria-selected="${tab === k}" data-go="#/topic/${id}/${k}">${ic(icn)} ${l}</button>`).join('')}</div>`;
     if (!a && tab !== 'pyq') h += `<div class="notice">${ic('clock')} The structured answer for this topic is being prepared and will appear here automatically after the next update. Meanwhile, study the PYQs and your textbook.</div>`;
+    if (tab === 'ans' || tab === 'pyq') h += `<div class="card"><h3>${ic('file')} How this topic is asked</h3>${patternTable(id)}</div>`;
     if (a && tab === 'ans') h += `<div class="card">${answerHtml(id)}</div>${a.write ? `<div class="card soft"><h3>${ic('edit')} How to write it in the exam</h3><p class="small">${esc(a.write)}</p></div>` : ''}`;
     if (a && tab === 'map') h += `<div class="card">${mindmap(id)}</div><div class="card soft small"><b>How to use:</b> look at the map for 2 minutes, close it, redraw it on paper, then compare. Use the colours as memory cues – each branch is one heading of your answer.</div>`;
     if (a && tab === 'mem') {
@@ -456,11 +494,12 @@
       let any = false;
       h += CATS.concat([['UNK', 'Other', '']]).map(([c, l]) => {
         const qs = t.q[c]; if (!qs || !qs.length) return ''; any = true;
-        return `<div class="card"><div class="row between"><h3>${esc(l)}</h3><span class="cnt">${qs.length}</span></div>${qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${esc((q.s || []).join(' · '))}${q.m ? ` +${q.m}` : ''}</div></div>`).join('')}</div>`;
+        return `<div class="card"><div class="row between"><h3>${esc(l)}</h3><span class="cnt">${qs.length}</span></div>${qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${esc((q.s || []).join(' · '))}${q.m ? ` +${q.m}` : ''} ${secLink(id, q)}</div></div>`).join('')}</div>`;
       }).join('');
       if (!any) h += `<div class="card empty">Not asked in the collected papers yet – it is in the syllabus, so study it once.</div>`;
-      h += `<p class="tiny muted">Yellow = asked in DRMGR-ERI papers. ×N = number of papers that asked it.</p>`;
+      h += `<p class="tiny muted">Yellow = asked in DRMGR-ERI papers. ×N = number of papers that asked it. → § = the part of the answer that covers it.</p>`;
     }
+    if (tab === 'ans' || tab === 'pyq') h += booksCard(id);
     h += `<div class="card"><h3>${ic('edit')} My notes</h3><textarea data-note="${id}" placeholder="Page numbers, extra points, your own mnemonics…" aria-label="My notes">${esc(S.notes[id] || '')}</textarea><div class="tiny muted">Saved automatically on this device.</div></div></div>`;
     return h;
   }
@@ -602,13 +641,13 @@
     if (!list.length) return `<div class="sticky">${subjSeg('archive', s)}</div><div class="card empty">No papers.</div>`;
     const sel = list.find(p => String(p.i) === String(idx)) || list[0];
     let h = `<div class="sticky">${subjSeg('archive', s)}<div class="years" id="years" role="tablist">${list.map(p => `<button class="ychip" role="tab" aria-selected="${p.i === sel.i}" data-go="#/archive/${s}/${p.i}"><b>${p.y || '—'}</b><span>${esc((p.m || '').toUpperCase())} ${esc(p.tag)}${p.t !== 'University' ? ' · ' + esc(p.t.slice(0, 4)) : ''}</span></button>`).join('')}</div></div>`;
-    h += `<div class="card"><div class="row"><span class="chip mono">${esc((sel.m ? sel.m + ' ' : '') + (sel.y || 'Year not printed'))}</span><span class="chip br">${esc(sel.u)}</span><span class="chip">${esc(sel.t)}</span>${sel.code ? `<span class="chip mono">${esc(sel.code)}</span>` : ''}</div><h2 style="margin:.5rem 0 0">${esc(C.subjects[s].name)} – ${esc(sel.t)} examination</h2>${sel.id ? `<a class="small" href="https://drive.google.com/file/d/${esc(sel.id)}/view" target="_blank" rel="noopener noreferrer">Open original paper in Drive ↗</a>` : ''}</div>`;
+    h += `<div class="card"><div class="row"><span class="chip mono">${esc((sel.m ? sel.m + ' ' : '') + (sel.y || 'Year not printed'))}</span><span class="chip br">${esc(sel.u)}</span><span class="chip">${esc(sel.t)}</span>${sel.code ? `<span class="chip mono">${esc(sel.code)}</span>` : ''}</div><h2 style="margin:.5rem 0 0">${esc(C.subjects[s].name)} – ${esc(sel.t)} examination</h2>${sel.id ? `<a class="small" href="https://drive.google.com/file/d/${esc(sel.id)}/view" target="_blank" rel="noopener noreferrer">Open original paper in Drive ↗</a>` : sel.url ? `<a class="small" href="${esc(sel.url)}" target="_blank" rel="noopener noreferrer">Original paper on the university website ↗</a>` : ''}</div>`;
     ['ESSAY', 'SN', 'SA', 'MCQ', 'UNK'].forEach(c => {
       const qs = sel.secs[c] || [];
       if (!qs.length && c === 'UNK') return;
       h += `<div class="card"><div class="row between"><h3>${CATN[c]}</h3><span class="cnt">${qs.length}</span></div>${qs.length ? `<ol class="q-list">${qs.map(q => `<li>${esc(q[0])} ${q[1] && T(q[1]) ? `<a class="tiny" href="#/topic/${q[1]}">${esc(shortName(T(q[1]).name).slice(0, 40))} →</a>` : ''}</li>`).join('')}</ol>` : '<p class="small muted">No questions of this type.</p>'}</div>`;
     });
-    h += `<p class="tiny muted">Questions were read from scanned papers by OCR; a few words may be misread – open the original if unsure.</p>`;
+    h += `<p class="tiny muted">Questions were read from scanned papers by OCR and obvious spelling slips were corrected; open the original if a word looks wrong.</p>`;
     return h;
   }
   const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -631,15 +670,19 @@
       Object.entries(t.q).forEach(([c, qs]) => qs.forEach(q => searchIdx.push({ k: 'q', id: t.id, c, t: q.t, n: q.c, d: q.d, x: q.t.toLowerCase() })));
       const a = A[t.id]; if (a) { const txt = JSON.stringify(a.sections).replace(/"[a-z]":/g, ' ').replace(/[{}\[\]"]/g, ' '); searchIdx.push({ k: 'ans', id: t.id, t: t.name, x: txt.toLowerCase() }); }
     }));
+    const seenB = new Set();
+    Object.entries(C.books || {}).forEach(([u, bs]) => bs.forEach(b => { if (seenB.has(b[2])) return; seenB.add(b[2]); searchIdx.push({ k: 'book', id: b[2], t: b[0] + ' – ' + b[1], u, x: (b[0] + ' ' + b[1] + ' ' + u).toLowerCase() }); }));
     return searchIdx;
   }
   function vSearch(q) { return `<div class="card"><h1>Search</h1><div class="searchbox" style="margin-top:8px">${ic('search')}<input type="search" id="gsearch" placeholder="e.g. partograph, chi-square, ASHA, PPH" value="${esc(q || '')}" aria-label="Search everything"></div></div><div id="searchResults">${searchResults(q || '')}</div>`; }
   function searchResults(q) {
     q = q.trim().toLowerCase(); if (q.length < 2) return `<p class="small muted">Searches topic names, answers and all ${SUBJ.reduce((a, s) => a + C.subjects[s].nq, 0)} questions.</p>`;
     const terms = q.split(/\s+/), hits = buildSearch().filter(e => terms.every(w => e.x.includes(w)));
-    const tp = hits.filter(e => e.k !== 'q'), qs = hits.filter(e => e.k === 'q').sort((a, b) => b.n - a.n).slice(0, 150);
+    const bk = hits.filter(e => e.k === 'book');
+    const tp = hits.filter(e => e.k === 'topic' || e.k === 'ans'), qs = hits.filter(e => e.k === 'q').sort((a, b) => b.n - a.n).slice(0, 150);
     const seen = new Set();
     let h = tp.length ? `<div class="card"><h3>Topics & answers</h3>${tp.filter(e => !seen.has(e.id) && seen.add(e.id)).map(e => tcard(e.id, false)).join('')}</div>` : '';
+    if (bk.length) h += `<div class="card"><h3>${ic('book')} Textbook chapters</h3>${bk.map(e => `<a class="bookln" href="https://drive.google.com/file/d/${esc(e.id)}/view" target="_blank" rel="noopener noreferrer"><b>${esc(e.t)}</b><span>${esc(e.u)}</span>${ic('arrowr')}</a>`).join('')}</div>`;
     h += `<div class="card"><h3>Questions <span class="cnt">${qs.length}</span></h3>${qs.map(e => `<div class="qitem ${e.d ? 'dr' : ''}">${esc(e.t)}${e.n > 1 ? `<span class="rep">×${e.n}</span>` : ''}<div class="meta">${CATN[e.c]} · <a href="#/topic/${e.id}">${esc(SHORT[subjOf(e.id)])} › ${esc(shortName(T(e.id).name))}</a></div></div>`).join('') || '<p class="small muted">No questions found.</p>'}</div>`;
     return h;
   }
@@ -766,7 +809,8 @@
     if (el.id === 'gsearch') { clearTimeout(inT); inT = setTimeout(() => { history.replaceState(null, '', '#/search?q=' + encodeURIComponent(el.value)); document.getElementById('searchResults').innerHTML = searchResults(el.value); }, 250); }
   });
   if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', applyTheme); }
-  window.addEventListener('hashchange', () => { route(); window.scrollTo({ top: 0, behavior: 'instant' }); main.focus({ preventScroll: true }); });
-  applyTheme(); route();
+  function jumpSec() { const p = location.hash.replace(/^#\/?/, '').split('/'); if (p[0] !== 'topic' || p[3] == null) return false; const el = document.getElementById('sec-' + p[3]); if (!el) return false; const y = el.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({ top: y, behavior: 'instant' }); el.classList.add('flash'); return true; }
+  window.addEventListener('hashchange', () => { route(); if (!jumpSec()) window.scrollTo({ top: 0, behavior: 'instant' }); main.focus({ preventScroll: true }); });
+  applyTheme(); route(); setTimeout(jumpSec, 50);
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
 })();

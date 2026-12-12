@@ -353,3 +353,19 @@ ol.q-list>li::before{content:counter(q);position:absolute;left:0;top:.5rem;width
 @media (max-width:520px){.today-card{gap:10px}.today-card .lvl{width:54px;height:54px;font-size:1.3rem}.today-card .btn{width:100%}}
 @media (max-width:520px){.ans-body{margin-left:10px;padding-left:12px}th,td{padding:.45rem .45rem;font-size:.86rem}}
 @media (max-width:520px){.step{padding:14px 12px}.step::before{left:12px;top:12px}.step>h3{padding-left:44px;min-height:34px;display:flex;align-items:center}.step>p{margin-top:6px!important}.tcard{padding:8px;gap:8px}.tcard .ini{width:36px;height:36px}}
+/* v2.3 – PYQ links, patterns, textbooks */
+.asked{display:inline-flex;flex-wrap:wrap;gap:.25rem;font-size:.74rem;font-weight:700;color:var(--c,#7C3AED);background:color-mix(in srgb,var(--c,#7C3AED) 10%,transparent);border-radius:999px;padding:.12rem .55rem;line-height:1.5}
+.asked i{font-style:normal;opacity:.75}
+.askrow{margin:-.2rem 0 .5rem 2.4rem}
+.seclink{display:inline-flex;flex-wrap:wrap;gap:.35rem;margin-left:.2rem}
+.seclink a{font-weight:700;white-space:normal}
+table.pat{min-width:520px}
+table.pat td:last-child{min-width:180px}
+.drdot{font-size:.62rem;font-weight:800;background:#FDE68A;color:#78350F;border-radius:6px;padding:0 .3rem;vertical-align:middle}
+.bookln{display:flex;align-items:center;gap:.6rem;padding:.65rem .2rem;border-top:1px solid var(--line);text-decoration:none;color:inherit;min-height:44px}
+.bookln b{flex:0 0 auto;max-width:45%}
+.bookln span{flex:1;font-size:.86rem;color:var(--ink2)}
+.bookln .ic{flex:0 0 auto;opacity:.6}
+.ans-sec.flash{animation:secflash 1.6s ease}
+@keyframes secflash{0%,40%{box-shadow:0 0 0 3px var(--c,#7C3AED)}100%{box-shadow:none}}
+@media (max-width:520px){.askrow{margin-left:0}.bookln{flex-wrap:wrap}.bookln b{max-width:none;flex-basis:100%}}
