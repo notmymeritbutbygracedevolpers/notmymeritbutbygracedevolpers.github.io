@@ -352,3 +352,4 @@ ol.q-list>li::before{content:counter(q);position:absolute;left:0;top:.5rem;width
 .today-card .info .small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 @media (max-width:520px){.today-card{gap:10px}.today-card .lvl{width:54px;height:54px;font-size:1.3rem}.today-card .btn{width:100%}}
 @media (max-width:520px){.ans-body{margin-left:10px;padding-left:12px}th,td{padding:.45rem .45rem;font-size:.86rem}}
+@media (max-width:520px){.step{padding:14px 12px}.step::before{left:12px;top:12px}.step>h3{padding-left:44px;min-height:34px;display:flex;align-items:center}.step>p{margin-top:6px!important}.tcard{padding:8px;gap:8px}.tcard .ini{width:36px;height:36px}}
