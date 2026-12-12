@@ -7,6 +7,35 @@
   const SHORT = { OBG: 'OBG', CHN: 'CHN II', NR: 'NR&S' };
   const CATS = [['ESSAY', 'Long Essay', '15/20 marks'], ['SN', 'Short Notes', '5 marks'], ['SA', 'Short Answer', '2 marks'], ['MCQ', 'MCQ', '1 mark']];
   const CATN = { ESSAY: 'Long Essay', SN: 'Short Notes', SA: 'Short Answer', MCQ: 'MCQ', UNK: 'Other' };
+
+  /* data/updates.js – small add-on file for later edits (e.g. made with another AI). Applied on top of the main data. */
+  (function applyUpdates(U) {
+    if (!U) return;
+    try {
+      (U.topics || []).forEach(n => {
+        const sj = C.subjects[n.subject]; if (!sj || !n.id || !n.name || sj.topics[n.id]) return;
+        const un = sj.units.find(u => u.name === n.unit) || sj.units[sj.units.length - 1];
+        sj.topics[n.id] = { id: n.id, unit: un.name, name: n.name, star: n.star || 1, n: 0, e: 0, sn: 0, sa: 0, mcq: 0, dr: 0, univ: [], y0: null, y1: null, score: 0, legacy: false, q: {}, pat: {}, asked: [] };
+        un.topics.push(n.id);
+      });
+      Object.entries(U.answers || {}).forEach(([id, x]) => {
+        if (!x || !Array.isArray(x.sections)) return;
+        A[id] = Object.assign({ id, defs: [], recall: [], mcq: [], tip: '', write: '' }, x, { id });
+        const t = C.subjects[id.split('-')[0]] && C.subjects[id.split('-')[0]].topics[id]; if (t) { t.asked = []; Object.values(t.q).forEach(qs => qs.forEach(q => { delete q.x; })); }
+      });
+      (U.questions || []).forEach(q => {
+        const sj = C.subjects[(q.topic || '').split('-')[0]], t = sj && sj.topics[q.topic];
+        if (!t || !q.t || !['ESSAY', 'SN', 'SA', 'MCQ'].includes(q.cat)) return;
+        const c = q.c || 1; (t.q[q.cat] = t.q[q.cat] || []).unshift({ t: q.t, c, s: q.s || [], m: 0, d: !!q.d });
+        t.n += c; const k = { ESSAY: 'e', SN: 'sn', SA: 'sa', MCQ: 'mcq' }[q.cat]; t[k] = (t[k] || 0) + c; if (q.d) t.dr = (t.dr || 0) + c;
+        const p = (t.pat = t.pat || {})[q.cat] = t.pat[q.cat] || { n: 0, k: 0, y: 0, ex: q.t, dr: 0 };
+        const y = Math.max(0, ...(q.s || []).map(x => +((String(x).match(/(?:19|20)\d\d/) || [0])[0])));
+        p.n += c; p.k++; p.y = Math.max(p.y || 0, y); if (q.d) p.dr++;
+        if (y) t.y1 = Math.max(t.y1 || 0, y);
+      });
+      (U.archive || []).forEach(p => { if (p && p.s && p.secs) AR.push(Object.assign({ u: '', tag: '', y: null, m: '', t: 'University', code: '', id: '', url: '' }, p)); });
+    } catch (e) { console.warn('updates.js skipped', e); }
+  })(window.UPDATES);
   const KEY = 'vii-prep-v2';
   const main = document.getElementById('main');
   let tick = null;
@@ -89,7 +118,7 @@
     return `<span class="asked" title="Past questions that this part answers">${ks.map(c => `${CSH[c]} ×${as[c]} <i>${MK(c, id)}m</i>`).join(' · ')}</span>`;
   }
   function secLink(id, q) {
-    const a = A[id]; if (!a || !q.x || !q.x.length) return '';
+    const a = A[id]; if (!a || !q.x || !q.x.length || q.x.some(i => !a.sections[i])) return '';
     return `<span class="seclink">${q.x.map(i => `<a href="#/topic/${id}/ans/${i}">→ §${i + 1} ${esc(shortName(a.sections[i].h).slice(0, 38))}</a>`).join(' ')}</span>`;
   }
   function patternTable(id) {
