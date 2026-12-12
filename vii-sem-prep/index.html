@@ -3,29 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>VII Sem UE Prep – CHN II · NR&amp;S · OBG</title>
-<meta name="description" content="BSc Nursing VII semester university exam prep: day-by-day plan, topic-wise previous-year questions, most-likely questions and mock papers.">
-<meta name="theme-color" content="#1f4e8c">
+<title>VII Sem Prep – CHN II · NR&amp;S · OBG</title>
+<meta name="description" content="BSc Nursing VII semester exam prep: daily levels, structured textbook-style answers with mind maps, PYQ bank, syllabus, sprint plan and paper archive.">
+<meta name="theme-color" content="#6D28D9">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="styles.css">
+<script>try{var t=JSON.parse(localStorage.getItem('vii-prep-v2')||'{}').theme;var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}</script>
 </head>
 <body>
-<header class="top">
-  <a href="#/today" class="brand"><img src="icon.svg" alt="" width="28" height="28"><span>VII Sem Prep</span></a>
-  <div class="top-stats" id="topStats"></div>
+<header class="topbar">
+  <div class="wrap">
+    <a class="logo" href="#/home" aria-label="Home">
+      <span class="mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span>
+      <span class="txt"><b>VII Sem Prep</b><span>CHN II · NR&amp;S · OBG · DRMGR-ERI + all universities</span></span>
+    </a>
+    <div class="top-actions" id="topActions"></div>
+  </div>
 </header>
-<nav class="tabs" id="tabs">
-  <a href="#/today" data-tab="today"><span class="ic">☀</span><span>Today</span></a>
-  <a href="#/plan" data-tab="plan"><span class="ic">▦</span><span>Plan</span></a>
-  <a href="#/subjects" data-tab="subjects"><span class="ic">❏</span><span>Subjects</span></a>
-  <a href="#/likely" data-tab="likely"><span class="ic">★</span><span>Likely Qs</span></a>
-  <a href="#/more" data-tab="more"><span class="ic">≡</span><span>More</span></a>
-</nav>
-<main id="app" tabindex="-1"><p class="muted pad">Loading…</p></main>
+<main id="main" class="wrap" tabindex="-1"><p class="muted">Loading…</p></main>
+<nav class="nav" id="nav" role="tablist" aria-label="Main navigation"></nav>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="data.js"></script>
+<script src="data/core.js"></script>
+<script src="data/answers.js"></script>
+<script src="data/archive.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
