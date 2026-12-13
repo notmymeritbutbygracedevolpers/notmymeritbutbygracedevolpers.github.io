@@ -9,7 +9,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
-        versionName "2.3." + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName "3.0." + (System.getenv('GITHUB_RUN_NUMBER') ?: '1')
     }
 
     signingConfigs {

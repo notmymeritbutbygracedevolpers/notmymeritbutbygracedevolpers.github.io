@@ -1,7 +1,6 @@
-/* VII Sem Prep – UPDATES FILE.
-   Put new or rewritten answers, extra past questions, new topics and new papers here.
-   The app applies this file on top of core.js / answers.js / archive.js.
-   Keep it valid JavaScript: window.UPDATES = { ... };  (JSON inside). */
+/* VII Sem Prep – UPDATES FILE (Cleaned PYQs + Primary OBG/NR&S Textbooks + NotebookLM Hubs).
+   Applied on top of core.js / answers.js / archive.js.
+   Keep valid JavaScript: window.UPDATES = { ... }; */
 window.UPDATES = {
   "answers": {},
   "questions": [],

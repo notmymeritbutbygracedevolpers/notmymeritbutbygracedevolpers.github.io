@@ -9,7 +9,6 @@ import android.net.NetworkInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
 import android.view.Window;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
@@ -20,9 +19,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 /**
- * VII Sem Prep – a full-screen shell around the live study app.
- * Loads the exact GitHub Pages link, keeps progress (localStorage),
- * works offline from the cache, and opens Drive / other links outside the app.
+ * VII Sem Prep v3 – full-screen Android shell around the live study app.
+ * Loads GitHub Pages, preserves progress (localStorage), supports offline cache,
+ * renders in-app Google Drive PDF & Google Docs /preview modals cleanly,
+ * closes active modals on hardware Back press, and opens external links outside.
  */
 public class MainActivity extends Activity {
 
@@ -54,17 +54,37 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/2");
+        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/3");
         s.setCacheMode(isOnline() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
-        CookieManager.getInstance().setAcceptCookie(true);
+
+        CookieManager cm = CookieManager.getInstance();
+        cm.setAcceptCookie(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cm.setAcceptThirdPartyCookies(web, true); // required for Drive PDF & Docs /preview iframes
+        }
 
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (HOST.equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith(PATH)) return false;
-                openOutside(u);   // Drive textbooks, university papers, etc.
+                String host = u.getHost() != null ? u.getHost() : "";
+                String path = u.getPath() != null ? u.getPath() : "";
+
+                // Keep in-app iframe previews (Google Drive PDF & Google Docs /preview) inside modal
+                if (!r.isForMainFrame()) {
+                    if (host.endsWith("google.com") || host.endsWith("googleusercontent.com") || host.endsWith("gstatic.com")) {
+                        return false;
+                    }
+                }
+
+                // Keep main-frame navigation within VII Sem Prep GitHub Pages
+                if (HOST.equals(host) && path.startsWith(PATH)) {
+                    return false;
+                }
+
+                // Open Drive /view, Docs /edit, NotebookLM, and university links externally
+                openOutside(u);
                 return true;
             }
 
@@ -86,6 +106,16 @@ public class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        Uri deep = intent != null ? intent.getData() : null;
+        if (web != null && deep != null && HOST.equals(deep.getHost())) {
+            web.loadUrl(deep.toString());
+        }
+    }
+
     private void openOutside(Uri u) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, u));
@@ -100,8 +130,21 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web != null && web.canGoBack()) web.goBack();
-        else super.onBackPressed();
+        if (web == null) {
+            super.onBackPressed();
+            return;
+        }
+        // First try closing any open v3 modal (Drive PDF preview, Docs preview, Fullscreen Mind Map)
+        web.evaluateJavascript(
+            "(function(){ return (typeof window.__closeActiveModal === 'function' && window.__closeActiveModal()) ? '1' : '0'; })()",
+            value -> {
+                if ("\"1\"".equals(value)) {
+                    return; // Modal closed cleanly
+                }
+                if (web.canGoBack()) web.goBack();
+                else MainActivity.super.onBackPressed();
+            }
+        );
     }
 
     @Override
