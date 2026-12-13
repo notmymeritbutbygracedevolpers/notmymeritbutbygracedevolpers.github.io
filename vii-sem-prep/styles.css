@@ -443,3 +443,9 @@ table.pat td:last-child{min-width:180px}
 .arch-q-item{margin-bottom:12px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
 .arch-q-item:last-child{border-bottom:none}
 .arch-q-txt{font-weight:600;line-height:1.45}
+
+/* v4.4 summary-table links */
+.st-links{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}
+.st-links a{font-size:.78rem;font-weight:700;white-space:normal}
+.st-qno{width:96px}
+@media (max-width:520px){.st-qno{width:62px;font-size:.72rem}}

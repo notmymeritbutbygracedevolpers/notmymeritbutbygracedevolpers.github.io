@@ -517,6 +517,11 @@
     });
     flush(); return h;
   }
+  function stLinks(r, here) {
+    const a = r && r.tid && A[r.tid]; if (!a || !r.sec || !r.sec.length) return '';
+    const other = r.tid !== here && T(r.tid) ? shortName(T(r.tid).name).slice(0, 30) + ' ' : '';
+    return `<div class="st-links">${r.sec.filter(i => a.sections[i]).map(i => `<a href="#/topic/${r.tid}/ans/${i}" onclick="var m=this.closest('.modal');if(m)m.remove()">→ ${esc(other)}§${i + 1} ${esc(a.sections[i].h.slice(0, 48))}</a>`).join('')}</div>`;
+  }
   function answerHtml(id, qContext) {
     const a = A[id];
     if (!a) return '<div class="notice">Structured answer not found for this topic.</div>';
@@ -550,7 +555,7 @@
       h += `<div class="acad-card diag-prompt-card"><div class="row between"><h4>🎨 Diagram Prompt for Illustration</h4><button class="btn sm" data-act="copy-prompt" data-text="${esc(a.diagramPrompt)}">Copy prompt</button></div><p class="small" style="margin:6px 0 0;line-height:1.55">${esc(a.diagramPrompt)}</p></div>`;
     }
     if (a.summaryTable && a.summaryTable.length) {
-      h += `<details class="acad-card summary-tbl-card" open><summary>📋 Final Answer Summary Table (${a.summaryTable.length} Exam Questions)</summary><div class="tblwrap" style="margin-top:8px"><table class="tbl"><thead><tr><th style="width:110px">Q. No.</th><th>Question &amp; Correct Answer (Point Form)</th></tr></thead><tbody>${a.summaryTable.map(r => `<tr><td><b>${esc(r.qno)}</b></td><td><div style="font-weight:700;margin-bottom:2px">${esc(r.q)}</div><div class="small muted">${esc(r.ans)}</div></td></tr>`).join('')}</tbody></table></div></details>`;
+      h += `<details class="acad-card summary-tbl-card" open><summary>📋 Final Answer Summary Table (${a.summaryTable.length} Exam Questions)</summary><div class="tblwrap" style="margin-top:8px"><table class="tbl"><thead><tr><th class="st-qno">Q. No.</th><th>Question &amp; Correct Answer (Point Form)</th></tr></thead><tbody>${a.summaryTable.map(r => `<tr><td class="st-qno"><b>${esc(r.qno)}</b></td><td><div style="font-weight:700;margin-bottom:2px">${esc(r.q)}</div><div class="small muted">${esc(r.ans)}</div>${stLinks(r, id)}</td></tr>`).join('')}</tbody></table></div></details>`;
     }
     if (a.outline && a.outline.length) {
       h += `<details class="acad-card outline-card"><summary>🕸️ Outline for Memorization (Spider / Mind-Map Hierarchy)</summary><pre class="outline-pre">${esc(a.outline.join('\n'))}</pre></details>`;
