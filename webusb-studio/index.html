@@ -827,6 +827,11 @@
   #tab-btn-console[aria-selected="true"] { color: var(--accent-sky); border-bottom-color: var(--accent-sky); background: color-mix(in srgb, var(--accent-sky) 12%, transparent); }
   #tab-btn-shell[aria-selected="true"] { color: var(--warning); border-bottom-color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
   #tab-btn-results[aria-selected="true"] { color: var(--success); border-bottom-color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+  #tab-btn-cert[aria-selected="true"] { color: var(--accent-pink); border-bottom-color: var(--accent-pink); background: color-mix(in srgb, var(--accent-pink) 12%, transparent); }
+  .cert-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+  .cert-shot-box { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-low); border: 1px solid var(--outline-variant); }
+  .cert-shot-box img { width: 92px; height: auto; border-radius: 10px; border: 1.5px solid var(--primary); background: #000; }
+
 
   /* Focus Mode Dock Tabs */
   #dock-tabs button[data-pane="controls"][aria-selected="true"] { background: var(--primary-container); color: var(--on-primary-container); border-color: var(--primary); }
@@ -899,7 +904,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.17.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.18.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1225,6 +1230,7 @@
         <button id="tab-btn-console" role="tab" aria-selected="true" aria-controls="panel-console" type="button">Telemetry</button>
         <button id="tab-btn-shell" role="tab" aria-selected="false" aria-controls="panel-shell" type="button">ADB Shell</button>
         <button id="tab-btn-results" role="tab" aria-selected="false" aria-controls="panel-results" type="button">Results</button>
+        <button id="tab-btn-cert" role="tab" aria-selected="false" aria-controls="panel-cert" type="button">Certificate &amp; Share</button>
       </div>
       <div id="panel-console" class="tabpanel" role="tabpanel" aria-labelledby="tab-btn-console">
         <div class="row between">
@@ -1286,12 +1292,85 @@
           </table>
         </div>
       </div>
+      <div id="panel-cert" class="tabpanel hidden" role="tabpanel" aria-labelledby="tab-btn-cert">
+        <div class="sheet-bar">
+          <div class="row between">
+            <strong style="font-size:13px">Safe Delivery Champion — Exam Launcher, Score Capture &amp; Manual Claim/Share</strong>
+            <span id="cert-score-badge" class="badge primary">Score: —</span>
+          </div>
+          <div class="muted" style="font-size:11.5px">Auto-run finishes all 18 scenarios and <b>stops automatically</b> at the Congratulations % screen. Claiming &amp; sharing are 100% manual so you can verify Name, Job Title, Gmail, and WhatsApp first.</div>
+          <div class="row">
+            <button id="btn-cert-launch" class="btn small filled" type="button">1. Save Online → Cert Center → Start 18-Case Exam</button>
+            <button id="btn-cert-capture" class="btn small tonal" type="button">Capture Score Screenshot Now</button>
+          </div>
+        </div>
+
+        <div class="cert-shot-box">
+          <img id="cert-shot-img" class="hidden" alt="Captured exam score screenshot" />
+          <div class="stack" style="flex:1 1 200px">
+            <div class="row between">
+              <strong style="font-size:12.5px">Drive Folder &amp; Google Sheets Record</strong>
+              <span id="cert-save-badge" class="badge">Not saved</span>
+            </div>
+            <div class="muted">Folder name: <code id="cert-folder-preview">Unnamed - Student Nurse</code></div>
+            <div class="row">
+              <button id="btn-cert-save-sheet" class="btn small tertiary" type="button">Save Screenshot &amp; Details to Google Sheets + Drive Folder</button>
+              <button id="btn-cert-dl-png" class="btn small outline" type="button">Download PNG Locally</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="sheet-bar">
+          <strong style="font-size:12.5px">Recipient Details (Manual Fill — No Auto-Run)</strong>
+          <div class="cert-grid">
+            <div class="stack" style="gap:4px">
+              <label class="muted" for="cert-name">Certificate Name</label>
+              <input id="cert-name" class="field" placeholder="Enter full name for certificate…" autocomplete="off" />
+            </div>
+            <div class="stack" style="gap:4px">
+              <label class="muted" for="cert-job">Job Title (max 25 chars)</label>
+              <input id="cert-job" class="field" value="Student Nurse" placeholder="Job title…" autocomplete="off" />
+            </div>
+          </div>
+          <div class="row" id="cert-job-chips" role="group" aria-label="Quick job title presets">
+            <span class="muted" style="font-size:11.5px">Quick fill Job Title:</span>
+            <button type="button" class="chip on" data-job="Student Nurse">Student Nurse</button>
+            <button type="button" class="chip" data-job="B.Sc. Nursing Student">B.Sc. Nursing Student</button>
+            <button type="button" class="chip" data-job="Staff Nurse">Staff Nurse</button>
+          </div>
+          <div class="cert-grid">
+            <div class="stack" style="gap:4px">
+              <label class="muted" for="cert-email">Gmail / Email Address</label>
+              <input id="cert-email" class="field" type="email" placeholder="example@gmail.com" autocomplete="off" />
+            </div>
+            <div class="stack" style="gap:4px">
+              <label class="muted" for="cert-whatsapp">WhatsApp / Phone Number</label>
+              <input id="cert-whatsapp" class="field" type="tel" placeholder="+91 9876543210" autocomplete="off" />
+            </div>
+            <div class="stack" style="gap:4px">
+              <label class="muted" for="cert-member-id">Member ID (optional)</label>
+              <input id="cert-member-id" class="field" placeholder="Optional member ID…" autocomplete="off" />
+            </div>
+          </div>
+          <div class="muted" style="font-size:11.5px;margin-top:4px">Manual Phone Controls (tap each step when ready):</div>
+          <div class="row">
+            <button id="btn-cert-tap-next" class="btn small outline" type="button">2. Tap Next (Open Claim)</button>
+            <button id="btn-cert-fill-claim" class="btn small tonal" type="button">3. Fill Name &amp; Job Title</button>
+            <button id="btn-cert-tap-claim" class="btn small filled" type="button">4. Tap Claim</button>
+          </div>
+          <div class="row">
+            <button id="btn-cert-share-email" class="btn small tonal" type="button">5a. Share via E-mail &amp; Fill Gmail</button>
+            <button id="btn-cert-share-wa" class="btn small tonal" type="button">5b. Share via WhatsApp &amp; Fill Phone</button>
+            <button id="btn-cert-tap-share" class="btn small tertiary" type="button">6. Tap Share Certificate</button>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.17.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.18.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1476,7 +1555,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.17.0';
+const APP_VERSION = '3.18.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2526,7 +2605,8 @@ function classify(ui, ctx = {}) {
     startQuiz: any(['Start Quiz', 'Continue']),
     start: any(cfg.startLabels, { clickable: true }) || any(['Start Quiz', 'Continue', 'Retake test', 'Room for Improvement']),
     scenarioEntry: any(cfg.scenarioEntryLabels, { clickable: true }),
-    introCue: any(cfg.scenarioIntroLabels),
+    introCue: any([...(cfg.scenarioIntroLabels || []), 'Certificate Exam', 'Case 1 / 18', 'Good luck!']) || ui.labels.some((l) => /^case\s+\d+\s*\/\s*18\b/i.test(dedupeText(l.text))),
+    certResult: any(['Congratulations!', 'You got a total score of:', 'Safe Delivery Champion. Get connected and claim your certificate', 'claim your certificate']),
     contextBest: 0, contextScenario: null, promptBest: 0
   };
   for (const l of ui.labels) {
@@ -2545,9 +2625,10 @@ function classify(ui, ctx = {}) {
   const totalRows = content.length;
   const formy = (sig.action && (sig.optRows >= 2 || sig.checkables >= 2 || (sig.promptBest >= 0.55 && totalRows >= 2))) || ((hasQCounter || hasQuizInstr) && totalRows >= 2);
   sc.FORM_STEP = formy ? Math.min(0.98, 0.82 + (sig.promptBest >= 0.6 ? 0.08 : 0) + (sig.checkables >= 2 ? 0.04 : 0) + (hasQCounter || hasQuizInstr ? 0.04 : 0)) : (sig.promptBest >= 0.68 && totalRows >= 2 ? 0.76 : 0);
+  sc.CERT_RESULT = sig.certResult ? 0.995 : 0;
   sc.DETAIL_DIFF = sig.diff ? 0.99 : 0;
   sc.SUMMARY_SCREEN = (sig.summary && !sig.startQuiz) ? (0.96 + (sig.scorePattern ? 0.02 : 0)) : (sig.scorePattern && !formy && !sig.action && !sig.startQuiz && !hasQCounter && !hasQuizInstr ? 0.6 : 0);
-  sc.SCENARIO_INTRO = sig.contextBest >= 0.55 || (sig.introCue && sig.contextBest >= 0.4) ? (0.78 + 0.15 * clamp((sig.contextBest - 0.55) / 0.45, 0, 1)) * (formy ? 0.5 : 1) : 0;
+  sc.SCENARIO_INTRO = (sig.contextBest >= 0.55 || (sig.introCue && !formy)) ? (0.86 + 0.10 * clamp((sig.contextBest - 0.55) / 0.45, 0, 1)) * (formy ? 0.5 : 1) : 0;
   sc.SCENARIO_LOBBY = sig.scenarioEntry ? (ctx.phase === 'scenario' ? 0.8 : 0.62) : 0;
   sc.MODULE_LANDING = sig.startQuiz ? 0.97 : ((sig.start || sig.completed) && !sig.summary) ? 0.95 : 0;
   sc.LIST_DASHBOARD = sig.dashHeader ? 0.7 + Math.min(0.2, 0.1 * sig.suiteTitles) : (sig.suiteTitles >= 2 ? 0.65 : 0);
@@ -3161,7 +3242,10 @@ const Runner = {
     this.stopFlag = false; this.pauseFlag = false; this.waiters = []; this.bp = null;
     if (!resume) {
       this.results = []; this.done = new Set(); this.jobIndex = 0;
-      if (this.targetChapter && this.targetChapter !== 'AUTO' && this.targetChapter !== 'SELECTED') {
+      if (this.targetChapter === 'CERT_EXAM') {
+        const scenKeys = (Fixture.db.scenarios || []).map((sc) => `C:${sc.caseIndex}`);
+        this.jobs = this.buildJobs(scenKeys);
+      } else if (this.targetChapter && this.targetChapter !== 'AUTO' && this.targetChapter !== 'SELECTED') {
         this.jobs = this.buildJobs([this.targetChapter]);
       } else if (this.targetChapter === 'SELECTED' && this.selection.size) {
         this.jobs = this.buildJobs([...this.selection]);
@@ -3282,6 +3366,7 @@ const Runner = {
         case 'FORM_STEP': r = await this.onFormStep(job, ui); break;
         case 'SUMMARY_SCREEN': r = await this.onSummary(job, ui); break;
         case 'DETAIL_DIFF': r = await this.onDetailDiff(job, ui); break;
+        case 'CERT_RESULT': r = await this.onCertResult(job, ui); break;
         default: r = await this.onUnknown(job, ui);
       }
       if (r === 'done' || r === 'skip') { await this.finishJob(job, r); return; }
@@ -3368,15 +3453,36 @@ const Runner = {
   },
   async onIntro(job, ui) {
     if (job.kind !== 'scenario') { Log.warn('Scenario intro during a suite job — pressing Back.'); await Act.key(4, { why: 'leave intro' }); this.progress(); await this.pace(2); return; }
-    if (job.flows > 0) return 'done';
     const sc = ui.cls.signals.contextScenario;
-    if (sc && sc !== job.scenario) Log.warn(`Intro context matches scenario ${sc.caseIndex}; job expects ${job.scenario.caseIndex} — following the on-screen context.`);
-    this.activeContext = sc || job.scenario;
-    Log.info(`SCENARIO_INTRO → activeContext = case ${this.activeContext.caseIndex} (similarity ${ui.cls.signals.contextBest.toFixed(2)})`);
+    const caseMatch = ui.labels.map((l) => /case\s+(\d+)\s*\/\s*18/i.exec(dedupeText(l.text))).find(Boolean);
+    if (caseMatch) {
+      const cNum = Number(caseMatch[1]);
+      const foundSc = (Fixture.db?.scenarios || []).find((s) => s.caseIndex === cNum);
+      if (foundSc) this.activeContext = foundSc;
+    } else if (sc) {
+      this.activeContext = sc;
+    } else {
+      this.activeContext = job.scenario;
+    }
+    Log.info(`SCENARIO_INTRO → Case ${this.activeContext?.caseIndex || job.scenario?.caseIndex} (ctx sim ${ui.cls.signals.contextBest.toFixed(2)})`);
     const cfg = Fixture.ui;
-    const hit = findLabels(ui, [...cfg.scenarioIntroLabels, ...cfg.scenarioEntryLabels, ...cfg.startLabels, cfg.nextButtonLabel], { clickable: true })[0];
+    const hit = findLabels(ui, [cfg.nextButtonLabel, 'Next', ...cfg.scenarioEntryLabels, ...cfg.startLabels], { clickable: true })[0]
+      || findLabels(ui, [cfg.nextButtonLabel, 'Next'])[0];
     if (hit) { await this.tapNode(hit, `begin scenario ("${hit.text}")`); return; }
-    await this.scroll(ui, null, 'down', 'reveal intro button');
+    await this.scroll(ui, null, 'down', 'scroll exam instructions to Next');
+  },
+  async onCertResult(job, ui) {
+    const pctHit = ui.labels.map((l) => /(\d{1,3})\s*%/.exec(dedupeText(l.text))).find(Boolean);
+    const scorePct = pctHit ? `${pctHit[1]}%` : 'Completed';
+    Log.ok(`🎓 Certificate Exam Finished! Score: ${scorePct} — capturing screenshot & stopping auto-run for manual Claim/Share.`);
+    if (typeof CertManager !== 'undefined') {
+      await CertManager.captureScore(scorePct);
+      CertManager.openTab();
+    }
+    if (opt('opt-chime')) Chime.play();
+    Toast.show(`🎓 Exam finished (${scorePct})! Screenshot captured — enter Name & Job Title in Certificate & Share tab.`, 6000);
+    this.stopFlag = true;
+    return 'done';
   },
   syncJobToCandidate(job, cand) {
     const idx = this.jobs.findIndex((j) => j.key === cand.jobKey);
@@ -4232,6 +4338,216 @@ const HUD = {
 /* =====================================================================
    21. STUDIO UI RENDERING
    ===================================================================== */
+/* =====================================================================
+   13b. CERTIFICATE EXAM LAUNCHER, SCREENSHOT ARCHIVER & MANUAL CLAIM/SHARE
+   ===================================================================== */
+const CertManager = {
+  scorePct: '',
+  shotDataUrl: '',
+  openTab() {
+    const btn = document.getElementById('tab-btn-cert');
+    if (btn) btn.click();
+  },
+  updateFolderPreview() {
+    const name = ($('cert-name')?.value || '').trim() || 'Unnamed';
+    const job = ($('cert-job')?.value || '').trim() || 'Student Nurse';
+    const el = document.getElementById('cert-folder-preview');
+    if (el) el.textContent = `${name} - ${job}`;
+  },
+  async captureScore(knownPct = '') {
+    let pct = knownPct;
+    if (!pct && ADB.connected) {
+      try {
+        const ui = await Perception.dumpUiXml();
+        const m = ui.labels.map((l) => /(\d{1,3})\s*%/.exec(dedupeText(l.text))).find(Boolean);
+        if (m) pct = `${m[1]}%`;
+      } catch { /* ignore */ }
+    }
+    if (pct) {
+      this.scorePct = pct;
+      const b = document.getElementById('cert-score-badge');
+      if (b) { b.textContent = `Score: ${pct}`; b.className = 'badge success'; }
+    }
+    const canvas = document.getElementById('phone-screen');
+    if (canvas && canvas.width > 0) {
+      this.shotDataUrl = canvas.toDataURL('image/png');
+      const img = document.getElementById('cert-shot-img');
+      if (img) { img.src = this.shotDataUrl; img.classList.remove('hidden'); }
+      Log.ok(`Captured certificate score screenshot (${Math.round(this.shotDataUrl.length / 1024)} KB).`);
+      Toast.show(`Screenshot captured${pct ? ` (${pct})` : ''}!`);
+      return true;
+    }
+    Toast.show('Phone Mirror has no frame yet — connect phone first');
+    return false;
+  },
+  async saveToSheetAndDrive() {
+    const name = ($('cert-name')?.value || '').trim();
+    const job = ($('cert-job')?.value || '').trim() || 'Student Nurse';
+    if (!name) { Toast.show('Enter Certificate Name first'); $('cert-name')?.focus(); return; }
+    if (!this.shotDataUrl) await this.captureScore();
+    const folderName = `${name} - ${job}`;
+    const payload = {
+      action: 'save_certificate',
+      certificateName: name,
+      jobTitle: job,
+      folderName,
+      scorePercent: this.scorePct || '',
+      email: ($('cert-email')?.value || '').trim(),
+      whatsapp: ($('cert-whatsapp')?.value || '').trim(),
+      memberId: ($('cert-member-id')?.value || '').trim(),
+      deviceModel: Device.model || '',
+      screenshotBase64: this.shotDataUrl || ''
+    };
+    const b = document.getElementById('cert-save-badge');
+    if (b) { b.textContent = 'Saving…'; b.className = 'badge warning'; }
+    const r = await SheetSync.postPayload(payload, { silent: false, enqueueOnFail: true });
+    if (r.ok) {
+      if (b) { b.textContent = 'Saved to Drive & Sheet ✓'; b.className = 'badge success'; }
+      Log.ok(`Saved certificate folder "${folderName}" to Drive & Google Sheets.`);
+      Toast.show(`Saved "${folderName}" to Drive & Google Sheets!`);
+    } else {
+      if (b) { b.textContent = 'Queued / Retry'; b.className = 'badge error'; }
+    }
+  },
+  downloadPng() {
+    if (!this.shotDataUrl) { Toast.show('Capture a screenshot first'); return; }
+    const name = ($('cert-name')?.value || 'Certificate').trim().replace(/[\\/:*?"<>|]/g, '_');
+    const job = ($('cert-job')?.value || 'Student_Nurse').trim().replace(/[\\/:*?"<>|]/g, '_');
+    const a = document.createElement('a');
+    a.href = this.shotDataUrl;
+    a.download = `${name} - ${job}_${(this.scorePct || 'Score').replace('%', 'pct')}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+  },
+  async launchExamSequence() {
+    if (!ADB.connected) { Toast.show('Connect USB phone first'); return; }
+    Log.info('🚀 Starting Post-Chapter Certificate Exam sequence: Save Online → Top of MyLearning → Certificate Center → Start Exam…');
+    try {
+      await Runner.postSuiteAction({ manual: true });
+      await sleep(900);
+      let ui = await Perception.dumpUiXml();
+      const closeBtn = findLabels(ui, ['Close', 'Close ×', 'OK'], { clickable: true })[0] || findLabels(ui, ['Close', 'Close ×'])[0];
+      if (closeBtn) { await Act.tap(closeBtn.bounds.cx, closeBtn.bounds.cy, { why: 'close Save Online dialog' }); await sleep(700); }
+
+      for (let i = 0; i < 6; i++) {
+        ui = await Perception.dumpUiXml();
+        const certBtn = findLabels(ui, ['Go to the Certificate Center', 'Certificate Center'], { clickable: true })[0]
+          || findLabels(ui, ['Go to the Certificate Center', 'Certificate Center'])[0];
+        if (certBtn) {
+          await Act.tap(certBtn.bounds.cx, certBtn.bounds.cy, { why: 'open Certificate Center' });
+          await sleep(1100);
+          break;
+        }
+        const W = ui.W || Device.w, H = ui.H || Device.h;
+        await Act.swipe(W * 0.5, H * 0.28, W * 0.5, H * 0.82, 260, { why: 'scroll up to Certificate Center' });
+        await sleep(550);
+      }
+
+      ui = await Perception.dumpUiXml();
+      const startBtn = findLabels(ui, ['Start exam'], { clickable: true })[0] || findLabels(ui, ['Start exam'])[0];
+      if (startBtn) {
+        await Act.tap(startBtn.bounds.cx, startBtn.bounds.cy, { why: 'Start exam' });
+        await sleep(1100);
+      }
+
+      for (let i = 0; i < 4; i++) {
+        ui = await Perception.dumpUiXml();
+        const nextBtn = findLabels(ui, ['Next'], { clickable: true })[0] || findLabels(ui, ['Next'])[0];
+        if (nextBtn) {
+          await Act.tap(nextBtn.bounds.cx, nextBtn.bounds.cy, { why: 'Next on Certificate Exam instructions' });
+          await sleep(900);
+          break;
+        }
+        const W = ui.W || Device.w, H = ui.H || Device.h;
+        await Act.swipe(W * 0.5, H * 0.78, W * 0.5, H * 0.22, 280, { why: 'scroll down exam instructions' });
+        await sleep(550);
+      }
+
+      Runner.targetChapter = 'CERT_EXAM';
+      const selA = document.getElementById('run-chapter-select');
+      const selB = document.getElementById('dock-chapter-select');
+      if (selA) selA.value = 'CERT_EXAM';
+      if (selB) selB.value = 'CERT_EXAM';
+      if (Runner.status === 'idle') Runner.start();
+    } catch (e) {
+      Log.error(`Certificate Exam launch failed: ${e.message}`);
+      Toast.show(`Launch error: ${e.message}`);
+    }
+  },
+  async typeIntoField(ui, hintLabels, textVal) {
+    if (!textVal) return false;
+    let node = findLabels(ui, hintLabels)[0];
+    if (!node) {
+      const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0);
+      if (edits.length) node = { bounds: edits[0].bounds, text: edits[0].text };
+    }
+    if (!node) return false;
+    await Act.tap(node.bounds.cx, node.bounds.cy, { source: 'user', why: `focus field "${hintLabels[0]}"` });
+    await sleep(350);
+    const escaped = String(textVal).replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1');
+    await ADB.shell(`input text ${escaped}`);
+    await sleep(350);
+    return true;
+  },
+  async tapLabel(labels, why) {
+    if (!ADB.connected) { Toast.show('Connect USB phone first'); return false; }
+    const ui = await Perception.dumpUiXml();
+    const hit = findLabels(ui, labels, { clickable: true })[0] || findLabels(ui, labels)[0];
+    if (!hit) { Toast.show(`Button "${labels[0]}" not visible on phone`); return false; }
+    await Act.tap(hit.bounds.cx, hit.bounds.cy, { source: 'user', why });
+    return true;
+  },
+  async fillClaimFields() {
+    if (!ADB.connected) { Toast.show('Connect USB phone first'); return; }
+    const name = ($('cert-name')?.value || '').trim();
+    const job = ($('cert-job')?.value || '').trim() || 'Student Nurse';
+    if (!name) { Toast.show('Type Certificate Name first'); $('cert-name')?.focus(); return; }
+    const ui = await Perception.dumpUiXml();
+    const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
+    if (edits.length >= 2) {
+      await Act.tap(edits[0].bounds.cx, edits[0].bounds.cy, { source: 'user', why: 'focus Your name' });
+      await sleep(300);
+      await ADB.shell(`input text ${name.replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1')}`);
+      await sleep(350);
+      await Act.tap(edits[1].bounds.cx, edits[1].bounds.cy, { source: 'user', why: 'focus Your job title' });
+      await sleep(300);
+      await ADB.shell(`input text ${job.replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1')}`);
+      await sleep(350);
+      await Act.key(4, { source: 'user', why: 'hide keyboard' }).catch(() => {});
+      Toast.show(`Filled "${name}" / "${job}" — review on phone then tap Claim.`);
+    } else {
+      await this.typeIntoField(ui, ['Your name'], name);
+      await this.typeIntoField(ui, ['Your job title'], job);
+      Toast.show('Attempted to fill Name & Job Title — verify on Phone Mirror.');
+    }
+  },
+  async shareVia(channel) {
+    if (!ADB.connected) { Toast.show('Connect USB phone first'); return; }
+    const memberId = ($('cert-member-id')?.value || '').trim();
+    const targetVal = channel === 'email' ? ($('cert-email')?.value || '').trim() : ($('cert-whatsapp')?.value || '').trim();
+    if (!targetVal) { Toast.show(channel === 'email' ? 'Enter Gmail address first' : 'Enter WhatsApp number first'); return; }
+    let ui = await Perception.dumpUiXml();
+    if (memberId) await this.typeIntoField(ui, ['Member id (optional)', 'Member id'], memberId);
+    const chBtn = findLabels(ui, channel === 'email' ? ['E-mail', 'Email'] : ['WhatsApp'], { clickable: true })[0]
+      || findLabels(ui, channel === 'email' ? ['E-mail', 'Email'] : ['WhatsApp'])[0];
+    if (chBtn) {
+      await Act.tap(chBtn.bounds.cx, chBtn.bounds.cy, { source: 'user', why: `select ${channel}` });
+      await sleep(500);
+    }
+    ui = await Perception.dumpUiXml();
+    const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
+    const targetEdit = edits[edits.length - 1];
+    if (targetEdit) {
+      await Act.tap(targetEdit.bounds.cx, targetEdit.bounds.cy, { source: 'user', why: `focus ${channel} input` });
+      await sleep(300);
+      await ADB.shell(`input text ${targetVal.replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1')}`);
+      await sleep(300);
+      Toast.show(`Filled ${channel === 'email' ? 'Email' : 'WhatsApp'} — now click Tap Share Certificate.`);
+    } else {
+      Toast.show(`Selected ${channel} — tap the input on Phone Mirror if keyboard didn't open.`);
+    }
+  }
+};
+
 const UI = {
   tileFilter: 'all', bpChoose: null,
   renderRunStatus() {
@@ -4338,6 +4654,7 @@ const UI = {
       const addOpt = (val, txt) => { const o = document.createElement('option'); o.value = val; o.textContent = txt; selEl.appendChild(o); };
       addOpt('AUTO', '⚡ Auto-Detect from Phone Header');
       addOpt('SELECTED', `🎯 Selected Bento Tiles (${Runner.selection.size})`);
+      addOpt('CERT_EXAM', '🎓 Certificate Exam (18 Scenarios)');
       for (const s of (Fixture.db?.suites || [])) addOpt(`S:${s.index}`, `CH${String(s.index).padStart(2, '0')} — ${s.title}`);
       for (const sc of (Fixture.db?.scenarios || [])) addOpt(`C:${sc.caseIndex}`, `Scenario Case ${sc.caseIndex}`);
       selEl.value = [...selEl.options].some((o) => o.value === prev) ? prev : 'AUTO';
@@ -4533,6 +4850,42 @@ const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
         }
       }
       return ContentService.createTextOutput(JSON.stringify({ ok: true, deleted: payload.id })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    if (payload.action === 'save_certificate') {
+      var certSheet = ss.getSheetByName('Certificates') || ss.insertSheet('Certificates');
+      if (certSheet.getLastRow() === 0) {
+        certSheet.appendRow([
+          'Timestamp', 'Certificate Name', 'Job Title', 'Score %',
+          'Email', 'WhatsApp / Phone', 'Member ID',
+          'Folder Name', 'Drive Folder Link', 'Screenshot Link', 'Device'
+        ]);
+      }
+      var certName = String(payload.certificateName || 'Unnamed').trim();
+      var jobTitle = String(payload.jobTitle || 'Student Nurse').trim();
+      var folderName = String(payload.folderName || (certName + ' - ' + jobTitle)).trim();
+      var scorePct = String(payload.scorePercent || '').trim();
+      var rootName = 'Safe Delivery Certificates';
+      var roots = DriveApp.getFoldersByName(rootName);
+      var rootFolder = roots.hasNext() ? roots.next() : DriveApp.createFolder(rootName);
+      var subs = rootFolder.getFoldersByName(folderName);
+      var personFolder = subs.hasNext() ? subs.next() : rootFolder.createFolder(folderName);
+      var fileUrl = '';
+      if (payload.screenshotBase64) {
+        var cleanB64 = String(payload.screenshotBase64).replace(/^data:image\/\w+;base64,/, '');
+        var bytes = Utilities.base64Decode(cleanB64);
+        var safeName = folderName.replace(/[\\/:*?"<>|]/g, '_') + '_' + (scorePct || 'Result').replace('%', 'pct') + '.png';
+        var blob = Utilities.newBlob(bytes, 'image/png', safeName);
+        var savedFile = personFolder.createFile(blob);
+        fileUrl = savedFile.getUrl();
+      }
+      certSheet.appendRow([
+        now, certName, jobTitle, scorePct, payload.email || '', payload.whatsapp || '',
+        payload.memberId || '', folderName, personFolder.getUrl(), fileUrl, payload.deviceModel || ''
+      ]);
+      return ContentService.createTextOutput(JSON.stringify({
+        ok: true, folderName: folderName, folderUrl: personFolder.getUrl(), fileUrl: fileUrl
+      })).setMimeType(ContentService.MimeType.JSON);
     }
 
     var bankData = bankSheet.getDataRange().getValues();
@@ -7146,6 +7499,25 @@ function wire() {
   $('hub-btn-level-review').onclick = () => LiveAudit.openLevelReview(LiveAudit.lastJob, LiveAudit.lastScore, false);
   $('hub-btn-sync').onclick = () => SheetSync.syncAllData(false);
   $('hub-btn-export').onclick = (e) => ExportMenu.toggle(e.currentTarget);
+  $('btn-cert-launch').onclick = () => CertManager.launchExamSequence();
+  $('btn-cert-capture').onclick = () => CertManager.captureScore();
+  $('btn-cert-save-sheet').onclick = () => CertManager.saveToSheetAndDrive();
+  $('btn-cert-dl-png').onclick = () => CertManager.downloadPng();
+  $('btn-cert-tap-next').onclick = () => CertManager.tapLabel(['Next'], 'tap Next to open Claim');
+  $('btn-cert-fill-claim').onclick = () => CertManager.fillClaimFields();
+  $('btn-cert-tap-claim').onclick = () => CertManager.tapLabel(['Claim'], 'tap Claim certificate');
+  $('btn-cert-share-email').onclick = () => CertManager.shareVia('email');
+  $('btn-cert-share-wa').onclick = () => CertManager.shareVia('whatsapp');
+  $('btn-cert-tap-share').onclick = () => CertManager.tapLabel(['Share certificate', 'Share', 'Send'], 'tap Share Certificate');
+  $('cert-name').oninput = () => CertManager.updateFolderPreview();
+  $('cert-job').oninput = () => CertManager.updateFolderPreview();
+  for (const b of $('cert-job-chips').querySelectorAll('button[data-job]')) {
+    b.onclick = () => {
+      $('cert-job').value = b.dataset.job;
+      for (const x of $('cert-job-chips').querySelectorAll('button[data-job]')) x.classList.toggle('on', x === b);
+      CertManager.updateFolderPreview();
+    };
+  }
 
   // drag & drop fixture import
   let depth = 0; const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
