@@ -805,6 +805,18 @@
   .ch-cell .ch-ttl { font-size: 10.5px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ch-cell .ch-st { font-size: 10px; letter-spacing: .04em; color: var(--outline); }
   .ch-cell .ch-st .lit { color: #FBBF24; }
+  .hub-subhead {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding-top: 8px; margin-top: 2px;
+    border-top: 1px dashed color-mix(in srgb, var(--outline-variant) 75%, transparent);
+  }
+  .hub-subhead .ttl { font-size: 12.5px; font-weight: 800; letter-spacing: .01em; display: inline-flex; align-items: center; gap: 6px; }
+  .sc-matrix {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px;
+  }
+  .ch-cell.sc-cell.done { border-color: var(--tertiary); background: color-mix(in srgb, var(--tertiary-container) 30%, var(--surface-low)); }
+  .ch-cell.sc-cell.current { border-color: var(--accent-pink); box-shadow: 0 0 0 1.5px var(--accent-pink); background: color-mix(in srgb, var(--accent-pink-c) 32%, var(--surface-low)); }
+
 
 
   /* ============ Vibrant Color-Coded Tabs, Actions & Tiers ============ */
@@ -904,7 +916,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.18.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.19.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1056,6 +1068,7 @@
         <div class="kpi-box ok"><span class="k">Chapters Mastered</span><span class="v" id="kpi-chapters">3 / 17</span></div>
         <div class="kpi-box pri"><span class="k">Tiers Mastered</span><span class="v" id="kpi-tiers">9 / 51</span></div>
         <div class="kpi-box"><span class="k">Completion</span><span class="v" id="kpi-pct">17.6%</span></div>
+        <div class="kpi-box"><span class="k">Scenarios Done</span><span class="v" id="kpi-scenarios">0 / 18</span></div>
         <div class="kpi-box"><span class="k">Total Q&amp;A Bank</span><span class="v" id="kpi-total-q">669</span></div>
       </div>
       <div class="meter green"><i id="kpi-meter-bar" style="width:17.6%"></i></div>
@@ -1072,6 +1085,14 @@
         <span class="muted" id="live-ch-next" style="font-size:11px">Next unfinished: —</span>
       </div>
       <div class="ch-matrix" id="hub-chapter-matrix" aria-label="All 17 chapters status overview"></div>
+      <div class="hub-subhead" id="hub-scen-bar">
+        <span class="ttl">Certificate Scenarios (18 Clinical Cases) <span id="hub-scen-badge" class="badge tertiary">0 / 18 done</span></span>
+        <div class="row" style="gap:6px">
+          <button id="hub-btn-run-scenarios" class="btn small tonal" type="button" title="Open Certificate &amp; Share tab &amp; target 18-Case Certificate Exam">Certificate Exam</button>
+          <button id="hub-btn-reset-scenarios" class="btn small outline" type="button" title="Reset scenario progress for a fresh exam attempt">Reset Scenarios</button>
+        </div>
+      </div>
+      <div class="sc-matrix" id="hub-scenario-matrix" aria-label="All 18 clinical scenarios status overview"></div>
       <div class="row between">
         <span id="sheet-all-synced-indicator" class="sync-pill ok"><span class="sdot"></span><span>All data synced (0 queued)</span></span>
         <span id="sheet-last-sync" class="muted">Last verified sync: —</span>
@@ -1370,7 +1391,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.18.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.19.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1555,7 +1576,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.18.0';
+const APP_VERSION = '3.19.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3617,6 +3638,11 @@ const Runner = {
     this.record(job, best, res);
     LiveAudit.recordStep(job, best, res, ui);
     this.done.add(step.id); this.progress();
+    if (job.kind === 'scenario' && typeof ProgressTracker !== 'undefined') {
+      const cIdx = best?.cand?.context?.caseIndex || this.activeContext?.caseIndex || job.scenario?.caseIndex;
+      const tot = best?.cand?.context?.items?.length || job.scenario?.items?.length || 0;
+      if (cIdx) ProgressTracker.recordScenarioStep(cIdx, step.id, tot);
+    }
     if (res.status !== 'pass') this.flowMismatches.push({ step, res });
     this.saveCheckpoint();
     if (this.mode === 'step' || this.stepOnce) { this.stepOnce = false; this.pause('Item done — S = next item · Space = resume'); await this.gate(); }
@@ -4367,6 +4393,7 @@ const CertManager = {
       this.scorePct = pct;
       const b = document.getElementById('cert-score-badge');
       if (b) { b.textContent = `Score: ${pct}`; b.className = 'badge success'; }
+      if (typeof ProgressTracker !== 'undefined') ProgressTracker.recordCertScore(pct);
     }
     const canvas = document.getElementById('phone-screen');
     if (canvas && canvas.width > 0) {
@@ -4656,6 +4683,7 @@ const UI = {
       addOpt('SELECTED', `🎯 Selected Bento Tiles (${Runner.selection.size})`);
       addOpt('CERT_EXAM', '🎓 Certificate Exam (18 Scenarios)');
       for (const s of (Fixture.db?.suites || [])) addOpt(`S:${s.index}`, `CH${String(s.index).padStart(2, '0')} — ${s.title}`);
+      for (const sc of (Fixture.db?.scenarios || [])) addOpt(`C:${sc.caseIndex}`, `Case ${String(sc.caseIndex).padStart(2, '0')} — Scenario (${sc.items?.length || 0} Qs)`);
       for (const sc of (Fixture.db?.scenarios || [])) addOpt(`C:${sc.caseIndex}`, `Scenario Case ${sc.caseIndex}`);
       selEl.value = [...selEl.options].some((o) => o.value === prev) ? prev : 'AUTO';
     };
@@ -6216,6 +6244,40 @@ const ProgressTracker = {
   },
   save() { LS.set(K.progress, this.data); },
   getChapter(idx) { return this.data[String(idx)] || this.data[idx] || {}; },
+  getScenariosMap() {
+    if (!this.data.scenarios || typeof this.data.scenarios !== 'object') this.data.scenarios = {};
+    return this.data.scenarios;
+  },
+  getScenario(caseIdx) { return this.getScenariosMap()[String(caseIdx)] || { doneIds: [], total: 0, status: 'pending' }; },
+  recordScenarioStep(caseIdx, stepId, totalItems = 0) {
+    if (!caseIdx || !stepId) return;
+    const map = this.getScenariosMap();
+    const key = String(caseIdx);
+    const cur = map[key] || { doneIds: [], total: totalItems || 0, status: 'pending' };
+    const set = new Set(cur.doneIds || []);
+    set.add(stepId);
+    const tot = totalItems || cur.total || (Fixture.db?.scenarios?.find((s) => s.caseIndex === Number(caseIdx))?.items?.length || set.size);
+    cur.doneIds = [...set];
+    cur.total = tot;
+    cur.status = cur.doneIds.length >= tot && tot > 0 ? 'done' : 'partial';
+    cur.ts = Date.now();
+    map[key] = cur;
+    this.save();
+    this.renderHub();
+  },
+  recordCertScore(scorePct) {
+    if (!scorePct) return;
+    this.data.certScore = String(scorePct);
+    this.save();
+    this.renderHub();
+  },
+  resetScenarios() {
+    this.data.scenarios = {};
+    this.data.certScore = '';
+    this.save();
+    this.renderHub();
+    Toast.show('Scenario progress reset (0 / 18)');
+  },
   recordLevel(suiteIndex, tier, scoreText, fullMarks) {
     if (!suiteIndex || !tier) return;
     const key = String(suiteIndex);
@@ -6267,8 +6329,63 @@ const ProgressTracker = {
     setTxt('kpi-total-q', String(Fixture.counts().total));
     const bar = document.getElementById('kpi-meter-bar');
     if (bar) bar.style.width = `${pct.toFixed(1)}%`;
+    const scenarios = Fixture.db?.scenarios || [];
+    let scenDone = 0;
+    for (const sc of scenarios) {
+      const sp = this.getScenario(sc.caseIndex);
+      if (sp.status === 'done' || ((sp.doneIds?.length || 0) >= (sc.items?.length || 1) && (sc.items?.length || 0) > 0)) scenDone++;
+    }
+    const certNote = this.data.certScore ? ` · ${this.data.certScore}` : '';
+    setTxt('kpi-scenarios', `${scenDone} / ${scenarios.length || 18}${certNote}`);
     this.populateChapterSelectors();
     this.renderLiveStatusAndMatrix();
+    this.renderScenarioMatrix();
+  },
+  renderScenarioMatrix() {
+    const scenarios = Fixture.db?.scenarios || [];
+    const mat = document.getElementById('hub-scenario-matrix');
+    const badge = document.getElementById('hub-scen-badge');
+    if (!mat) return;
+    const curJob = (typeof Runner !== 'undefined' && Runner.jobs?.[Runner.jobIndex]) || null;
+    const activeCaseIdx = curJob?.kind === 'scenario'
+      ? curJob.scenario?.caseIndex
+      : (typeof Runner !== 'undefined' && Runner.activeContext?.caseIndex)
+        || (typeof Runner !== 'undefined' && Runner.targetChapter?.startsWith('C:') ? Number(Runner.targetChapter.slice(2)) : null);
+
+    let doneCases = 0, totalItems = 0, doneItems = 0;
+    mat.textContent = '';
+    for (const sc of scenarios) {
+      const sp = this.getScenario(sc.caseIndex);
+      const tot = sc.items?.length || 0;
+      const got = Math.min(tot, sp.doneIds?.length || 0);
+      totalItems += tot;
+      doneItems += got;
+      const isDone = sp.status === 'done' || (tot > 0 && got >= tot);
+      if (isDone) doneCases++;
+      const isCur = activeCaseIdx === sc.caseIndex;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ch-cell sc-cell ' + (isDone ? 'done' : got > 0 ? 'partial' : '') + (isCur ? ' current' : '');
+      const snippet = (sc.contextText || `Clinical Case ${sc.caseIndex}`).replace(/\s+/g, ' ').trim();
+      btn.title = `Case ${sc.caseIndex} (${got}/${tot} items) — ${snippet.slice(0, 120)} — click to target`;
+      const starMark = isDone ? '<span class="lit">★</span>' : (got > 0 ? '◐' : '☆');
+      btn.innerHTML = `<div class="ch-top"><span>Case ${String(sc.caseIndex).padStart(2, '0')}</span><span class="ch-st">${got}/${tot} ${starMark}</span></div><div class="ch-ttl">${esc(snippet.slice(0, 34))}</div>`;
+      btn.onclick = () => {
+        if (typeof Runner !== 'undefined') {
+          Runner.targetChapter = `C:${sc.caseIndex}`;
+          const rs = document.getElementById('run-chapter-select'); if (rs) rs.value = `C:${sc.caseIndex}`;
+          const ds = document.getElementById('dock-chapter-select'); if (ds) ds.value = `C:${sc.caseIndex}`;
+          this.renderScenarioMatrix();
+          Toast.show(`Target set to Case ${sc.caseIndex} (${tot} questions)`);
+        }
+      };
+      mat.appendChild(btn);
+    }
+    if (badge) {
+      const scoreTag = this.data.certScore ? ` · Exam ${this.data.certScore}` : '';
+      badge.textContent = `${doneCases} / ${scenarios.length} done · ${doneItems}/${totalItems} Qs${scoreTag}`;
+      badge.className = 'badge ' + (doneCases === scenarios.length && scenarios.length > 0 ? 'success' : doneCases > 0 ? 'primary' : 'tertiary');
+    }
   },
   isSuiteMastered(suiteIndex) {
     const p = this.getChapter(suiteIndex);
@@ -7499,6 +7616,14 @@ function wire() {
   $('hub-btn-level-review').onclick = () => LiveAudit.openLevelReview(LiveAudit.lastJob, LiveAudit.lastScore, false);
   $('hub-btn-sync').onclick = () => SheetSync.syncAllData(false);
   $('hub-btn-export').onclick = (e) => ExportMenu.toggle(e.currentTarget);
+  $('hub-btn-run-scenarios').onclick = () => {
+    Runner.targetChapter = 'CERT_EXAM';
+    const a = document.getElementById('run-chapter-select'); if (a) a.value = 'CERT_EXAM';
+    const b = document.getElementById('dock-chapter-select'); if (b) b.value = 'CERT_EXAM';
+    CertManager.openTab();
+    Toast.show('Target set to Certificate Exam (18 Scenarios) — opened Certificate & Share tab');
+  };
+  $('hub-btn-reset-scenarios').onclick = () => ProgressTracker.resetScenarios();
   $('btn-cert-launch').onclick = () => CertManager.launchExamSequence();
   $('btn-cert-capture').onclick = () => CertManager.captureScore();
   $('btn-cert-save-sheet').onclick = () => CertManager.saveToSheetAndDrive();
