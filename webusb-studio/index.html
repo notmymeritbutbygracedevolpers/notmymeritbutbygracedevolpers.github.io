@@ -916,7 +916,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.19.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.21.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1027,6 +1027,7 @@
             <label class="switch dock-switch"><span class="lbl">Auto-sync Google Sheet</span><input type="checkbox" id="dock-opt-auto-sync" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Clear wrong pre-checks</span><input type="checkbox" id="dock-opt-clear-wrong" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Auto stuck-screen recovery</span><input type="checkbox" id="dock-opt-auto-recover" checked /></label>
+            <label class="switch dock-switch"><span class="lbl">Auto-update scenario Q&amp;A</span><input type="checkbox" id="dock-opt-auto-update-scen" checked /></label>
           </div>
 
           <div class="dock-sec">
@@ -1140,6 +1141,7 @@
         <label class="switch"><span class="lbl">Interactive mismatch popup<small>ask &amp; save new/changed items live</small></span><input type="checkbox" id="opt-audit-popup" checked /></label>
         <label class="switch"><span class="lbl">Pause after each level<small>show Green/Red audit list &amp; exports</small></span><input type="checkbox" id="opt-pause-level" checked /></label>
         <label class="switch"><span class="lbl">Auto stuck-screen recovery<small>4-stage watchdog: popup → nudge → back → reopen</small></span><input type="checkbox" id="opt-auto-recover" checked /></label>
+        <label class="switch"><span class="lbl">Auto-update scenario Q&amp;A live<small>rematch shuffled options, save new wording &amp; move on</small></span><input type="checkbox" id="opt-auto-update-scen" checked /></label>
       </div>
     </section>
 
@@ -1181,6 +1183,7 @@
           <button id="btn-picker-solve" class="btn small filled" type="button">Auto-solve this step</button>
           <button id="btn-picker-refresh" class="btn small tonal" type="button"><svg><use href="#ico-refresh" /></svg>Re-detect</button>
           <button id="btn-picker-next" class="btn small outline" type="button">Tap action button</button>
+          <button id="btn-picker-edit" class="btn small tertiary" type="button" title="Open this exact question in Quick Q&amp;A Editor to edit &amp; update">Edit &amp; Update Q&amp;A</button>
         </div>
       </section>
     </div>
@@ -1391,7 +1394,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.19.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.21.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1576,7 +1579,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.19.0';
+const APP_VERSION = '3.21.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2705,6 +2708,7 @@ function identifyStep(ui, candidates, ctx = {}) {
   const ENTITY_RE = /\b(chloramphenicol|tetracycline|metronidazole|gentamicin|ampicillin|ceftriaxone|quinine|artesunate|artesuanate|oxytocin|misoprostol|carbetocin|ergometrine|hydralazine|labetalol|methyldopa|nifedipine|magnesium|calcium|phenobarbital|dexamethasone|betamethasone|dicloxacillin|tranexamic|morphine|diazepam|ibuprofen|paracetamol|chlorhexidine|mifepristone|caffeine|albendazole|mebendazole|sulfadoxine|mastitis|endometritis|chorioamnionitis|eclampsia|preeclampsia|jaundice|apnoea|hypoglycaemia|ectopic|abscess|vasectomy|implant|condom|iud|ius|mva|ubt|cpap|kmc)\b/gi;
   const extractEntities = (txt) => new Set((String(txt || '').toLowerCase().match(ENTITY_RE) || []));
   const screenEntities = extractEntities(screenAllText);
+  const scenHdr = parseScenarioHeader(ui);
 
   const out = [];
   for (const c of candidates) {
@@ -2712,7 +2716,7 @@ function identifyStep(ui, candidates, ctx = {}) {
     const cEntities = extractEntities(c.step.prompt || '');
     let prompt = 0, promptNode = null;
     for (const l of anchors) {
-      let v = sim(l.text, c.step.prompt);
+      let v = Math.max(sim(l.text, c.step.prompt), semanticSim(l.text, c.step.prompt));
       if (v >= 0.45 && NEG_RE.test(l.text) !== cHasNeg) v = Math.max(0, v - 0.35);
       if (v >= 0.40 && cEntities.size > 0) {
         const lEntities = extractEntities(l.text);
@@ -2732,10 +2736,16 @@ function identifyStep(ui, candidates, ctx = {}) {
     const isBinary = opts.length === 2 && opts.every((o) => /^(yes|no|true|false)$/i.test(norm(o)));
     if (c.context) {
       if (ctx.activeContext) ctxSim = ctx.activeContext === c.context ? 1 : sim(ctx.activeContext.contextText || '', c.context.contextText || '');
+      if (scenHdr.caseNum != null && c.context.caseIndex === scenHdr.caseNum) ctxSim = 1;
       for (const l of visibleContext) ctxSim = Math.max(ctxSim, sim(l.text, c.context.contextText || ''));
       score = isBinary ? (0.65 * prompt + 0.15 * fp + 0.2 * ctxSim) : (0.4 * prompt + 0.4 * fp + 0.2 * ctxSim);
-      if (prompt >= 0.90 && fp >= 0.85) score = Math.max(score, 0.5 * prompt + 0.5 * fp);
-      else if (fp >= 0.94 && prompt >= 0.70) score = Math.max(score, 0.35 * prompt + 0.65 * fp);
+      if (prompt >= 0.82 && fp >= 0.65) score = Math.max(score, 0.5 * prompt + 0.5 * fp);
+      else if (fp >= 0.85 && prompt >= 0.60) score = Math.max(score, 0.35 * prompt + 0.65 * fp);
+      if (scenHdr.caseNum != null && c.context.caseIndex === scenHdr.caseNum) {
+        score += 0.10;
+        const itemIdx = (c.context.items || []).indexOf(c.step);
+        if (scenHdr.qNum != null && itemIdx >= 0 && itemIdx + 1 === scenHdr.qNum) score += 0.14;
+      }
     } else {
       score = isBinary ? (0.85 * prompt + 0.15 * fp) : (0.5 * prompt + 0.5 * fp);
     }
@@ -2757,6 +2767,121 @@ function identifyStep(ui, candidates, ctx = {}) {
   out.sort((a, b) => b.score - a.score);
   return out;
 }
+/** Normalize clinical phrasing & synonyms for accurate matching when options are reworded & shuffled */
+function clinicalNorm(s) {
+  let t = norm(dedupeText(s || ''));
+  t = t.replace(/^\d+\.\d+\.?\s+/, '');
+  t = t.replace(/^(yes|no)\s+/, '');
+  t = t
+    .replace(/\bpost\s*partum\s+ha?emorrhage\b|\bpostpartum\s+ha?emorrhage\b|\bexcessive\s+bleeding\b|\bheavy\s+bleeding\b/g, ' pph ')
+    .replace(/\bimmediately\b|\bright\s+away\b|\bright\s+after\b/g, ' immediately ')
+    .replace(/\bscientifically\s+(proven|documented|established)\b/g, ' scientifically proven ')
+    .replace(/\breduce\s+the\s+risk\s+of\b|\bprevent\b|\bprevention\s+of\b/g, ' prevent ')
+    .replace(/\bnewborn\b|\bbaby\b|\binfant\b/g, ' newborn ')
+    .replace(/\bfoetal\b|\bfetal\b/g, ' fetal ')
+    .replace(/\blabour\b|\blabor\b/g, ' labor ')
+    .replace(/\bliquor\b|\bliquid\b|\bamniotic\s+fluid\b/g, ' liquor ')
+    .replace(/\bcries\b|\bscreams\b|\bcry\b|\bscream\b/g, ' cry ')
+    .replace(/\banaemia\b|\banemia\b/g, ' anemia ')
+    .replace(/\boedema\b|\bedema\b/g, ' edema ')
+    .replace(/\bha?emoglobin\b/g, ' hb ')
+    .replace(/\bcarring\b|\bcaring\b|\bdelivering\b/g, ' caring ')
+    .replace(/\bmoderately\s+reduces\b|\breduce[s]?\s+the\s+risk.*moderately\b/g, ' moderately reduces ')
+    .replace(/\blay\s+the\s+(woman|mother)\s+so\s+that\s+her\s+head\s+is\s+down\b|\bposition\s+(the\s+)?head\s+down\b/g, ' head down ')
+    .replace(/\bif\s+not\s+(done\s+)?already\b/g, ' if not already ')
+    .replace(/\b(woman|mother|patient)\b/g, ' woman ')
+    .replace(/\bhelp\s+the\s+uterus\s+contract\b|\buterotonic\s+drugs?\b/g, ' uterotonic ')
+    .replace(/\bas\s+fast\s+as\s+possible\b|\brunning\s+fast\b/g, ' fast ')
+    .replace(/\s+/g, ' ').trim();
+  return t;
+}
+function semanticSim(a, b) {
+  const base = sim(a, b);
+  const ca = clinicalNorm(a), cb = clinicalNorm(b);
+  if (!ca || !cb) return base;
+  if (ca === cb) return 1;
+  const cd = contentDice(ca, cb);
+  const tj = tokenJaccard(ca, cb);
+  const lr = levRatio(ca, cb);
+  const sem = Math.max(0.70 * cd + 0.30 * tj, 0.55 * cd + 0.25 * tj + 0.20 * lr);
+  return clamp(Math.max(base, sem), 0, 1);
+}
+function parseScenarioHeader(ui) {
+  let caseNum = null, qNum = null, qTotal = null, promptNum = null;
+  for (const l of (ui?.labels || [])) {
+    const t = dedupeText(l.text || '');
+    const cm = /\bcase\s+(\d+)\s*\/\s*18\b/i.exec(t);
+    if (cm) caseNum = Number(cm[1]);
+    const qm = /\bquestion\s+(\d+)\s*\/\s*(\d+)\b/i.exec(t);
+    if (qm) { qNum = Number(qm[1]); qTotal = Number(qm[2]); }
+    const pm = /^(\d+)\.(\d+)\.?\s+/.exec(t);
+    if (pm && t.length >= 16) {
+      promptNum = `${pm[1]}.${pm[2]}`;
+      if (caseNum == null) caseNum = Number(pm[1]);
+      if (qNum == null) qNum = Number(pm[2]);
+    }
+  }
+  return { caseNum, qNum, qTotal, promptNum };
+}
+/** Global 1-to-1 optimal greedy bipartite assignment between step.options and shuffled visible rows */
+function assignOptionsToRows(rows, step) {
+  const pool = optionPool(rows);
+  const opts = Array.isArray(step?.options) ? step.options : [];
+  const map = new Map(); // norm(opt) -> { row, score, secondBest, margin, residual, exact }
+  if (!pool.length || !opts.length) return map;
+
+  const scoreOptRow = (opt, row) => {
+    const rawTxt = dedupeText(row.text || '');
+    if (rawTxt && (rawTxt === String(opt || '').trim() || norm(rawTxt) === norm(opt))) return 1;
+    let best = Math.max(rowSim(row, opt), semanticSim(rawTxt, opt));
+    for (const a of Overrides.aliases(step.id, opt)) {
+      best = Math.max(best, Math.max(rowSim(row, a), semanticSim(rawTxt, a)) * 0.99);
+    }
+    return clamp(best, 0, 1);
+  };
+
+  const pairs = [];
+  const matrix = opts.map((opt, oi) => pool.map((row, ri) => {
+    const s = scoreOptRow(opt, row);
+    pairs.push({ oi, ri, s });
+    return s;
+  }));
+  pairs.sort((a, b) => b.s - a.s);
+
+  const usedOpt = new Set();
+  const usedRow = new Set();
+  const assigned = new Map();
+  for (const p of pairs) {
+    if (usedOpt.has(p.oi) || usedRow.has(p.ri)) continue;
+    if (p.s < 0.24) break;
+    usedOpt.add(p.oi);
+    usedRow.add(p.ri);
+    assigned.set(p.oi, { ri: p.ri, s: p.s, residual: false });
+  }
+  // Residual 1-to-1 pairing when exactly 1 option and 1 row remain
+  if (usedOpt.size === opts.length - 1 && usedRow.size === pool.length - 1 && opts.length === pool.length) {
+    const remOi = opts.findIndex((_, i) => !usedOpt.has(i));
+    const remRi = pool.findIndex((_, i) => !usedRow.has(i));
+    if (remOi >= 0 && remRi >= 0 && matrix[remOi][remRi] >= 0.20) {
+      assigned.set(remOi, { ri: remRi, s: matrix[remOi][remRi], residual: true });
+    }
+  }
+  for (const [oi, pick] of assigned.entries()) {
+    const rowScores = matrix[oi].filter((_, idx) => idx !== pick.ri);
+    const secondBest = rowScores.length ? Math.max(...rowScores) : 0;
+    const margin = pick.s - secondBest;
+    map.set(norm(opts[oi]), {
+      row: pool[pick.ri],
+      score: pick.s,
+      secondBest,
+      margin,
+      residual: pick.residual,
+      exact: pick.s >= 0.999
+    });
+  }
+  return map;
+}
+
 /** Stage 3 per-row confidence: similarity (incl. learned aliases) with rival-option cross-check */
 function elementConf(row, expected, step) {
   const nExp = norm(expected);
@@ -2765,7 +2890,7 @@ function elementConf(row, expected, step) {
   if (rawTxt && (rawTxt === String(expected || '').trim() || (nRow && nRow === nExp))) {
     return { conf: 1, raw: 1, rival: 0, exact: true };
   }
-  let raw = rowSim(row, expected);
+  let raw = Math.max(rowSim(row, expected), semanticSim(rawTxt, expected));
   for (const a of Overrides.aliases(step.id, expected)) raw = Math.max(raw, rowSim(row, a) * 0.98);
   let rival = 0;
   for (const o of step.options) if (norm(o) !== nExp) rival = Math.max(rival, rowSim(row, o));
@@ -2778,6 +2903,19 @@ function matchElement(rows, expected, step) {
   const pool = optionPool(rows);
   const scored = pool.map((r) => ({ row: r, ...elementConf(r, expected, step) })).sort((a, b) => b.conf - a.conf);
   let best = scored[0] || null;
+  const assign = assignOptionsToRows(rows, step);
+  const picked = assign.get(norm(expected));
+  if (picked && picked.row) {
+    const strongSem = picked.score >= 0.48;
+    const clearMargin = picked.score >= 0.34 && picked.margin >= 0.14;
+    const cleanResidual = picked.residual && picked.score >= 0.26;
+    if (strongSem || clearMargin || cleanResidual) {
+      const boostedConf = Math.max(picked.score, (strongSem || clearMargin || cleanResidual) ? 0.90 : picked.score);
+      const boosted = { row: picked.row, conf: clamp(boostedConf, 0, 1), raw: picked.score, rival: picked.secondBest, smartMatch: true, residual: picked.residual };
+      const cands = [boosted, ...scored.filter((x) => x.row !== picked.row)].slice(0, 3);
+      return { ...boosted, candidates: cands };
+    }
+  }
   // Residual elimination: if exact/fuzzy score is below floor, but all OTHER options match other rows cleanly (>=0.80), pick the lone residual row if it shares key tokens
   if (best && best.conf < (Fixture.ui.matchFloor || 0.55) && step.options && pool.length === step.options.length) {
     const nExp = norm(expected);
@@ -3360,13 +3498,16 @@ const Runner = {
       Log.info(`━━ Job ${this.jobIndex + 1}/${this.jobs.length}: ${job.title} (${job.cands.length} items)`);
       this.saveCheckpoint();
       await this.runJob(job);
-      if (this.jobIndex < this.jobs.length - 1) await this.returnToDashboard();
+      const nextJob = this.jobs[this.jobIndex + 1];
+      if (this.jobIndex < this.jobs.length - 1 && !(job.kind === 'scenario' && nextJob?.kind === 'scenario')) {
+        await this.returnToDashboard();
+      }
     }
   },
   async runJob(job) {
     this.phase = job.kind; this.activeContext = job.kind === 'scenario' ? job.scenario : null; this.flowMismatches = [];
     Object.assign(job, { flows: 0, awaitingDiff: false, reviewedFailedFlow: false, dashScrolls: 0, unmatched: 0, lastFlowMismatches: [] });
-    const maxIter = 40 + job.cands.length * 10;
+    const maxIter = job.kind === 'scenario' ? 600 : (40 + job.cands.length * 10);
     this.unknownSince = 0;
     for (let it = 0; it < maxIter; it++) {
       job = this.jobs[this.jobIndex] || job;
@@ -3486,6 +3627,17 @@ const Runner = {
       this.activeContext = job.scenario;
     }
     Log.info(`SCENARIO_INTRO → Case ${this.activeContext?.caseIndex || job.scenario?.caseIndex} (ctx sim ${ui.cls.signals.contextBest.toFixed(2)})`);
+    if (this.activeContext && opt('opt-auto-update-scen')) {
+      const liveCtx = ui.labels
+        .map((l) => dedupeText(l.text))
+        .filter((t) => t.length >= 35 && !/^case\s+\d+/i.test(t) && !/certificate exam|welcome to the safe delivery|before we begin|good luck/i.test(t))
+        .sort((a, b) => b.length - a.length)[0];
+      if (liveCtx && sim(liveCtx, this.activeContext.contextText || '') < 0.96 && sim(liveCtx, this.activeContext.contextText || '') >= 0.30) {
+        this.activeContext.contextText = liveCtx;
+        LS.set(K.fixture, Fixture.db);
+        Log.ok(`Auto-updated Case ${this.activeContext.caseIndex} intro context from live screen.`);
+      }
+    }
     const cfg = Fixture.ui;
     const hit = findLabels(ui, [cfg.nextButtonLabel, 'Next', ...cfg.scenarioEntryLabels, ...cfg.startLabels], { clickable: true })[0]
       || findLabels(ui, [cfg.nextButtonLabel, 'Next'])[0];
@@ -3612,6 +3764,11 @@ const Runner = {
       this.activeTier = best.cand.tier;
       if (typeof ProgressTracker !== 'undefined') ProgressTracker.renderLiveStatusAndMatrix();
     }
+    this.lastIdent = best;
+    this.lastJobRef = job;
+    if (job.kind === 'scenario' && best?.step) {
+      this.autoUpdateScenarioStep(job, best.step, ui, best.rows);
+    }
     UI.showStep(best, job);
     HUD.setStep(best);
     Log.info(`FORM_STEP → ${step.id} [${step.type}] id ${best.score.toFixed(2)} (prompt ${best.prompt.toFixed(2)} · fingerprint ${best.fp.toFixed(2)}${best.cand.context ? ` · ctx ${best.ctxSim.toFixed(2)}` : ''})`);
@@ -3653,13 +3810,108 @@ const Runner = {
     if (!m.row || m.conf < Fixture.ui.matchFloor) return 'not-found';
     return m.conf >= this.thr(job) ? 'pass' : 'low-confidence';
   },
-  /** Scenario-mode breakpoint gate for one expected item */
+  /** Auto-capture & update reworded scenario prompt + shuffled options while preserving verified answers */
+  autoUpdateScenarioStep(job, step, ui, rows) {
+    if (!job || job.kind !== 'scenario' || !step || !opt('opt-auto-update-scen')) return false;
+    const live = LiveAudit.extractLiveScreen(ui);
+    const hdr = parseScenarioHeader(ui);
+    const pool = optionPool(rows);
+    const assign = assignOptionsToRows(rows, step);
+    let changed = false;
+
+    // 1. Update prompt if reworded (and preserve leading "1.1." arrangement tag)
+    if (live.prompt && live.prompt !== 'Unrecognized Question' && live.prompt.length >= 12) {
+      const cleanLivePrompt = dedupeText(live.prompt);
+      if (hdr.promptNum) step.liveQuestionNum = hdr.promptNum;
+      if (norm(cleanLivePrompt) !== norm(step.prompt)) {
+        step.prompt = cleanLivePrompt;
+        changed = true;
+      }
+    }
+
+    // 2. Remap expected answers to the exact new live on-screen wording (shuffled-safe)
+    const newExpected = [];
+    let allMapped = true;
+    for (const exp of (step.expected || [])) {
+      const hit = assign.get(norm(exp));
+      if (hit && hit.row) {
+        const liveTxt = dedupeText(hit.row.text || '');
+        if (liveTxt) {
+          newExpected.push(liveTxt);
+          if (norm(liveTxt) !== norm(exp)) {
+            Overrides.record(step.id, { aliases: { [exp]: [liveTxt], [liveTxt]: [exp] } });
+            changed = true;
+          }
+        } else { newExpected.push(exp); allMapped = false; }
+      } else {
+        newExpected.push(exp);
+        allMapped = false;
+      }
+    }
+
+    // 3. Update step.options with clean live options when full option set is visible
+    if (pool.length >= (step.options?.length || 2)) {
+      const liveOpts = [];
+      const seen = new Set();
+      for (const r of pool) {
+        const t = dedupeText(r.text || '');
+        const nt = norm(t);
+        if (t && !seen.has(nt)) { seen.add(nt); liveOpts.push(t); }
+      }
+      if (liveOpts.length >= 2 && allMapped) {
+        const oldJoin = (step.options || []).map(norm).sort().join('|');
+        const newJoin = liveOpts.map(norm).sort().join('|');
+        if (oldJoin !== newJoin) {
+          step.options = liveOpts;
+          changed = true;
+        }
+        step.expected = newExpected;
+      }
+    }
+
+    if (changed) {
+      step.changeTag = 'UPDATED';
+      LS.set(K.fixture, Fixture.db);
+      Log.ok(`Auto-updated ${step.id}${hdr.promptNum ? ` (${hdr.promptNum})` : ''} with live question & rematched shuffled options.`);
+      if (typeof QuickEditor !== 'undefined') QuickEditor.render();
+      if (opt('opt-auto-sync-sheet') && SheetSync.url) {
+        SheetSync.postPayload({
+          chapterIndex: `SC${job.scenario?.caseIndex || ''}`,
+          chapterTitle: `Scenario ${job.scenario?.caseIndex || ''}`,
+          tier: hdr.promptNum ? `Q${hdr.promptNum}` : 'Scenario',
+          items: [{
+            id: step.id, type: step.type, status: 'PASS', conf: 1,
+            prompt: step.prompt, options: step.options, expected: step.expected,
+            changeTag: 'UPDATED', note: `Auto-updated live${hdr.promptNum ? ` (${hdr.promptNum})` : ''}`
+          }]
+        }, { silent: true, enqueueOnFail: true }).catch(() => {});
+      }
+    }
+    return changed;
+  },
+    /** Scenario-mode breakpoint gate for one expected item */
   async confirm(job, step, expected, m, force = false) {
     if (job.kind !== 'scenario') return m;
     if (!force && m.conf >= Fixture.ui.scenarioConfidenceThreshold) return m;
+    if (opt('opt-auto-update-scen') && m.row && (m.conf >= 0.72 || ((m.raw || 0) >= 0.36 && ((m.raw || 0) - (m.rival || 0)) >= 0.14))) {
+      Log.ok(`Auto-accepted clear scenario match for "${expected}" (${(m.raw || m.conf).toFixed(2)} vs rival ${(m.rival || 0).toFixed(2)}).`);
+      return m;
+    }
     const choice = await this.breakpoint(step, expected, m);
     if (choice.abort) throw new StopError('Aborted at breakpoint');
     if (choice.skip) return { ...m, skipped: true };
+    const pickedTxt = dedupeText(choice.cand?.row?.text || '');
+    if (pickedTxt && expected && norm(pickedTxt) !== norm(expected)) {
+      Overrides.record(step.id, { aliases: { [expected]: [pickedTxt], [pickedTxt]: [expected] } });
+      if (opt('opt-auto-update-scen')) {
+        step.expected = (step.expected || []).map((e) => norm(e) === norm(expected) ? pickedTxt : e);
+        if (!step.options.some((o) => norm(o) === norm(pickedTxt))) step.options.push(pickedTxt);
+        step.changeTag = 'UPDATED';
+        LS.set(K.fixture, Fixture.db);
+        Log.ok(`Saved confirmed option for ${step.id}: "${pickedTxt}"`);
+        if (typeof QuickEditor !== 'undefined') QuickEditor.render();
+      }
+    }
     return { ...choice.cand, manual: true, candidates: m.candidates };
   },
   async advance(job, knownAction = null, opts = {}) {
@@ -3761,6 +4013,9 @@ const Runner = {
       await this.scroll(cur.ui, cur.rows, 'down', `reveal ${remaining.size} more`);
       scrolls++;
       cur = await this.reScope(job, step);
+      if (job.kind === 'scenario' && opt('opt-auto-update-scen')) {
+        this.autoUpdateScenarioStep(job, step, cur.ui, cur.rows);
+      }
       if (cur.ui.posHash === lastPos) { Log.info('List end reached (layout unchanged after scroll).'); break; }
       lastPos = cur.ui.posHash;
     }
@@ -4159,6 +4414,14 @@ const Runner = {
       return true;
     }
 
+    if (job?.kind === 'scenario' || this.targetChapter === 'CERT_EXAM') {
+      // Certification Exam Safe Mode: NEVER press Back (key 4), which shuts down & resets the exam!
+      this.watchdogHits = 0;
+      this.lastProgressAt = Date.now();
+      this.pause('Exam-safe pause: screen did not advance (Back blocked to protect exam). Tap on Phone Mirror, then press Resume.');
+      return false;
+    }
+
     if (this.watchdogHits === 3) {
       // Stage 3: Safe Back press to exit frozen/blank/unknown overlay
       this.recoveryStage = 3;
@@ -4244,7 +4507,7 @@ const Runner = {
       UI.showBreakpoint(step, expected, m, (v) => this.bp?.resolve(v));
       Overlay.set({ breakpoint: m.candidates || [], matches: [] });
       if (opt('opt-chime')) Chime.play();
-    }).finally(() => { this.closeBreakpointUi(); if (this.status === 'breakpoint') this.setStatus(this.pauseFlag ? 'paused' : 'running'); this.progress(); });
+    }).finally(() => { this.closeBreakpointUi(); this.lastProgressAt = Date.now(); this.watchdogHits = 0; if (this.status === 'breakpoint') this.setStatus(this.pauseFlag ? 'paused' : 'running'); this.progress(); });
   },
   closeBreakpointUi() { UI.hideBreakpoint(); Overlay.set({ breakpoint: null }); },
 
@@ -4724,7 +4987,7 @@ const UI = {
     const box = $('bp-cands'); box.textContent = '';
     (m.candidates || []).forEach((cand, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = `btn ${i === 0 ? 'filled' : 'tonal'}`;
-      b.innerHTML = `<span>#${i + 1} ${esc(cand.row.text)}</span><span class="mono">${cand.conf.toFixed(2)}</span>`;
+      b.innerHTML = `<span>#${i + 1} ${esc(dedupeText(cand.row.text))}</span><span class="mono">${cand.conf.toFixed(2)}</span>`;
       b.onclick = () => this.bpChoose?.({ cand });
       box.appendChild(b);
     });
@@ -6586,7 +6849,7 @@ const FocusDock = {
     ['dock-opt-pause-level', 'opt-pause-level'],
     ['dock-opt-auto-proceed', 'opt-auto-proceed'],
     ['dock-opt-auto-sync', 'opt-auto-sync-sheet'],
-    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover']
+    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover'], ['dock-opt-auto-update-scen', 'opt-auto-update-scen']
   ],
   init() {
     $('dock-btn-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
@@ -7591,6 +7854,22 @@ function wire() {
   $('btn-picker-refresh').onclick = () => Studio.detectOnce();
   $('btn-picker-solve').onclick = () => Runner.solveCurrent();
   $('btn-picker-next').onclick = () => Picker.next();
+  $('btn-picker-edit').onclick = () => {
+    const ident = Runner.lastIdent;
+    const job = Runner.lastJobRef;
+    if (!ident?.step) { Toast.show('Detect a question first (Dump UI or Start)'); return; }
+    const sel = document.getElementById('qa-chapter-select');
+    if (job?.kind === 'scenario' && job.scenario && sel) {
+      sel.value = `SC:${job.scenario.caseIndex}`;
+    } else if (job?.kind === 'suite' && job.suite && sel) {
+      sel.value = String(job.suite.index);
+    }
+    QuickEditor.editingId = ident.step.id;
+    QuickEditor.render();
+    const card = document.getElementById('card-qa-editor');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    Toast.show(`Opened ${ident.step.id} in Quick Q&A Editor for edit & update`);
+  };
   $('btn-bp-skip').onclick = () => UI.bpChoose?.({ skip: true });
   $('btn-bp-abort').onclick = () => UI.bpChoose?.({ abort: true });
   for (const t of ['console', 'shell', 'results']) $(`tab-btn-${t}`).onclick = () => UI.switchTab(t);
