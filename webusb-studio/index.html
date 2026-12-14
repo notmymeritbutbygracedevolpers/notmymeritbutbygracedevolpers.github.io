@@ -899,7 +899,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.15.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.17.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1009,6 +1009,7 @@
             <label class="switch dock-switch"><span class="lbl">Auto-proceed tiers</span><input type="checkbox" id="dock-opt-auto-proceed" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Auto-sync Google Sheet</span><input type="checkbox" id="dock-opt-auto-sync" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Clear wrong pre-checks</span><input type="checkbox" id="dock-opt-clear-wrong" checked /></label>
+            <label class="switch dock-switch"><span class="lbl">Auto stuck-screen recovery</span><input type="checkbox" id="dock-opt-auto-recover" checked /></label>
           </div>
 
           <div class="dock-sec">
@@ -1112,6 +1113,7 @@
         <label class="switch"><span class="lbl">Breakpoint chime<small>WebAudio, scenario mode</small></span><input type="checkbox" id="opt-chime" checked /></label>
         <label class="switch"><span class="lbl">Interactive mismatch popup<small>ask &amp; save new/changed items live</small></span><input type="checkbox" id="opt-audit-popup" checked /></label>
         <label class="switch"><span class="lbl">Pause after each level<small>show Green/Red audit list &amp; exports</small></span><input type="checkbox" id="opt-pause-level" checked /></label>
+        <label class="switch"><span class="lbl">Auto stuck-screen recovery<small>4-stage watchdog: popup → nudge → back → reopen</small></span><input type="checkbox" id="opt-auto-recover" checked /></label>
       </div>
     </section>
 
@@ -1289,7 +1291,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.15.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.17.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1474,7 +1476,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.15.0';
+const APP_VERSION = '3.17.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3086,12 +3088,12 @@ const jit = () => Math.round(Math.random() * 6 - 3);
 const Runner = {
   mode: 'auto', speed: 'human', status: 'idle', stopFlag: false, stopReason: '', pauseFlag: false, waiters: [],
   stepOnce: false, bp: null, solving: false,
-  jobs: [], jobIndex: 0, results: [], done: new Set(), startedAt: 0, lastProgressAt: 0, watchdogHits: 0,
+  jobs: [], jobIndex: 0, results: [], done: new Set(), startedAt: 0, lastProgressAt: 0, watchdogHits: 0, lastScreenHash: null, sameScreenCount: 0, recoveryStage: 0,
   activeContext: null, phase: 'suite', flowMismatches: [], unknownSince: 0, lastAnalysis: null,
   selection: new Set(), targetChapter: 'AUTO', activeTier: null, lastTouchedKeys: new Set(), lastTouchedPrompt: '',
   get delayMs() { return SPEEDS[this.speed].ms; },
   thr(job) { return job?.kind === 'scenario' ? Fixture.ui.scenarioConfidenceThreshold : Math.min(0.8, Fixture.ui.scenarioConfidenceThreshold); },
-  progress() { this.lastProgressAt = Date.now(); this.watchdogHits = 0; },
+  progress() { this.lastProgressAt = Date.now(); this.watchdogHits = 0; this.sameScreenCount = 0; this.recoveryStage = 0; },
   async pace(mult = 1, { gate = true } = {}) { await sleep(this.delayMs * mult); if (gate) await this.gate(); else if (this.stopFlag) throw new StopError(this.stopReason); },
   async gate() {
     if (this.stopFlag) throw new StopError(this.stopReason);
@@ -3258,14 +3260,18 @@ const Runner = {
   },
   async runJob(job) {
     this.phase = job.kind; this.activeContext = job.kind === 'scenario' ? job.scenario : null; this.flowMismatches = [];
-    Object.assign(job, { flows: 0, awaitingDiff: false, dashScrolls: 0, unmatched: 0, lastFlowMismatches: [] });
+    Object.assign(job, { flows: 0, awaitingDiff: false, reviewedFailedFlow: false, dashScrolls: 0, unmatched: 0, lastFlowMismatches: [] });
     const maxIter = 40 + job.cands.length * 10;
     this.unknownSince = 0;
     for (let it = 0; it < maxIter; it++) {
       job = this.jobs[this.jobIndex] || job;
       const ui = await this.perceive({ candidates: job.cands });
       const st = ui.cls.state;
-      if (Date.now() - this.lastProgressAt > 6000 && await this.watchdogSweep(ui)) continue;
+      if (ui.posHash === this.lastScreenHash) this.sameScreenCount++;
+      else { this.lastScreenHash = ui.posHash; this.sameScreenCount = 0; this.recoveryStage = 0; }
+      const stuckByTime = Date.now() - this.lastProgressAt > 7000;
+      const stuckByLoop = this.sameScreenCount >= 4 && st !== 'LIST_DASHBOARD';
+      if ((stuckByTime || stuckByLoop) && await this.watchdogSweep(ui, job)) continue;
       if (st !== 'UNKNOWN') this.unknownSince = 0;
       let r;
       switch (st) {
@@ -3323,6 +3329,17 @@ const Runner = {
       for (const tName of ['Familiar', 'Proficient', 'Expert']) {
         const curT = ProgressTracker.getChapter(job.suite.index)[tName];
         if (curT?.status !== 'mastered') ProgressTracker.recordLevel(job.suite.index, tName, curT?.score || '12/12', true);
+      }
+    }
+    const needsRetakeLanding = findLabels(ui, ['Almost There', 'Keep improving to unlock next level']).length > 0;
+    if (needsRetakeLanding) {
+      const targetTier = this.activeTier || (job.suite && typeof ProgressTracker !== 'undefined' ? (['Familiar', 'Proficient', 'Expert'].find((t) => ProgressTracker.getChapter(job.suite.index)[t]?.status !== 'mastered') || 'Expert') : null);
+      this.resetTierForRetake(job, targetTier);
+      const startBtn = findLabels(ui, ['Start Quiz', 'Retake test', 'Continue'], { clickable: true })[0] || findLabels(ui, ['Start Quiz', 'Retake test', 'Continue'])[0];
+      if (startBtn) {
+        Log.ok(`Landing shows "Almost There" — tapping "${startBtn.text}" to retake ${targetTier || 'level'} for 100%.`);
+        await this.tapNode(startBtn, `retake from landing ("${startBtn.text}")`);
+        return;
       }
     }
     const remaining = job.cands.filter((c) => !this.done.has(c.step.id)).length;
@@ -3716,8 +3733,25 @@ const Runner = {
   },
 
   /* ---------- summary / diff / post-suite ---------- */
+  resetTierForRetake(job, tierName) {
+    const tier = tierName || this.activeTier || LiveAudit.inferActiveTier(job, null);
+    let cleared = 0;
+    for (const c of (job.cands || [])) {
+      if (!tier || c.tier === tier) {
+        if (this.done.delete(c.step.id)) cleared++;
+      }
+    }
+    LiveAudit.levelItems = [];
+    this.lastTouchedKeys.clear();
+    this.lastTouchedPrompt = '';
+    job.lastStepId = null;
+    job.lastStatus = null;
+    job.repeat = 0;
+    Log.ok(`Reset ${cleared} item(s) for ${tier || 'current'} level retake — ready for shuffled retest.`);
+  },
   async onSummary(job, ui) {
     const cfg = Fixture.ui;
+    const justFinishedReview = !!job.awaitingDiff;
     if (job.awaitingDiff) { job.awaitingDiff = false; } else {
       job.flows++;
       const scoreLabel = ui.labels.find((l) => isScoreLabel(l.text));
@@ -3742,14 +3776,28 @@ const Runner = {
     LiveAudit.onLevelComplete(job, scoreObj);
     if (opt('opt-auto-sync-sheet') && SheetSync.url) SheetSync.syncLatestLevel(job, scoreObj).catch((e) => Log.warn(`Sheet sync: ${e.message}`));
     if (failedLevel) {
-      const revBtn = findLabels(ui, [cfg.reviewLabel, 'Review Results'], { clickable: true })[0] || findLabels(ui, [cfg.reviewLabel, 'Review Results'])[0];
-      if (revBtn) {
-        Log.warn(`Score ${scoreObj.got}/${scoreObj.total} (< 100%) — tapping "${revBtn.text}" first (NOT Retake test) to inspect Wrong / See why answers.`);
-        job.awaitingDiff = true;
-        await this.tapNode(revBtn, `review wrong answers ("${revBtn.text}")`);
+      const finishedTier = LiveAudit.inferActiveTier(job, null) || this.activeTier;
+      if (!justFinishedReview && !job.reviewedFailedFlow) {
+        const revBtn = findLabels(ui, [cfg.reviewLabel, 'Review Results'], { clickable: true })[0] || findLabels(ui, [cfg.reviewLabel, 'Review Results'])[0];
+        if (revBtn) {
+          Log.warn(`Score ${scoreObj.got}/${scoreObj.total} (< 100%) — tapping "${revBtn.text}" first to inspect & fix Wrong / See why answers.`);
+          job.awaitingDiff = true;
+          job.reviewedFailedFlow = true;
+          await this.tapNode(revBtn, `review wrong answers ("${revBtn.text}")`);
+          return;
+        }
+      }
+      // Already reviewed wrong answers (or no Review Results button) -> reset tier done-cache & auto-retake!
+      job.reviewedFailedFlow = false;
+      this.resetTierForRetake(job, finishedTier);
+      const retakeBtn = findLabels(ui, [cfg.retakeLabel, 'Retake test', 'Start Quiz'], { clickable: true })[0] || findLabels(ui, [cfg.retakeLabel, 'Retake test', 'Start Quiz'])[0];
+      if (retakeBtn) {
+        Log.ok(`Wrong answers reviewed — tapping "${retakeBtn.text}" to retake ${finishedTier || 'level'} for 100% full marks.`);
+        await this.tapNode(retakeBtn, `auto-retake after review ("${retakeBtn.text}")`);
         return;
       }
     }
+    job.reviewedFailedFlow = false;
     if (opt('opt-pause-level')) {
       const cont = await LiveAudit.openLevelReview(job, scoreObj, true);
       if (cont === 'stop') throw new StopError('Stopped at Level Audit Review');
@@ -3833,8 +3881,20 @@ const Runner = {
     }
     return false;
   },
+  isNonQuestionScreen(ui) {
+    if (!ui || !ui.labels) return true;
+    const txts = ui.labels.map((l) => dedupeText(l.text).toLowerCase());
+    if (txts.some((t) => /^(start quiz|retake test|module completed|keep improving to unlock next level|proceed to next level|review results)$/.test(t))) return true;
+    const hasAllTiers = txts.some((t) => t === 'familiar') && txts.some((t) => t === 'proficient') && txts.some((t) => t === 'expert');
+    if (hasAllTiers) return true;
+    return false;
+  },
   async onDetailDiff(job, ui) {
     const cfg = Fixture.ui;
+    if (this.isNonQuestionScreen(ui)) {
+      Log.warn('onDetailDiff: screen is MODULE_LANDING / SUMMARY (not a review question) — aborting REVIEW_WRONG popup.');
+      return;
+    }
     const labels = ui.labels.map((l) => dedupeText(l.text)).filter(Boolean);
     const isSeeWhyPage = labels.some((t) => /the correct answer is/i.test(t));
     if (isSeeWhyPage) {
@@ -3855,32 +3915,41 @@ const Runner = {
     if (hasWrong) {
       const uiQuestion = ui;
       let seeWhyText = '';
+      let uiForPopup = uiQuestion;
       const seeWhyBtn = findLabels(ui, [cfg.seeWhyLabel, 'See why'], { clickable: true })[0] || findLabels(ui, [cfg.seeWhyLabel, 'See why'])[0];
       if (seeWhyBtn) {
         await this.tapNode(seeWhyBtn, `open "${seeWhyBtn.text}"`);
         await sleep(550);
         const uiWhy = await Perception.dumpUiXml();
-        seeWhyText = uiWhy.labels
-          .filter((l) => l.node.bounds.cy > uiWhy.H * 0.13 && l.node.bounds.cy < uiWhy.H * 0.85)
-          .map((l) => dedupeText(l.text))
-          .filter((t) => t.length >= 10 && !/the correct answer is|^back$|^safe delivery$/i.test(t) && sim(t, job.title || '') < 0.85 && !LiveAudit.isUiChromeText(t))
-          .join('\n');
-        Log.ok(`Extracted "See why" answer: ${seeWhyText.slice(0, 140)}`);
-        const backBtn = findLabels(uiWhy, ['Back'], { clickable: true })[0] || findLabels(uiWhy, ['Back'])[0];
-        if (backBtn) await this.tapNode(backBtn, 'return to review question');
-        else await Act.key(4, { why: 'return to review question' });
-        await sleep(600);
-        let checkUi = await Perception.dumpUiXml();
-        if (checkUi.labels.some((l) => /the correct answer is/i.test(l.text))) {
-          await Act.key(4, { why: 'retry Back from See why' });
-          await sleep(550);
-          checkUi = await Perception.dumpUiXml();
+        if (!this.isNonQuestionScreen(uiWhy)) {
+          seeWhyText = uiWhy.labels
+            .filter((l) => l.node.bounds.cy > uiWhy.H * 0.13 && l.node.bounds.cy < uiWhy.H * 0.85)
+            .map((l) => dedupeText(l.text))
+            .filter((t) => t.length >= 10 && !/the correct answer is|^back$|^safe delivery$/i.test(t) && sim(t, job.title || '') < 0.85 && !LiveAudit.isUiChromeText(t))
+            .join('\n');
+          Log.ok(`Extracted "See why" answer: ${seeWhyText.slice(0, 140)}`);
+          const backBtn = findLabels(uiWhy, ['Back'], { clickable: true })[0] || findLabels(uiWhy, ['Back'])[0];
+          if (backBtn) await this.tapNode(backBtn, 'return to review question');
+          else await Act.key(4, { why: 'return to review question' });
+          await sleep(600);
+          let checkUi = await Perception.dumpUiXml();
+          if (checkUi.labels.some((l) => /the correct answer is/i.test(l.text))) {
+            await Act.key(4, { why: 'retry Back from See why' });
+            await sleep(550);
+            checkUi = await Perception.dumpUiXml();
+          }
+          if (!this.isNonQuestionScreen(checkUi)) {
+            const liveCheck = LiveAudit.extractLiveScreen(checkUi);
+            const liveOrig = LiveAudit.extractLiveScreen(uiQuestion);
+            uiForPopup = (liveCheck.options.length >= liveOrig.options.length && liveCheck.options.length >= 2) ? checkUi : uiQuestion;
+          }
+        } else {
+          Log.warn('See why tap landed on non-question screen — keeping original question snapshot.');
         }
-        const liveCheck = LiveAudit.extractLiveScreen(checkUi);
-        const liveOrig = LiveAudit.extractLiveScreen(uiQuestion);
-        var uiForPopup = (liveCheck.options.length >= liveOrig.options.length && liveCheck.options.length >= 2) ? checkUi : uiQuestion;
-      } else {
-        var uiForPopup = uiQuestion;
+      }
+      if (this.isNonQuestionScreen(uiForPopup)) {
+        Log.warn('Skipping REVIEW_WRONG popup because captured screen is not a question.');
+        return;
       }
       const ident = identifyStep(uiForPopup, job.cands, { done: new Set() })[0] || null;
       const decision = await LiveAudit.promptUser(job, uiForPopup, ident, 'REVIEW_WRONG', { seeWhyText, reviewOnly: true });
@@ -3893,6 +3962,7 @@ const Runner = {
         await sleep(500);
       }
       const afterUi = await Perception.dumpUiXml();
+      if (this.isNonQuestionScreen(afterUi)) return;
       const curNext = findActionButton(afterUi) || findLabels(afterUi, ['Next', 'Done', 'Finish'], { clickable: true })[0];
       if (curNext) await this.tapNode(curNext, `review next ("${curNext.text}")`);
       else { await Act.key(4, { why: 'leave review' }); await this.pace(1.5); }
@@ -3911,14 +3981,78 @@ const Runner = {
     if (secs > 25) { this.unknownSince = 0; this.pause('Unknown screen for 25 s — navigate manually on the mirror, then Resume.'); return; }
     await this.pace(2);
   },
-  async watchdogSweep(ui) {
+  async watchdogSweep(ui, job = null) {
     const cfg = Fixture.ui; const st = ui.cls.state;
-    const hits = findLabels(ui, cfg.dismissPopupLabels, { clickable: true }).filter((h) => /button/i.test(h.target.className) || st === 'UNKNOWN' || /dialog|alert|popup/i.test(h.target.resourceId));
-    if (hits.length) { Log.warn(`⏱ Watchdog (6 s without progress): dismissing popup "${hits[0].text}".`); await this.tapNode(hits[0], 'watchdog dismiss'); this.progress(); return true; }
+    const autoRec = opt('opt-auto-recover');
+    const popupLabels = [...(cfg.dismissPopupLabels || []), 'OK', 'Allow', 'Got it', 'Dismiss'];
+    const hits = findLabels(ui, popupLabels, { clickable: true }).filter((h) => /button/i.test(h.target.className) || st === 'UNKNOWN' || /dialog|alert|popup/i.test(h.target.resourceId));
+    if (hits.length) {
+      Log.warn(`⏱ Watchdog Stage 1: dismissing popup "${hits[0].text}".`);
+      this.recoveryStage = 1;
+      await this.tapNode(hits[0], 'watchdog dismiss popup');
+      this.progress();
+      return true;
+    }
     this.watchdogHits++;
-    if (this.watchdogHits === 1) Log.warn('⏱ Watchdog: 6 s without progress — no dismissable popup found.');
-    if (this.watchdogHits >= 5) { this.watchdogHits = 0; this.pause('Watchdog: no progress — intervene on the mirror, then Resume.'); }
-    this.lastProgressAt = Date.now() - 3000;
+    if (!autoRec) {
+      if (this.watchdogHits === 1) Log.warn('⏱ Watchdog: 7 s without progress — auto-recovery is OFF.');
+      if (this.watchdogHits >= 5) { this.watchdogHits = 0; this.pause('Watchdog: no progress — intervene on the mirror, then Resume.'); }
+      this.lastProgressAt = Date.now() - 3000;
+      return false;
+    }
+
+    // 4-Stage Escalating Stuck-Screen Recovery
+    if (this.watchdogHits === 1) {
+      // Stage 1: Nudge — tap enabled action button if stuck on FORM_STEP/DETAIL_DIFF, else gentle scroll down
+      this.recoveryStage = 1;
+      const act = findActionButton(ui);
+      if (act && act.enabled && (st === 'FORM_STEP' || st === 'DETAIL_DIFF')) {
+        Log.warn(`⏱ Watchdog Stage 1/4 (Nudge): tapping enabled "${act.text}" to unstick screen.`);
+        await this.tapNode(act, 'watchdog nudge action');
+        this.lastProgressAt = Date.now() - 2500;
+        return true;
+      }
+      Log.warn('⏱ Watchdog Stage 1/4 (Nudge): scrolling down slightly to reveal hidden controls.');
+      await this.scroll(ui, null, 'down', 'watchdog nudge scroll');
+      this.lastProgressAt = Date.now() - 2500;
+      return true;
+    }
+
+    if (this.watchdogHits === 2) {
+      // Stage 2: Scroll up / refresh UI dump
+      this.recoveryStage = 2;
+      Log.warn('⏱ Watchdog Stage 2/4 (Reset Scroll): scrolling up & re-checking screen.');
+      await this.scroll(ui, null, 'up', 'watchdog reset scroll');
+      this.lastProgressAt = Date.now() - 2500;
+      return true;
+    }
+
+    if (this.watchdogHits === 3) {
+      // Stage 3: Safe Back press to exit frozen/blank/unknown overlay
+      this.recoveryStage = 3;
+      Log.warn('⏱ Watchdog Stage 3/4 (Safe Back): pressing Back to escape hung screen.');
+      await Act.key(4, { why: 'watchdog escape back' });
+      await sleep(700);
+      this.lastProgressAt = Date.now() - 2000;
+      return true;
+    }
+
+    if (this.watchdogHits === 4) {
+      // Stage 4: Return to MyLearning dashboard & re-open current chapter cleanly
+      this.recoveryStage = 4;
+      Log.warn(`⏱ Watchdog Stage 4/4 (Reopen Chapter): returning to MyLearning to re-enter "${job?.title || 'chapter'}".`);
+      await this.returnToDashboard();
+      if (job) { job.dashScrolls = 0; job.lastStepId = null; job.repeat = 0; }
+      this.sameScreenCount = 0;
+      this.lastProgressAt = Date.now();
+      return true;
+    }
+
+    // Safety cap: pause cleanly if all 4 recovery stages failed
+    this.watchdogHits = 0;
+    this.recoveryStage = 0;
+    if (opt('opt-chime')) Chime.play();
+    this.pause('Watchdog: screen remained stuck after 4 recovery stages — intervene on the mirror, then Resume.');
     return false;
   },
   async finishJob(job, why) {
@@ -5982,7 +6116,7 @@ const FocusDock = {
     ['dock-opt-pause-level', 'opt-pause-level'],
     ['dock-opt-auto-proceed', 'opt-auto-proceed'],
     ['dock-opt-auto-sync', 'opt-auto-sync-sheet'],
-    ['dock-opt-clear-wrong', 'opt-clear-wrong']
+    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover']
   ],
   init() {
     $('dock-btn-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
