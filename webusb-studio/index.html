@@ -772,6 +772,40 @@
   .sync-pill.warn .sdot { background: var(--warning); }
   .sync-pill.err .sdot { background: var(--error); }
 
+  /* ============ Live Chapter Banner & All-17-Chapters Status Grid ============ */
+  .live-ch-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap;
+    padding: 9px 12px; border-radius: var(--r-md);
+    background: color-mix(in srgb, var(--primary-container) 36%, var(--surface-low));
+    border: 1px solid color-mix(in srgb, var(--primary) 55%, var(--outline-variant));
+  }
+  .live-ch-bar .ch-name { font-weight: 800; font-size: 13px; color: var(--on-surface); }
+  .live-ch-bar .stars-row { display: inline-flex; gap: 6px; align-items: center; font: 700 11.5px/1 var(--mono); }
+  .star-pill {
+    display: inline-flex; align-items: center; gap: 3px; padding: 3px 7px; border-radius: 999px;
+    background: var(--surface-highest); color: var(--on-surface-variant); border: 1px solid var(--outline-variant);
+  }
+  .star-pill.done { background: var(--success-container); color: var(--on-success-container); border-color: var(--success); }
+  .star-pill.done .st { color: #FBBF24; }
+  .star-pill.active { background: var(--primary-container); color: var(--on-primary-container); border-color: var(--primary); }
+  .star-pill.rev { background: var(--warning-container); color: var(--on-warning-container); border-color: var(--warning); }
+  .ch-matrix {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px;
+  }
+  .ch-cell {
+    display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: var(--r-sm);
+    background: var(--surface-low); border: 1px solid var(--outline-variant);
+    cursor: pointer; text-align: left; color: var(--on-surface); transition: border-color .15s, background .15s;
+  }
+  .ch-cell:hover { background: var(--surface-high); }
+  .ch-cell.done { border-color: var(--success); background: color-mix(in srgb, var(--success-container) 28%, var(--surface-low)); }
+  .ch-cell.partial { border-color: var(--warning); background: color-mix(in srgb, var(--warning-container) 20%, var(--surface-low)); }
+  .ch-cell.current { border-color: var(--primary); box-shadow: 0 0 0 1.5px var(--primary); background: color-mix(in srgb, var(--primary-container) 34%, var(--surface-low)); }
+  .ch-cell .ch-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; font: 700 10.5px/1.15 var(--mono); }
+  .ch-cell .ch-ttl { font-size: 10.5px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch-cell .ch-st { font-size: 10px; letter-spacing: .04em; color: var(--outline); }
+  .ch-cell .ch-st .lit { color: #FBBF24; }
+
 
   /* ============ Vibrant Color-Coded Tabs, Actions & Tiers ============ */
   /* Action Buttons */
@@ -865,7 +899,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.14.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.15.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -936,6 +970,10 @@
               <span id="dock-hud-state" class="badge primary">IDLE</span>
               <span id="dock-hud-conf" class="mono" style="font-size:12px;font-weight:700">—</span>
               <span id="dock-hud-progress" class="mono" style="font-size:12px">0 / 0</span>
+            </div>
+            <div class="row between" style="font-size:11px">
+              <span id="dock-ch-level" class="badge tertiary">Level: —</span>
+              <span id="dock-ch-stars" class="mono" style="font-weight:700;color:#FBBF24">F ☆ · P ☆ · E ☆</span>
             </div>
             <div id="dock-step-text" class="muted" style="font-size:11.5px;line-height:1.35">Ready. Connect phone &amp; press Start.</div>
           </div>
@@ -1015,6 +1053,19 @@
         <div class="kpi-box"><span class="k">Total Q&amp;A Bank</span><span class="v" id="kpi-total-q">669</span></div>
       </div>
       <div class="meter green"><i id="kpi-meter-bar" style="width:17.6%"></i></div>
+      <div class="live-ch-bar" id="live-ch-bar">
+        <div class="row" style="gap:6px">
+          <span class="badge primary" id="live-ch-level">LEVEL: —</span>
+          <span class="ch-name" id="live-ch-title">Active Chapter: Auto-Detect</span>
+        </div>
+        <div class="stars-row" id="live-ch-stars">
+          <span class="star-pill" id="live-st-fam">F <span class="st">☆☆☆</span></span>
+          <span class="star-pill" id="live-st-pro">P <span class="st">☆☆☆</span></span>
+          <span class="star-pill" id="live-st-exp">E <span class="st">☆☆☆</span></span>
+        </div>
+        <span class="muted" id="live-ch-next" style="font-size:11px">Next unfinished: —</span>
+      </div>
+      <div class="ch-matrix" id="hub-chapter-matrix" aria-label="All 17 chapters status overview"></div>
       <div class="row between">
         <span id="sheet-all-synced-indicator" class="sync-pill ok"><span class="sdot"></span><span>All data synced (0 queued)</span></span>
         <span id="sheet-last-sync" class="muted">Last verified sync: —</span>
@@ -1238,7 +1289,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.14.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.15.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1423,7 +1474,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.14.0';
+const APP_VERSION = '3.15.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3037,7 +3088,7 @@ const Runner = {
   stepOnce: false, bp: null, solving: false,
   jobs: [], jobIndex: 0, results: [], done: new Set(), startedAt: 0, lastProgressAt: 0, watchdogHits: 0,
   activeContext: null, phase: 'suite', flowMismatches: [], unknownSince: 0, lastAnalysis: null,
-  selection: new Set(), targetChapter: 'AUTO', lastTouchedKeys: new Set(), lastTouchedPrompt: '',
+  selection: new Set(), targetChapter: 'AUTO', activeTier: null, lastTouchedKeys: new Set(), lastTouchedPrompt: '',
   get delayMs() { return SPEEDS[this.speed].ms; },
   thr(job) { return job?.kind === 'scenario' ? Fixture.ui.scenarioConfidenceThreshold : Math.min(0.8, Fixture.ui.scenarioConfidenceThreshold); },
   progress() { this.lastProgressAt = Date.now(); this.watchdogHits = 0; },
@@ -3189,6 +3240,15 @@ const Runner = {
     if (!this.jobs.length) { Log.warn('Nothing selected in the Bento Suite Picker.'); return; }
     for (; this.jobIndex < this.jobs.length; this.jobIndex++) {
       const job = this.jobs[this.jobIndex];
+      if (!opt('opt-retake') && job.kind === 'suite' && job.suite && typeof ProgressTracker !== 'undefined' && ProgressTracker.isSuiteMastered(job.suite.index)) {
+        Log.info(`Skipping already-mastered chapter "${job.title}" (3/3 tiers mastered).`);
+        continue;
+      }
+      if (job.kind === 'suite' && job.suite && typeof ProgressTracker !== 'undefined') {
+        const p = ProgressTracker.getChapter(job.suite.index);
+        this.activeTier = ['Familiar', 'Proficient', 'Expert'].find((t) => p[t]?.status !== 'mastered') || 'Expert';
+        ProgressTracker.renderLiveStatusAndMatrix();
+      }
       HUD.setJob(`${this.jobIndex + 1}/${this.jobs.length} ${job.title}`);
       Log.info(`━━ Job ${this.jobIndex + 1}/${this.jobs.length}: ${job.title} (${job.cands.length} items)`);
       this.saveCheckpoint();
@@ -3323,6 +3383,11 @@ const Runner = {
     if (typeof LiveAudit !== 'undefined' && LiveAudit.lastJob?.key !== job.key) {
       LiveAudit.lastScore = null;
     }
+    if (job.kind === 'suite' && job.suite && typeof ProgressTracker !== 'undefined') {
+      const p = ProgressTracker.getChapter(job.suite.index);
+      this.activeTier = ['Familiar', 'Proficient', 'Expert'].find((t) => p[t]?.status !== 'mastered') || 'Expert';
+      ProgressTracker.renderLiveStatusAndMatrix();
+    }
     HUD.setJob(`Auto: ${job.title}`);
     return job;
   },
@@ -3338,7 +3403,15 @@ const Runner = {
         break;
       }
     }
-    let ident = identifyStep(ui, job.cands, { activeContext: this.activeContext, done: this.done });
+    // Fast-path: if activeTier is locked, search only those ~12 candidates first (3x faster & avoids cross-tier drift)
+    let ident = [];
+    if (job.kind === 'suite' && this.activeTier) {
+      const tierCands = job.cands.filter((c) => c.tier === this.activeTier);
+      if (tierCands.length) ident = identifyStep(ui, tierCands, { activeContext: this.activeContext, done: this.done });
+    }
+    if (!ident.length || ident[0].score < 0.70) {
+      ident = identifyStep(ui, job.cands, { activeContext: this.activeContext, done: this.done });
+    }
     let best = ident[0];
     if (!best || best.score < 0.60) {
       const globalIdent = identifyStep(ui, Fixture.entries(), { activeContext: this.activeContext, done: this.done });
@@ -3391,6 +3464,10 @@ const Runner = {
         return;
       }
     } else job.repeat = 0;
+    if (best?.cand?.tier && this.activeTier !== best.cand.tier) {
+      this.activeTier = best.cand.tier;
+      if (typeof ProgressTracker !== 'undefined') ProgressTracker.renderLiveStatusAndMatrix();
+    }
     UI.showStep(best, job);
     HUD.setStep(best);
     Log.info(`FORM_STEP → ${step.id} [${step.type}] id ${best.score.toFixed(2)} (prompt ${best.prompt.toFixed(2)} · fingerprint ${best.fp.toFixed(2)}${best.cand.context ? ` · ctx ${best.ctxSim.toFixed(2)}` : ''})`);
@@ -3679,8 +3756,82 @@ const Runner = {
     }
     const remaining = job.cands.filter((c) => !this.done.has(c.step.id)).length;
     const proceed = cfg.proceedLabel ? findLabels(ui, [cfg.proceedLabel], { clickable: true })[0] : null;
-    if (proceed && opt('opt-auto-proceed') && remaining > 0) { await this.tapNode(proceed, `next tier ("${proceed.text}") — ${remaining} item(s) left`); return; }
+    const finishedTier = LiveAudit.inferActiveTier(job, null) || this.activeTier;
+    const moduleCompleted = !!cfg.completedLabel && findLabels(ui, [cfg.completedLabel]).length > 0;
+    const isFullMarks = !failedLevel && (isExcellent || (scoreObj && scoreObj.got >= scoreObj.total));
+    const isExpertFullDone = job.kind === 'suite' && isFullMarks && !proceed && (moduleCompleted || finishedTier === 'Expert');
+
+    if (proceed && opt('opt-auto-proceed') && remaining > 0) {
+      const nextTierMap = { Familiar: 'Proficient', Proficient: 'Expert' };
+      if (nextTierMap[finishedTier]) {
+        this.activeTier = nextTierMap[finishedTier];
+        if (typeof ProgressTracker !== 'undefined') ProgressTracker.renderLiveStatusAndMatrix();
+      }
+      await this.tapNode(proceed, `next tier ("${proceed.text}") — ${remaining} item(s) left`);
+      return;
+    }
+
+    if (isExpertFullDone) {
+      // Mark entire chapter (F/P/E) as mastered in ProgressTracker
+      if (job.suite?.index != null && typeof ProgressTracker !== 'undefined') {
+        for (const tName of ['Familiar', 'Proficient', 'Expert']) {
+          const curT = ProgressTracker.getChapter(job.suite.index)[tName];
+          if (curT?.status !== 'mastered') ProgressTracker.recordLevel(job.suite.index, tName, curT?.score || '12/12', true);
+        }
+      }
+      Log.ok(`★ Expert completed with full marks for "${job.title}" — closing summary via × → Back → MyLearning & advancing to next unfinished chapter.`);
+      await this.exitExpertToMyLearning(ui);
+      // Queue next unfinished chapter automatically if none queued after this job
+      if (typeof ProgressTracker !== 'undefined' && job.suite?.index != null) {
+        const nextSuite = ProgressTracker.getNextUnfinishedSuite(job.suite.index);
+        if (nextSuite) {
+          const nextKey = `S:${nextSuite.index}`;
+          const existingIdx = this.jobs.findIndex((j, i) => i > this.jobIndex && j.key === nextKey);
+          if (existingIdx > this.jobIndex + 1) {
+            const [nj] = this.jobs.splice(existingIdx, 1);
+            this.jobs.splice(this.jobIndex + 1, 0, nj);
+          } else if (existingIdx < 0 && this.targetChapter === 'AUTO') {
+            const built = this.buildJobs([nextKey]);
+            if (built[0]) this.jobs.splice(this.jobIndex + 1, 0, built[0]);
+          }
+          Log.ok(`Next unfinished chapter queued: Ch ${String(nextSuite.index).padStart(2, '0')} ${nextSuite.title}`);
+        }
+      }
+      this.activeTier = null;
+      return 'done';
+    }
     return 'done';
+  },
+  async exitExpertToMyLearning(ui) {
+    const W = ui?.W || Device.w || 1080, H = ui?.H || Device.h || 2340;
+    // Step 1: Tap the top-right cross (×) button on the summary header bar (never Review Results / Retake test)
+    const crossNode = ui?.nodes?.find((n) =>
+      (n.clickable || n.focusable) && n.bounds.w > 0 && n.bounds.w < W * 0.25 &&
+      n.bounds.cx >= W * 0.82 && n.bounds.cy <= H * 0.14
+    ) || findLabels(ui, ['Close', '×', '✕', 'X'])[0];
+    if (crossNode) {
+      await this.tapNode(crossNode, 'Expert complete → tap top-right × cross button');
+    } else {
+      await this.tapAt(Math.round(W * 0.925), Math.round(H * 0.088), 'Expert complete → tap top-right × cross (fallback)');
+    }
+    await sleep(600);
+    // Step 2: From module landing, go Back to main MyLearning list
+    for (let i = 0; i < 4; i++) {
+      const curUi = await this.perceive({});
+      if (curUi.cls.state === 'LIST_DASHBOARD') {
+        Log.ok('Returned to MyLearning main chapter list.');
+        return true;
+      }
+      const backArrow = curUi.nodes.find((n) =>
+        (n.clickable || n.focusable) && n.bounds.w > 0 && n.bounds.w < W * 0.22 &&
+        n.bounds.cx <= W * 0.16 && n.bounds.cy <= H * 0.14
+      ) || findLabels(curUi, ['Navigate up', 'Back'], { clickable: true })[0];
+      if (backArrow) await this.tapNode(backArrow, 'return to MyLearning (top-left Back)');
+      else await Act.key(4, { why: 'return to MyLearning (hardware Back)' });
+      this.progress();
+      await sleep(550);
+    }
+    return false;
   },
   async onDetailDiff(job, ui) {
     const cfg = Fixture.ui;
@@ -5630,6 +5781,84 @@ const ProgressTracker = {
     const bar = document.getElementById('kpi-meter-bar');
     if (bar) bar.style.width = `${pct.toFixed(1)}%`;
     this.populateChapterSelectors();
+    this.renderLiveStatusAndMatrix();
+  },
+  isSuiteMastered(suiteIndex) {
+    const p = this.getChapter(suiteIndex);
+    return ['Familiar', 'Proficient', 'Expert'].every((t) => p[t]?.status === 'mastered');
+  },
+  getNextUnfinishedSuite(afterIndex = 0) {
+    const suites = Fixture.db?.suites || [];
+    const ordered = [...suites.filter((s) => s.index > afterIndex), ...suites.filter((s) => s.index <= afterIndex)];
+    return ordered.find((s) => !this.isSuiteMastered(s.index)) || null;
+  },
+  renderLiveStatusAndMatrix() {
+    const suites = Fixture.db?.suites || [];
+    const curJob = (typeof Runner !== 'undefined' && Runner.jobs?.[Runner.jobIndex]) || (typeof LiveAudit !== 'undefined' && LiveAudit.lastJob) || null;
+    const activeSuite = curJob?.suite || (typeof Runner !== 'undefined' && Runner.targetChapter?.startsWith('S:') ? suites.find((s) => `S:${s.index}` === Runner.targetChapter) : null) || this.getNextUnfinishedSuite(0) || suites[0];
+    const activeTier = (typeof Runner !== 'undefined' && Runner.activeTier) || (activeSuite ? (['Familiar', 'Proficient', 'Expert'].find((t) => this.getChapter(activeSuite.index)[t]?.status !== 'mastered') || 'Expert') : '—');
+
+    const titleEl = document.getElementById('live-ch-title');
+    const lvlEl = document.getElementById('live-ch-level');
+    const nextEl = document.getElementById('live-ch-next');
+    if (titleEl && activeSuite) titleEl.textContent = `Ch ${String(activeSuite.index).padStart(2, '0')} · ${activeSuite.title}`;
+    if (lvlEl) {
+      lvlEl.textContent = `LEVEL: ${String(activeTier).toUpperCase()}`;
+      lvlEl.className = 'badge ' + (activeTier === 'Expert' ? 'error' : activeTier === 'Proficient' ? 'primary' : 'success');
+    }
+    const pActive = activeSuite ? this.getChapter(activeSuite.index) : {};
+    const paintStar = (elId, code, tierName) => {
+      const el = document.getElementById(elId); if (!el) return;
+      const st = pActive[tierName]?.status;
+      const isCur = activeTier === tierName;
+      el.className = 'star-pill ' + (st === 'mastered' ? 'done' : st === 'review' ? 'rev' : isCur ? 'active' : '');
+      const stars = st === 'mastered' ? '★★★' : st === 'review' ? '★★☆' : isCur ? '▶' : '☆☆☆';
+      el.innerHTML = `${code} <span class="st">${stars}</span>`;
+    };
+    paintStar('live-st-fam', 'F', 'Familiar');
+    paintStar('live-st-pro', 'P', 'Proficient');
+    paintStar('live-st-exp', 'E', 'Expert');
+
+    const nextUnfin = this.getNextUnfinishedSuite(activeSuite ? activeSuite.index : 0);
+    if (nextEl) nextEl.textContent = nextUnfin ? `Next unfinished: Ch ${String(nextUnfin.index).padStart(2, '0')} ${nextUnfin.title}` : 'All 17 chapters mastered!';
+
+    // Sync Focus Dock live chapter stars & level
+    const dockLvl = document.getElementById('dock-ch-level');
+    const dockStars = document.getElementById('dock-ch-stars');
+    if (dockLvl && activeSuite) dockLvl.textContent = `Ch ${String(activeSuite.index).padStart(2, '0')} · ${activeTier}`;
+    if (dockStars) {
+      const sSym = (t) => pActive[t]?.status === 'mastered' ? '★★★' : pActive[t]?.status === 'review' ? '★' : '☆';
+      dockStars.textContent = `F ${sSym('Familiar')} · P ${sSym('Proficient')} · E ${sSym('Expert')}`;
+    }
+
+    // Render All-17-Chapters compact matrix
+    const mat = document.getElementById('hub-chapter-matrix');
+    if (!mat) return;
+    mat.textContent = '';
+    for (const s of suites) {
+      const p = this.getChapter(s.index);
+      const tDone = ['Familiar', 'Proficient', 'Expert'].filter((t) => p[t]?.status === 'mastered').length;
+      const isCur = activeSuite && activeSuite.index === s.index;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ch-cell ' + (tDone === 3 ? 'done' : tDone > 0 ? 'partial' : '') + (isCur ? ' current' : '');
+      btn.title = `Ch ${String(s.index).padStart(2, '0')}: ${s.title} (${tDone}/3 levels mastered) — click to target`;
+      const fLit = p.Familiar?.status === 'mastered' ? '<span class="lit">★</span>' : '☆';
+      const pLit = p.Proficient?.status === 'mastered' ? '<span class="lit">★</span>' : '☆';
+      const eLit = p.Expert?.status === 'mastered' ? '<span class="lit">★</span>' : '☆';
+      btn.innerHTML = `<div class="ch-top"><span>Ch ${String(s.index).padStart(2, '0')}</span><span class="ch-st">${fLit}${pLit}${eLit}</span></div><div class="ch-ttl">${esc(s.title)}</div>`;
+      btn.onclick = () => {
+        if (typeof Runner !== 'undefined') {
+          Runner.targetChapter = `S:${s.index}`;
+          const rs = document.getElementById('run-chapter-select'); if (rs) rs.value = `S:${s.index}`;
+          const ds = document.getElementById('dock-chapter-select'); if (ds) ds.value = `S:${s.index}`;
+          Runner.activeTier = ['Familiar', 'Proficient', 'Expert'].find((t) => p[t]?.status !== 'mastered') || 'Expert';
+          this.renderLiveStatusAndMatrix();
+          Toast.show(`Target set to Ch ${String(s.index).padStart(2, '0')}: ${s.title}`);
+        }
+      };
+      mat.appendChild(btn);
+    }
   }
 };
 
