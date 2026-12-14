@@ -561,7 +561,7 @@
   .shell-in { display: flex; gap: 8px; flex-wrap: wrap; }
   .field { flex: 1 1 180px; height: 40px; border-radius: var(--r-sm); border: 1px solid var(--outline); background: var(--surface-low); color: var(--on-surface); padding: 0 12px; font: 13px var(--mono); min-width: 0; }
   .field:focus { outline: 2px solid var(--primary); border-color: transparent; }
-  select.field { font-family: var(--font); }
+  select.field { font-family: var(--font); flex: 0 0 auto; width: 100%; }
   .results-wrap { max-height: 320px; overflow: auto; border-radius: var(--r-md); border: 1px solid var(--outline-variant); max-width: 100%; }
   table.results { width: 100%; border-collapse: collapse; font-size: 12px; }
   table.results th { position: sticky; top: 0; background: var(--surface-high); text-align: left; padding: 8px 10px; font-weight: 700; white-space: nowrap; }
@@ -860,7 +860,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.9.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.10.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1231,7 +1231,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.9.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.10.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1275,6 +1275,10 @@
     </div>
     <div class="modal-body">
       <div id="audit-prompt" class="audit-prompt-box"></div>
+      <div id="audit-seewhy-box" class="banner info hidden" style="align-items:flex-start;gap:10px">
+        <div style="flex:1;min-width:0"><b>Official "See why" Answer</b><div id="audit-seewhy-text" style="margin-top:3px;white-space:pre-wrap"></div></div>
+        <button id="btn-audit-copy-seewhy" class="btn small filled" type="button">Copy Correct Answer</button>
+      </div>
       <div class="row between">
         <span class="muted">Live on-screen options (select correct answer(s)):</span>
         <select id="audit-type" class="field" style="flex:0 0 auto;width:auto;height:32px;font-size:12px">
@@ -1402,7 +1406,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.9.0';
+const APP_VERSION = '3.10.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2445,7 +2449,7 @@ function classify(ui, ctx = {}) {
     hasQCounter, hasQuizInstr,
     summary: any([cfg.reviewLabel, cfg.proceedLabel, cfg.seeWhyLabel, ...cfg.summaryLabels]),
     scorePattern: ui.labels.some((l) => isScoreLabel(l.text)),
-    diff: any(cfg.diffLabels),
+    diff: any(cfg.diffLabels) || (any(['The correct answer is:', 'The correct answer is', 'Wrong', 'Correct']) && any(['See why', 'Learn More', 'Back'])),
     dashHeader: any([cfg.dashboardHeader, cfg.dashboardTab]),
     suiteTitles: db.suites.filter((s) => ui.labels.some((l) => sim(l.text, s.title) >= 0.8)).length,
     completed: any([cfg.completedLabel]),
@@ -2471,10 +2475,10 @@ function classify(ui, ctx = {}) {
   const formy = (sig.action && (sig.optRows >= 2 || sig.checkables >= 2 || (sig.promptBest >= 0.55 && totalRows >= 2))) || ((hasQCounter || hasQuizInstr) && totalRows >= 2);
   sc.FORM_STEP = formy ? Math.min(0.98, 0.82 + (sig.promptBest >= 0.6 ? 0.08 : 0) + (sig.checkables >= 2 ? 0.04 : 0) + (hasQCounter || hasQuizInstr ? 0.04 : 0)) : (sig.promptBest >= 0.68 && totalRows >= 2 ? 0.76 : 0);
   sc.DETAIL_DIFF = sig.diff ? 0.99 : 0;
-  sc.SUMMARY_SCREEN = sig.summary ? 0.82 + (sig.scorePattern ? 0.08 : 0) - (sig.completed ? 0.1 : 0) : (sig.scorePattern && !formy && !sig.action && !hasQCounter && !hasQuizInstr ? 0.6 : 0);
+  sc.SUMMARY_SCREEN = sig.summary ? (0.96 + (sig.scorePattern ? 0.02 : 0)) : (sig.scorePattern && !formy && !sig.action && !hasQCounter && !hasQuizInstr ? 0.6 : 0);
   sc.SCENARIO_INTRO = sig.contextBest >= 0.55 || (sig.introCue && sig.contextBest >= 0.4) ? (0.78 + 0.15 * clamp((sig.contextBest - 0.55) / 0.45, 0, 1)) * (formy ? 0.5 : 1) : 0;
   sc.SCENARIO_LOBBY = sig.scenarioEntry ? (ctx.phase === 'scenario' ? 0.8 : 0.62) : 0;
-  sc.MODULE_LANDING = (sig.start || sig.completed) ? 0.95 : 0;
+  sc.MODULE_LANDING = ((sig.start || sig.completed) && !sig.summary) ? 0.95 : 0;
   sc.LIST_DASHBOARD = sig.dashHeader ? 0.7 + Math.min(0.2, 0.1 * sig.suiteTitles) : (sig.suiteTitles >= 2 ? 0.65 : 0);
   let state = 'UNKNOWN', confidence = 0;
   for (const s of FLOW_STATES) if (sc[s] > confidence + 1e-9) { state = s; confidence = sc[s]; }
@@ -3183,6 +3187,12 @@ const Runner = {
       }
     }
     const completed = !!cfg.completedLabel && findLabels(ui, [cfg.completedLabel]).length > 0;
+    if (completed && job?.kind === 'suite' && job.suite?.index != null) {
+      for (const tName of ['Familiar', 'Proficient', 'Expert']) {
+        const curT = ProgressTracker.getChapter(job.suite.index)[tName];
+        if (curT?.status !== 'mastered') ProgressTracker.recordLevel(job.suite.index, tName, curT?.score || '12/12', true);
+      }
+    }
     const remaining = job.cands.filter((c) => !this.done.has(c.step.id)).length;
     if (job.flows > 0 && (remaining === 0 || !opt('opt-auto-proceed'))) return 'done';
     if (completed && job.flows === 0 && !opt('opt-retake')) { Log.info(`"${job.title}" shows "${cfg.completedLabel}" — skipping (enable "Retake completed" to re-run).`); return 'done'; }
@@ -3577,9 +3587,20 @@ const Runner = {
     }
     const scoreLabel2 = ui.labels.find((l) => isScoreLabel(l.text));
     const sm2 = scoreLabel2 ? SCORE_RE.exec(scoreLabel2.text) : null;
-    const scoreObj = sm2 ? { got: +sm2[1], total: +sm2[2], raw: scoreLabel2.text } : null;
+    const isExcellent = findLabels(ui, ['Excellent!', cfg.completedLabel]).length > 0 && findLabels(ui, ['Almost There']).length === 0;
+    const scoreObj = sm2 ? { got: +sm2[1], total: +sm2[2], raw: scoreLabel2.text } : (isExcellent ? { got: 12, total: 12, raw: '12/12' } : null);
+    const failedLevel = !!(scoreObj && scoreObj.got < scoreObj.total);
     LiveAudit.onLevelComplete(job, scoreObj);
     if (opt('opt-auto-sync-sheet') && SheetSync.url) SheetSync.syncLatestLevel(job, scoreObj).catch((e) => Log.warn(`Sheet sync: ${e.message}`));
+    if (failedLevel) {
+      const revBtn = findLabels(ui, [cfg.reviewLabel, 'Review Results'], { clickable: true })[0] || findLabels(ui, [cfg.reviewLabel, 'Review Results'])[0];
+      if (revBtn) {
+        Log.warn(`Score ${scoreObj.got}/${scoreObj.total} (< 100%) — tapping "${revBtn.text}" first (NOT Retake test) to inspect Wrong / See why answers.`);
+        job.awaitingDiff = true;
+        await this.tapNode(revBtn, `review wrong answers ("${revBtn.text}")`);
+        return;
+      }
+    }
     if (opt('opt-pause-level')) {
       const cont = await LiveAudit.openLevelReview(job, scoreObj, true);
       if (cont === 'stop') throw new StopError('Stopped at Level Audit Review');
@@ -3590,36 +3611,50 @@ const Runner = {
     return 'done';
   },
   async onDetailDiff(job, ui) {
-    const observed = ui.labels.map((l) => l.text);
-    Log.info(`DETAIL_DIFF: observed ${observed.length} labels — ${observed.slice(0, 24).map((t) => `“${t.slice(0, 40)}”`).join(' ')}`);
-    const mms = job.lastFlowMismatches || [];
-    let stored = 0;
-    for (const { step } of mms) {
-      let pIdx = -1, pv = 0;
-      ui.labels.forEach((l, i) => { const v = sim(l.text, step.prompt); if (v > pv) { pv = v; pIdx = i; } });
-      let region = observed;
-      if (pIdx >= 0 && pv >= 0.5) {
-        region = []; const otherPrompts = job.cands.filter((c) => c.step !== step).map((c) => c.step.prompt);
-        for (let i = pIdx + 1; i < ui.labels.length && region.length < 16; i++) {
-          const t = ui.labels[i].text; if (otherPrompts.some((p) => sim(t, p) >= 0.6)) break; region.push(t);
-        }
-      }
-      const aliases = {};
-      for (const e of step.expected) {
-        let bt = null, bv = 0;
-        for (const t of region) { const v = sim(t, e); if (v > bv && v < 0.999) { bv = v; bt = t; } }
-        if (bt && bv >= 0.45) aliases[e] = [bt];
-      }
-      Overrides.record(step.id, { observed: region.slice(0, 30), aliases, source: 'DETAIL_DIFF', profile: Fixture.db.profileName });
-      stored++;
-      Log.ok(`Baseline override stored for ${step.id}: ${Object.entries(aliases).map(([k, v]) => `"${k}" ⇢ "${v[0]}"`).join(', ') || 'observed text only'}`);
+    const cfg = Fixture.ui;
+    const labels = ui.labels.map((l) => dedupeText(l.text)).filter(Boolean);
+    const isSeeWhyPage = labels.some((t) => /the correct answer is/i.test(t));
+    if (isSeeWhyPage) {
+      const explanation = labels.filter((t) => t.length >= 12 && !/the correct answer is|^back$|^safe delivery$/i.test(t) && !LiveAudit.isUiChromeText(t)).join('\n');
+      Log.ok(`See why explanation captured: ${explanation.slice(0, 120)}`);
+      const backBtn = findLabels(ui, ['Back'], { clickable: true })[0] || findLabels(ui, ['Back'])[0];
+      if (backBtn) await this.tapNode(backBtn, 'Back from See why');
+      else { await Act.key(4, { why: 'Back from See why' }); await this.pace(1.5); }
+      return;
     }
-    if (!mms.length) Log.info('DETAIL_DIFF visited without recorded mismatches — nothing stored.');
-    else Log.ok(`Assertion baseline updater stored ${stored} runtime selector override(s) in localStorage.`);
-    job.lastFlowMismatches = [];
-    await Act.key(4, { why: 'leave DETAIL_DIFF' }); this.progress(); await this.pace(2);
+    const hasWrong = labels.some((t) => /^wrong\b/i.test(t)) || findLabels(ui, [cfg.seeWhyLabel, 'See why']).length > 0;
+    const nextBtn = findActionButton(ui) || findLabels(ui, ['Next', 'Done', 'Finish'], { clickable: true })[0];
+    if (hasWrong) {
+      let seeWhyText = '';
+      const seeWhyBtn = findLabels(ui, [cfg.seeWhyLabel, 'See why'], { clickable: true })[0] || findLabels(ui, [cfg.seeWhyLabel, 'See why'])[0];
+      if (seeWhyBtn) {
+        await this.tapNode(seeWhyBtn, `open "${seeWhyBtn.text}"`);
+        await sleep(450);
+        const uiWhy = await Perception.dumpUiXml();
+        const whyLabels = uiWhy.labels.map((l) => dedupeText(l.text)).filter(Boolean);
+        seeWhyText = whyLabels.filter((t) => t.length >= 10 && !/the correct answer is|^back$|^safe delivery$/i.test(t) && !LiveAudit.isUiChromeText(t)).join('\n');
+        Log.ok(`Extracted "See why" answer: ${seeWhyText.slice(0, 140)}`);
+        const backBtn = findLabels(uiWhy, ['Back'], { clickable: true })[0] || findLabels(uiWhy, ['Back'])[0];
+        if (backBtn) await this.tapNode(backBtn, 'return to review question');
+        else { await Act.key(4, { why: 'return to review question' }); await sleep(450); }
+      }
+      const uiQ = await Perception.dumpUiXml();
+      const ident = identifyStep(uiQ, job.cands, { done: new Set() })[0] || null;
+      const decision = await LiveAudit.promptUser(job, uiQ, ident, 'REVIEW_WRONG', { seeWhyText, reviewOnly: true });
+      if (decision === 'abort') throw new StopError('Stopped during Review Results');
+      const curNext = findActionButton(uiQ) || findLabels(uiQ, ['Next', 'Done', 'Finish'], { clickable: true })[0];
+      if (curNext) await this.tapNode(curNext, `review next ("${curNext.text}")`);
+      else { await Act.key(4, { why: 'leave review' }); await this.pace(1.5); }
+      return;
+    }
+    if (nextBtn) {
+      Log.info(`Review Results: item Correct — tapping "${nextBtn.text}".`);
+      await this.tapNode(nextBtn, `skip correct review ("${nextBtn.text}")`);
+      return;
+    }
+    await Act.key(4, { why: 'leave DETAIL_DIFF' }); this.progress(); await this.pace(1.5);
   },
-  async onUnknown(job, ui) {
+    async onUnknown(job, ui) {
     if (!this.unknownSince) this.unknownSince = Date.now();
     const secs = (Date.now() - this.unknownSince) / 1000;
     if (secs > 25) { this.unknownSince = 0; this.pause('Unknown screen for 25 s — navigate manually on the mirror, then Resume.'); return; }
@@ -4564,7 +4599,7 @@ const LiveAudit = {
   extractLiveScreen(ui) {
     const action = findActionButton(ui);
     const headerY = ui.H * 0.13;
-    const footerY = action ? action.bounds.y1 - 4 : ui.H * 0.87;
+    const footerY = action ? action.bounds.y1 : ui.H * 0.92;
     const promptCands = ui.labels
       .map((l) => ({ ...l, clean: dedupeText(l.text) }))
       .filter((l) =>
@@ -4700,7 +4735,14 @@ const LiveAudit = {
     this.lastJob = job;
     this.lastScore = scoreObj;
     const items = this.getCurrentLevelItems(job);
-    const tier = items[items.length - 1]?.tier || 'Familiar';
+    let tier = items[items.length - 1]?.tier || null;
+    if (!tier && job?.kind === 'suite' && job.suite?.index != null) {
+      const p = ProgressTracker.getChapter(job.suite.index);
+      if (p.Familiar?.status !== 'mastered') tier = 'Familiar';
+      else if (p.Proficient?.status !== 'mastered') tier = 'Proficient';
+      else tier = 'Expert';
+    }
+    tier = tier || 'Familiar';
     if (job?.kind === 'suite' && job.suite?.index != null && items.length) {
       const tierSeen = items.filter((x) => x.tier === tier).map((x) => x.id);
       if (tierSeen.length) {
@@ -4784,7 +4826,7 @@ const LiveAudit = {
       SheetSync.postPayload({ action: 'delete', id: itemId, chapterIndex: suiteIdx, tier }, { silent: true, enqueueOnFail: true });
     }
   },
-  async promptUser(job, ui, ident, reason) {
+  async promptUser(job, ui, ident, reason, extra = {}) {
     Runner.pause(`${reason} — Auto-Run paused. Answer below or on phone, then tap Resume.`);
     if (opt('opt-chime')) Chime.play();
     const { live, tier: capTier, stepId: capStepId } = this.captureLiveQuestion(job, ui, ident, reason);
@@ -4792,6 +4834,18 @@ const LiveAudit = {
     $('audit-badge').textContent = reason;
     $('audit-title').textContent = ident ? `Mismatch on ${ident.step.id} (${ident.cand.tier})` : `New / Unrecognized Question (${job.title})`;
     $('audit-prompt').textContent = live.prompt;
+    const swBox = $('audit-seewhy-box');
+    if (extra.seeWhyText) {
+      $('audit-seewhy-text').textContent = extra.seeWhyText;
+      swBox.classList.remove('hidden');
+      $('btn-audit-copy-seewhy').onclick = async () => {
+        try { await navigator.clipboard.writeText(extra.seeWhyText); Toast.show('Copied official "See why" answer'); }
+        catch { Toast.show('Clipboard blocked'); }
+      };
+    } else {
+      swBox.classList.add('hidden');
+    }
+    $('btn-audit-save').textContent = extra.reviewOnly ? 'Save Corrected Answer & Next' : 'Tap, Save & Next';
     const typeSel = $('audit-type');
     typeSel.value = ident ? ident.step.type : (live.isOrdering ? 'ordering' : live.isMulti ? 'multi' : 'single');
     const optBox = $('audit-options'); optBox.textContent = '';
@@ -4895,6 +4949,13 @@ const LiveAudit = {
         if (typeof FocusDockHost !== 'undefined') FocusDockHost.detachModal('audit-modal');
         modal.classList.add('hidden');
 
+        if (extra.reviewOnly) {
+          Log.ok(`Review correction saved for ${capStepId}: ${pickedTexts.join(' | ')}`);
+          Toast.show('Corrected answer saved & synced!');
+          if (Runner.status === 'paused') Runner.resume();
+          resolve('saved');
+          return;
+        }
         try {
           if (Runner.stopFlag) throw new StopError(Runner.stopReason);
           // Re-dump live UI via Perception.dumpUiXml() and re-match selected options by text
@@ -5601,17 +5662,35 @@ const QuickEditor = {
   async captureFromPhone() {
     if (!ADB.connected) { Toast.show('Connect your USB phone first'); return; }
     try {
-      const ui = await Runner.perceive({ candidates: Fixture.entries() });
+      Toast.show('Capturing screen & checking for scrolled options…');
+      const ui1 = await Perception.dumpUiXml();
+      const live1 = LiveAudit.extractLiveScreen(ui1);
+      const mergedOpts = [...live1.options];
+      const seenNorms = new Set(mergedOpts.map(norm));
+      const W = ui1.W || Device.w, H = ui1.H || Device.h;
+      await Act.swipe(Math.round(W * 0.5), Math.round(H * 0.72), Math.round(W * 0.5), Math.round(H * 0.30), 320, { source: 'user', why: 'capture scroll down' });
+      await sleep(350);
+      const ui2 = await Perception.dumpUiXml();
+      if (ui2.posHash !== ui1.posHash) {
+        const live2 = LiveAudit.extractLiveScreen(ui2);
+        for (const o of live2.options) {
+          const n = norm(o);
+          if (o && !seenNorms.has(n)) { seenNorms.add(n); mergedOpts.push(o); }
+        }
+        await Act.swipe(Math.round(W * 0.5), Math.round(H * 0.30), Math.round(W * 0.5), Math.round(H * 0.72), 320, { source: 'user', why: 'capture scroll up' });
+      }
       const suite = this.activeSuite();
       const tier = ['Familiar', 'Proficient', 'Expert'].includes(this.tier) ? this.tier : (LiveAudit.inferActiveTier(LiveAudit.lastJob, null) || 'Familiar');
       const fakeJob = LiveAudit.lastJob?.suite?.index === suite?.index ? LiveAudit.lastJob : { key: `S:${suite.index}`, title: suite.title, kind: 'suite', suite };
-      const { rec } = LiveAudit.captureLiveQuestion(fakeJob, ui, null, 'MANUAL_CAPTURE');
+      const { rec } = LiveAudit.captureLiveQuestion(fakeJob, ui1, null, 'MANUAL_CAPTURE');
+      rec.options = mergedOpts.length ? mergedOpts : rec.options;
       LiveAudit.upsertFixtureItem(fakeJob, tier, {
         id: rec.id, type: rec.type, prompt: rec.prompt, options: rec.options, expected: rec.expected, _changeTag: 'NEW'
       });
+      this.tier = tier;
       this.editingId = rec.id;
       this.render();
-      Toast.show(`Captured "${rec.prompt.slice(0, 40)}…" (${rec.options.length} options) into ${tier}`);
+      Toast.show(`Captured "${rec.prompt.slice(0, 36)}…" (${rec.options.length} options) into ${tier}`);
     } catch (e) {
       Log.error(`Manual capture failed: ${e.message}`);
       Toast.show(`Capture failed: ${e.message}`);
