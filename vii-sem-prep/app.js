@@ -23,16 +23,35 @@
         A[id] = Object.assign({ id, defs: [], recall: [], mcq: [], tip: '', write: '' }, x, { id });
         const t = C.subjects[id.split('-')[0]] && C.subjects[id.split('-')[0]].topics[id]; if (t) { t.asked = []; Object.values(t.q).forEach(qs => qs.forEach(q => { delete q.x; })); }
       });
+      const KEYS = { ESSAY: 'e', SN: 'sn', SA: 'sa', MCQ: 'mcq' };
+      // dropSources: remove every question that came only from a bad copy of a paper (e.g. an OCR-garbled scan)
+      (U.dropSources || []).forEach(d => {
+        const sj = C.subjects[d.s]; if (!sj || !d.tag) return;
+        Object.values(sj.topics).forEach(t => Object.entries(t.q).forEach(([cat, qs]) => {
+          t.q[cat] = qs.filter(q => {
+            const i = (q.s || []).indexOf(d.tag); if (i < 0) return true;
+            q.s.splice(i, 1); q.c = (q.c || 1) - 1; t.n = Math.max(0, t.n - 1); if (KEYS[cat]) t[KEYS[cat]] = Math.max(0, (t[KEYS[cat]] || 0) - 1);
+            if (q.d && d.drmgr) t.dr = Math.max(0, (t.dr || 0) - 1);
+            const p = t.pat && t.pat[cat]; if (p) { p.n = Math.max(0, p.n - 1); if (q.c <= 0) p.k = Math.max(0, p.k - 1); if (!p.n) delete t.pat[cat]; }
+            return q.c > 0;
+          });
+        }));
+      });
+      const normQ = x => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
       (U.questions || []).forEach(q => {
         const sj = C.subjects[(q.topic || '').split('-')[0]], t = sj && sj.topics[q.topic];
         if (!t || !q.t || !['ESSAY', 'SN', 'SA', 'MCQ'].includes(q.cat)) return;
-        const c = q.c || 1; (t.q[q.cat] = t.q[q.cat] || []).unshift({ t: q.t, c, s: q.s || [], m: 0, d: !!q.d });
+        const c = q.c || 1, list = (t.q[q.cat] = t.q[q.cat] || []);
+        const same = q.merge ? list.find(x => normQ(x.t) === normQ(q.t)) : null;
+        if (same) { same.c = (same.c || 1) + c; (q.s || []).forEach(x => { if (!same.s.includes(x)) same.s.push(x); }); if (q.d) same.d = true; }
+        else list.unshift({ t: q.t, c, s: q.s || [], m: 0, d: !!q.d });
         t.n += c; const k = { ESSAY: 'e', SN: 'sn', SA: 'sa', MCQ: 'mcq' }[q.cat]; t[k] = (t[k] || 0) + c; if (q.d) t.dr = (t.dr || 0) + c;
         const p = (t.pat = t.pat || {})[q.cat] = t.pat[q.cat] || { n: 0, k: 0, y: 0, ex: q.t, dr: 0 };
         const y = Math.max(0, ...(q.s || []).map(x => +((String(x).match(/(?:19|20)\d\d/) || [0])[0])));
         p.n += c; p.k++; p.y = Math.max(p.y || 0, y); if (q.d) p.dr++;
         if (y) t.y1 = Math.max(t.y1 || 0, y);
       });
+      (U.archive || []).forEach(p => { if (p && p.s && p.secs && p.replace) { for (let i = AR.length - 1; i >= 0; i--) if (AR[i].s === p.s && AR[i].u === p.u && AR[i].y === p.y && AR[i].m === p.m) AR.splice(i, 1); } });
       (U.archive || []).forEach(p => { if (p && p.s && p.secs) AR.push(Object.assign({ u: '', tag: '', y: null, m: '', t: 'University', code: '', id: '', url: '' }, p)); });
       if (U.books && typeof U.books === 'object') { C.books = C.books || {}; Object.entries(U.books).forEach(([u, bs]) => { if (Array.isArray(bs)) C.books[u] = bs; }); }
       if (U.notebooks && typeof U.notebooks === 'object') { C.notebooks = Object.assign(C.notebooks || {}, U.notebooks); }
