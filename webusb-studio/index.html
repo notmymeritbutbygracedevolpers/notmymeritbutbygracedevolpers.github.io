@@ -860,7 +860,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.10.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.12.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -970,7 +970,8 @@
 
           <div class="dock-sec">
             <h3><span>Audit, Sync &amp; Export</span><span id="dock-sheet-badge" class="badge">Ready</span></h3>
-            <div class="dock-grid-3">
+            <div class="dock-grid-2">
+              <button id="dock-btn-scan-stars" class="btn small outline" type="button" title="Scan MyLearning stars on phone">Scan ★</button>
               <button id="dock-btn-review" class="btn small tonal" type="button">Level Audit</button>
               <button id="dock-btn-sync" class="btn small filled" type="button">Sync All</button>
               <button id="dock-btn-export" class="btn small tertiary" type="button">Export ▾</button>
@@ -997,6 +998,7 @@
       <h2>
         <span class="grow">Overall Progress &amp; Sync Hub</span>
         <span id="hub-sheet-badge" class="badge">Sheet: Ready</span>
+        <button id="hub-btn-scan-stars" class="btn small outline" type="button" title="Scan MyLearning stars on phone &amp; auto-mark mastered chapters">Scan MyLearning ★</button>
         <button id="hub-btn-level-review" class="btn small tonal" type="button">Level Audit</button>
         <button id="hub-btn-sync" class="btn small filled" type="button">Sync All Data</button>
         <button id="hub-btn-export" class="btn small tertiary" type="button"><svg><use href="#ico-download" /></svg>Export ▾</button>
@@ -1231,7 +1233,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.10.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.12.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1406,7 +1408,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.10.0';
+const APP_VERSION = '3.12.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2447,12 +2449,13 @@ function classify(ui, ctx = {}) {
     optRows: content.filter((r) => r.interactive).length,
     checkables: ui.nodes.filter((n) => n.checkable && n.bounds.w > 0).length,
     hasQCounter, hasQuizInstr,
-    summary: any([cfg.reviewLabel, cfg.proceedLabel, cfg.seeWhyLabel, ...cfg.summaryLabels]),
+    summary: any([cfg.reviewLabel, cfg.proceedLabel, 'Review Results', 'Proceed to next level']) || (any(cfg.summaryLabels) && !any(['Start Quiz', 'Continue'])),
     scorePattern: ui.labels.some((l) => isScoreLabel(l.text)),
     diff: any(cfg.diffLabels) || (any(['The correct answer is:', 'The correct answer is', 'Wrong', 'Correct']) && any(['See why', 'Learn More', 'Back'])),
     dashHeader: any([cfg.dashboardHeader, cfg.dashboardTab]),
     suiteTitles: db.suites.filter((s) => ui.labels.some((l) => sim(l.text, s.title) >= 0.8)).length,
     completed: any([cfg.completedLabel]),
+    startQuiz: any(['Start Quiz', 'Continue']),
     start: any(cfg.startLabels, { clickable: true }) || any(['Start Quiz', 'Continue', 'Retake test', 'Room for Improvement']),
     scenarioEntry: any(cfg.scenarioEntryLabels, { clickable: true }),
     introCue: any(cfg.scenarioIntroLabels),
@@ -2475,10 +2478,10 @@ function classify(ui, ctx = {}) {
   const formy = (sig.action && (sig.optRows >= 2 || sig.checkables >= 2 || (sig.promptBest >= 0.55 && totalRows >= 2))) || ((hasQCounter || hasQuizInstr) && totalRows >= 2);
   sc.FORM_STEP = formy ? Math.min(0.98, 0.82 + (sig.promptBest >= 0.6 ? 0.08 : 0) + (sig.checkables >= 2 ? 0.04 : 0) + (hasQCounter || hasQuizInstr ? 0.04 : 0)) : (sig.promptBest >= 0.68 && totalRows >= 2 ? 0.76 : 0);
   sc.DETAIL_DIFF = sig.diff ? 0.99 : 0;
-  sc.SUMMARY_SCREEN = sig.summary ? (0.96 + (sig.scorePattern ? 0.02 : 0)) : (sig.scorePattern && !formy && !sig.action && !hasQCounter && !hasQuizInstr ? 0.6 : 0);
+  sc.SUMMARY_SCREEN = (sig.summary && !sig.startQuiz) ? (0.96 + (sig.scorePattern ? 0.02 : 0)) : (sig.scorePattern && !formy && !sig.action && !sig.startQuiz && !hasQCounter && !hasQuizInstr ? 0.6 : 0);
   sc.SCENARIO_INTRO = sig.contextBest >= 0.55 || (sig.introCue && sig.contextBest >= 0.4) ? (0.78 + 0.15 * clamp((sig.contextBest - 0.55) / 0.45, 0, 1)) * (formy ? 0.5 : 1) : 0;
   sc.SCENARIO_LOBBY = sig.scenarioEntry ? (ctx.phase === 'scenario' ? 0.8 : 0.62) : 0;
-  sc.MODULE_LANDING = ((sig.start || sig.completed) && !sig.summary) ? 0.95 : 0;
+  sc.MODULE_LANDING = sig.startQuiz ? 0.97 : ((sig.start || sig.completed) && !sig.summary) ? 0.95 : 0;
   sc.LIST_DASHBOARD = sig.dashHeader ? 0.7 + Math.min(0.2, 0.1 * sig.suiteTitles) : (sig.suiteTitles >= 2 ? 0.65 : 0);
   let state = 'UNKNOWN', confidence = 0;
   for (const s of FLOW_STATES) if (sc[s] > confidence + 1e-9) { state = s; confidence = sc[s]; }
@@ -3061,7 +3064,17 @@ const Runner = {
       } else if (this.targetChapter === 'SELECTED' && this.selection.size) {
         this.jobs = this.buildJobs([...this.selection]);
       } else {
-        this.jobs = this.buildJobs(null);
+        const allJobs = this.buildJobs(null);
+        if (!opt('opt-retake') && typeof ProgressTracker !== 'undefined') {
+          const unfinished = allJobs.filter((j) => {
+            if (j.kind !== 'suite' || !j.suite) return true;
+            const p = ProgressTracker.getChapter(j.suite.index);
+            return ['Familiar', 'Proficient', 'Expert'].some((t) => p[t]?.status !== 'mastered');
+          });
+          this.jobs = unfinished.length ? unfinished : allJobs;
+        } else {
+          this.jobs = allJobs;
+        }
       }
       if (typeof LiveAudit !== 'undefined') {
         LiveAudit.levelItems = [];
@@ -3161,6 +3174,7 @@ const Runner = {
     Log.error(`Job "${job.title}" exceeded its safety budget of ${maxIter} perception cycles — moving on.`);
   },
   async onDashboard(job, ui) {
+    if (typeof MyLearningScanner !== 'undefined') { await MyLearningScanner.scanViewport(ui, { reuseCanvas: true }).catch(() => {}); }
     if (job.flows > 0) return 'done';
     const cfg = Fixture.ui;
     if (job.kind === 'scenario') {
@@ -3171,7 +3185,16 @@ const Runner = {
       for (const l of ui.labels) { const v = sim(l.text, job.suite.title); if (!best || v > best.v) best = { l, v }; }
       if (best && best.v >= 0.75) { await this.tapNode({ bounds: best.l.target.bounds }, `open suite "${job.title}" (${best.v.toFixed(2)})`); return; }
     }
-    if (job.dashScrolls < cfg.maxScrolls) { job.dashScrolls++; await this.scroll(ui, null, 'down', `find "${job.title}"`); return; }
+    if (job.dashScrolls < cfg.maxScrolls) {
+      job.dashScrolls++;
+      await this.scroll(ui, null, 'down', `find "${job.title}" (↓ ${job.dashScrolls})`);
+      return;
+    }
+    if (job.dashScrolls < cfg.maxScrolls * 2) {
+      job.dashScrolls++;
+      await this.scroll(ui, null, 'up', `find "${job.title}" (↑ ${job.dashScrolls - cfg.maxScrolls})`);
+      return;
+    }
     Log.error(`"${job.title}" not found on the dashboard after ${job.dashScrolls} scrolls — skipping job.`);
     return 'skip';
   },
@@ -4599,7 +4622,7 @@ const LiveAudit = {
   extractLiveScreen(ui) {
     const action = findActionButton(ui);
     const headerY = ui.H * 0.13;
-    const footerY = action ? action.bounds.y1 : ui.H * 0.92;
+    const footerY = (action && action.bounds.y1 > ui.H * 0.5) ? (action.bounds.y1 + 4) : (ui.H * 0.96);
     const promptCands = ui.labels
       .map((l) => ({ ...l, clean: dedupeText(l.text) }))
       .filter((l) =>
@@ -5383,6 +5406,120 @@ const ProgressTracker = {
   }
 };
 
+
+const MyLearningScanner = {
+  scanning: false,
+  isGoldPixel(r, g, b) {
+    return r > 200 && g > 140 && b < 115 && (r - b) > 95;
+  },
+  async grabBitmap() {
+    const bytes = await ADB.run(`${Mirror.service}:screencap -p`, { binary: true, quiet: true, timeoutMs: 15000, label: 'scan-screencap', priority: true });
+    const png = fixPng(bytes);
+    if (!png) throw new Error('Could not capture PNG frame for star scan');
+    return await createImageBitmap(new Blob([png], { type: 'image/png' }));
+  },
+  async scanViewport(ui, { reuseCanvas = false } = {}) {
+    if (!ui || !ui.labels?.length || !Fixture.db?.suites?.length) return { chapters: 0, tiersMastered: 0 };
+    const W = ui.W || Device.w || 1080, H = ui.H || Device.h || 2340;
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const ctx = off.getContext('2d', { willReadFrequently: true });
+    if (reuseCanvas) {
+      const liveCanvas = document.getElementById('phone-screen');
+      if (!liveCanvas || !liveCanvas.width) return { chapters: 0, tiersMastered: 0 };
+      ctx.drawImage(liveCanvas, 0, 0, W, H);
+    } else {
+      const bmp = await this.grabBitmap();
+      ctx.drawImage(bmp, 0, 0, W, H);
+      bmp.close?.();
+    }
+    let chaptersFound = 0, tiersMastered = 0;
+    for (const suite of Fixture.db.suites) {
+      const titleHit = ui.labels.find((l) => sim(l.text, suite.title) >= 0.78 && l.node.bounds.cy > H * 0.10 && l.node.bounds.cy < H * 0.88);
+      if (!titleHit) continue;
+      chaptersFound++;
+      const tY2 = titleHit.node.bounds.y2;
+      const cardMaxY = Math.min(H * 0.90, tY2 + H * 0.16);
+      for (const tier of ['Familiar', 'Proficient', 'Expert']) {
+        const tierLbl = ui.labels.find((l) =>
+          sim(l.text, tier) >= 0.82 &&
+          l.node.bounds.cy > tY2 &&
+          l.node.bounds.cy < cardMaxY
+        );
+        if (!tierLbl) continue;
+        const x1 = Math.max(0, Math.floor(tierLbl.node.bounds.x1 - 24));
+        const x2 = Math.min(W - 1, Math.ceil(tierLbl.node.bounds.x2 + 24));
+        const y1 = Math.max(0, Math.floor(tY2 + 2));
+        const y2 = Math.min(H - 1, Math.ceil(tierLbl.node.bounds.y1 - 2));
+        const bw = x2 - x1, bh = y2 - y1;
+        if (bw < 18 || bh < 8) continue;
+        const img = ctx.getImageData(x1, y1, bw, bh).data;
+        const segW = Math.max(1, Math.floor(bw / 3));
+        const segGold = [0, 0, 0];
+        for (let py = 0; py < bh; py += 2) {
+          for (let px = 0; px < bw; px += 2) {
+            const idx = (py * bw + px) * 4;
+            if (this.isGoldPixel(img[idx], img[idx + 1], img[idx + 2])) {
+              const sIdx = Math.min(2, Math.floor(px / segW));
+              segGold[sIdx]++;
+            }
+          }
+        }
+        const filledStars = segGold.filter((c) => c >= 3).length;
+        const cur = ProgressTracker.getChapter(suite.index)[tier];
+        if (filledStars === 3) {
+          if (cur?.status !== 'mastered') {
+            ProgressTracker.recordLevel(suite.index, tier, '12/12', true);
+            tiersMastered++;
+          }
+        } else if (filledStars > 0 && cur?.status !== 'mastered') {
+          ProgressTracker.recordLevel(suite.index, tier, `${filledStars}/3 ★`, false);
+        }
+      }
+    }
+    return { chapters: chaptersFound, tiersMastered };
+  },
+  async scanAll() {
+    if (this.scanning) { Toast.show('Star scan already in progress…'); return; }
+    if (!ADB.connected) { Toast.show('Connect your USB phone first'); return; }
+    this.scanning = true;
+    const btn = document.getElementById('hub-btn-scan-stars');
+    if (btn) { btn.disabled = true; btn.textContent = 'Scanning ★…'; }
+    let totalChapters = 0, totalNewMastered = 0;
+    try {
+      Toast.show('Scanning MyLearning stars across chapters…');
+      Log.info('★ Starting automatic MyLearning star scan…');
+      const seenHashes = new Set();
+      for (let pass = 0; pass < 8; pass++) {
+        const ui = await Perception.dumpUiXml();
+        if (seenHashes.has(ui.posHash)) break;
+        seenHashes.add(ui.posHash);
+        const r = await this.scanViewport(ui, { reuseCanvas: false });
+        totalChapters += r.chapters;
+        totalNewMastered += r.tiersMastered;
+        Log.info(`★ Scan pass ${pass + 1}: ${r.chapters} chapter card(s) visible, +${r.tiersMastered} newly mastered tier(s).`);
+        const W = ui.W || Device.w, H = ui.H || Device.h;
+        await Act.swipe(Math.round(W * 0.5), Math.round(H * 0.76), Math.round(W * 0.5), Math.round(H * 0.24), 340, { source: 'user', why: 'MyLearning star scan scroll' });
+        await sleep(360);
+      }
+      ProgressTracker.renderHub();
+      UI.renderTiles();
+      if (opt('opt-auto-sync-sheet') && SheetSync.url && totalNewMastered > 0) {
+        SheetSync.syncAllData(true).catch(() => {});
+      }
+      const msg = `MyLearning scan complete: +${totalNewMastered} newly mastered tier(s) detected & synced!`;
+      Log.ok(`★ ${msg}`);
+      Toast.show(msg, 4200);
+    } catch (e) {
+      Log.error(`MyLearning star scan failed: ${e.message}`);
+      Toast.show(`Star scan failed: ${e.message}`);
+    } finally {
+      this.scanning = false;
+      if (btn) { btn.disabled = false; btn.textContent = 'Scan MyLearning ★'; }
+    }
+  }
+};
+
 const FocusDock = {
   TOGGLE_PAIRS: [
     ['dock-opt-audit-popup', 'opt-audit-popup'],
@@ -5404,6 +5541,7 @@ const FocusDock = {
       d.addEventListener('change', () => { m.checked = d.checked; m.dispatchEvent(new Event('change')); });
       m.addEventListener('change', () => { d.checked = m.checked; });
     }
+    $('dock-btn-scan-stars').onclick = () => MyLearningScanner.scanAll();
     $('dock-btn-review').onclick = () => LiveAudit.openLevelReview(LiveAudit.lastJob, LiveAudit.lastScore, false);
     $('dock-btn-sync').onclick = () => SheetSync.syncAllData(false);
     $('dock-btn-export').onclick = (e) => ExportMenu.toggle(e.currentTarget);
@@ -6393,6 +6531,7 @@ function wire() {
   };
   $('btn-open-level-review').onclick = () => LiveAudit.openLevelReview(LiveAudit.lastJob, LiveAudit.lastScore, false);
   $('btn-res-export').onclick = (e) => ExportMenu.toggle(e.currentTarget);
+  $('hub-btn-scan-stars').onclick = () => MyLearningScanner.scanAll();
   $('hub-btn-level-review').onclick = () => LiveAudit.openLevelReview(LiveAudit.lastJob, LiveAudit.lastScore, false);
   $('hub-btn-sync').onclick = () => SheetSync.syncAllData(false);
   $('hub-btn-export').onclick = (e) => ExportMenu.toggle(e.currentTarget);
