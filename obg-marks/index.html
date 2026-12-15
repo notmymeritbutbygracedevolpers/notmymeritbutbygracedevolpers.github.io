@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Enter intranatal clinical presentation marks for Obstetrics and Gynaecological Nursing, sync them live with Google Sheets and export professional PDF and Excel mark statements.">
+<meta name="theme-color" content="#FFF8F8">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OBG Marks">
+<title>OBG Intranatal Presentation Marks</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..800&amp;display=swap">
+<script>
+try{var _t=((JSON.parse(localStorage.getItem('obgicp.v1')||'{}')||{}).prefs||{}).theme||'system';var _d=_t==='dark'||(_t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',_d?'dark':'light')}catch(e){}
+</script>
+<style>
+:root{--font:"Roboto Flex",Roboto,"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+--pri:#8C1D4F;--on-pri:#fff;--pri-c:#FFD9E3;--on-pri-c:#3E0420;--sec-c:#F4DCE4;--on-sec-c:#2B151C;
+--ter:#006A65;--ter-c:#A3F0E8;--on-ter-c:#00201E;--err:#BA1A1A;--err-c:#FFDAD6;--on-err-c:#410002;
+--warn:#8A5100;--warn-c:#FFDCBC;--on-warn-c:#2C1600;--bg:#FFF8F8;--s0:#FFFFFF;--s1:#FEF0F3;--s2:#F9E8EC;--s3:#F2E1E5;--s4:#ECDADF;
+--on:#22191C;--on-v:#534247;--ol:#857277;--ol-v:#D8C1C7;--track:#F0E4E9;
+--shadow:0 1px 2px rgb(60 20 35 / .08),0 6px 18px rgb(60 20 35 / .12);color-scheme:light}
+:root[data-theme=dark]{--pri:#FFB0CA;--on-pri:#5C1033;--pri-c:#74284A;--on-pri-c:#FFD9E3;--sec-c:#5B3F48;--on-sec-c:#FFD9E3;
+--ter:#83D5CC;--ter-c:#00504C;--on-ter-c:#A3F0E8;--err:#FFB4AB;--err-c:#93000A;--on-err-c:#FFDAD6;
+--warn:#FFB86E;--warn-c:#6A3C00;--on-warn-c:#FFDCBC;--bg:#191113;--s0:#130C0E;--s1:#221A1D;--s2:#2A2124;--s3:#352B2E;--s4:#403539;
+--on:#EFDFE2;--on-v:#D8C1C7;--ol:#A08C91;--ol-v:#534247;--track:#3A2F33;
+--shadow:0 1px 2px rgb(0 0 0 / .5),0 8px 22px rgb(0 0 0 / .38);color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:88px}
+body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--on);font:16px/1.5 var(--font);overflow-x:hidden;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body:has(dialog[open]){overflow:hidden}
+h1,h2,h3,p,ol,ul{margin:0}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+a{color:var(--pri);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.ic{width:24px;height:24px;fill:currentColor;flex:none;display:block}
+.ic.sm{width:20px;height:20px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:12px;top:-80px;z-index:300;background:var(--pri);color:var(--on-pri);padding:12px 18px;border-radius:14px;font-weight:700}
+.skip:focus{top:12px}
+.muted{color:var(--on-v)}
+.small{font-size:13px}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.f-pri{fill:var(--pri)}.f-pric{fill:var(--pri-c)}.f-s0{fill:var(--s0)}.f-ter{fill:var(--ter)}.f-onpri{fill:var(--on-pri)}.f-sec{fill:var(--sec-c)}.f-track{fill:var(--track)}.s-pri{stroke:var(--pri)}.s-white{stroke:#fff}
+</style>
+</head>
+<body data-view="marks">
+<style>
+.app{display:flex;min-height:100vh;min-height:100dvh}
+.main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));background:var(--bg);transition:box-shadow .2s}
+.top.scrolled{box-shadow:0 1px 0 var(--ol-v)}
+.brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+.logo{width:40px;height:40px;flex:none;display:block}
+.brand .tt{min-width:0}
+.brand h1{font-size:clamp(17px,1.2vw + 13px,22px);font-weight:760;line-height:1.2;letter-spacing:-.01em}
+.brand p{font-size:13px;color:var(--on-v);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border-radius:999px;border:0;background:var(--s3);color:var(--on-v);font-size:13px;font-weight:700;white-space:nowrap;flex:none}
+.sync-chip.ok{background:var(--ter-c);color:var(--on-ter-c)}
+.sync-chip.warn{background:var(--warn-c);color:var(--on-warn-c)}
+.sync-chip.err{background:var(--err-c);color:var(--on-err-c)}
+.sync-chip.busy{background:var(--sec-c);color:var(--on-sec-c)}
+@media (max-width:420px){.sync-chip span{display:none}.sync-chip{width:44px;padding:0;justify-content:center}}
+.view{width:100%;max-width:1240px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) calc(132px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));flex:1 0 auto}
+.view:focus{outline:none}
+.bnav{position:fixed;z-index:30;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));margin:0 auto;max-width:520px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:8px;border-radius:30px;background:var(--s3);box-shadow:var(--shadow)}
+.nav-i{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;border-radius:22px;color:var(--on-v);text-decoration:none;font-size:12px;font-weight:700}
+.nav-i .pill{display:grid;place-items:center;width:56px;height:32px;border-radius:16px;transition:background-color .2s}
+.nav-i[aria-current=page]{color:var(--on)}
+.nav-i[aria-current=page] .pill{background:var(--pri-c);color:var(--on-pri-c)}
+.rail{display:none}
+.fab{position:fixed;z-index:29;right:max(16px,env(safe-area-inset-right));bottom:calc(100px + env(safe-area-inset-bottom));display:inline-flex;align-items:center;gap:10px;min-height:56px;padding:0 20px 0 16px;border:0;border-radius:20px;background:var(--pri-c);color:var(--on-pri-c);font-weight:750;font-size:15px;box-shadow:var(--shadow)}
+body:not([data-view=marks]) .fab,.fab[hidden]{display:none}
+@media (min-width:840px){
+.bnav,.fab{display:none!important}
+.rail{display:flex;flex-direction:column;align-items:center;gap:6px;position:sticky;top:0;height:100vh;height:100dvh;width:96px;flex:none;padding:calc(16px + env(safe-area-inset-top)) 8px 16px max(8px,env(safe-area-inset-left));background:var(--s1)}
+.rail .logo{width:44px;height:44px;margin-bottom:10px}
+.rail .nav-i{width:80px}
+.rail-fab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:64px;height:64px;border-radius:20px;border:0;background:var(--pri-c);color:var(--on-pri-c);font-size:11.5px;font-weight:750;margin-bottom:14px}
+.top .logo{display:none}
+.view{padding-bottom:48px}
+}
+</style>
+<a class="skip" href="#view" data-act="skip">Skip to content</a>
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect class="f-pri" width="48" height="48" rx="14"/><rect class="f-pric" x="13" y="10" width="22" height="29" rx="4"/><rect class="f-s0" x="18" y="7.5" width="12" height="5.5" rx="2.5"/><path class="s-pri" d="M17.5 19.5h13M17.5 24.5h13M17.5 29.5h7" stroke-width="2.3" stroke-linecap="round" fill="none"/><circle class="f-ter" cx="32.5" cy="33.5" r="6.8"/><path class="s-white" d="m29.6 33.6 2 2 3.9-4.1" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <button type="button" class="rail-fab" data-act="next-pending" aria-label="Open next pending student"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>Next</button>
+    <a class="nav-i" href="#marks" data-nav="marks"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></span>Marks</a>
+    <a class="nav-i" href="#analysis" data-nav="analysis"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg></span>Analysis</a>
+    <a class="nav-i" href="#export" data-nav="export"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span>Export</a>
+    <a class="nav-i" href="#settings" data-nav="settings"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span>Settings</a>
+  </nav>
+  <div class="main">
+    <header class="top">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect class="f-pri" width="48" height="48" rx="14"/><rect class="f-pric" x="13" y="10" width="22" height="29" rx="4"/><rect class="f-s0" x="18" y="7.5" width="12" height="5.5" rx="2.5"/><path class="s-pri" d="M17.5 19.5h13M17.5 24.5h13M17.5 29.5h7" stroke-width="2.3" stroke-linecap="round" fill="none"/><circle class="f-ter" cx="32.5" cy="33.5" r="6.8"/><path class="s-white" d="m29.6 33.6 2 2 3.9-4.1" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="tt"><h1>Intranatal Presentation Marks</h1><p id="appSub">Obstetrics and Gynaecological Nursing</p></div>
+      </div>
+      <button type="button" class="sync-chip off" id="syncChip" data-act="sync-chip" aria-label="Google Sheets sync">Not synced</button>
+    </header>
+    <main class="view" id="view" tabindex="-1"><p class="muted" style="padding:24px 0">Loading the mark register…</p></main>
+  </div>
+</div>
+<nav class="bnav" aria-label="Main">
+  <a class="nav-i" href="#marks" data-nav="marks"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg></span>Marks</a>
+  <a class="nav-i" href="#analysis" data-nav="analysis"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/></svg></span>Analysis</a>
+  <a class="nav-i" href="#export" data-nav="export"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></span>Export</a>
+  <a class="nav-i" href="#settings" data-nav="settings"><span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></span>Settings</a>
+</nav>
+<button type="button" class="fab" id="fab" data-act="next-pending" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg><span>Next pending</span></button>
+
+<style>
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;border:0;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;background:transparent;color:var(--pri);max-width:100%}
+.btn .ic{width:20px;height:20px}
+.btn.filled{background:var(--pri);color:var(--on-pri)}
+.btn.tonal{background:var(--sec-c);color:var(--on-sec-c)}
+.btn.outline{border:1px solid var(--ol);color:var(--pri)}
+.btn.text{padding:0 12px}
+.btn.danger{background:var(--err);color:var(--on-pri)}
+:root[data-theme=dark] .btn.danger{color:#690005}
+.btn.sm{min-height:40px;padding:0 14px;font-size:14px}
+.btn:disabled{opacity:.5}
+.icon-btn{width:44px;height:44px;flex:none;border-radius:50%;display:inline-grid;place-items:center;border:0;background:transparent;color:var(--on-v)}
+.icon-btn:hover:not(:disabled){background:var(--s3)}
+.icon-btn:disabled{opacity:.35}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--ol);border-radius:999px;overflow:hidden;flex:none;max-width:100%}
+.seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border:0;background:transparent;font-weight:700;font-size:14px;color:var(--on)}
+.seg button .ic{width:20px;height:20px}
+.seg button+button{border-left:1px solid var(--ol)}
+.seg button[aria-pressed=true]{background:var(--sec-c);color:var(--on-sec-c)}
+.seg.wide{display:flex}.seg.wide button{flex:1}
+.tag{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:760;white-space:nowrap}
+.t-g{background:var(--pri-c);color:var(--on-pri-c)}
+.t-pass{background:var(--ter-c);color:var(--on-ter-c)}
+.t-fail{background:var(--err-c);color:var(--on-err-c)}
+.t-abs{background:var(--s4);color:var(--on-v)}
+.t-pen{color:var(--on-v);box-shadow:inset 0 0 0 1px var(--ol)}
+.t-inc{background:var(--warn-c);color:var(--on-warn-c)}
+.dup{display:inline-block;margin-left:6px;font-style:normal;font-size:11.5px;font-weight:760;color:var(--on-warn-c);background:var(--warn-c);border-radius:6px;padding:0 6px;white-space:nowrap}
+.fld{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--on-v);min-width:0}
+.fld input,.fld select,.fld textarea{width:100%;min-height:48px;padding:11px 14px;border-radius:14px;border:1px solid var(--ol-v);background:var(--s0);font-size:16px;font-weight:400;color:var(--on)}
+.fld textarea{min-height:92px;resize:vertical;line-height:1.45}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid var(--pri);outline-offset:-1px;border-color:var(--pri)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.mt{margin-top:16px}
+.chk{display:flex;align-items:center;gap:14px;min-height:44px;font-size:15px;cursor:pointer}
+.chk input[type=checkbox]:not(.sw){width:22px;height:22px;accent-color:var(--pri);flex:none;margin:0}
+.sw{appearance:none;-webkit-appearance:none;width:52px;height:32px;margin:0;border-radius:16px;background:var(--s4);border:2px solid var(--ol);position:relative;flex:none;cursor:pointer;transition:background-color .2s}
+.sw::after{content:"";position:absolute;top:50%;left:6px;width:16px;height:16px;border-radius:50%;background:var(--ol);transform:translateY(-50%);transition:all .2s}
+.sw:checked{background:var(--pri);border-color:var(--pri)}
+.sw:checked::after{left:24px;width:22px;height:22px;background:var(--on-pri)}
+.panel{background:var(--s1);border-radius:24px;padding:20px;min-width:0}
+.panel h3{font-size:17px;font-weight:760;margin-bottom:12px}
+.vh{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px;margin:8px 0 18px}
+.vh h2{font-size:clamp(26px,2.4vw + 16px,38px);font-weight:800;letter-spacing:-.02em;line-height:1.08}
+.vh p{color:var(--on-v);margin-top:6px}
+.empty{display:grid;justify-items:center;gap:10px;padding:48px 16px;text-align:center;color:var(--on-v);background:var(--s1);border-radius:24px}
+.empty .ic{width:40px;height:40px}
+.warnbox{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--warn-c);color:var(--on-warn-c);font-size:14px}
+.infobox{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:var(--s3);color:var(--on);font-size:14px}
+.ul{margin:0;padding-left:1.2em;display:grid;gap:4px}
+</style>
+
+<style>
+.mhead{display:grid;gap:14px;margin:4px 0 16px}
+.prog{display:grid;gap:10px;padding:18px 20px;border-radius:28px;background:var(--pri-c);color:var(--on-pri-c)}
+.prog-t{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px}
+.prog h2{font-size:clamp(22px,1.5vw + 16px,28px);font-weight:800;letter-spacing:-.015em;line-height:1.15}
+.stats{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}
+.stats b{font-size:17px;font-weight:800}
+.meter{height:10px;border-radius:5px;background:color-mix(in srgb,currentColor 16%,transparent);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:5px;background:var(--pri);transition:width .4s}
+:root[data-theme=dark] .prog .meter i{background:var(--on-pri-c)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.search{flex:1 1 240px;display:flex;align-items:center;gap:10px;min-height:48px;padding:0 6px 0 16px;border-radius:999px;background:var(--s3);color:var(--on-v);min-width:0}
+.search input{flex:1;min-width:0;border:0;background:transparent;font-size:16px;color:var(--on);outline:none;height:46px}
+.search:focus-within{outline:2px solid var(--pri)}
+.tools-r{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sel select{min-height:44px;max-width:100%;padding:0 38px 0 14px;border-radius:999px;border:1px solid var(--ol);background:var(--s0) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23857277' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 10px center/22px;appearance:none;-webkit-appearance:none;font-size:15px;font-weight:650;color:var(--on)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip-f{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--ol-v);background:transparent;font-size:14px;font-weight:700;color:var(--on)}
+.chip-f .n{font-variant-numeric:tabular-nums;color:var(--on-v);font-weight:650}
+.chip-f[aria-pressed=true]{background:var(--sec-c);border-color:transparent;color:var(--on-sec-c)}
+.chip-f[aria-pressed=true] .n{color:inherit}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 12px;align-items:center;width:100%;text-align:left;padding:14px 16px 12px;border:0;border-radius:24px;background:var(--s1);color:var(--on);min-height:76px}
+.card:hover{background:var(--s2)}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--sec-c);color:var(--on-sec-c);font-variant-numeric:tabular-nums}
+.st-done .av{background:var(--pri);color:var(--on-pri)}
+.st-absent .av{background:var(--s4);color:var(--on-v)}
+.who{display:flex;flex-direction:column;min-width:0}
+.nm{font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.rg{font-size:13px;color:var(--on-v);font-variant-numeric:tabular-nums}
+.sc{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.pts{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pts b{font-size:22px;font-weight:800}
+.pts small{font-size:13px;color:var(--on-v);font-weight:650}
+.card .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+.card .bar i{display:block;height:100%;background:var(--pri);border-radius:3px}
+.card.st-absent .bar,.card.st-pending .bar{opacity:.5}
+.gridwrap{overflow:auto;border-radius:20px;border:1px solid var(--ol-v);background:var(--s0);overscroll-behavior-x:contain}
+@media (min-width:840px){.gridwrap{max-height:calc(100vh - 300px);max-height:calc(100dvh - 300px);min-height:340px}}
+table.grid{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+.grid th,.grid td{padding:6px 8px;border-bottom:1px solid var(--ol-v);text-align:center;white-space:nowrap;background:var(--s0)}
+.grid thead th{position:sticky;top:0;z-index:3;background:var(--s3);font-size:12px;font-weight:760;color:var(--on-v);line-height:1.2;padding:10px 8px;vertical-align:bottom}
+.grid thead th small{display:block;font-weight:650;opacity:.85}
+.grid .stick{position:sticky;left:0;z-index:2;text-align:left;min-width:168px;max-width:230px;white-space:normal;box-shadow:1px 0 0 var(--ol-v)}
+.grid thead .stick{z-index:4}
+.grid tbody th{font-weight:400}
+.grid tbody th .nm{display:block;font-size:14px;line-height:1.25}
+.grid tbody th .rg{display:block;font-size:12px}
+.grid tr.st-absent td,.grid tr.st-absent th{background:var(--s1);color:var(--on-v)}
+.grid input.mk{width:56px;height:40px;text-align:center;border-radius:12px;border:1px solid var(--ol-v);background:var(--s1);font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--on)}
+.grid input.mk:focus{outline:2px solid var(--pri);border-color:var(--pri);background:var(--s0)}
+.grid input.mk[aria-invalid=true]{border-color:var(--err);background:var(--err-c);color:var(--on-err-c)}
+.grid input.mk:disabled{opacity:.35}
+.grid select.gst{min-height:40px;border-radius:12px;border:1px solid var(--ol-v);background:var(--s1);padding:0 6px;font-size:14px;color:var(--on)}
+.grid .c-tot{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+.grid .c-sno{color:var(--on-v);font-size:13px;width:40px}
+.grid .c-res{font-weight:700;font-size:13px}
+.grid .c-res.pass{color:var(--ter)}.grid .c-res.fail{color:var(--err)}.grid .c-res.inc{color:var(--warn)}
+.listnote{margin-top:10px;font-size:13px;color:var(--on-v)}
+</style>
+
+<style>
+.welcome{display:grid;gap:16px;margin-top:8px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:center;padding:24px;border-radius:32px;background:var(--pri-c);color:var(--on-pri-c)}
+@media (min-width:760px){.hero{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);padding:40px}}
+.hero h2{font-size:clamp(30px,3vw + 16px,48px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.hero p{margin:14px 0 22px;font-size:17px;max-width:46ch}
+.hero-art svg{display:block;width:100%;height:auto;max-height:300px}
+.wsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;list-style:none;margin:0;padding:0}
+.wsteps li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:16px 18px;border-radius:24px;background:var(--s1)}
+.wsteps .ic{grid-row:span 2;width:28px;height:28px;color:var(--pri);margin-top:2px}
+.wsteps b{font-size:16px}
+.wsteps span{color:var(--on-v);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin-bottom:16px}
+.kpi{display:grid;gap:2px;align-content:start;padding:16px 18px;border-radius:24px;background:var(--s1);min-width:0}
+.kpi span{font-size:13px;font-weight:700;color:var(--on-v)}
+.kpi b{font-size:clamp(26px,1.2vw + 20px,34px);font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi b small{font-size:15px;font-weight:650;color:var(--on-v)}
+.kpi>small{font-size:13px;color:var(--on-v);overflow-wrap:anywhere}
+.kpi.hero2{background:var(--pri);color:var(--on-pri)}
+.kpi.hero2 span,.kpi.hero2>small,.kpi.hero2 b small{color:inherit;opacity:.88}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:16px;margin-bottom:16px}
+.bars{display:grid;gap:10px}
+.brow{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) minmax(3.4em,auto);align-items:center;gap:10px;font-size:14px}
+.brow .bl{font-weight:650;overflow-wrap:anywhere;line-height:1.25}
+.brow .bl small{display:block;font-weight:500;color:var(--on-v);font-size:12px}
+.track{height:14px;border-radius:7px;background:var(--track);overflow:hidden}
+.track i{display:block;height:100%;border-radius:7px;background:var(--pri);min-width:0}
+.track i.hl{background:var(--warn)}
+.brow .bv{font-weight:760;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.toplist{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.toplist li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:18px;background:var(--s0)}
+.toplist .rk{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--pri-c);color:var(--on-pri-c)}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.xcard{display:flex;flex-direction:column;gap:14px;padding:20px;border-radius:24px;background:var(--s1);min-width:0}
+.xcard .xi{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:var(--pri-c);color:var(--on-pri-c)}
+.xcard.xl .xi{background:var(--ter-c);color:var(--on-ter-c)}
+.xcard h3{font-size:19px;font-weight:760}
+.xcard p{color:var(--on-v);font-size:14px}
+.opts{display:grid;gap:2px}
+.xcard .go{margin-top:auto;align-self:flex-start}
+.note{margin-top:18px;font-size:13px;color:var(--on-v);display:flex;gap:8px;align-items:flex-start}
+.note .ic{width:18px;height:18px;margin-top:1px}
+</style>
+
+<style>
+.jump{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:0 0 14px;scrollbar-width:none}
+.jump::-webkit-scrollbar{display:none}
+.jump button{flex:none;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--ol-v);background:var(--s1);font-weight:700;font-size:14px;color:var(--on)}
+@media (min-width:900px){.jump{position:sticky;top:64px;z-index:10;background:var(--bg);padding-top:8px}}
+.sgrid{display:grid;gap:16px}
+.sec{display:grid;gap:14px;padding:20px;border-radius:24px;background:var(--s1);min-width:0;scroll-margin-top:120px}
+.sec h3{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:760}
+.sec h3 .ic{color:var(--pri)}
+.sec h3 .count{font-size:14px;font-weight:760;color:var(--on-sec-c);background:var(--sec-c);border-radius:999px;padding:1px 10px}
+.lead{color:var(--on-v);font-size:14px}
+.steps-ol{margin:0;padding-left:1.4em;display:grid;gap:10px;font-size:15px}
+.steps-ol li::marker{font-weight:800;color:var(--pri)}
+.steps-ol .btn{margin:6px 6px 0 0}
+.syncbox{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border-radius:18px;background:var(--s3)}
+.syncbox.ok{background:var(--ter-c);color:var(--on-ter-c)}
+.syncbox.err{background:var(--err-c);color:var(--on-err-c)}
+.syncbox.warn{background:var(--warn-c);color:var(--on-warn-c)}
+.syncbox b{display:block}
+.kv{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:6px 14px;font-size:14px}
+.kv dt{color:var(--on-v);font-weight:700}
+.kv dd{margin:0;overflow-wrap:anywhere}
+.kv a{display:inline-flex;align-items:center;gap:4px;font-weight:700}
+.kv a .ic{width:18px;height:18px}
+.clist{display:grid}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) 88px auto;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--ol-v)}
+.crow:first-child{padding-top:0}
+.cact{display:flex;gap:2px;padding-bottom:2px}
+@media (max-width:720px){.crow{grid-template-columns:minmax(0,1fr) 88px}.crow .cdesc{grid-column:1/-1;order:3}.crow .cact{grid-column:1/-1;order:4;justify-content:flex-end}}
+.grow{display:grid;grid-template-columns:72px 96px minmax(0,1fr) auto;gap:10px;align-items:end}
+@media (max-width:520px){.grow{grid-template-columns:64px 84px minmax(0,1fr) 44px;gap:8px}}
+.glist{display:grid;gap:10px}
+.slist{display:grid;max-height:480px;overflow:auto;border-radius:18px;border:1px solid var(--ol-v);background:var(--s0)}
+.srow{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 6px 6px 14px;border-bottom:1px solid var(--ol-v)}
+.srow:last-child{border-bottom:0}
+.srow .ra{display:flex}
+.signs{display:grid;gap:10px}
+.sgn{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media (max-width:520px){.sgn{grid-template-columns:minmax(0,1fr)}}
+.copybox{width:100%;min-height:160px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:10px;border-radius:12px;border:1px solid var(--ol-v);background:var(--s0);color:var(--on)}
+</style>
+
+<style>
+dialog{padding:0;border:0;background:transparent;color:var(--on);max-width:100vw;max-height:100vh;max-height:100dvh;overflow:visible}
+dialog::backdrop{background:rgb(20 6 12 / .55)}
+dialog.full{margin:0;width:100vw;height:100vh;height:100dvh}
+.sheet{display:flex;flex-direction:column;width:100vw;height:100vh;height:100dvh;background:var(--s1);overflow:hidden}
+@media (min-width:640px){
+dialog.full{margin:auto;width:fit-content;height:fit-content}
+.sheet{width:min(720px,calc(100vw - 48px));height:auto;max-height:calc(100vh - 48px);max-height:calc(100dvh - 48px);border-radius:28px;box-shadow:var(--shadow)}
+.sheet.form{width:min(580px,calc(100vw - 48px))}
+.sheet.form.wide{width:min(720px,calc(100vw - 48px))}
+}
+.sh-head{display:flex;align-items:center;gap:2px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px;border-bottom:1px solid var(--ol-v);background:var(--s1)}
+@media (min-width:640px){.sh-head{padding-top:10px}}
+.sh-head .ttl{flex:1;min-width:0;padding:0 6px}
+.sh-head h2{font-size:18px;font-weight:780;line-height:1.25;overflow-wrap:anywhere}
+.sh-head h2:focus{outline:none}
+.sh-head p{display:flex;flex-wrap:wrap;gap:0 12px;font-size:13px;color:var(--on-v)}
+.sh-body{flex:1 1 auto;overflow:auto;overscroll-behavior:contain;padding:16px 20px 24px;min-height:0}
+.sh-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--ol-v);background:var(--s1)}
+@media (min-width:640px){.sh-foot{padding-bottom:14px}}
+.sh-foot .sp{flex:1}
+.scorebox{position:sticky;top:-16px;z-index:3;margin:-16px -20px 16px;padding:14px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;background:var(--pri-c);color:var(--on-pri-c)}
+.scorebox .tot{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.scorebox .tot b{font-size:36px;font-weight:850;line-height:1}
+.scorebox .tot span{font-size:16px;font-weight:700;opacity:.85}
+.scorebox .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.scorebox .meter{flex:1 1 100%;height:8px}
+.scorebox .t-g{background:var(--s0);color:var(--on)}
+.crit{padding:14px 0;border-bottom:1px solid var(--ol-v)}
+.crit:last-child{border-bottom:0}
+.crit-h{display:flex;align-items:flex-start;gap:12px}
+.crit-h label{flex:1;min-width:0}
+.crit-h b{display:block;font-size:16px;font-weight:760;line-height:1.3}
+.crit-h small{display:block;font-size:13px;color:var(--on-v);line-height:1.4;margin-top:2px}
+.mk-in{display:flex;align-items:center;gap:6px;flex:none;font-weight:700;color:var(--on-v);white-space:nowrap}
+.mk-in input{width:66px;height:48px;text-align:center;border-radius:14px;border:1px solid var(--ol-v);background:var(--s0);font-size:19px;font-weight:800;color:var(--on);font-variant-numeric:tabular-nums}
+.mk-in input:focus{outline:2px solid var(--pri);border-color:var(--pri)}
+.crit.bad .mk-in input{border-color:var(--err);background:var(--err-c);color:var(--on-err-c)}
+.crit .err{color:var(--err);font-size:13px;font-weight:650;margin-top:6px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pills button{min-width:42px;height:42px;padding:0 6px;border-radius:14px;border:1px solid var(--ol-v);background:var(--s0);font-weight:760;font-size:15px;font-variant-numeric:tabular-nums;color:var(--on)}
+.pills button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:var(--on-pri)}
+.rng{width:100%;margin-top:12px;accent-color:var(--pri);height:32px}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset:disabled .crit{opacity:.4}
+#dAsk{margin:auto}
+.ask{display:grid;gap:14px;width:min(460px,calc(100vw - 32px));padding:24px 24px 16px;border-radius:28px;background:var(--s2);box-shadow:var(--shadow)}
+.ask h2{font-size:22px;font-weight:780;line-height:1.25}
+.ask-b{display:grid;gap:10px;max-height:60vh;max-height:60dvh;overflow:auto;color:var(--on-v);font-size:15px}
+.ask-b b{color:var(--on)}
+.ask-f{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:4px}
+.toast{position:fixed;z-index:500;left:50%;bottom:calc(98px + env(safe-area-inset-bottom));transform:translate(-50%,16px);opacity:0;pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 32px));display:flex;align-items:center;gap:6px;padding:10px 8px 10px 18px;min-height:48px;border-radius:16px;background:var(--on);color:var(--bg);font-size:15px;box-shadow:var(--shadow);transition:opacity .2s,transform .2s}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast.error{background:var(--err-c);color:var(--on-err-c)}
+.toast .btn{color:var(--pri-c);min-height:40px}
+.toast.error .btn{color:var(--err)}
+dialog .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+@media (min-width:840px){.toast{bottom:24px}}
+</style>
+
+<dialog id="dEntry" class="full" aria-labelledby="eTitle"></dialog>
+<dialog id="dForm" class="full"></dialog>
+<dialog id="dAsk"></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<datalist id="topics">
+<option value="Normal labour"><option value="Obstructed labour"><option value="Prolonged labour"><option value="Premature rupture of membranes (PROM)"><option value="Preterm labour"><option value="Induction of labour"><option value="Breech presentation"><option value="Occipito-posterior position"><option value="Face presentation"><option value="Shoulder presentation"><option value="Cord prolapse"><option value="Shoulder dystocia"><option value="Postpartum haemorrhage"><option value="Retained placenta"><option value="Pre-eclampsia in labour"><option value="Eclampsia"><option value="Twin delivery"><option value="Caesarean section"><option value="Vacuum / forceps delivery"><option value="Previous caesarean (VBAC)"><option value="Fetal distress"><option value="Cephalopelvic disproportion"><option value="Rupture of uterus"><option value="Episiotomy and perineal tear">
+</datalist>
+<noscript><p style="padding:24px">This app needs JavaScript. Please enable it in your browser settings.</p></noscript>
+
+<script>
+{
+'use strict';
+const VERSION = '1.0.0', KEY = 'obgicp.v1', APP_ID = 'obg-icp-marks';
+const D = document, $ = (s, r = D) => r.querySelector(s), $$ = (s, r = D) => Array.from(r.querySelectorAll(s));
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const clone = o => JSON.parse(JSON.stringify(o));
+const isNum = v => typeof v === 'number' && isFinite(v);
+const toNum = v => { if (v == null) return null; if (isNum(v)) return v; const s = String(v).trim().replace(',', '.'); return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) : null; };
+const r2 = v => Math.round(v * 100) / 100;
+const fmtN = v => isNum(v) ? String(r2(v)) : '';
+const p2 = n => String(n).padStart(2, '0');
+const isoOf = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+const today = () => isoOf(new Date());
+const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8, 10) + '-' + iso.slice(5, 7) + '-' + iso.slice(0, 4) : '';
+const stamp = (t = Date.now()) => { const d = new Date(t); return dmy(isoOf(d)) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+const coll = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36).toUpperCase().padStart(7, '0'); };
+const sid = (reg, name) => 'S' + fnv(String(reg).trim() + '|' + String(name).trim().replace(/\s+/g, ' ').toUpperCase());
+const rid = () => Math.random().toString(36).slice(2, 6).toUpperCase();
+const b64e = str => { const b = new TextEncoder().encode(str); let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const b64d = s => { const t = String(s).replace(/-/g, '+').replace(/_/g, '/').replace(/[^A-Za-z0-9+/]/g, ''); const bin = atob(t + '==='.slice((t.length + 3) % 4)); return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))); };
+const normPin = p => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const fmtPin = p => { const n = normPin(p); return n.length === 8 ? n.slice(0, 4) + '-' + n.slice(4) : n; };
+
+const ICONS = {
+  search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  grid: 'M20 2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM8 20H4v-4h4v4zm0-6H4v-4h4v4zm0-6H4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4zm6 12h-4v-4h4v4zm0-6h-4v-4h4v4zm0-6h-4V4h4v4z',
+  cards: 'M3 14h4v-4H3v4zm0 5h4v-4H3v4zM3 9h4V5H3v4zm5 5h13v-4H8v4zm0 5h13v-4H8v4zM8 5v4h13V5H8z',
+  next: 'M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z',
+  close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  left: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
+  right: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a.996.996 0 0 0 0-1.41l-2.34-2.34a.996.996 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
+  del: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+  up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+  down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
+  copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+  link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+  open: 'M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z',
+  cloudDone: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM10 17l-3.5-3.5 1.41-1.41L10 14.17 15.18 9l1.41 1.41L10 17z',
+  cloudOff: 'M19.35 10.04A7.49 7.49 0 0 0 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46a5.497 5.497 0 0 1 8.05 4.87v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
+  cloudUp: 'M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z',
+  sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
+  warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+  pdf: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z',
+  doc: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
+  table: 'M10 10.02h5V21h-5zM17 21h3c1.1 0 2-.9 2-2v-9h-5v11zm3-18H5c-1.1 0-2 .9-2 2v3h19V5c0-1.1-.9-2-2-2zM3 19c0 1.1.9 2 2 2h3V10H3v9z',
+  upload: 'M9 16h6v-6h4l-7-7-7 7h4zm-4 2h14v2H5z',
+  download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  person: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  people: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+  check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  moon: 'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z',
+  key: 'M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+  block: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9A7.902 7.902 0 0 1 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1A7.902 7.902 0 0 1 20 12c0 4.42-3.58 8-8 8z',
+  done: 'M22 5.18 10.59 16.6l-4.24-4.24 1.41-1.41 2.83 2.83 10-10L22 5.18zm-2.21 5.04c.13.57.21 1.17.21 1.78 0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.58 0 3.04.46 4.28 1.25l1.44-1.44A9.9 9.9 0 0 0 12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.19-.22-2.33-.6-3.39l-1.61 1.61z',
+  paste: 'M19 2h-4.18C14.4.84 13.3 0 12 0c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z',
+  restore: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  sheet: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 2v3H5V5h14zm-9 14H5v-9h5v9zm2 0v-4h7v4h-7zm7-6h-7v-3h7v3z',
+  marks: 'M19 3h-4.18C14.4 1.84 13.3 1 12 1c-1.3 0-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm2 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z',
+  school: 'M5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82zM12 3 1 9l11 6 9-4.91V17h2V9L12 3z',
+  grade: 'M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
+  phone: 'M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+  save: 'M17 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z',
+  share: 'M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z'
+};
+const icon = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${ICONS[n] || ''}"/></svg>`;
+
+const CRITERIA = [
+  { id: 'ast', label: 'Assessment', desc: 'Assessment and introduction of the mother: history, antenatal and intranatal assessment', max: 5 },
+  { id: 'knw', label: 'Knowledge', desc: 'Knowledge and understanding of the condition and stage of labour', max: 10 },
+  { id: 'prs', label: 'Presentation', desc: 'Presentation skills: organisation, clarity, confidence and time management', max: 10 },
+  { id: 'ncp', label: 'Care plan', desc: 'Validity and relevance of the nursing care plan for intranatal care', max: 10 },
+  { id: 'avd', label: 'A.V. aids', desc: 'Preparation and use of audio-visual aids', max: 5 },
+  { id: 'qna', label: 'Answering', desc: 'Ability to answer questions', max: 5 },
+  { id: 'sub', label: 'Submission', desc: 'Submission on time with references and bibliography', max: 5 }
+];
+const GRADES = [
+  { g: 'O', min: 85, label: 'Outstanding' }, { g: 'A+', min: 80, label: 'Excellent' }, { g: 'A', min: 75, label: 'Very good' },
+  { g: 'B+', min: 65, label: 'Good' }, { g: 'B', min: 60, label: 'Above average' }, { g: 'C', min: 50, label: 'Average' }, { g: 'F', min: 0, label: 'Fail' }
+];
+const CONFIG = {
+  institute: '', faculty: '', department: 'Department of Obstetrics and Gynaecological Nursing', course: 'B.Sc. Nursing', semester: '', year: '',
+  subject: 'Obstetrics and Gynaecological Nursing', assessment: 'Intranatal Clinical Presentation', area: 'Labour Ward', hospital: '', period: '',
+  signs: [{ title: 'Clinical Instructor / Evaluator', name: '' }, { title: 'Head of the Department', name: '' }, { title: 'Principal', name: '' }],
+  criteria: CRITERIA, grades: GRADES, pass: 50, showGrade: true
+};
+const TEXT_KEYS = ['institute', 'faculty', 'department', 'course', 'semester', 'year', 'subject', 'assessment', 'area', 'hospital', 'period'];
+const HEAD_FIELDS = [
+  ['institute', 'Institution', 'College or university name'], ['faculty', 'College / faculty', 'e.g. Faculty of Nursing'], ['department', 'Department', ''],
+  ['course', 'Course', 'e.g. B.Sc. Nursing'], ['semester', 'Semester / year', 'e.g. VII Semester'], ['year', 'Academic year', 'e.g. 2026-2027'],
+  ['subject', 'Subject', ''], ['assessment', 'Assessment title', ''], ['area', 'Clinical area', 'e.g. Labour Ward'], ['hospital', 'Hospital', 'Hospital of the posting'],
+  ['period', 'Presentation period', 'Leave blank to use the dates entered']
+];
+
+function blank() {
+  return {
+    v: 1, config: clone(CONFIG), configTs: 0, configDirty: false, rows: {}, dirty: {}, tombs: {},
+    sync: { url: '', pin: '', device: 'Device ' + rid(), auto: true, every: 30, last: 0, offset: 0, sheet: '' },
+    prefs: { theme: 'system', layout: '', sort: 'reg', filter: 'all', evaluator: '', x: { topic: true, date: true, remarks: false, summary: true, sign: true, sort: 'reg', scope: 'done', one: '' } }
+  };
+}
+function normConfig(c) {
+  const src = c && typeof c === 'object' ? c : {};
+  const out = clone(CONFIG);
+  for (const k of TEXT_KEYS) if (src[k] != null) out[k] = String(src[k]).slice(0, 180);
+  const seen = new Set();
+  const crit = (Array.isArray(src.criteria) ? src.criteria : CONFIG.criteria).map((x, i) => {
+    let id = String((x && x.id) || 'c' + i).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'c' + i;
+    while (seen.has(id)) id = id.slice(0, 9) + rid().toLowerCase().slice(0, 3);
+    seen.add(id);
+    const max = toNum(x && x.max);
+    return { id, label: String((x && x.label) || 'Criterion ' + (i + 1)).slice(0, 40), desc: String((x && x.desc) || '').slice(0, 220), max: max && max > 0 ? Math.min(1000, r2(max)) : 5 };
+  });
+  out.criteria = crit.length ? crit : clone(CRITERIA);
+  const g = (Array.isArray(src.grades) && src.grades.length ? src.grades : GRADES).map(x => ({ g: String((x && x.g) || '').trim().slice(0, 4), min: Math.min(100, Math.max(0, toNum(x && x.min) || 0)), label: String((x && x.label) || '').slice(0, 30) })).filter(x => x.g);
+  out.grades = (g.length ? g : clone(GRADES)).sort((a, b) => b.min - a.min);
+  const pass = toNum(src.pass);
+  out.pass = pass == null ? 50 : Math.min(100, Math.max(0, pass));
+  if (Array.isArray(src.signs)) out.signs = src.signs.slice(0, 4).map(s => ({ title: String((s && s.title) || '').slice(0, 60), name: String((s && s.name) || '').slice(0, 80) }));
+  out.showGrade = src.showGrade !== false;
+  return out;
+}
+function normRow(r) {
+  const marks = {};
+  if (r && r.marks && typeof r.marks === 'object') for (const k in r.marks) { const n = toNum(r.marks[k]); if (n !== null) marks[k] = r2(n); }
+  let status = r.status === 'absent' ? 'absent' : r.status === 'present' ? 'present' : '';
+  if (!status && Object.keys(marks).length) status = 'present';
+  return {
+    id: String(r.id), order: toNum(r.order) || 0, reg: String(r.reg == null ? '' : r.reg).trim(), name: String(r.name == null ? '' : r.name).trim(),
+    status, date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : '', topic: String(r.topic == null ? '' : r.topic),
+    marks: status === 'absent' ? {} : marks, remarks: String(r.remarks == null ? '' : r.remarks), evaluator: String(r.evaluator == null ? '' : r.evaluator),
+    updatedAt: toNum(r.updatedAt) || 0
+  };
+}
+function load() {
+  const b = blank();
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { s = null; }
+  if (!s || typeof s !== 'object' || s.v !== 1) return b;
+  const st = Object.assign(b, { configTs: toNum(s.configTs) || 0, configDirty: !!s.configDirty });
+  st.config = normConfig(s.config);
+  st.sync = Object.assign(blank().sync, s.sync || {});
+  st.prefs = Object.assign(blank().prefs, s.prefs || {});
+  st.prefs.x = Object.assign(blank().prefs.x, (s.prefs && s.prefs.x) || {});
+  st.rows = {};
+  for (const id in (s.rows || {})) if (s.rows[id] && s.rows[id].id) st.rows[id] = normRow(s.rows[id]);
+  st.dirty = s.dirty && typeof s.dirty === 'object' ? s.dirty : {};
+  st.tombs = s.tombs && typeof s.tombs === 'object' ? s.tombs : {};
+  return st;
+}
+let S = load();
+let storeWarned = false;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { if (!storeWarned) { storeWarned = true; toast('This browser is not keeping data. Connect Google Sheets or download a backup so marks are not lost.', 'error'); } }
+}
+const now = () => Date.now() + (toNum(S.sync.offset) || 0);
+const ui = { q: '', entry: null, needRefresh: false, exporting: false, code: '', syUrl: '', syPin: '', install: null };
+
+/* ---------- marks maths ---------- */
+const maxOf = (cfg = S.config) => r2(cfg.criteria.reduce((a, c) => a + (+c.max || 0), 0));
+const critById = id => S.config.criteria.find(c => c.id === id);
+function gradeOf(pct, cfg = S.config) {
+  for (const g of cfg.grades) if (pct + 1e-9 >= g.min) return g;
+  return cfg.grades[cfg.grades.length - 1] || { g: '', label: '' };
+}
+function calc(r, cfg = S.config) {
+  const max = maxOf(cfg), n = cfg.criteria.length;
+  const base = { total: null, pct: null, grade: '', glabel: '', filled: 0, max };
+  if (!r) return Object.assign(base, { state: 'pending', result: 'Pending' });
+  if (r.status === 'absent') return Object.assign(base, { state: 'absent', grade: 'Ab', result: 'Absent' });
+  let total = 0, filled = 0;
+  for (const c of cfg.criteria) { const v = r.marks && r.marks[c.id]; if (isNum(v)) { total += v; filled++; } }
+  if (!filled) return Object.assign(base, { state: 'pending', result: 'Pending' });
+  total = r2(total);
+  const pct = max ? total / max * 100 : 0;
+  if (filled < n) return Object.assign(base, { state: 'partial', total, pct, filled, result: 'Incomplete' });
+  const g = gradeOf(pct, cfg);
+  return Object.assign(base, { state: 'done', total, pct, filled, grade: g.g, glabel: g.label, result: pct + 1e-9 >= cfg.pass ? 'Pass' : 'Fail' });
+}
+const rowsArr = () => Object.values(S.rows);
+function sorted(mode = S.prefs.sort) {
+  const byReg = (a, b) => coll.compare(a.reg, b.reg) || coll.compare(a.name, b.name);
+  const fns = {
+    reg: byReg,
+    name: (a, b) => coll.compare(a.name, b.name) || byReg(a, b),
+    order: (a, b) => (a.order - b.order) || byReg(a, b),
+    total: (a, b) => {
+      const x = calc(a), y = calc(b), rk = c => c.state === 'done' ? 0 : c.state === 'partial' ? 1 : c.state === 'pending' ? 2 : 3;
+      return rk(x) - rk(y) || (isNum(y.total) ? y.total : -1) - (isNum(x.total) ? x.total : -1) || byReg(a, b);
+    },
+    recent: (a, b) => (b.updatedAt - a.updatedAt) || byReg(a, b)
+  };
+  return rowsArr().sort(fns[mode] || byReg);
+}
+function snoMap() { const m = new Map(); sorted('reg').forEach((r, i) => m.set(r.id, i + 1)); return m; }
+function counts() { const c = { all: 0, pending: 0, done: 0, partial: 0, absent: 0 }; for (const r of rowsArr()) { c.all++; c[calc(r).state]++; } return c; }
+function dupRegs() { const m = new Map(); for (const r of rowsArr()) { const k = r.reg.trim(); if (k) m.set(k, (m.get(k) || 0) + 1); } return new Set([...m].filter(e => e[1] > 1).map(e => e[0])); }
+function stats() {
+  const cfg = S.config, max = maxOf(cfg), st = { total: 0, done: 0, partial: 0, pending: 0, absent: 0 }, done = [];
+  for (const r of rowsArr()) { const c = calc(r, cfg); st.total++; st[c.state]++; if (c.state === 'done') done.push({ r, c }); }
+  const sum = done.reduce((a, x) => a + x.c.total, 0), avg = done.length ? sum / done.length : null;
+  const hiV = done.length ? Math.max(...done.map(x => x.c.total)) : null, loV = done.length ? Math.min(...done.map(x => x.c.total)) : null;
+  const names = v => { const l = done.filter(x => x.c.total === v).sort((a, b) => coll.compare(a.r.reg, b.r.reg)).map(x => x.r.name); return l.length > 2 ? l.slice(0, 2).join(', ') + ' and ' + (l.length - 2) + ' more' : l.join(', '); };
+  const pass = done.filter(x => x.c.result === 'Pass').length;
+  const crit = cfg.criteria.map(k => { const vals = rowsArr().filter(r => r.status !== 'absent').map(r => r.marks[k.id]).filter(isNum); const a = vals.length ? vals.reduce((x, y) => x + y, 0) / vals.length : null; return Object.assign({}, k, { avg: a, pct: a == null ? null : a / k.max * 100, n: vals.length }); });
+  const valid = crit.filter(k => k.pct != null);
+  const weak = valid.length > 1 ? valid.reduce((a, b) => b.pct < a.pct ? b : a) : null;
+  return Object.assign(st, {
+    max, nDone: done.length, avg, avgPct: avg == null ? null : avg / max * 100,
+    hi: hiV == null ? null : { v: hiV, names: names(hiV) }, lo: loV == null ? null : { v: loV, names: names(loV) },
+    pass, fail: done.length - pass, passRate: done.length ? pass / done.length * 100 : null,
+    grades: cfg.grades.map(g => ({ g: g.g, label: g.label, n: done.filter(x => x.c.grade === g.g).length })),
+    crit, weak: weak ? weak.id : '',
+    top: done.slice().sort((a, b) => b.c.total - a.c.total || coll.compare(a.r.reg, b.r.reg)).slice(0, 5)
+  });
+}
+
+/* ---------- mutations ---------- */
+function touch(id) { const r = S.rows[id]; if (!r) return; r.updatedAt = Math.max(now(), (r.updatedAt || 0) + 1); S.dirty[id] = r.updatedAt; }
+function setConfig(mut) { mut(S.config); S.config = normConfig(S.config); S.configTs = Math.max(now(), S.configTs + 1); S.configDirty = true; save(); scheduleSync(); renderTop(); }
+function deleteStudent(id) { const t = Math.max(now(), ((S.rows[id] || {}).updatedAt || 0) + 1); delete S.rows[id]; S.tombs[id] = t; S.dirty[id] = t; }
+function importStudents(list, mode) {
+  const ids = new Set(); let added = 0, kept = 0, removed = 0;
+  let maxOrder = Math.max(0, ...rowsArr().map(r => r.order || 0));
+  list.forEach(s => {
+    const id = sid(s.reg, s.name);
+    if (ids.has(id)) return;
+    ids.add(id);
+    if (S.rows[id]) { kept++; return; }
+    if (S.tombs[id]) delete S.tombs[id];
+    S.rows[id] = normRow({ id, order: ++maxOrder, reg: s.reg, name: s.name, updatedAt: now() });
+    S.dirty[id] = S.rows[id].updatedAt; added++;
+  });
+  if (mode === 'replace') for (const id of Object.keys(S.rows)) if (!ids.has(id)) { deleteStudent(id); removed++; }
+  save(); scheduleSync();
+  return { added, kept, removed };
+}
+function parseRoster(text) {
+  const out = [];
+  for (let line of String(text || '').split(/\r?\n/)) {
+    line = line.trim();
+    if (!line) continue;
+    let cells;
+    if (line.includes('|')) cells = line.replace(/^\|/, '').replace(/\|$/, '').split('|');
+    else if (line.includes('\t')) cells = line.split('\t');
+    else if (/^[^,]+,[^,]+(,[^,]*)?$/.test(line)) cells = line.split(',');
+    else { const m = line.match(/^(\S+)\s+(.+)$/); cells = m ? [m[1], m[2]] : [line]; }
+    cells = cells.map(c => c.trim()).filter(c => c !== '');
+    if (cells.length < 2 || cells.every(c => /^:?-{2,}:?$/.test(c))) continue;
+    if (cells.length >= 3 && /^\d{1,3}\.?$/.test(cells[0])) cells.shift();
+    let reg = cells[0], name = cells[1];
+    if (!/\d/.test(reg) && /^\d[\w\-/]*$/.test(name)) [reg, name] = [name, reg];
+    if (/^(s\.?\s*no|sl\.?\s*no|reg(ister)?\.?|roll)\b/i.test(reg) || /^name\b/i.test(name)) continue;
+    reg = reg.replace(/\s+/g, '');
+    name = name.replace(/\s+/g, ' ').trim();
+    if (reg && name) out.push({ reg: reg.slice(0, 40), name: name.slice(0, 120) });
+  }
+  return out;
+}
+
+/* ---------- toast & dialogs ---------- */
+let toastTimer = 0;
+function toast(msg, kind = '', action) {
+  const t = $('#toast'); if (!t) return;
+  const host = $('dialog[open]') || D.body;
+  if (t.parentNode !== host) host.appendChild(t);
+  clearTimeout(toastTimer);
+  t.className = 'toast ' + kind;
+  t.innerHTML = `<span>${esc(msg)}</span>` + (action ? `<button type="button" class="btn text" id="toastAct">${esc(action.label)}</button>` : '');
+  if (action) $('#toastAct').onclick = () => { t.classList.remove('show'); action.fn(); };
+  requestAnimationFrame(() => t.classList.add('show'));
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 9000 : kind === 'error' ? 6000 : 3200);
+}
+function ask({ title, html = '', buttons = [{ label: 'OK', v: true, kind: 'filled' }], cancel = null }) {
+  return new Promise(res => {
+    const d = $('#dAsk');
+    d.innerHTML = `<form class="ask" method="dialog"><h2 id="askT">${esc(title)}</h2><div class="ask-b">${html}</div><div class="ask-f">${buttons.map((b, i) => `<button type="button" class="btn ${b.kind || 'text'}" data-i="${i}">${esc(b.label)}</button>`).join('')}</div></form>`;
+    d.setAttribute('aria-labelledby', 'askT');
+    let closed = false;
+    const done = v => { if (closed) return; closed = true; if (d.open) d.close(); res(v); };
+    d.onclick = e => { const b = e.target.closest('button[data-i]'); if (b) done(buttons[+b.dataset.i].v); else if (e.target === d) done(cancel); };
+    d.oncancel = e => { e.preventDefault(); done(cancel); };
+    d.showModal();
+    const f = d.querySelector('.btn.filled,.btn.danger') || d.querySelector('button[data-i]');
+    if (f) f.focus();
+  });
+}
+function formDialog({ title, body, ok = 'Save', wide = false, onOpen }) {
+  return new Promise(res => {
+    const d = $('#dForm');
+    d.innerHTML = `<form class="sheet form${wide ? ' wide' : ''}" novalidate><header class="sh-head"><button type="button" class="icon-btn" data-f="x" aria-label="Close">${icon('close')}</button><div class="ttl"><h2 id="fT">${esc(title)}</h2></div></header><div class="sh-body">${body}</div><footer class="sh-foot"><span class="sp"></span><button type="button" class="btn text" data-f="x">Cancel</button><button type="submit" class="btn filled">${esc(ok)}</button></footer></form>`;
+    d.setAttribute('aria-labelledby', 'fT');
+    const f = d.querySelector('form');
+    let closed = false;
+    const done = v => { if (closed) return; closed = true; if (d.open) d.close(); res(v); };
+    f.onsubmit = e => { e.preventDefault(); const o = {}; new FormData(f).forEach((v, k) => { o[k] = v; }); done(o); };
+    $$('[data-f=x]', d).forEach(b => { b.onclick = () => done(null); });
+    d.oncancel = e => { e.preventDefault(); done(null); };
+    d.showModal();
+    if (onOpen) onOpen(d);
+    const first = f.querySelector('input,textarea,select');
+    if (first && !matchMedia('(pointer: coarse)').matches) first.focus();
+  });
+}
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); return true; } catch (e) { /* fall through */ }
+  const ta = D.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0';
+  ($('dialog[open]') || D.body).appendChild(ta); ta.select();
+  let ok = false; try { ok = D.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  if (ok) { toast(okMsg); return true; }
+  await ask({ title: 'Copy manually', html: `<textarea class="copybox" readonly>${esc(text)}</textarea><p>Press and hold inside the box, choose Select all, then Copy.</p>`, buttons: [{ label: 'Done', v: true, kind: 'filled' }] });
+  return false;
+}
+
+/* ---------- theme ---------- */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const t = S.prefs.theme, dark = t === 'dark' || (t === 'system' && mq.matches);
+  D.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const m = $('meta[name=theme-color]'); if (m) m.setAttribute('content', dark ? '#191113' : '#FFF8F8');
+}
+if (mq.addEventListener) mq.addEventListener('change', applyTheme);
+
+/* ---------- routing & render ---------- */
+const VIEWS = ['marks', 'analysis', 'export', 'settings'];
+let view = 'marks';
+function clearHash(to = view) { try { history.replaceState(null, '', location.pathname + location.search + '#' + to); } catch (e) { location.hash = to; } }
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.indexOf('setup=') === 0) { view = 'marks'; clearHash('marks'); render(); handleSetupLink(h.slice(6)); return; }
+  if (h.indexOf('connect=') === 0) { view = 'settings'; clearHash('settings'); render(); handleConnectLink(h.slice(8)); return; }
+  const v = VIEWS.includes(h) ? h : 'marks';
+  if (v !== view || !$('#view').dataset.ready) { view = v; render(true); } else render();
+}
+function render(scrollTop) {
+  $$('[data-nav]').forEach(a => { if (a.dataset.nav === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  D.body.dataset.view = view;
+  const v = $('#view');
+  v.innerHTML = view === 'analysis' ? vAnalysis() : view === 'export' ? vExport() : view === 'settings' ? vSettings() : vMarks();
+  v.dataset.ready = '1';
+  if (scrollTop) window.scrollTo(0, 0);
+  renderTop(); syncChip(); fab();
+  if (view === 'settings' && !ui.code) fetch('Code.gs', { cache: 'no-cache' }).then(r => r.ok ? r.text() : '').then(t => { ui.code = t; }).catch(() => {});
+}
+function renderTop() {
+  const n = rowsArr().length, cfg = S.config;
+  $('#appSub').textContent = [cfg.institute || cfg.subject, n ? n + ' students' : ''].filter(Boolean).join(', ');
+}
+function fab() {
+  const c = counts(), left = c.pending + c.partial;
+  const f = $('#fab'); if (f) f.hidden = !left || view !== 'marks';
+}
+function curLayout() { return S.prefs.layout || (matchMedia('(min-width: 900px)').matches ? 'grid' : 'cards'); }
+
+const HERO_ART = `<svg viewBox="0 0 360 250" role="img" aria-label="A mark sheet with scores"><rect class="f-s0" x="34" y="26" width="250" height="210" rx="28"/><rect class="f-pri" x="114" y="12" width="90" height="32" rx="14"/>${[0, 1, 2, 3].map(i => `<circle class="f-sec" cx="74" cy="${84 + i * 40}" r="13"/><rect class="f-track" x="98" y="${77 + i * 40}" width="${[96, 78, 104, 70][i]}" height="14" rx="7"/><rect class="${i === 3 ? 'f-track' : 'f-pric'}" x="218" y="${72 + i * 40}" width="46" height="24" rx="12"/>`).join('')}<rect class="f-pri" x="252" y="58" width="78" height="34" rx="17"/><text x="291" y="80" text-anchor="middle" font-size="15" font-weight="800" class="f-onpri" font-family="inherit">42/50</text><circle class="f-ter" cx="292" cy="200" r="36"/><path class="s-white" d="m275 200 12 12 22-24" fill="none" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+function welcomeHTML() {
+  return `<section class="welcome">
+  <div class="hero"><div>
+    <h2>Start your mark register</h2>
+    <p>Add the class list once, then enter intranatal clinical presentation marks student by student. Marks stay on this device and can sync live to your own Google Sheet.</p>
+    <div class="btns"><button type="button" class="btn filled" data-act="stu-import">${icon('paste')}Paste student list</button><button type="button" class="btn tonal" data-act="go-sync">${icon('sheet')}Connect Google Sheet</button><button type="button" class="btn text" data-act="stu-add">${icon('add')}Add one student</button></div>
+  </div><div class="hero-art">${HERO_ART}</div></div>
+  <ul class="wsteps">
+    <li>${icon('people')}<b>Add students</b><span>Paste Reg. No and names from Excel, Sheets or WhatsApp.</span></li>
+    <li>${icon('marks')}<b>Enter marks</b><span>Tap scores for each criterion; totals, grade and result update instantly.</span></li>
+    <li>${icon('pdf')}<b>Export</b><span>Download the mark statement as PDF or Excel, or individual evaluation sheets.</span></li>
+  </ul></section>`;
+}
+const FILTERS = [['all', 'All'], ['pending', 'Pending'], ['done', 'Evaluated'], ['partial', 'Incomplete'], ['absent', 'Absent']];
+function progHTML(c) {
+  const fin = c.done + c.absent, pct = c.all ? Math.round(fin / c.all * 100) : 0;
+  return `<div class="prog-t"><h2>${c.all && fin === c.all ? 'All students marked' : 'Mark entry'}</h2><p class="stats"><span><b>${c.done}</b> evaluated</span><span><b>${c.absent}</b> absent</span><span><b>${c.pending + c.partial}</b> remaining</span></p></div>
+  <div class="meter" role="progressbar" aria-label="Students completed" aria-valuemin="0" aria-valuemax="${c.all}" aria-valuenow="${fin}"><i style="width:${pct}%"></i></div>`;
+}
+function chipsHTML(c) {
+  return FILTERS.filter(f => f[0] !== 'partial' || c.partial || S.prefs.filter === 'partial').map(([k, l]) => `<button type="button" class="chip-f" data-act="filter" data-v="${k}" aria-pressed="${S.prefs.filter === k}">${l}<span class="n">${k === 'all' ? c.all : c[k]}</span></button>`).join('');
+}
+function vMarks() {
+  const c = counts();
+  if (!c.all) return welcomeHTML();
+  const lay = curLayout();
+  const sorts = [['reg', 'Reg. No'], ['name', 'Name'], ['total', 'Highest total'], ['order', 'List order'], ['recent', 'Recently updated']];
+  return `<section class="mhead">
+    <div class="prog" id="prog">${progHTML(c)}</div>
+    <div class="tools">
+      <label class="search">${icon('search')}<span class="sr">Search students</span><input id="q" type="search" placeholder="Search name or Reg. No" value="${esc(ui.q)}" autocomplete="off" enterkeyhint="search"></label>
+      <div class="tools-r">
+        <label class="sel"><span class="sr">Sort by</span><select id="sort">${sorts.map(([k, l]) => `<option value="${k}"${S.prefs.sort === k ? ' selected' : ''}>Sort: ${l}</option>`).join('')}</select></label>
+        <div class="seg" role="group" aria-label="Layout"><button type="button" data-act="layout" data-v="cards" aria-pressed="${lay === 'cards'}">${icon('cards')}<span>Cards</span></button><button type="button" data-act="layout" data-v="grid" aria-pressed="${lay === 'grid'}">${icon('grid')}<span>Grid</span></button></div>
+      </div>
+    </div>
+    <div class="chips" id="chips" role="group" aria-label="Filter students">${chipsHTML(c)}</div>
+  </section>
+  <div id="list">${listHTML()}</div>`;
+}
+function visibleRows() {
+  const q = ui.q.trim().toLowerCase(), f = S.prefs.filter;
+  return sorted().filter(r => {
+    if (f !== 'all' && calc(r).state !== f) return false;
+    return !q || r.name.toLowerCase().includes(q) || r.reg.toLowerCase().includes(q);
+  });
+}
+function listHTML() {
+  const rows = visibleRows();
+  if (!rows.length) return `<div class="empty">${icon('search')}<p>No students match this search or filter.</p></div>`;
+  return curLayout() === 'grid' ? gridHTML(rows) : cardsHTML(rows);
+}
+function scoreHTML(c) {
+  if (c.state === 'absent') return '<span class="tag t-abs">Absent</span>';
+  if (c.state === 'pending') return '<span class="tag t-pen">Pending</span>';
+  const tag = c.state === 'partial' ? '<span class="tag t-inc">Incomplete</span>' : S.config.showGrade ? `<span class="tag ${c.result === 'Fail' ? 't-fail' : 't-g'}">${esc(c.grade)}</span>` : `<span class="tag ${c.result === 'Fail' ? 't-fail' : 't-pass'}">${c.result}</span>`;
+  return `<span class="pts"><b>${fmtN(c.total)}</b><small>/${fmtN(c.max)}</small></span>${tag}`;
+}
+function cardHTML(r, n, dups) {
+  const c = calc(r), w = c.pct == null ? 0 : Math.min(100, c.pct);
+  return `<button type="button" class="card st-${c.state}" data-act="open" data-id="${esc(r.id)}"><span class="av">${n}</span><span class="who"><span class="nm">${esc(r.name)}</span><span class="rg">${esc(r.reg)}${dups.has(r.reg) ? '<em class="dup">Duplicate Reg. No</em>' : ''}</span></span><span class="sc">${scoreHTML(c)}</span><span class="bar" aria-hidden="true"><i style="width:${w}%"></i></span></button>`;
+}
+function cardsHTML(rows) { const sno = snoMap(), dups = dupRegs(); return `<div class="cards">${rows.map(r => cardHTML(r, sno.get(r.id), dups)).join('')}</div>`; }
+function gridHTML(rows) {
+  const cr = S.config.criteria, sno = snoMap();
+  return `<div class="gridwrap" id="gridwrap" role="region" aria-label="Marks grid" tabindex="0"><table class="grid"><thead><tr><th class="c-sno" scope="col">S.No</th><th class="stick" scope="col">Student</th><th scope="col">Status</th>${cr.map(k => `<th scope="col" title="${esc(k.desc)}">${esc(k.label)}<small>/${fmtN(k.max)}</small></th>`).join('')}<th scope="col">Total<small>/${fmtN(maxOf())}</small></th><th scope="col">%</th>${S.config.showGrade ? '<th scope="col">Grade</th>' : ''}<th scope="col">Result</th><th scope="col"><span class="sr">Details</span></th></tr></thead><tbody>${rows.map(r => gridRow(r, sno.get(r.id))).join('')}</tbody></table></div><p class="listnote">Type a mark and press Enter to move down. Marks save automatically.</p>`;
+}
+function gridRow(r, n) {
+  const c = calc(r), ab = r.status === 'absent';
+  const rc = c.result === 'Pass' ? 'pass' : c.result === 'Fail' ? 'fail' : c.state === 'partial' ? 'inc' : '';
+  return `<tr data-id="${esc(r.id)}" class="st-${c.state}"><td class="c-sno">${n || ''}</td><th scope="row" class="stick"><span class="nm">${esc(r.name)}</span><span class="rg">${esc(r.reg)}</span></th>
+  <td><select class="gst" aria-label="Attendance of ${esc(r.name)}"><option value=""${r.status ? '' : ' selected'}>Pending</option><option value="present"${r.status === 'present' ? ' selected' : ''}>Present</option><option value="absent"${ab ? ' selected' : ''}>Absent</option></select></td>
+  ${S.config.criteria.map(k => `<td><input class="mk" data-c="${esc(k.id)}" inputmode="decimal" autocomplete="off" enterkeyhint="next" aria-label="${esc(k.label)}, out of ${fmtN(k.max)}, ${esc(r.name)}" value="${ab ? '' : esc(fmtN(r.marks[k.id]))}"${ab ? ' disabled' : ''}></td>`).join('')}
+  <td class="c-tot">${c.state === 'absent' ? 'AB' : c.total == null ? '' : fmtN(c.total)}</td><td class="c-pct">${c.pct == null ? '' : c.pct.toFixed(1)}</td>${S.config.showGrade ? `<td class="c-gr">${c.state === 'done' ? esc(c.grade) : ab ? 'Ab' : ''}</td>` : ''}<td class="c-res ${rc}">${c.state === 'pending' ? '' : c.result}</td>
+  <td><button type="button" class="icon-btn" data-act="open" data-id="${esc(r.id)}" aria-label="Open details for ${esc(r.name)}">${icon('edit')}</button></td></tr>`;
+}
+function patchGridRow(tr, r) {
+  const c = calc(r), ab = r.status === 'absent';
+  tr.className = 'st-' + c.state;
+  const put = (sel, v) => { const el = $(sel, tr); if (el) el.textContent = v; };
+  put('.c-tot', ab ? 'AB' : c.total == null ? '' : fmtN(c.total));
+  put('.c-pct', c.pct == null ? '' : c.pct.toFixed(1));
+  put('.c-gr', c.state === 'done' ? c.grade : ab ? 'Ab' : '');
+  const res = $('.c-res', tr);
+  if (res) { res.textContent = c.state === 'pending' ? '' : c.result; res.className = 'c-res ' + (c.result === 'Pass' ? 'pass' : c.result === 'Fail' ? 'fail' : c.state === 'partial' ? 'inc' : ''); }
+  const sel = $('select.gst', tr); if (sel && sel.value !== r.status) sel.value = r.status;
+  $$('input.mk', tr).forEach(inp => {
+    inp.disabled = ab;
+    if (D.activeElement !== inp && inp.getAttribute('aria-invalid') !== 'true') { const v = ab ? '' : fmtN(r.marks[inp.dataset.c]); if (inp.value !== v) inp.value = v; }
+  });
+}
+function renderList() { const l = $('#list'); if (l) l.innerHTML = listHTML(); fab(); }
+function refreshCounts() { const c = counts(); const p = $('#prog'), ch = $('#chips'); if (p) p.innerHTML = progHTML(c); if (ch) ch.innerHTML = chipsHTML(c); fab(); renderTop(); }
+function refreshRow(id) {
+  if (view !== 'marks') return;
+  const r = S.rows[id];
+  if (curLayout() === 'grid') {
+    const tr = $(`tr[data-id="${CSS.escape(id)}"]`);
+    if (!tr || !r) { renderList(); return; }
+    patchGridRow(tr, r);
+  } else {
+    const card = $(`.card[data-id="${CSS.escape(id)}"]`);
+    if (!card || !r) { renderList(); return; }
+    const tmp = D.createElement('div'); tmp.innerHTML = cardHTML(r, snoMap().get(id), dupRegs());
+    card.replaceWith(tmp.firstElementChild);
+  }
+}
+const editingGrid = () => !!(D.activeElement && D.activeElement.matches && D.activeElement.matches('input.mk, select.gst'));
+function afterRemote() {
+  renderTop();
+  if (view === 'marks') { if (editingGrid()) { ui.needRefresh = true; return; } renderList(); refreshCounts(); }
+  else if (view === 'settings') { const a = D.activeElement; if (a && a.closest && a.closest('#view') && a.matches('input,textarea,select')) { ui.needRefresh = true; return; } render(); }
+  else render();
+}
+function flushRefresh() { if (!ui.needRefresh) return; ui.needRefresh = false; if (view === 'marks') { renderList(); refreshCounts(); } else render(); }
+
+/* ---------- grid editing ---------- */
+function setInvalid(inp, bad) { inp.setAttribute('aria-invalid', bad ? 'true' : 'false'); }
+function gridCommit(inp, blur) {
+  const tr = inp.closest('tr'), id = tr && tr.dataset.id, r = S.rows[id];
+  const k = critById(inp.dataset.c);
+  if (!r || !k) return false;
+  const raw = inp.value.trim();
+  if (raw === '') {
+    setInvalid(inp, false);
+    if (isNum(r.marks[k.id])) { delete r.marks[k.id]; commitRow(id); }
+    return true;
+  }
+  const v = toNum(raw);
+  if (v === null || v < 0 || v > k.max) {
+    if (blur) { inp.value = fmtN(r.marks[k.id]); setInvalid(inp, false); toast(`${k.label}: ${raw} is not between 0 and ${fmtN(k.max)}. Not saved.`, 'error'); }
+    else { setInvalid(inp, true); toast(`${k.label}: enter a mark from 0 to ${fmtN(k.max)}`, 'error'); }
+    return false;
+  }
+  const val = r2(v);
+  setInvalid(inp, false);
+  if (r.marks[k.id] !== val) {
+    r.marks[k.id] = val;
+    if (r.status !== 'present') r.status = 'present';
+    if (!r.date) r.date = today();
+    if (!r.evaluator && S.prefs.evaluator) r.evaluator = S.prefs.evaluator;
+    commitRow(id);
+  }
+  return true;
+}
+function commitRow(id) { touch(id); save(); refreshRow(id); refreshCounts(); scheduleSync(); }
+function gridStatus(sel) {
+  const tr = sel.closest('tr'), id = tr && tr.dataset.id, r = S.rows[id]; if (!r) return;
+  r.status = sel.value;
+  if (r.status === 'absent') r.marks = {};
+  if (r.status && !r.date) r.date = today();
+  if (r.status && !r.evaluator && S.prefs.evaluator) r.evaluator = S.prefs.evaluator;
+  commitRow(id);
+}
+function moveGrid(inp, dir) {
+  const td = inp.closest('td'), tr = td.closest('tr'), idx = Array.prototype.indexOf.call(tr.children, td);
+  let row = dir > 0 ? tr.nextElementSibling : tr.previousElementSibling;
+  while (row) { const cell = row.children[idx], t = cell && cell.querySelector('input.mk:not(:disabled)'); if (t) { t.focus(); t.select(); t.scrollIntoView({ block: 'nearest', inline: 'nearest' }); return; } row = dir > 0 ? row.nextElementSibling : row.previousElementSibling; }
+}
+
+/* ---------- entry dialog ---------- */
+const editKey = d => JSON.stringify([d.status, d.date, d.topic, d.remarks, d.evaluator, Object.keys(d.marks).sort().map(k => [k, d.marks[k]])]);
+const entryDirty = () => !!ui.entry && (editKey(ui.entry.d) !== ui.entry.base || Object.keys(ui.entry.bad).length > 0);
+function openEntry(id, order) {
+  const r = S.rows[id]; if (!r) return;
+  const ord = order && order.includes(id) ? order : visibleRows().map(x => x.id);
+  ui.entry = { id, order: ord.includes(id) ? ord : sorted().map(x => x.id), d: clone(r), bad: {} };
+  ui.entry.base = editKey(ui.entry.d);
+  drawEntry();
+  const dlg = $('#dEntry');
+  if (!dlg.open) dlg.showModal();
+  const h = $('#eTitle'); if (h) h.focus();
+}
+function critHTML(k) {
+  const E = ui.entry, v = E.d.marks[k.id], bad = E.bad[k.id] != null, kid = esc(k.id);
+  const quick = Number.isInteger(k.max) && k.max <= 12
+    ? `<div class="pills" role="group" aria-label="Quick marks for ${esc(k.label)}">${Array.from({ length: k.max + 1 }, (_, n) => `<button type="button" data-act="e-pill" data-c="${kid}" data-v="${n}" aria-pressed="${v === n}">${n}</button>`).join('')}</div>`
+    : `<input type="range" class="rng" data-c="${kid}" min="0" max="${k.max}" step="0.5" value="${isNum(v) ? v : 0}" aria-label="${esc(k.label)} slider">`;
+  return `<div class="crit${bad ? ' bad' : ''}" data-c="${kid}"><div class="crit-h"><label for="m-${kid}"><b>${esc(k.label)}</b>${k.desc ? `<small>${esc(k.desc)}</small>` : ''}</label><span class="mk-in"><input id="m-${kid}" class="em" data-c="${kid}" inputmode="decimal" autocomplete="off" enterkeyhint="next" value="${esc(bad ? E.bad[k.id] : fmtN(v))}" aria-invalid="${bad}" aria-describedby="er-${kid}"><span>/ ${fmtN(k.max)}</span></span></div>${quick}<p class="err" id="er-${kid}"${bad ? '' : ' hidden'}>Enter a mark from 0 to ${fmtN(k.max)}</p></div>`;
+}
+function drawEntry() {
+  const E = ui.entry, d = E.d, i = E.order.indexOf(E.id), last = i >= E.order.length - 1, ab = d.status === 'absent';
+  const ev = d.evaluator || S.prefs.evaluator;
+  $('#dEntry').innerHTML = `<div class="sheet entry">
+  <header class="sh-head"><button type="button" class="icon-btn" data-act="e-close" aria-label="Close">${icon('close')}</button>
+    <div class="ttl"><h2 id="eTitle" tabindex="-1">${esc(d.name)}</h2><p><span>Reg. No ${esc(d.reg)}</span><span>${i + 1} of ${E.order.length}</span></p></div>
+    <button type="button" class="icon-btn" data-act="e-prev" aria-label="Previous student"${i <= 0 ? ' disabled' : ''}>${icon('left')}</button><button type="button" class="icon-btn" data-act="e-next" aria-label="Next student"${last ? ' disabled' : ''}>${icon('right')}</button></header>
+  <div class="sh-body">
+    <div class="scorebox" id="eScore" aria-live="polite"></div>
+    <div class="seg wide" role="group" aria-label="Attendance"><button type="button" data-act="e-status" data-v="present" aria-pressed="${!ab}">${icon('person')}Present</button><button type="button" data-act="e-status" data-v="absent" aria-pressed="${ab}">${icon('block')}Absent</button></div>
+    <div class="fgrid mt"><label class="fld"><span>Date of presentation</span><input type="date" id="eDate" value="${esc(d.date)}"></label><label class="fld"><span>Case / topic</span><input id="eTopic" list="topics" value="${esc(d.topic)}" placeholder="e.g. Obstructed labour" autocomplete="off"></label></div>
+    <fieldset class="crits mt" id="eCrits"${ab ? ' disabled' : ''}><legend class="sr">Marks for each criterion</legend>${S.config.criteria.map(critHTML).join('')}</fieldset>
+    <div class="fgrid mt"><label class="fld"><span>Remarks</span><textarea id="eRemarks" rows="2" placeholder="Optional feedback">${esc(d.remarks)}</textarea></label><label class="fld"><span>Evaluated by</span><input id="eEval" value="${esc(ev)}" placeholder="Evaluator name" autocomplete="off"></label></div>
+  </div>
+  <footer class="sh-foot"><button type="button" class="btn text" data-act="e-clear">${icon('restore')}Clear marks</button><span class="sp"></span><button type="button" class="btn tonal" data-act="e-save">Save</button><button type="button" class="btn filled" data-act="e-savenext">${last ? 'Save and finish' : 'Save and next'}${icon('right')}</button></footer></div>`;
+  drawScore();
+}
+function drawScore() {
+  const el = $('#eScore'); if (!el || !ui.entry) return;
+  const c = calc(ui.entry.d), w = c.pct == null ? 0 : Math.min(100, c.pct);
+  let meta;
+  if (c.state === 'absent') meta = '<span class="tag t-abs">Absent</span>';
+  else if (c.state === 'pending') meta = '<span class="tag t-pen">Not marked yet</span>';
+  else if (c.state === 'partial') meta = `<span class="tag t-g">${c.pct.toFixed(1)}%</span><span class="tag t-inc">${c.filled} of ${S.config.criteria.length} marked</span>`;
+  else meta = `<span class="tag t-g">${c.pct.toFixed(1)}%</span>${S.config.showGrade ? `<span class="tag t-g">Grade ${esc(c.grade)}</span>` : ''}<span class="tag ${c.result === 'Pass' ? 't-pass' : 't-fail'}">${c.result}</span>`;
+  el.innerHTML = `<div class="tot"><b>${c.state === 'absent' ? 'AB' : fmtN(c.total == null ? 0 : c.total)}</b><span>/ ${fmtN(c.max)}</span></div><div class="meta">${meta}</div><div class="meter" aria-hidden="true"><i style="width:${w}%"></i></div>`;
+}
+function entryInput(t) {
+  const E = ui.entry; if (!E) return;
+  const d = E.d;
+  if (t.classList.contains('em') || t.classList.contains('rng')) {
+    const cid = t.dataset.c, k = critById(cid); if (!k) return;
+    const raw = String(t.value).trim(), n = toNum(raw), box = t.closest('.crit');
+    if (raw === '') { delete d.marks[cid]; delete E.bad[cid]; }
+    else if (n === null || n < 0 || n > k.max) E.bad[cid] = raw;
+    else { d.marks[cid] = r2(n); delete E.bad[cid]; if (d.status !== 'absent') d.status = 'present'; }
+    const ip = $('.em', box);
+    if (t.classList.contains('rng') && ip) ip.value = fmtN(d.marks[cid]);
+    const bad = E.bad[cid] != null;
+    box.classList.toggle('bad', bad);
+    $('.err', box).hidden = !bad;
+    if (ip) ip.setAttribute('aria-invalid', String(bad));
+    $$('.pills button', box).forEach(b => b.setAttribute('aria-pressed', String(d.marks[cid] === +b.dataset.v)));
+    const rg = $('.rng', box); if (rg && t !== rg && isNum(d.marks[cid])) rg.value = d.marks[cid];
+    drawScore();
+    return;
+  }
+  if (t.id === 'eDate') d.date = t.value;
+  else if (t.id === 'eTopic') d.topic = t.value;
+  else if (t.id === 'eRemarks') d.remarks = t.value;
+  else if (t.id === 'eEval') d.evaluator = t.value;
+}
+function applyEntry() {
+  const E = ui.entry; if (!E) return false;
+  const bad = Object.keys(E.bad);
+  if (bad.length) { const k = critById(bad[0]); toast(`Check the mark for ${k ? k.label : 'a criterion'}: it must be between 0 and ${k ? fmtN(k.max) : 'the maximum'}.`, 'error'); const el = $('#m-' + CSS.escape(bad[0])); if (el) el.focus(); return false; }
+  const r = S.rows[E.id]; if (!r) return true;
+  if (!entryDirty()) return true;
+  const d = E.d, marks = {};
+  if (d.status !== 'absent') for (const k of S.config.criteria) if (isNum(d.marks[k.id])) marks[k.id] = d.marks[k.id];
+  const has = Object.keys(marks).length > 0;
+  const status = d.status === 'absent' ? 'absent' : has ? 'present' : d.status;
+  const ev = String(d.evaluator || '').trim() || ((has || status === 'absent') ? S.prefs.evaluator : '');
+  Object.assign(r, { status, marks, date: d.date || ((has || status === 'absent') ? today() : ''), topic: String(d.topic || '').trim(), remarks: String(d.remarks || '').trim(), evaluator: ev });
+  if (ev) S.prefs.evaluator = ev;
+  touch(r.id); save(); scheduleSync();
+  E.d = clone(r); E.base = editKey(E.d);
+  if (view === 'marks') { refreshRow(r.id); refreshCounts(); }
+  return true;
+}
+async function settleEntry() {
+  if (!entryDirty()) return true;
+  const v = await ask({ title: 'Save changes?', html: `<p>You changed the marks for <b>${esc(ui.entry.d.name)}</b>.</p>`, buttons: [{ label: 'Cancel', v: 'cancel' }, { label: 'Discard', v: 'discard' }, { label: 'Save', v: 'save', kind: 'filled' }], cancel: 'cancel' });
+  if (v === 'save') return applyEntry();
+  return v === 'discard';
+}
+async function closeEntry(force) {
+  if (!force && !(await settleEntry())) return;
+  const dlg = $('#dEntry'); if (dlg.open) dlg.close();
+  ui.entry = null; flushRefresh();
+}
+async function entryGo(dir) {
+  const E = ui.entry; if (!E) return;
+  const i = E.order.indexOf(E.id) + dir;
+  if (i < 0 || i >= E.order.length) return;
+  if (!(await settleEntry())) return;
+  openEntry(E.order[i], E.order);
+}
+function entrySave(next) {
+  const E = ui.entry; if (!E) return;
+  if (!applyEntry()) return;
+  if (!next) { closeEntry(true); toast('Saved'); return; }
+  const i = E.order.indexOf(E.id);
+  if (i < E.order.length - 1) { openEntry(E.order[i + 1], E.order); toast('Saved'); }
+  else { closeEntry(true); toast('Saved. That was the last student in this list.'); }
+}
+function nextPending() {
+  const order = sorted().filter(r => { const s = calc(r).state; return s === 'pending' || s === 'partial'; }).map(r => r.id);
+  if (!order.length) { toast('Every student has marks or is marked absent.'); return; }
+  if (view !== 'marks') location.hash = 'marks';
+  openEntry(order[0], order);
+}
+
+/* ---------- analysis ---------- */
+function vAnalysis() {
+  const st = stats(), cfg = S.config;
+  if (!st.total) return `<div class="vh"><div><h2>Analysis</h2></div></div><div class="empty">${icon('people')}<p>Add students and enter marks to see class performance.</p><button type="button" class="btn filled" data-act="stu-import">${icon('paste')}Paste student list</button></div>`;
+  const gmax = Math.max(1, st.nDone);
+  return `<div class="vh"><div><h2>${st.nDone ? 'Class average ' + st.avgPct.toFixed(1) + '%' : 'No complete marks yet'}</h2><p>${esc(cfg.assessment)}: ${st.done} of ${st.total} students evaluated${st.absent ? ', ' + st.absent + ' absent' : ''}</p></div></div>
+  <div class="kpis">
+    <div class="kpi hero2"><span>Class average</span><b>${st.avg == null ? '-' : fmtN(r2(st.avg))}<small> / ${fmtN(st.max)}</small></b><small>${st.nDone ? 'Across ' + st.nDone + ' evaluated students' : 'Enter all criteria for a student to include them'}</small></div>
+    <div class="kpi"><span>Pass rate</span><b>${st.passRate == null ? '-' : Math.round(st.passRate) + '%'}</b><small>${st.pass} passed, ${st.fail} failed (pass mark ${fmtN(cfg.pass)}%)</small></div>
+    <div class="kpi"><span>Highest</span><b>${st.hi ? fmtN(st.hi.v) : '-'}</b><small>${st.hi ? esc(st.hi.names) : 'No complete marks yet'}</small></div>
+    <div class="kpi"><span>Lowest</span><b>${st.lo ? fmtN(st.lo.v) : '-'}</b><small>${st.lo ? esc(st.lo.names) : 'No complete marks yet'}</small></div>
+    <div class="kpi"><span>Still to present</span><b>${st.pending + st.partial}</b><small>${st.partial ? st.partial + ' with incomplete marks' : 'students without marks'}</small></div>
+  </div>
+  <div class="two">
+    <section class="panel"><h3>Grade distribution</h3>${cfg.showGrade ? `<div class="bars">${st.grades.map(g => `<div class="brow"><span class="bl">${esc(g.g)}<small>${esc(g.label)}</small></span><span class="track"><i style="width:${g.n / gmax * 100}%"></i></span><span class="bv">${g.n}</span></div>`).join('')}</div>` : '<p class="muted">Grades are switched off in Settings.</p>'}</section>
+    <section class="panel"><h3>Criteria-wise average</h3><div class="bars">${st.crit.map(k => `<div class="brow"><span class="bl">${esc(k.label)}<small>out of ${fmtN(k.max)}</small></span><span class="track"><i class="${k.id === st.weak ? 'hl' : ''}" style="width:${k.pct == null ? 0 : Math.min(100, k.pct)}%"></i></span><span class="bv">${k.avg == null ? '-' : fmtN(r2(k.avg))}</span></div>`).join('')}</div>${st.weak ? `<p class="note">${icon('info')}<span>Lowest average: ${esc(critById(st.weak).label)}. Consider extra guidance on this area.</span></p>` : ''}</section>
+  </div>
+  <section class="panel"><h3>Top scores</h3>${st.top.length ? `<ol class="toplist">${st.top.map((x, i) => `<li><span class="rk">${i + 1}</span><span class="who"><span class="nm">${esc(x.r.name)}</span><span class="rg">${esc(x.r.reg)}</span></span><span class="pts"><b>${fmtN(x.c.total)}</b><small>/${fmtN(st.max)}</small></span></li>`).join('')}</ol>` : '<p class="muted">No complete marks yet.</p>'}</section>`;
+}
+
+/* ---------- export view ---------- */
+function vExport() {
+  const X = S.prefs.x, n = rowsArr().length, c = counts();
+  const sortSel = `<label class="fld"><span>Order of students</span><select data-x="sort">${[['reg', 'Reg. No'], ['name', 'Name'], ['total', 'Highest total first'], ['order', 'Original list order']].map(([k, l]) => `<option value="${k}"${X.sort === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  const chk = (k, l) => `<label class="chk"><input type="checkbox" data-x="${k}"${X[k] ? ' checked' : ''}>${l}</label>`;
+  const opts = sorted('reg').map(r => `<option value="${esc(r.id)}"${X.one === r.id ? ' selected' : ''}>${esc(r.reg + ' ' + r.name)}</option>`).join('');
+  return `<div class="vh"><div><h2>Export</h2><p>${n} students: ${c.done} evaluated, ${c.absent} absent, ${c.pending + c.partial} remaining.</p></div></div>
+  <div class="xgrid">
+   <article class="xcard"><div class="xi">${icon('pdf')}</div><h3>Mark statement (PDF)</h3><p>A4 landscape statement with criteria-wise marks, total, percentage, grade and result, class summary with charts, and signature lines.</p>
+     <div class="opts">${chk('topic', 'Case / topic column')}${chk('date', 'Date column')}${chk('remarks', 'Remarks column')}${chk('summary', 'Class summary and charts')}${chk('sign', 'Signature lines')}</div>${sortSel}
+     <button type="button" class="btn filled go" data-act="x-pdf">${icon('download')}Download PDF</button></article>
+   <article class="xcard"><div class="xi">${icon('doc')}</div><h3>Evaluation sheets (PDF)</h3><p>One A4 page per student with every criterion, marks obtained, result, remarks and signature lines, ready to file in the student record.</p>
+     <label class="fld"><span>Include</span><select data-x="scope"><option value="done"${X.scope === 'done' ? ' selected' : ''}>Students with marks</option><option value="all"${X.scope === 'all' ? ' selected' : ''}>All students (blank forms for pending)</option><option value="one"${X.scope === 'one' ? ' selected' : ''}>One student</option></select></label>
+     ${X.scope === 'one' ? `<label class="fld"><span>Student</span><select data-x="one"><option value="">Choose a student</option>${opts}</select></label>` : ''}
+     <button type="button" class="btn filled go" data-act="x-sheets">${icon('download')}Download PDF</button></article>
+   <article class="xcard xl"><div class="xi">${icon('table')}</div><h3>Excel workbook (.xlsx)</h3><p>Formatted mark statement with live formulas for total, percentage, grade and result, plus Summary and Criteria sheets. Opens in Excel and Google Sheets.</p>
+     <button type="button" class="btn filled go" data-act="x-xlsx">${icon('download')}Download Excel</button></article>
+   <article class="xcard xl"><div class="xi">${icon('copy')}</div><h3>Copy as table</h3><p>Copies the mark list so you can paste it straight into Google Sheets, Excel, Word or a message.</p>
+     <button type="button" class="btn tonal go" data-act="x-copy">${icon('copy')}Copy table</button></article>
+  </div>
+  <p class="note">${icon('info')}<span>Files are created on this device. Nothing is uploaded except to your own Google Sheet when sync is on.</span></p>`;
+}
+
+/* ---------- settings view ---------- */
+function vSettings() {
+  const secs = [['set-sync', 'Google Sheets'], ['set-head', 'Report header'], ['set-crit', 'Criteria'], ['set-grade', 'Grading'], ['set-stu', 'Students'], ['set-dev', 'This device'], ['set-data', 'Backup']];
+  return `<div class="vh"><div><h2>Settings</h2><p>Report details, evaluation criteria, students and Google Sheets sync.</p></div></div>
+  <nav class="jump" aria-label="Settings sections">${secs.map(([h, t]) => `<button type="button" data-act="jump" data-to="${h}">${t}</button>`).join('')}</nav>
+  <div class="sgrid">${secSync()}${secHead()}${secCrit()}${secGrade()}${secStu()}${secDev()}${secData()}</div>`;
+}
+function syncState() {
+  const nd = Object.keys(S.dirty).length;
+  if (!Sync.on()) return { cls: 'off', ic: 'cloudOff', short: 'Not synced', long: 'Not connected to Google Sheets' };
+  if (Sync.busy) return { cls: 'busy', ic: 'sync', short: 'Syncing', long: 'Syncing with Google Sheets' };
+  if (!navigator.onLine) return { cls: 'warn', ic: 'cloudOff', short: nd ? nd + ' offline' : 'Offline', long: nd ? nd + ' changes will sync when you are back online' : 'Offline. Changes will sync when you are back online.' };
+  if (Sync.state === 'pin') return { cls: 'err', ic: 'warning', short: 'Check PIN', long: Sync.err || 'The Sync PIN was not accepted' };
+  if (Sync.state === 'error') return { cls: 'err', ic: 'warning', short: 'Sync error', long: Sync.err || 'Sync failed' };
+  if (nd) return { cls: 'warn', ic: 'cloudUp', short: nd + ' to sync', long: nd + (nd === 1 ? ' change' : ' changes') + ' waiting to sync' };
+  if (S.sync.last) return { cls: 'ok', ic: 'cloudDone', short: 'Synced ' + ago(S.sync.last), long: 'All changes saved to Google Sheets, ' + ago(S.sync.last) };
+  return { cls: 'busy', ic: 'cloudUp', short: 'Connecting', long: 'Connecting to Google Sheets' };
+}
+function ago(t) { const s = Math.max(0, (Date.now() - t) / 1000); if (s < 45) return 'now'; if (s < 3600) return Math.round(s / 60) + ' min ago'; if (s < 86400) return Math.round(s / 3600) + ' h ago'; return stamp(t); }
+function syncChip() {
+  const el = $('#syncChip'); if (!el) return;
+  const s = syncState();
+  el.className = 'sync-chip ' + s.cls;
+  el.innerHTML = icon(s.ic, s.cls === 'busy' ? 'spin' : '') + `<span>${esc(s.short)}</span>`;
+  el.setAttribute('aria-label', 'Google Sheets sync: ' + s.long);
+  el.title = s.long;
+  const box = $('#syncBox'); if (box) box.outerHTML = syncBoxHTML();
+}
+function syncBoxHTML() { const s = syncState(); return `<div class="syncbox ${s.cls === 'busy' ? '' : s.cls}" id="syncBox" role="status">${icon(s.ic, s.cls === 'busy' ? 'spin' : '')}<div><b>${esc(s.long)}</b>${S.sync.last ? `<span class="small">Last sync ${esc(stamp(S.sync.last))}</span>` : ''}</div></div>`; }
+function secSync() {
+  if (!Sync.on()) return `<section class="sec" id="set-sync"><h3>${icon('sheet')}Google Sheets live sync</h3>
+  <p class="lead">Keep every mark in your own Google Sheet and see changes from other phones and laptops within seconds. One-time setup, best done on a computer.</p>
+  <ol class="steps-ol">
+    <li>Create a new Google Sheet at <a href="https://sheets.new" target="_blank" rel="noopener">sheets.new</a>, then open <b>Extensions</b>, <b>Apps Script</b>.</li>
+    <li>Delete the sample code and paste the sync code.<br><button type="button" class="btn tonal sm" data-act="copy-code">${icon('copy')}Copy sync code</button><a class="btn text sm" href="Code.gs" download="Code.gs">${icon('download')}Download Code.gs</a></li>
+    <li>Press <b>Save</b>, choose <b>setup</b> in the function list and press <b>Run</b>. Allow access when Google asks. Your <b>Sync PIN</b> appears in the <b>Info</b> tab of the sheet.</li>
+    <li>Choose <b>Deploy</b>, <b>New deployment</b>, type <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, press <b>Deploy</b> and copy the Web app URL.</li>
+    <li>Paste the URL and PIN here and press Connect.</li>
+  </ol>
+  <div class="fgrid"><label class="fld"><span>Web app URL</span><input id="syUrl" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false" value="${esc(ui.syUrl)}"></label>
+  <label class="fld"><span>Sync PIN</span><input id="syPin" placeholder="XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ui.syPin)}"></label>
+  <label class="fld"><span>Name of this device</span><input data-sync="device" value="${esc(S.sync.device)}" autocomplete="off"></label></div>
+  <div class="btns"><button type="button" class="btn filled" data-act="sync-connect">${icon('link')}Connect</button></div></section>`;
+  return `<section class="sec" id="set-sync"><h3>${icon('sheet')}Google Sheets live sync</h3>${syncBoxHTML()}
+  <dl class="kv"><dt>Google Sheet</dt><dd>${S.sync.sheet ? `<a href="${esc(S.sync.sheet)}" target="_blank" rel="noopener">Open the sheet${icon('open')}</a>` : 'Available after the first sync'}</dd><dt>This device</dt><dd><input class="sr" aria-hidden="true" tabindex="-1">${esc(S.sync.device)}</dd><dt>PIN</dt><dd>${esc(S.sync.pin)}</dd></dl>
+  <label class="chk"><input type="checkbox" class="sw" data-sync="auto"${S.sync.auto ? ' checked' : ''}>Live sync: check for changes automatically</label>
+  <label class="fld" style="max-width:280px"><span>Check for changes every</span><select data-sync="every">${[[15, '15 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes']].map(([v, l]) => `<option value="${v}"${+S.sync.every === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+  <div class="btns"><button type="button" class="btn filled" data-act="sync-now">${icon('sync')}Sync now</button><button type="button" class="btn tonal" data-act="sync-link">${icon('link')}Copy link for another device</button><button type="button" class="btn text" data-act="sync-off">Disconnect</button></div>
+  <p class="muted small">The device link holds your sync address and PIN. Share it only with your own devices or evaluators you trust.</p></section>`;
+}
+function secHead() {
+  const cfg = S.config;
+  return `<section class="sec" id="set-head"><h3>${icon('school')}Report header</h3><p class="lead">Printed at the top of every PDF and Excel file.</p>
+  <div class="fgrid">${HEAD_FIELDS.map(([k, l, ph]) => `<label class="fld"><span>${l}</span><input data-cfg="${k}" value="${esc(cfg[k])}" placeholder="${esc(ph)}" autocomplete="off"></label>`).join('')}</div>
+  <h3 class="mt" style="font-size:16px">Signature lines</h3>
+  <div class="signs">${cfg.signs.map((s, i) => `<div class="sgn"><label class="fld"><span>Title ${i + 1}</span><input data-sign="${i}" data-k="title" value="${esc(s.title)}" autocomplete="off"></label><label class="fld"><span>Name (optional)</span><input data-sign="${i}" data-k="name" value="${esc(s.name)}" autocomplete="off"></label></div>`).join('')}</div></section>`;
+}
+function secCrit() {
+  const cr = S.config.criteria;
+  return `<section class="sec" id="set-crit"><h3>${icon('marks')}Evaluation criteria</h3>
+  <p class="lead" id="critLead">Total <b>${fmtN(maxOf())}</b> marks across ${cr.length} criteria. The short name heads the tables; the description prints on individual evaluation sheets.</p>
+  <div class="clist">${cr.map((k, i) => `<div class="crow"><label class="fld"><span>Short name</span><input data-crit="${i}" data-k="label" value="${esc(k.label)}" maxlength="40" autocomplete="off"></label><label class="fld cdesc"><span>Description</span><input data-crit="${i}" data-k="desc" value="${esc(k.desc)}" maxlength="220" autocomplete="off"></label><label class="fld"><span>Max</span><input data-crit="${i}" data-k="max" inputmode="decimal" value="${fmtN(k.max)}" autocomplete="off"></label><div class="cact"><button type="button" class="icon-btn" data-act="crit-move" data-i="${i}" data-d="-1" aria-label="Move ${esc(k.label)} up"${i ? '' : ' disabled'}>${icon('up')}</button><button type="button" class="icon-btn" data-act="crit-move" data-i="${i}" data-d="1" aria-label="Move ${esc(k.label)} down"${i < cr.length - 1 ? '' : ' disabled'}>${icon('down')}</button><button type="button" class="icon-btn" data-act="crit-del" data-i="${i}" aria-label="Remove ${esc(k.label)}"${cr.length > 1 ? '' : ' disabled'}>${icon('del')}</button></div></div>`).join('')}</div>
+  <div class="btns"><button type="button" class="btn tonal" data-act="crit-add">${icon('add')}Add criterion</button><button type="button" class="btn text" data-act="crit-preset" data-v="std">Standard 7-criteria format (50)</button><button type="button" class="btn text" data-act="crit-preset" data-v="single">Single total mark</button></div></section>`;
+}
+function secGrade() {
+  const cfg = S.config;
+  return `<section class="sec" id="set-grade"><h3>${icon('grade')}Grading</h3>
+  <div class="fgrid"><label class="fld"><span>Pass mark (%)</span><input data-cfgnum="pass" inputmode="decimal" value="${fmtN(cfg.pass)}" autocomplete="off"></label></div>
+  <label class="chk"><input type="checkbox" class="sw" data-cfgbool="showGrade"${cfg.showGrade ? ' checked' : ''}>Show letter grades</label>
+  <p class="lead">A student gets the first grade whose minimum percentage they reach.</p>
+  <div class="glist">${cfg.grades.map((g, i) => `<div class="grow"><label class="fld"><span>Grade</span><input data-grade="${i}" data-k="g" value="${esc(g.g)}" maxlength="4" autocomplete="off"></label><label class="fld"><span>From %</span><input data-grade="${i}" data-k="min" inputmode="decimal" value="${fmtN(g.min)}" autocomplete="off"></label><label class="fld"><span>Meaning</span><input data-grade="${i}" data-k="label" value="${esc(g.label)}" autocomplete="off"></label><button type="button" class="icon-btn" data-act="grade-del" data-i="${i}" aria-label="Remove grade ${esc(g.g)}"${cfg.grades.length > 1 ? '' : ' disabled'}>${icon('del')}</button></div>`).join('')}</div>
+  <div class="btns"><button type="button" class="btn tonal" data-act="grade-add">${icon('add')}Add grade</button><button type="button" class="btn text" data-act="grade-reset">Reset to INC scale</button></div></section>`;
+}
+function secStu() {
+  const rows = sorted('reg'), dups = dupRegs();
+  return `<section class="sec" id="set-stu"><h3>${icon('people')}Students <span class="count">${rows.length}</span></h3>
+  ${dups.size ? `<p class="warnbox">${icon('warning')}<span>The same Reg. No appears more than once: <b>${[...dups].map(esc).join(', ')}</b>. Tap edit beside the student to correct it.</span></p>` : ''}
+  <div class="btns"><button type="button" class="btn tonal" data-act="stu-import">${icon('paste')}Paste student list</button><button type="button" class="btn text" data-act="stu-add">${icon('add')}Add student</button></div>
+  ${rows.length ? `<div class="slist">${rows.map((r, i) => `<div class="srow"><span class="muted">${i + 1}</span><span class="who"><span class="nm">${esc(r.name)}</span><span class="rg">${esc(r.reg)}${dups.has(r.reg) ? '<em class="dup">Duplicate</em>' : ''}</span></span><span class="ra"><button type="button" class="icon-btn" data-act="stu-edit" data-id="${esc(r.id)}" aria-label="Edit ${esc(r.name)}">${icon('edit')}</button><button type="button" class="icon-btn" data-act="stu-del" data-id="${esc(r.id)}" aria-label="Delete ${esc(r.name)}">${icon('del')}</button></span></div>`).join('')}</div>` : '<p class="muted">No students yet.</p>'}</section>`;
+}
+function secDev() {
+  const t = S.prefs.theme;
+  return `<section class="sec" id="set-dev"><h3>${icon('phone')}This device</h3>
+  <div class="seg" role="group" aria-label="Theme">${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button type="button" data-act="theme" data-v="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div>
+  <div class="fgrid"><label class="fld"><span>Default evaluator name</span><input data-pref="evaluator" value="${esc(S.prefs.evaluator)}" placeholder="Filled in when you save marks" autocomplete="off"></label></div>
+  ${ui.install ? `<div class="btns"><button type="button" class="btn tonal" data-act="install">${icon('download')}Install as an app</button></div>` : ''}
+  <p class="muted small">Version ${VERSION}. Marks are kept in this browser${Sync.on() ? ' and in your Google Sheet' : ''}.</p></section>`;
+}
+function secData() {
+  return `<section class="sec" id="set-data"><h3>${icon('save')}Backup and restore</h3><p class="lead">Keep a copy of everything, or move marks to another device without Google Sheets.</p>
+  <div class="btns"><button type="button" class="btn tonal" data-act="backup">${icon('download')}Download backup</button><label class="btn text" tabindex="0" role="button">${icon('upload')}Restore from backup<input type="file" id="restoreFile" accept="application/json,.json" class="sr"></label><button type="button" class="btn text" data-act="erase" style="color:var(--err)">${icon('del')}Erase this device</button></div></section>`;
+}
+
+/* ---------- sync ---------- */
+const Sync = { busy: false, again: false, timer: 0, deb: 0, err: '', state: '', fails: 0, on: () => !!(S.sync.url && S.sync.pin) };
+function checkUrl(u) {
+  if (/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec\/?(\?.*)?$/.test(u)) return '';
+  if (/\/dev(\?|$)/.test(u)) return 'That is the test (/dev) link. Copy the Web app URL that ends with /exec.';
+  if (/script\.google\.com\/(home|d\/)/.test(u)) return 'That is the script editor link. In Apps Script choose Deploy, Manage deployments and copy the Web app URL ending with /exec.';
+  if (/docs\.google\.com\/spreadsheets/.test(u)) return 'That is the Google Sheet link. Paste the Apps Script Web app URL ending with /exec instead.';
+  return 'Paste the Web app URL from Apps Script. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+}
+function scheduleSync(ms = 1500) { if (!Sync.on()) { syncChip(); return; } clearTimeout(Sync.deb); Sync.deb = setTimeout(() => syncNow('change'), ms); syncChip(); }
+async function api(payload) {
+  const ctrl = 'AbortController' in window ? new AbortController() : null;
+  const timer = setTimeout(() => { if (ctrl) ctrl.abort(); }, 45000);
+  let res;
+  try { res = await fetch(S.sync.url, { method: 'POST', body: JSON.stringify(payload), redirect: 'follow', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined }); }
+  catch (e) { throw new Error(e && e.name === 'AbortError' ? 'Google Sheets did not answer in time. Check the connection and try again.' : 'Could not reach Google Sheets. Check the internet connection and the Web app URL.'); }
+  finally { clearTimeout(timer); }
+  const text = await res.text();
+  let j = null; try { j = JSON.parse(text); } catch (e) { j = null; }
+  if (!j || typeof j !== 'object') throw new Error(res.ok ? 'The link answered but not with sync data. Deploy as Web app with access set to Anyone, and use the URL ending in /exec.' : 'Google Sheets returned error ' + res.status + '.');
+  if (!j.ok) { const e = new Error(j.error || 'Sync was refused.'); e.code = j.code; throw e; }
+  if (isNum(j.serverTime)) S.sync.offset = j.serverTime - Date.now();
+  return j;
+}
+async function syncNow(reason) {
+  if (!Sync.on()) return false;
+  if (Sync.busy) { Sync.again = true; return false; }
+  if (!navigator.onLine) { syncChip(); return false; }
+  clearTimeout(Sync.deb);
+  Sync.busy = true; syncChip();
+  const sent = {}, sentCfg = S.configTs;
+  try {
+    const rows = Object.keys(S.dirty).map(id => { sent[id] = S.dirty[id]; const r = S.rows[id]; return r ? Object.assign({}, r) : { id, deleted: true, updatedAt: S.tombs[id] || S.dirty[id] }; });
+    const payload = { app: APP_ID, v: 1, action: 'sync', reason: reason || '', pin: S.sync.pin, device: S.sync.device, rows };
+    if (S.configDirty) payload.config = { data: S.config, ts: S.configTs };
+    const j = await api(payload);
+    for (const id in sent) if (S.dirty[id] === sent[id]) delete S.dirty[id];
+    if (payload.config && S.configTs === sentCfg) S.configDirty = false;
+    const changed = merge(j);
+    S.sync.last = Date.now();
+    if (j.sheetUrl) S.sync.sheet = j.sheetUrl;
+    Sync.err = ''; Sync.state = ''; Sync.fails = 0;
+    save();
+    if (changed) afterRemote();
+    if (Object.keys(S.dirty).length) Sync.again = true;
+    return true;
+  } catch (e) {
+    Sync.err = e.message || String(e); Sync.state = e.code === 'pin' ? 'pin' : 'error'; Sync.fails++;
+    return false;
+  } finally {
+    Sync.busy = false; syncChip();
+    if (Sync.again) { Sync.again = false; if (!Sync.fails) scheduleSync(400); }
+  }
+}
+function merge(j) {
+  let changed = false;
+  const cfg = j.config;
+  if (cfg && cfg.data && isNum(cfg.ts)) {
+    if (cfg.ts > S.configTs && !S.configDirty) { S.config = normConfig(cfg.data); S.configTs = cfg.ts; changed = true; }
+    else if (cfg.ts < S.configTs) S.configDirty = true;
+  } else if (S.configTs > 0) S.configDirty = true;
+  const dead = j.deleted && typeof j.deleted === 'object' ? j.deleted : {};
+  for (const id in dead) {
+    const t = toNum(dead[id]) || 0, r = S.rows[id];
+    if (r && !S.dirty[id] && (r.updatedAt || 0) <= t) { delete S.rows[id]; changed = true; }
+    S.tombs[id] = Math.max(S.tombs[id] || 0, t);
+  }
+  const seen = new Set();
+  for (const raw of (Array.isArray(j.rows) ? j.rows : [])) {
+    if (!raw || !raw.id) continue;
+    const sr = normRow(raw); seen.add(sr.id);
+    if (S.tombs[sr.id] && S.tombs[sr.id] >= sr.updatedAt) { if (!S.dirty[sr.id] && !S.rows[sr.id]) S.dirty[sr.id] = S.tombs[sr.id]; continue; }
+    const lr = S.rows[sr.id];
+    if (!lr) { S.rows[sr.id] = sr; changed = true; continue; }
+    if (S.dirty[sr.id]) continue;
+    if (sr.updatedAt > (lr.updatedAt || 0)) { S.rows[sr.id] = sr; changed = true; }
+  }
+  for (const id in S.rows) if (!seen.has(id) && !S.dirty[id]) S.dirty[id] = S.rows[id].updatedAt || 1;
+  return changed;
+}
+function pollLoop() {
+  clearTimeout(Sync.timer);
+  if (!Sync.on() || !S.sync.auto) return;
+  const base = Math.max(10, +S.sync.every || 30) * 1000;
+  const wait = Sync.fails ? Math.min(base * Math.pow(2, Sync.fails), 300000) : base;
+  Sync.timer = setTimeout(async () => { if (D.visibilityState === 'visible') await syncNow('poll'); pollLoop(); }, wait);
+}
+async function connect(url, pin) {
+  url = String(url || '').trim(); pin = normPin(pin);
+  const bad = checkUrl(url);
+  if (bad) { toast(bad, 'error'); return false; }
+  if (pin.length !== 8) { toast('The Sync PIN has 8 letters and numbers, for example K7PQ-9XMD. You can find it in the Info tab of your sheet.', 'error'); return false; }
+  S.sync.url = url; S.sync.pin = fmtPin(pin); S.sync.last = 0; S.sync.sheet = '';
+  Sync.state = ''; Sync.err = ''; Sync.fails = 0;
+  S.configDirty = true; if (!S.configTs) S.configTs = 1;
+  for (const id in S.rows) { if (!S.rows[id].updatedAt) S.rows[id].updatedAt = 1; S.dirty[id] = S.rows[id].updatedAt; }
+  save(); if (view === 'settings') render(); syncChip();
+  const ok = await syncNow('connect');
+  if (ok) { ui.syUrl = ''; ui.syPin = ''; toast('Connected. Marks now sync with your Google Sheet.'); pollLoop(); }
+  else toast(Sync.err || 'Could not connect.', 'error');
+  if (view === 'settings' || view === 'marks') render();
+  return ok;
+}
+
+/* ---------- special links ---------- */
+async function handleSetupLink(code) {
+  let p = null;
+  try { p = JSON.parse(b64d(code)); } catch (e) { p = null; }
+  if (!p || typeof p !== 'object') { toast('This setup link is incomplete. Copy the whole link and open it again.', 'error'); return; }
+  const list = (Array.isArray(p.students) ? p.students : []).filter(x => Array.isArray(x) && x[0] && x[1]).map(x => ({ reg: String(x[0]).trim().replace(/\s+/g, ''), name: String(x[1]).trim().replace(/\s+/g, ' ') }));
+  const cfg = p.config && typeof p.config === 'object' ? p.config : null;
+  const existing = rowsArr().length;
+  const html = `<p>This link sets up the mark register on this device with:</p><ul class="ul">${list.length ? `<li><b>${list.length}</b> students</li>` : ''}${cfg ? `<li>Report header${cfg.institute ? ` for <b>${esc(cfg.institute)}</b>` : ''}</li>` : ''}</ul>${existing ? `<p>This device already has ${existing} students. Students not yet in the list are added; marks already entered are kept.</p>` : ''}`;
+  const ok = await ask({ title: 'Load class setup?', html, buttons: [{ label: 'Cancel', v: false }, { label: 'Load', v: true, kind: 'filled' }], cancel: false });
+  if (!ok) return;
+  if (cfg) setConfig(c => { for (const k of TEXT_KEYS) if (cfg[k] != null) c[k] = String(cfg[k]); ['criteria', 'grades', 'signs', 'pass', 'showGrade'].forEach(k => { if (cfg[k] != null) c[k] = cfg[k]; }); });
+  const r = importStudents(list, 'merge');
+  render();
+  toast(r.added ? `Loaded ${r.added} students. Tap a student to enter marks.` : 'Setup loaded. All students were already in the list.');
+}
+async function handleConnectLink(code) {
+  let p = null;
+  try { p = JSON.parse(b64d(code)); } catch (e) { p = null; }
+  if (!p || !p.u || !p.p) { toast('This device link is incomplete. Copy the whole link and open it again.', 'error'); return; }
+  const ok = await ask({ title: 'Connect this device?', html: `<p>Marks on this device will sync with the Google Sheet behind this link.</p><p>Anyone with the link can read and change the marks, so keep it to your own devices and trusted evaluators.</p>`, buttons: [{ label: 'Cancel', v: false }, { label: 'Connect', v: true, kind: 'filled' }], cancel: false });
+  if (ok) connect(p.u, p.p);
+}
+
+/* ---------- students ---------- */
+async function importDialog() {
+  const res = await formDialog({ title: 'Paste student list', wide: true, ok: 'Continue', body: `<p class="muted" style="margin-bottom:12px">Copy the Reg. No and Name columns from Excel, Google Sheets, a document or WhatsApp and paste them here, one student per line. Header rows and serial numbers are skipped.</p><label class="fld"><span>Student list</span><textarea name="txt" rows="11" placeholder="232100000001    STUDENT NAME&#10;232100000002    STUDENT NAME" spellcheck="false" autocapitalize="characters" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15px"></textarea></label>` });
+  if (!res) return;
+  const list = parseRoster(res.txt);
+  if (!list.length) { toast('No students found. Each line needs a Reg. No and a name.', 'error'); return; }
+  const cnt = new Map(); list.forEach(s => cnt.set(s.reg, (cnt.get(s.reg) || 0) + 1));
+  const dups = [...cnt].filter(e => e[1] > 1).map(e => e[0]);
+  const existing = rowsArr().length, fresh = list.filter(s => !S.rows[sid(s.reg, s.name)]).length;
+  const html = `<p>Found <b>${list.length}</b> students: ${fresh} new${list.length - fresh ? `, ${list.length - fresh} already in the list` : ''}.</p>${dups.length ? `<p class="warnbox">${icon('warning')}<span>Same Reg. No used twice: <b>${dups.map(esc).join(', ')}</b>. They are imported as given; correct them later in Settings, Students.</span></p>` : ''}<p class="muted">First: ${esc(list[0].reg)} ${esc(list[0].name)}<br>Last: ${esc(list[list.length - 1].reg)} ${esc(list[list.length - 1].name)}</p>`;
+  const buttons = existing ? [{ label: 'Cancel', v: '' }, { label: 'Replace list', v: 'replace' }, { label: 'Add to list', v: 'merge', kind: 'filled' }] : [{ label: 'Cancel', v: '' }, { label: 'Import', v: 'merge', kind: 'filled' }];
+  const mode = await ask({ title: 'Import students?', html, buttons, cancel: '' });
+  if (!mode) return;
+  if (mode === 'replace') {
+    const gone = rowsArr().filter(r => !list.some(s => sid(s.reg, s.name) === r.id));
+    if (gone.length && !(await ask({ title: 'Remove ' + gone.length + ' students?', html: `<p>Students not in the pasted list will be removed with their marks${Sync.on() ? ', also from the Google Sheet' : ''}.</p>`, buttons: [{ label: 'Cancel', v: false }, { label: 'Remove and replace', v: true, kind: 'danger' }], cancel: false }))) return;
+  }
+  const r = importStudents(list, mode);
+  render();
+  toast(`${r.added} added${r.kept ? ', ' + r.kept + ' already there' : ''}${r.removed ? ', ' + r.removed + ' removed' : ''}.`);
+}
+async function editStudent(id) {
+  const r = id ? S.rows[id] : null;
+  const res = await formDialog({ title: r ? 'Edit student' : 'Add student', ok: r ? 'Save' : 'Add', body: `<div class="fgrid"><label class="fld"><span>Reg. No</span><input name="reg" value="${esc(r ? r.reg : '')}" autocomplete="off" spellcheck="false"></label><label class="fld"><span>Name of the student</span><input name="name" value="${esc(r ? r.name : '')}" autocomplete="off" autocapitalize="characters"></label></div>` });
+  if (!res) return;
+  const reg = String(res.reg || '').trim().replace(/\s+/g, ''), name = String(res.name || '').trim().replace(/\s+/g, ' ');
+  if (!reg || !name) { toast('Enter both the Reg. No and the name.', 'error'); return; }
+  if (r) { if (r.reg === reg && r.name === name) return; r.reg = reg; r.name = name; touch(r.id); }
+  else {
+    const nid = sid(reg, name);
+    if (S.rows[nid]) { toast('This student is already in the list.', 'error'); return; }
+    if (S.tombs[nid]) delete S.tombs[nid];
+    S.rows[nid] = normRow({ id: nid, order: Math.max(0, ...rowsArr().map(x => x.order || 0)) + 1, reg, name, updatedAt: now() });
+    S.dirty[nid] = S.rows[nid].updatedAt;
+  }
+  save(); scheduleSync(); render();
+  toast(r ? 'Student updated' : 'Student added');
+}
+async function removeStudent(id) {
+  const r = S.rows[id]; if (!r) return;
+  const c = calc(r);
+  const ok = await ask({ title: 'Delete ' + r.name + '?', html: `<p>Reg. No ${esc(r.reg)}${c.state !== 'pending' ? ' and the marks entered' : ''} will be removed${Sync.on() ? ' from this device and the Google Sheet' : ''}.</p>`, buttons: [{ label: 'Cancel', v: false }, { label: 'Delete', v: true, kind: 'danger' }], cancel: false });
+  if (!ok) return;
+  deleteStudent(id); save(); scheduleSync(); render(); toast('Student deleted');
+}
+
+/* ---------- settings handlers ---------- */
+function critField(t) {
+  const i = +t.dataset.crit, k = t.dataset.k, cur = S.config.criteria[i]; if (!cur) return;
+  if (k === 'max') {
+    const v = toNum(t.value);
+    if (v === null || v <= 0 || v > 1000) { toast('Maximum marks must be a number above 0.', 'error'); t.value = fmtN(cur.max); return; }
+    const over = rowsArr().filter(r => isNum(r.marks[cur.id]) && r.marks[cur.id] > v);
+    if (over.length) { toast(`${over.length} student${over.length > 1 ? 's have' : ' has'} more than ${fmtN(v)} in ${cur.label}. Correct those marks first.`, 'error'); t.value = fmtN(cur.max); return; }
+    setConfig(c => { c.criteria[i].max = r2(v); });
+  } else {
+    const v = String(t.value).trim();
+    if (k === 'label' && !v) { t.value = cur.label; return; }
+    setConfig(c => { c.criteria[i][k] = v; });
+  }
+  const lead = $('#critLead'); if (lead) lead.innerHTML = `Total <b>${fmtN(maxOf())}</b> marks across ${S.config.criteria.length} criteria. The short name heads the tables; the description prints on individual evaluation sheets.`;
+}
+function gradeField(t) {
+  const i = +t.dataset.grade, k = t.dataset.k; if (!S.config.grades[i]) return;
+  if (k === 'min') { const v = toNum(t.value); if (v === null || v < 0 || v > 100) { toast('Enter a percentage from 0 to 100.', 'error'); t.value = fmtN(S.config.grades[i].min); return; } setConfig(c => { c.grades[i].min = v; }); render(); }
+  else if (k === 'g') { const v = String(t.value).trim(); if (!v) { t.value = S.config.grades[i].g; return; } setConfig(c => { c.grades[i].g = v; }); }
+  else setConfig(c => { c.grades[i].label = String(t.value).trim(); });
+}
+
+/* ---------- export helpers ---------- */
+const LIBS = {
+  jspdf: { ok: () => !!(window.jspdf && window.jspdf.jsPDF), src: ['lib/jspdf.umd.min.js', 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js', 'https://unpkg.com/jspdf@4.2.1/dist/jspdf.umd.min.js'] },
+  autotable: { ok: () => !!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable), src: ['lib/jspdf.plugin.autotable.min.js', 'https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js', 'https://unpkg.com/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.min.js'] },
+  exceljs: { ok: () => !!window.ExcelJS, src: ['lib/exceljs.min.js', 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js', 'https://unpkg.com/exceljs@4.4.0/dist/exceljs.min.js'] }
+};
+function inject(src) {
+  return new Promise((ok, no) => {
+    const s = D.createElement('script'); s.src = src; s.async = true;
+    const t = setTimeout(() => { s.remove(); no(new Error('timeout')); }, 30000);
+    s.onload = () => { clearTimeout(t); ok(); };
+    s.onerror = () => { clearTimeout(t); s.remove(); no(new Error('failed')); };
+    D.head.appendChild(s);
+  });
+}
+async function need(...names) {
+  for (const n of names) {
+    const L = LIBS[n]; if (L.ok()) continue;
+    for (const src of L.src) { try { await inject(src); } catch (e) { continue; } if (L.ok()) break; }
+    if (!L.ok()) throw new Error('Could not load the export tools. Connect to the internet once and try again.');
+  }
+}
+function saveBlob(blob, name) {
+  try {
+    const AB = window.AndroidBridge;
+    if (AB && typeof AB.saveFile === 'function') {
+      const fr = new FileReader();
+      fr.onload = () => { try { AB.saveFile(String(fr.result).split(',')[1], name, blob.type); toast('Saved ' + name); } catch (e) { toast('Could not save the file on this device.', 'error'); } };
+      fr.readAsDataURL(blob);
+      return;
+    }
+  } catch (e) { /* use the browser download */ }
+  const url = URL.createObjectURL(blob), a = D.createElement('a');
+  a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+  D.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  let file = null;
+  try { file = new File([blob], name, { type: blob.type }); } catch (e) { file = null; }
+  const canShare = file && navigator.canShare && matchMedia('(pointer: coarse)').matches && navigator.canShare({ files: [file] });
+  toast('Downloaded ' + name, '', canShare ? { label: 'Share', fn: () => navigator.share({ files: [file], title: name }).catch(() => {}) } : null);
+}
+function exportRows(sort) { return sorted(sort || 'reg'); }
+const WIN = '€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ';
+let pdfLost = false;
+function pdfSafe(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').replace(/[^\x00-\xFF]/g, ch => { if (WIN.includes(ch)) return ch; pdfLost = true; return '?'; }); }
+const BRAND = [140, 29, 79], INK = [34, 25, 28], MUTED = [102, 86, 92], RULE = [216, 193, 200], TINT = [251, 243, 246], PASSC = [0, 106, 101], FAILC = [186, 26, 26], WARNC = [168, 99, 0], TRACKC = [240, 228, 233];
+function pdfHead(doc, cfg, title, W, M) {
+  let y = M;
+  const inst = pdfSafe(cfg.institute).toUpperCase();
+  if (inst) {
+    doc.setFont('times', 'bold'); doc.setFontSize(W > 250 ? 17 : 15.5); doc.setTextColor(...BRAND);
+    const ls = doc.splitTextToSize(inst, W - 2 * M);
+    doc.text(ls, W / 2, y + 5, { align: 'center' }); y += 5 + ls.length * 6.4;
+  } else y += 2;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10.2); doc.setTextColor(...MUTED);
+  for (const s of [cfg.faculty, cfg.department].filter(Boolean)) { doc.text(pdfSafe(s), W / 2, y + 0.5, { align: 'center', maxWidth: W - 2 * M }); y += 4.9; }
+  y += 0.5;
+  doc.setDrawColor(...BRAND); doc.setLineWidth(0.8); doc.line(M, y, W - M, y);
+  doc.setDrawColor(...RULE); doc.setLineWidth(0.3); doc.line(M, y + 1.4, W - M, y + 1.4);
+  y += 8.2;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(W > 250 ? 12.6 : 11.8); doc.setTextColor(...INK);
+  const t = pdfSafe(title).toUpperCase(), cs = 0.3, tw = doc.getTextWidth(t) + cs * (t.length - 1);
+  if (tw <= W - 2 * M) doc.text(t, (W - tw) / 2, y, { charSpace: cs });
+  else { const ls = doc.splitTextToSize(t, W - 2 * M); doc.text(ls, W / 2, y, { align: 'center' }); y += (ls.length - 1) * 5.2; }
+  return y + 4;
+}
+function pdfRun(doc, cfg, title, W, M) {
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.4); doc.setTextColor(...BRAND);
+  doc.text(doc.splitTextToSize(pdfSafe(cfg.institute || cfg.subject).toUpperCase(), (W - 2 * M) * 0.55)[0] || '', M, M + 2);
+  doc.setFont('helvetica', 'normal'); doc.setTextColor(...MUTED);
+  doc.text(pdfSafe(title), W - M, M + 2, { align: 'right' });
+  doc.setDrawColor(...RULE); doc.setLineWidth(0.3); doc.line(M, M + 4.4, W - M, M + 4.4);
+}
+function pdfFoot(doc, W, H, M, left, mid) {
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(...RULE); doc.setLineWidth(0.3); doc.line(M, H - 10.5, W - M, H - 10.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...MUTED);
+    doc.text(pdfSafe(left), M, H - 6.6);
+    if (mid) doc.text(pdfSafe(mid), W / 2, H - 6.6, { align: 'center' });
+    doc.text(`Page ${i} of ${n}`, W - M, H - 6.6, { align: 'right' });
+  }
+}
+function pdfInfo(doc, y, pairs, W, M, per) {
+  const body = [];
+  for (let i = 0; i < pairs.length; i += per) { const row = []; for (let j = 0; j < per; j++) { const p = pairs[i + j]; row.push(p ? pdfSafe(p[0]).toUpperCase() : '', p ? pdfSafe(p[1]) : ''); } body.push(row); }
+  const AV = W - 2 * M, lw = per >= 4 ? 25 : 33, vw = (AV - lw * per) / per, cs = {};
+  for (let j = 0; j < per; j++) { cs[j * 2] = { cellWidth: lw, fontStyle: 'bold', textColor: MUTED, fontSize: 6.9 }; cs[j * 2 + 1] = { cellWidth: vw, textColor: INK, fontSize: 8.7 }; }
+  doc.autoTable({ startY: y, margin: { left: M, right: M }, tableWidth: AV, theme: 'plain', body, columnStyles: cs, styles: { font: 'helvetica', cellPadding: { top: 1.6, bottom: 1.6, left: 2.2, right: 1.6 }, valign: 'middle', overflow: 'linebreak', fillColor: TINT, minCellHeight: 6.4 }, tableLineColor: RULE, tableLineWidth: 0.25 });
+  return doc.lastAutoTable.finalY;
+}
+function pdfBars(doc, x, y, w, title, items, lw) {
+  lw = lw || Math.min(34, w * 0.4); const tw = 16, bw = Math.max(12, w - lw - tw - 2);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.6); doc.setTextColor(...INK); doc.text(title, x, y + 3.2);
+  let yy = y + 7;
+  for (const it of items) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.6); doc.setTextColor(...MUTED);
+    doc.text(doc.splitTextToSize(pdfSafe(it.label), lw - 2)[0] || '', x, yy + 3);
+    doc.setFillColor(...TRACKC); doc.roundedRect(x + lw, yy + 0.4, bw, 3.6, 1.8, 1.8, 'F');
+    const fw = bw * Math.max(0, Math.min(1, it.value || 0));
+    if (fw > 0.2) { doc.setFillColor(...(it.hl ? WARNC : BRAND)); doc.roundedRect(x + lw, yy + 0.4, Math.max(3.6, fw), 3.6, 1.8, 1.8, 'F'); }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.8); doc.setTextColor(...INK); doc.text(it.text, x + w, yy + 3, { align: 'right' });
+    yy += 6.3;
+  }
+  return yy;
+}
+function pdfSigns(doc, signs, lineY, W, M) {
+  const list = signs.filter(s => s && (s.title || s.name)); if (!list.length) return lineY;
+  const slot = (W - 2 * M) / list.length, lw = Math.min(64, slot - 12);
+  list.forEach((s, i) => {
+    const cx = M + slot * (i + 0.5);
+    doc.setDrawColor(...INK); doc.setLineWidth(0.3); doc.line(cx - lw / 2, lineY, cx + lw / 2, lineY);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.4); doc.setTextColor(...INK);
+    const tl = doc.splitTextToSize(pdfSafe(s.title || 'Signature'), slot - 6);
+    doc.text(tl, cx, lineY + 4.6, { align: 'center' });
+    if (s.name) { doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED); doc.text(doc.splitTextToSize(pdfSafe(s.name), slot - 6)[0], cx, lineY + 4.6 + tl.length * 3.7, { align: 'center' }); }
+  });
+  return lineY + 14;
+}
+function periodText(cfg) {
+  if (cfg.period) return cfg.period;
+  const ds = rowsArr().map(r => r.date).filter(Boolean).sort();
+  return ds.length ? (ds[0] === ds[ds.length - 1] ? dmy(ds[0]) : dmy(ds[0]) + ' to ' + dmy(ds[ds.length - 1])) : '';
+}
+const courseText = cfg => [cfg.course, cfg.semester].filter(Boolean).join(', ');
+const areaText = cfg => [cfg.area, cfg.hospital].filter(Boolean).join(', ');
+async function pdfStatement() {
+  await need('jspdf', 'autotable');
+  pdfLost = false;
+  const { jsPDF } = window.jspdf, cfg = S.config, X = S.prefs.x, rows = exportRows(X.sort), st = stats(), cr = cfg.criteria, max = maxOf(cfg);
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 12, AV = W - 2 * M;
+  const title = cfg.assessment + ' - Mark Statement';
+  doc.setProperties({ title: pdfSafe(title), subject: pdfSafe(cfg.subject), author: pdfSafe(cfg.institute), creator: 'OBG Mark Register' });
+  let y = pdfHead(doc, cfg, title, W, M);
+  const pairs = [['Subject', cfg.subject], ['Course', courseText(cfg)], ['Academic year', cfg.year], ['Clinical area', areaText(cfg)], ['Maximum marks', fmtN(max)], ['Pass mark', `${fmtN(cfg.pass)}% (${fmtN(r2(max * cfg.pass / 100))} marks)`], ['Presented on', periodText(cfg)], ['Students', `${st.total} (evaluated ${st.done}, absent ${st.absent})`]].filter(p => p[1]);
+  y = pdfInfo(doc, y, pairs, W, M, 4) + 4.5;
+  const anyDate = rows.some(r => r.date), anyTopic = rows.some(r => r.topic.trim()), anyRem = rows.some(r => r.remarks.trim());
+  const cols = [{ k: 'sno', h: 'S.No', w: 8.5, a: 'center' }, { k: 'reg', h: 'Reg. No', w: 23, a: 'center' }, { k: 'name', h: 'Name of the Student', f: 1.7, min: 42 }];
+  if (X.date && anyDate) cols.push({ k: 'date', h: 'Date', w: 17, a: 'center' });
+  if (X.topic && anyTopic) cols.push({ k: 'topic', h: 'Case / Topic', f: 1.15, min: 24 });
+  cr.forEach(k => cols.push({ k: 'c', id: k.id, h: `${k.label}\n(${fmtN(k.max)})`, w: 0, a: 'center' }));
+  cols.push({ k: 'total', h: `Total\n(${fmtN(max)})`, w: 13, a: 'center' }, { k: 'pct', h: '%', w: 11, a: 'center' });
+  if (cfg.showGrade) cols.push({ k: 'grade', h: 'Grade', w: 11, a: 'center' });
+  cols.push({ k: 'result', h: 'Result', w: 17, a: 'center' });
+  if (X.remarks && anyRem) cols.push({ k: 'remarks', h: 'Remarks', f: 1, min: 24 });
+  const fs = cr.length > 10 ? 7 : 8;
+  const tw = (t, size, style) => { doc.setFont('helvetica', style); doc.setFontSize(size); return doc.getTextWidth(t); };
+  const wneed = (txt, size, style, pad) => Math.max(...String(txt).split(/\s+/).map(w => tw(w, size, style))) + pad;
+  const resCol = cols.find(c => c.k === 'result');
+  resCol.w = Math.max(resCol.w, wneed('Incomplete', fs, 'bold', 3.6));
+  const flex = cols.filter(c => c.f), flexMin = flex.reduce((a, c) => a + c.min, 0), fsum = flex.reduce((a, c) => a + c.f, 0);
+  let headFs = fs - 0.7, rest = 0;
+  for (const tryFs of [fs - 0.7, 6.8, 6.5, 6.2, 5.9, 5.6]) {
+    headFs = tryFs;
+    cols.forEach(c => { if (c.k === 'c') c.w = Math.max(9, wneed(c.h.split('\n')[0], tryFs, 'bold', 3.1)); });
+    rest = AV - cols.filter(c => !c.f).reduce((a, c) => a + c.w, 0);
+    if (rest >= flexMin) break;
+  }
+  flex.forEach(c => { c.w = Math.max(c.min * 0.78, rest * c.f / fsum); });
+  const scale = AV / cols.reduce((a, c) => a + c.w, 0);
+  cols.forEach(c => { c.w *= scale; });
+  const calcs = rows.map(r => calc(r, cfg));
+  const cell = (col, r, c, i) => {
+    switch (col.k) {
+      case 'sno': return String(i + 1);
+      case 'reg': return pdfSafe(r.reg);
+      case 'name': return pdfSafe(r.name);
+      case 'date': return dmy(r.date);
+      case 'topic': return pdfSafe(r.topic);
+      case 'c': return c.state === 'absent' ? '' : fmtN(r.marks[col.id]);
+      case 'total': return c.state === 'absent' ? 'AB' : c.total == null ? '-' : fmtN(c.total) + (c.state === 'partial' ? '*' : '');
+      case 'pct': return c.pct == null ? '' : c.pct.toFixed(1);
+      case 'grade': return c.state === 'done' ? c.grade : c.state === 'absent' ? 'Ab' : '';
+      case 'result': return c.result;
+      case 'remarks': return pdfSafe(r.remarks);
+    }
+    return '';
+  };
+  doc.autoTable({
+    head: [cols.map(c => c.h)], body: rows.map((r, i) => cols.map(col => cell(col, r, calcs[i], i))),
+    startY: y, margin: { left: M, right: M, top: M + 9, bottom: 16 }, tableWidth: AV, theme: 'grid', rowPageBreak: 'avoid', showHead: 'everyPage',
+    styles: { font: 'helvetica', fontSize: fs, textColor: INK, lineColor: RULE, lineWidth: 0.2, cellPadding: { top: 1.7, bottom: 1.7, left: 1.5, right: 1.5 }, valign: 'middle', overflow: 'linebreak' },
+    headStyles: { fillColor: BRAND, textColor: 255, fontStyle: 'bold', fontSize: headFs, halign: 'center', valign: 'middle', lineColor: [170, 80, 120], lineWidth: 0.2 },
+    alternateRowStyles: { fillColor: TINT },
+    columnStyles: Object.fromEntries(cols.map((c, i) => [i, { cellWidth: c.w, halign: c.a || 'left' }])),
+    didParseCell: d => {
+      if (d.section !== 'body') return;
+      const col = cols[d.column.index], c = calcs[d.row.index];
+      if (c.state === 'absent') { d.cell.styles.textColor = MUTED; d.cell.styles.fontStyle = 'italic'; }
+      if (col.k === 'total') d.cell.styles.fontStyle = 'bold';
+      if (col.k === 'result') { d.cell.styles.fontStyle = 'bold'; d.cell.styles.textColor = c.result === 'Pass' ? PASSC : c.result === 'Fail' ? FAILC : c.state === 'partial' ? WARNC : MUTED; }
+    },
+    didDrawPage: () => { if (doc.internal.getCurrentPageInfo().pageNumber > 1) pdfRun(doc, cfg, title, W, M); }
+  });
+  y = doc.lastAutoTable.finalY;
+  const notes = [];
+  if (calcs.some(c => c.state === 'absent')) notes.push('AB / Ab: absent');
+  if (calcs.some(c => c.state === 'partial')) notes.push('*: incomplete, total of the criteria marked so far');
+  if (cfg.showGrade) notes.push('Grades: ' + cfg.grades.map(g => `${g.g} ${fmtN(g.min)}%+`).join(', '));
+  if (notes.length) { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.2); doc.setTextColor(...MUTED); const nl = doc.splitTextToSize(pdfSafe(notes.join('.   ')), AV); doc.text(nl, M, y + 4); y += 3 + nl.length * 3.2; }
+  if (X.summary && st.total) {
+    if (y + 76 > H - 16) { doc.addPage(); pdfRun(doc, cfg, title, W, M); y = M + 12; } else y += 8;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.6); doc.setTextColor(...BRAND); doc.text('CLASS SUMMARY', M, y);
+    doc.setDrawColor(...RULE); doc.setLineWidth(0.3); doc.line(M + doc.getTextWidth('CLASS SUMMARY') + 3, y - 1.1, W - M, y - 1.1);
+    y += 3.5;
+    const gap = 10, c1 = 88, c3 = 100, c2 = AV - c1 - c3 - 2 * gap;
+    const avg = st.avg == null ? '-' : `${fmtN(r2(st.avg))} / ${fmtN(st.max)} (${st.avgPct.toFixed(1)}%)`;
+    doc.autoTable({
+      startY: y, margin: { left: M, right: W - M - c1 }, tableWidth: c1, theme: 'plain',
+      body: [['Total students', String(st.total)], ['Evaluated', String(st.done)], ['Absent', String(st.absent)], ['Not yet evaluated', String(st.pending + st.partial)], ['Class average', avg], ['Highest score', st.hi ? `${fmtN(st.hi.v)}  ${pdfSafe(st.hi.names)}` : '-'], ['Lowest score', st.lo ? `${fmtN(st.lo.v)}  ${pdfSafe(st.lo.names)}` : '-'], ['Passed / failed', `${st.pass} / ${st.fail}`], ['Pass rate', st.passRate == null ? '-' : st.passRate.toFixed(1) + '%']],
+      styles: { font: 'helvetica', fontSize: 8, cellPadding: { top: 1.2, bottom: 1.2, left: 2, right: 2 }, textColor: INK, overflow: 'linebreak' },
+      columnStyles: { 0: { cellWidth: 30, textColor: MUTED }, 1: { fontStyle: 'bold' } }, alternateRowStyles: { fillColor: TINT }
+    });
+    const y1 = doc.lastAutoTable.finalY;
+    const y2 = cfg.showGrade ? pdfBars(doc, M + c1 + gap, y, c2, 'Grade distribution', st.grades.map(g => ({ label: g.g + '  ' + g.label, value: g.n / Math.max(1, ...st.grades.map(x => x.n)), text: String(g.n) })), 30) : y;
+    const y3 = pdfBars(doc, M + c1 + gap + c2 + gap, y, c3, 'Criteria-wise average', st.crit.map(k => ({ label: k.label, value: k.pct == null ? 0 : k.pct / 100, text: k.avg == null ? '-' : `${fmtN(r2(k.avg))}/${fmtN(k.max)}`, hl: k.id === st.weak })), 30);
+    y = Math.max(y1, y2, y3);
+  }
+  if (X.sign) {
+    const signs = cfg.signs.filter(s => s.title || s.name);
+    if (signs.length) { if (y + 32 > H - 16) { doc.addPage(); pdfRun(doc, cfg, title, W, M); y = M + 10; } pdfSigns(doc, signs, y + 20, W, M); }
+  }
+  pdfFoot(doc, W, H, M, 'Generated on ' + stamp(), cfg.subject);
+  saveBlob(doc.output('blob'), `OBG_Intranatal_Mark_Statement_${today()}.pdf`);
+  if (pdfLost) setTimeout(() => toast('Some text uses characters the PDF fonts cannot show (shown as ?). Use the Excel file for that text.', 'error'), 3400);
+}
+function sheetPage(doc, cfg, r, W, H, M) {
+  const c = calc(r, cfg), ab = c.state === 'absent', title = cfg.assessment + ' - Evaluation Format';
+  let y = pdfHead(doc, cfg, title, W, M);
+  y = pdfInfo(doc, y, [['Name of the student', r.name], ['Reg. No', r.reg], ['Course', courseText(cfg)], ['Academic year', cfg.year], ['Subject', cfg.subject], ['Clinical area', areaText(cfg)], ['Date of presentation', dmy(r.date)], ['Case / topic', r.topic]], W, M, 2) + 6;
+  doc.autoTable({
+    startY: y, margin: { left: M, right: M, bottom: 20 }, theme: 'grid',
+    head: [['S.No', 'Evaluation criteria', 'Maximum marks', 'Marks obtained']],
+    body: cfg.criteria.map((k, i) => [String(i + 1), pdfSafe(k.desc || k.label), fmtN(k.max), ab ? '' : fmtN(r.marks[k.id])]),
+    foot: [['', 'Total', fmtN(c.max), ab ? 'Absent' : c.total == null ? '' : fmtN(c.total)]], showFoot: 'lastPage',
+    styles: { font: 'helvetica', fontSize: 9.4, textColor: INK, lineColor: RULE, lineWidth: 0.25, cellPadding: { top: 2.9, bottom: 2.9, left: 3, right: 3 }, valign: 'middle', overflow: 'linebreak' },
+    headStyles: { fillColor: BRAND, textColor: 255, fontStyle: 'bold', halign: 'center', fontSize: 8.8 },
+    footStyles: { fillColor: TINT, textColor: INK, fontStyle: 'bold', halign: 'center', fontSize: 10.4 },
+    columnStyles: { 0: { cellWidth: 14, halign: 'center' }, 1: { cellWidth: 'auto' }, 2: { cellWidth: 27, halign: 'center' }, 3: { cellWidth: 29, halign: 'center', fontStyle: 'bold' } },
+    didParseCell: d => { if (d.section === 'foot' && d.column.index === 1) d.cell.styles.halign = 'right'; }
+  });
+  y = doc.lastAutoTable.finalY + 6;
+  const boxes = [['Percentage', c.pct == null ? '-' : c.pct.toFixed(1) + '%']];
+  if (cfg.showGrade) boxes.push(['Grade', c.state === 'done' ? c.grade + (c.glabel ? ' (' + c.glabel + ')' : '') : ab ? 'Ab' : '-']);
+  boxes.push(['Result', c.state === 'pending' ? '-' : c.result]);
+  const gap = 5, bw = (W - 2 * M - gap * (boxes.length - 1)) / boxes.length;
+  boxes.forEach(([l, v], i) => {
+    const x = M + i * (bw + gap);
+    doc.setFillColor(...TINT); doc.setDrawColor(...RULE); doc.setLineWidth(0.25); doc.roundedRect(x, y, bw, 16, 2.6, 2.6, 'FD');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(6.9); doc.setTextColor(...MUTED); doc.text(l.toUpperCase(), x + bw / 2, y + 5.3, { align: 'center' });
+    doc.setFontSize(12.4); doc.setTextColor(...(l === 'Result' ? (v === 'Pass' ? PASSC : v === 'Fail' ? FAILC : INK) : INK));
+    doc.text(doc.splitTextToSize(pdfSafe(v), bw - 4)[0], x + bw / 2, y + 12.2, { align: 'center' });
+  });
+  y += 23;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.4); doc.setTextColor(...INK); doc.text('Remarks', M, y); y += 2.4;
+  const bh = 28; doc.setDrawColor(...RULE); doc.setLineWidth(0.3); doc.roundedRect(M, y, W - 2 * M, bh, 2.4, 2.4, 'S');
+  if (r.remarks.trim()) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.4); doc.setTextColor(...INK); doc.text(doc.splitTextToSize(pdfSafe(r.remarks), W - 2 * M - 8).slice(0, 5), M + 4, y + 6.4); }
+  else { doc.setDrawColor(230, 214, 220); for (let k = 1; k <= 3; k++) doc.line(M + 4, y + k * 7, W - M - 4, y + k * 7); }
+  const hod = cfg.signs[1] && (cfg.signs[1].title || cfg.signs[1].name) ? { title: 'Signature of ' + (cfg.signs[1].title || 'HOD').replace(/^Signature of\s+/i, ''), name: cfg.signs[1].name } : null;
+  pdfSigns(doc, [{ title: 'Signature of the Student', name: '' }, { title: 'Signature of the Evaluator', name: r.evaluator || (cfg.signs[0] && cfg.signs[0].name) || '' }, hod], Math.max(y + bh + 22, H - 36), W, M);
+}
+async function pdfSheets() {
+  await need('jspdf', 'autotable');
+  pdfLost = false;
+  const cfg = S.config, X = S.prefs.x;
+  let list = exportRows(X.sort);
+  if (X.scope === 'done') list = list.filter(r => ['done', 'partial', 'absent'].includes(calc(r, cfg).state));
+  if (X.scope === 'one') list = list.filter(r => r.id === X.one);
+  if (!list.length) { toast(X.scope === 'one' ? 'Choose a student first.' : 'No students have marks yet. Choose "All students" to print blank forms.', 'error'); return; }
+  const { jsPDF } = window.jspdf, doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 15;
+  doc.setProperties({ title: pdfSafe(cfg.assessment + ' - Evaluation Sheets'), author: pdfSafe(cfg.institute), creator: 'OBG Mark Register' });
+  list.forEach((r, i) => { if (i) doc.addPage(); sheetPage(doc, cfg, r, W, H, M); });
+  pdfFoot(doc, W, H, M, 'Generated on ' + stamp(), cfg.subject);
+  const one = list.length === 1 ? '_' + list[0].reg.replace(/[^\w-]/g, '') : '';
+  saveBlob(doc.output('blob'), `OBG_Intranatal_Evaluation_Sheets${one}_${today()}.pdf`);
+  if (pdfLost) setTimeout(() => toast('Some text uses characters the PDF fonts cannot show (shown as ?). Use the Excel file for that text.', 'error'), 3400);
+}
+function colL(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+async function xlsxExport() {
+  await need('exceljs');
+  const cfg = S.config, X = S.prefs.x, rows = exportRows(X.sort), cr = cfg.criteria, n = cr.length, max = maxOf(cfg), st = stats();
+  const wb = new window.ExcelJS.Workbook();
+  wb.creator = 'OBG Mark Register'; wb.created = new Date(); wb.title = cfg.assessment + ' marks';
+  const BR = 'FF8C1D4F', TI = 'FFFBF3F6', LN = 'FFDCC6CD', INKX = 'FF22191C', MU = 'FF66565C', WH = 'FFFFFFFF';
+  const thin = { style: 'thin', color: { argb: LN } }, box = { top: thin, left: thin, bottom: thin, right: thin };
+  const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } });
+  const ws = wb.addWorksheet('Mark Statement', { properties: { tabColor: { argb: BR } }, views: [{ state: 'frozen', xSplit: 3, ySplit: 6, showGridLines: false }] });
+  const head = ['S.No', 'Reg. No', 'Name of the Student', 'Status', 'Date', 'Case / Topic'].concat(cr.map(k => `${k.label}\n(${fmtN(k.max)})`), [`Total\n(${fmtN(max)})`, '%'], cfg.showGrade ? ['Grade'] : [], ['Result', 'Remarks', 'Evaluated by']);
+  const C = head.length, c1 = 7, cN = 6 + n, cTot = cN + 1, cPct = cTot + 1, cGr = cfg.showGrade ? cPct + 1 : 0, cRes = (cGr || cPct) + 1, cRem = cRes + 1, cEv = cRem + 1;
+  const widths = { 1: 6, 2: 16, 3: 32, 4: 11, 5: 12, 6: 26 }; widths[cTot] = 10; widths[cPct] = 9; if (cGr) widths[cGr] = 8; widths[cRes] = 12; widths[cRem] = 30; widths[cEv] = 20;
+  ws.columns = head.map((h, i) => ({ width: widths[i + 1] || 12 }));
+  const title = (r, text, font, bg, h) => { ws.mergeCells(r, 1, r, C); const c = ws.getCell(r, 1); c.value = text; c.font = font; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; if (bg) c.fill = fill(bg); ws.getRow(r).height = h; };
+  title(1, (cfg.institute || cfg.subject).toUpperCase(), { name: 'Times New Roman', size: 16, bold: true, color: { argb: BR } }, null, 26);
+  title(2, [cfg.faculty, cfg.department].filter(Boolean).join(', ') || cfg.subject, { name: 'Calibri', size: 11, color: { argb: MU } }, null, 18);
+  title(3, (cfg.assessment + ' - Mark Statement').toUpperCase(), { name: 'Calibri', size: 13, bold: true, color: { argb: WH } }, BR, 24);
+  const info = [['Subject', cfg.subject], ['Course', courseText(cfg)], ['Academic year', cfg.year], ['Clinical area', areaText(cfg)], ['Maximum marks', fmtN(max)], ['Pass mark', fmtN(cfg.pass) + '%'], ['Presented on', periodText(cfg)]].filter(p => p[1]).map(p => p[0] + ': ' + p[1]).join('    ');
+  title(4, info, { name: 'Calibri', size: 10, italic: true, color: { argb: MU } }, TI, 32);
+  ws.getRow(5).height = 6;
+  const hr = ws.getRow(6); hr.values = head; hr.height = 36;
+  hr.eachCell(c => { c.font = { name: 'Calibri', bold: true, size: 10, color: { argb: WH } }; c.fill = fill(BR); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = { top: { style: 'thin', color: { argb: BR } }, bottom: { style: 'thin', color: { argb: BR } }, left: { style: 'thin', color: { argb: 'FFB7668B' } }, right: { style: 'thin', color: { argb: 'FFB7668B' } } }; });
+  const first = 7, last = first + Math.max(rows.length, 1) - 1;
+  const asc = cfg.grades.slice().sort((a, b) => a.min - b.min);
+  const L = colL;
+  rows.forEach((r, i) => {
+    const R = first + i, c = calc(r, cfg), ab = c.state === 'absent', rng = `${L(c1)}${R}:${L(cN)}${R}`;
+    const row = ws.getRow(R);
+    const vals = [i + 1, r.reg, r.name, ab ? 'Absent' : (r.status === 'present' || c.filled) ? 'Present' : null, r.date ? new Date(Date.UTC(+r.date.slice(0, 4), +r.date.slice(5, 7) - 1, +r.date.slice(8, 10))) : null, r.topic || null].concat(cr.map(k => ab ? null : isNum(r.marks[k.id]) ? r.marks[k.id] : null));
+    vals.forEach((v, j) => { row.getCell(j + 1).value = v; });
+    row.getCell(cTot).value = { formula: `IF($D${R}="Absent","AB",IF(COUNT(${rng})=0,"",SUM(${rng})))`, result: ab ? 'AB' : c.total == null ? '' : c.total };
+    row.getCell(cPct).value = { formula: `IF(ISNUMBER(${L(cTot)}${R}),${L(cTot)}${R}/${max},"")`, result: c.pct == null ? '' : c.pct / 100 };
+    if (cGr) row.getCell(cGr).value = { formula: `IF($D${R}="Absent","Ab",IF(COUNT(${rng})<${n},"",LOOKUP(${L(cPct)}${R}*100+0.0000001,{${asc.map(g => g.min).join(',')}},{${asc.map(g => '"' + g.g.replace(/"/g, '') + '"').join(',')}})))`, result: c.state === 'done' ? c.grade : ab ? 'Ab' : '' };
+    row.getCell(cRes).value = { formula: `IF($D${R}="Absent","Absent",IF(COUNT(${rng})=0,"Pending",IF(COUNT(${rng})<${n},"Incomplete",IF(${L(cPct)}${R}>=${cfg.pass / 100},"Pass","Fail"))))`, result: c.result };
+    row.getCell(cRem).value = r.remarks || null; row.getCell(cEv).value = r.evaluator || null;
+    row.height = 20;
+    for (let ci = 1; ci <= C; ci++) {
+      const cell = row.getCell(ci), left = ci === 3 || ci === 6 || ci === cRem || ci === cEv;
+      cell.border = box; cell.alignment = { vertical: 'middle', horizontal: left ? 'left' : 'center', wrapText: ci === 3 || ci === 6 || ci === cRem };
+      cell.font = { name: 'Calibri', size: 10, color: { argb: INKX }, bold: ci === cTot || ci === cRes };
+      if (i % 2) cell.fill = fill(TI);
+    }
+    row.getCell(5).numFmt = 'dd-mm-yyyy'; row.getCell(cPct).numFmt = '0.0%';
+    row.getCell(4).dataValidation = { type: 'list', allowBlank: true, formulae: ['"Present,Absent"'] };
+    cr.forEach((k, j) => { row.getCell(c1 + j).dataValidation = { type: 'decimal', operator: 'between', allowBlank: true, showErrorMessage: true, errorStyle: 'stop', errorTitle: 'Mark out of range', error: `Enter a mark from 0 to ${fmtN(k.max)}`, formulae: [0, k.max] }; });
+  });
+  if (rows.length) {
+    ws.autoFilter = { from: { row: 6, column: 1 }, to: { row: last, column: C } };
+    ws.addConditionalFormatting({ ref: `A${first}:${L(C)}${last}`, rules: [{ type: 'expression', priority: 1, formulae: [`$D${first}="Absent"`], style: { font: { color: { argb: 'FF8A7A80' }, italic: true } } }] });
+    ws.addConditionalFormatting({ ref: `${L(cRes)}${first}:${L(cRes)}${last}`, rules: [
+      { type: 'cellIs', operator: 'equal', priority: 2, formulae: ['"Fail"'], style: { font: { color: { argb: 'FFBA1A1A' }, bold: true } } },
+      { type: 'cellIs', operator: 'equal', priority: 3, formulae: ['"Pass"'], style: { font: { color: { argb: 'FF006A65' }, bold: true } } },
+      { type: 'cellIs', operator: 'equal', priority: 4, formulae: ['"Incomplete"'], style: { font: { color: { argb: 'FFA86300' } } } }] });
+  }
+  const totR = `$${L(cTot)}$${first}:$${L(cTot)}$${last}`, resR = `$${L(cRes)}$${first}:$${L(cRes)}$${last}`, stR = `$D$${first}:$D$${last}`, regR = `$B$${first}:$B$${last}`;
+  let y = last + 2;
+  ws.mergeCells(y, 2, y, 4); const sh = ws.getCell(y, 2); sh.value = 'CLASS SUMMARY'; sh.font = { name: 'Calibri', bold: true, size: 11, color: { argb: WH } }; sh.fill = fill(BR); sh.alignment = { horizontal: 'center', vertical: 'middle' }; ws.getRow(y).height = 20;
+  const sumRows = [
+    ['Total students', `COUNTA(${regR})`, st.total, '0'], ['Present', `COUNTIF(${stR},"Present")`, rowsArr().filter(r => calc(r, cfg).state !== 'absent' && (r.status === 'present' || calc(r, cfg).filled)).length, '0'],
+    ['Absent', `COUNTIF(${stR},"Absent")`, st.absent, '0'], ['Class average', `IFERROR(AVERAGEIFS(${totR},${resR},"<>Incomplete",${stR},"Present"),"")`, st.avg == null ? '' : r2(st.avg), '0.00'],
+    ['Highest', `IFERROR(MAXIFS(${totR},${resR},"<>Incomplete",${stR},"Present"),"")`, st.hi ? st.hi.v : '', '0.##'], ['Lowest', `IFERROR(MINIFS(${totR},${resR},"<>Incomplete",${stR},"Present"),"")`, st.lo ? st.lo.v : '', '0.##'],
+    ['Passed', `COUNTIF(${resR},"Pass")`, st.pass, '0'], ['Failed', `COUNTIF(${resR},"Fail")`, st.fail, '0'], ['Pass rate', `IFERROR(COUNTIF(${resR},"Pass")/(COUNTIF(${resR},"Pass")+COUNTIF(${resR},"Fail")),"")`, st.passRate == null ? '' : st.passRate / 100, '0.0%']
+  ];
+  sumRows.forEach(([lab, f, res, fmt]) => {
+    y++; ws.mergeCells(y, 2, y, 3);
+    const a = ws.getCell(y, 2), b = ws.getCell(y, 4);
+    a.value = lab; a.font = { name: 'Calibri', size: 10, color: { argb: MU } }; a.alignment = { vertical: 'middle' }; a.border = box; ws.getCell(y, 3).border = box;
+    b.value = { formula: f, result: res }; b.numFmt = fmt === '0.##' ? 'General' : fmt; b.font = { name: 'Calibri', size: 10, bold: true, color: { argb: INKX } }; b.alignment = { horizontal: 'center', vertical: 'middle' }; b.border = box;
+  });
+  const signs = cfg.signs.filter(s => s.title || s.name);
+  if (signs.length) {
+    y += 4;
+    const span = Math.max(2, Math.floor(C / signs.length));
+    signs.forEach((s, i) => {
+      const a = 1 + i * span, b = Math.min(C, a + span - 2);
+      if (b > a) ws.mergeCells(y, a, y, b);
+      const cell = ws.getCell(y, a); cell.value = s.title + (s.name ? '\n' + s.name : ''); cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: INKX } }; cell.alignment = { horizontal: 'center', vertical: 'top', wrapText: true };
+      for (let k = a; k <= Math.max(a, b); k++) ws.getCell(y, k).border = { top: { style: 'thin', color: { argb: INKX } } };
+    });
+    ws.getRow(y).height = 32;
+  }
+  ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.35, right: 0.35, top: 0.5, bottom: 0.6, header: 0.25, footer: 0.3 }, printTitlesRow: '6:6' };
+  ws.headerFooter = { oddFooter: `&L&8Generated on ${stamp()}&R&8Page &P of &N` };
+
+  const sm = wb.addWorksheet('Summary', { properties: { tabColor: { argb: 'FF006A65' } }, views: [{ showGridLines: false }] });
+  sm.columns = [{ width: 30 }, { width: 14 }, { width: 14 }, { width: 14 }];
+  const ms = "'Mark Statement'!";
+  const hdr = (r, vals) => { const row = sm.getRow(r); row.values = vals; row.eachCell(c => { c.font = { bold: true, color: { argb: WH } }; c.fill = fill(BR); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; c.border = box; }); row.height = 22; };
+  sm.mergeCells(1, 1, 1, 4); const t1 = sm.getCell(1, 1); t1.value = (cfg.assessment + ' - Class Summary').toUpperCase(); t1.font = { bold: true, size: 13, color: { argb: BR } }; t1.alignment = { horizontal: 'center' }; sm.getRow(1).height = 24;
+  let r0 = 3;
+  if (cfg.showGrade) {
+    hdr(r0, ['Grade', 'From %', 'Students', 'Share']);
+    cfg.grades.forEach((g, i) => {
+      const R = r0 + 1 + i, gr = `${ms}$${L(cGr)}$${first}:$${L(cGr)}$${last}`;
+      const row = sm.getRow(R);
+      row.getCell(1).value = g.g + (g.label ? ' (' + g.label + ')' : ''); row.getCell(2).value = g.min;
+      row.getCell(3).value = { formula: `COUNTIF(${gr},"${g.g.replace(/"/g, '')}")`, result: st.grades[i].n };
+      row.getCell(4).value = { formula: `IFERROR(C${R}/SUM($C$${r0 + 1}:$C$${r0 + cfg.grades.length}),"")`, result: st.nDone ? st.grades[i].n / st.nDone : '' }; row.getCell(4).numFmt = '0.0%';
+      row.eachCell({ includeEmpty: true }, c => { c.border = box; c.alignment = { horizontal: c.col === 1 ? 'left' : 'center', vertical: 'middle' }; });
+    });
+    r0 += cfg.grades.length + 3;
+  }
+  hdr(r0, ['Criterion', 'Maximum', 'Class average', 'Average %']);
+  cr.forEach((k, i) => {
+    const R = r0 + 1 + i, col = `${ms}$${L(c1 + i)}$${first}:$${L(c1 + i)}$${last}`, row = sm.getRow(R), sk = st.crit[i];
+    row.getCell(1).value = k.label; row.getCell(2).value = k.max;
+    row.getCell(3).value = { formula: `IFERROR(ROUND(AVERAGEIF(${ms}${stR},"<>Absent",${col}),2),"")`, result: sk.avg == null ? '' : r2(sk.avg) };
+    row.getCell(4).value = { formula: `IFERROR(C${R}/B${R},"")`, result: sk.pct == null ? '' : sk.pct / 100 }; row.getCell(4).numFmt = '0.0%';
+    row.eachCell({ includeEmpty: true }, c => { c.border = box; c.alignment = { horizontal: c.col === 1 ? 'left' : 'center', vertical: 'middle' }; });
+  });
+
+  const cs = wb.addWorksheet('Criteria and Grades', { views: [{ showGridLines: false }] });
+  cs.columns = [{ width: 7 }, { width: 18 }, { width: 70 }, { width: 14 }];
+  const h2 = (r, vals) => { const row = cs.getRow(r); row.values = vals; row.eachCell(c => { c.font = { bold: true, color: { argb: WH } }; c.fill = fill(BR); c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = box; }); row.height = 22; };
+  h2(1, ['S.No', 'Criterion', 'Description', 'Maximum marks']);
+  cr.forEach((k, i) => { const row = cs.getRow(2 + i); row.values = [i + 1, k.label, k.desc, k.max]; row.eachCell({ includeEmpty: true }, c => { c.border = box; c.alignment = { vertical: 'middle', wrapText: true, horizontal: c.col === 1 || c.col === 4 ? 'center' : 'left' }; }); });
+  const tr = cs.getRow(2 + n); tr.getCell(3).value = 'Total'; tr.getCell(4).value = { formula: `SUM(D2:D${1 + n})`, result: max }; [3, 4].forEach(ci => { const c = tr.getCell(ci); c.font = { bold: true }; c.border = box; c.alignment = { horizontal: ci === 3 ? 'right' : 'center' }; c.fill = fill(TI); });
+  const gStart = n + 5;
+  h2(gStart, ['Grade', 'From %', 'Meaning', '']);
+  cfg.grades.forEach((g, i) => { const row = cs.getRow(gStart + 1 + i); row.values = [g.g, g.min, g.label]; [1, 2, 3].forEach(ci => { const c = row.getCell(ci); c.border = box; c.alignment = { horizontal: ci === 3 ? 'left' : 'center' }; }); });
+  const pr = cs.getRow(gStart + cfg.grades.length + 2); pr.getCell(1).value = 'Pass mark'; pr.getCell(2).value = cfg.pass / 100; pr.getCell(2).numFmt = '0%'; pr.getCell(1).font = { bold: true };
+
+  const buf = await wb.xlsx.writeBuffer();
+  saveBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `OBG_Intranatal_Presentation_Marks_${today()}.xlsx`);
+}
+function tableText() {
+  const cfg = S.config, rows = exportRows(S.prefs.x.sort), cr = cfg.criteria;
+  const head = ['S.No', 'Reg. No', 'Name of the Student', 'Status'].concat(cr.map(k => `${k.label} (${fmtN(k.max)})`), [`Total (${fmtN(maxOf())})`, '%'], cfg.showGrade ? ['Grade'] : [], ['Result']);
+  const lines = rows.map((r, i) => { const c = calc(r); return [i + 1, r.reg, r.name, c.state === 'absent' ? 'Absent' : c.filled ? 'Present' : ''].concat(cr.map(k => c.state === 'absent' ? '' : fmtN(r.marks[k.id])), [c.state === 'absent' ? 'AB' : fmtN(c.total), c.pct == null ? '' : c.pct.toFixed(1)], cfg.showGrade ? [c.state === 'done' ? c.grade : c.state === 'absent' ? 'Ab' : ''] : [], [c.state === 'pending' ? '' : c.result]).join('\t'); });
+  return [head.join('\t')].concat(lines).join('\n');
+}
+async function runExport(btn, fn) {
+  if (!rowsArr().length) { toast('Add students first.', 'error'); return; }
+  if (ui.exporting) return;
+  ui.exporting = true;
+  const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = icon('sync', 'spin') + 'Preparing';
+  try { await fn(); }
+  catch (e) { toast((e && e.message) || 'Export failed. Try again.', 'error'); if (window.console) console.error(e); }
+  finally { ui.exporting = false; btn.disabled = false; btn.innerHTML = old; }
+}
+
+/* ---------- backup ---------- */
+function backup() {
+  const data = { app: APP_ID, kind: 'backup', v: 1, version: VERSION, exportedAt: new Date().toISOString(), config: S.config, configTs: S.configTs, rows: rowsArr(), tombs: S.tombs };
+  saveBlob(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }), `OBG_Intranatal_Marks_Backup_${today()}.json`);
+}
+async function restore(input) {
+  const f = input.files && input.files[0]; input.value = '';
+  if (!f) return;
+  let data = null;
+  try { data = JSON.parse(await f.text()); } catch (e) { data = null; }
+  if (!data || data.app !== APP_ID || !Array.isArray(data.rows)) { toast('This file is not a backup from this app.', 'error'); return; }
+  const mode = await ask({ title: 'Restore backup?', html: `<p>The backup from ${esc(String(data.exportedAt || '').slice(0, 10))} has <b>${data.rows.length}</b> students.</p><p><b>Merge</b> keeps the newest version of each student. <b>Replace</b> makes this device match the backup exactly${Sync.on() ? ' and updates the Google Sheet' : ''}.</p>`, buttons: [{ label: 'Cancel', v: '' }, { label: 'Replace', v: 'replace' }, { label: 'Merge', v: 'merge', kind: 'filled' }], cancel: '' });
+  if (!mode) return;
+  const t = now();
+  if (mode === 'replace') {
+    const keep = new Set(data.rows.map(r => String(r.id)));
+    for (const id of Object.keys(S.rows)) if (!keep.has(id)) deleteStudent(id);
+    data.rows.forEach((raw, i) => { const r = normRow(raw); r.updatedAt = t + i; S.rows[r.id] = r; S.dirty[r.id] = r.updatedAt; delete S.tombs[r.id]; });
+    if (data.config) { S.config = normConfig(data.config); S.configTs = t; S.configDirty = true; }
+  } else {
+    data.rows.forEach(raw => { const r = normRow(raw); const cur = S.rows[r.id]; if (!cur || r.updatedAt > (cur.updatedAt || 0)) { S.rows[r.id] = r; S.dirty[r.id] = r.updatedAt || t; delete S.tombs[r.id]; } });
+    if (data.config && (toNum(data.configTs) || 0) > S.configTs) { S.config = normConfig(data.config); S.configTs = toNum(data.configTs); S.configDirty = true; }
+  }
+  save(); scheduleSync(); render(); toast('Backup restored');
+}
+
+/* ---------- actions ---------- */
+const ACT = {
+  skip: (b, e) => { e.preventDefault(); $('#view').focus(); },
+  open: b => openEntry(b.dataset.id),
+  layout: b => { S.prefs.layout = b.dataset.v; save(); render(); },
+  filter: b => { S.prefs.filter = b.dataset.v; save(); refreshCounts(); renderList(); },
+  'next-pending': () => nextPending(),
+  'sync-chip': () => {
+    if (!Sync.on()) { location.hash = 'settings'; setTimeout(() => ACT.jump({ dataset: { to: 'set-sync' } }), 60); return; }
+    if (Sync.state) { ask({ title: 'Sync problem', html: `<p>${esc(Sync.err)}</p>`, buttons: [{ label: 'Settings', v: 'set' }, { label: 'Try again', v: 'retry', kind: 'filled' }], cancel: '' }).then(v => { if (v === 'retry') { Sync.fails = 0; syncNow('manual').then(ok => { toast(ok ? 'Synced' : Sync.err, ok ? '' : 'error'); pollLoop(); }); } else if (v === 'set') { location.hash = 'settings'; setTimeout(() => ACT.jump({ dataset: { to: 'set-sync' } }), 60); } }); return; }
+    Sync.fails = 0; syncNow('manual').then(ok => { if (ok) toast('Synced with Google Sheets'); pollLoop(); });
+  },
+  'e-close': () => closeEntry(),
+  'e-prev': () => entryGo(-1),
+  'e-next': () => entryGo(1),
+  'e-save': () => entrySave(false),
+  'e-savenext': () => entrySave(true),
+  'e-clear': () => { const E = ui.entry; if (!E) return; E.d.marks = {}; E.bad = {}; E.d.status = ''; drawEntry(); },
+  'e-status': b => { const E = ui.entry; if (!E) return; E.d.status = b.dataset.v; $$('[data-act="e-status"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); $('#eCrits').disabled = E.d.status === 'absent'; drawScore(); },
+  'e-pill': b => {
+    const E = ui.entry; if (!E) return;
+    const cid = b.dataset.c, v = +b.dataset.v, box = b.closest('.crit');
+    E.d.marks[cid] = v; delete E.bad[cid]; if (E.d.status !== 'absent') E.d.status = 'present';
+    const ip = $('.em', box); ip.value = String(v); ip.setAttribute('aria-invalid', 'false');
+    box.classList.remove('bad'); $('.err', box).hidden = true;
+    $$('.pills button', box).forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.v === v)));
+    drawScore();
+  },
+  'go-sync': () => { location.hash = 'settings'; setTimeout(() => ACT.jump({ dataset: { to: 'set-sync' } }), 60); },
+  jump: b => { const el = D.getElementById(b.dataset.to); if (el) el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); },
+  'stu-import': () => importDialog(),
+  'stu-add': () => editStudent(null),
+  'stu-edit': b => editStudent(b.dataset.id),
+  'stu-del': b => removeStudent(b.dataset.id),
+  'copy-code': () => { if (ui.code) copyText(ui.code, 'Sync code copied. Paste it into Apps Script.'); else toast('The sync code is still loading. Try again in a moment, or use Download Code.gs.', 'error'); },
+  'sync-connect': () => connect($('#syUrl') ? $('#syUrl').value : '', $('#syPin') ? $('#syPin').value : ''),
+  'sync-now': () => { Sync.fails = 0; syncNow('manual').then(ok => { toast(ok ? 'Synced with Google Sheets' : Sync.err, ok ? '' : 'error'); pollLoop(); }); },
+  'sync-link': () => { const url = location.href.split('#')[0] + '#connect=' + b64e(JSON.stringify({ u: S.sync.url, p: S.sync.pin })); copyText(url, 'Device link copied. Open it on the other phone or laptop.'); },
+  'sync-off': async () => {
+    const ok = await ask({ title: 'Disconnect Google Sheets?', html: '<p>Marks stay on this device and in the sheet. This device stops syncing until you connect again.</p>', buttons: [{ label: 'Cancel', v: false }, { label: 'Disconnect', v: true, kind: 'danger' }], cancel: false });
+    if (!ok) return;
+    S.sync.url = ''; S.sync.pin = ''; S.sync.last = 0; S.sync.sheet = ''; Sync.state = ''; Sync.err = ''; clearTimeout(Sync.timer);
+    save(); render(); toast('Disconnected');
+  },
+  'crit-add': () => { setConfig(c => { c.criteria.push({ id: 'k' + rid().toLowerCase(), label: 'New criterion', desc: '', max: 5 }); }); render(); const ins = $$('input[data-k="label"][data-crit]'); const last = ins[ins.length - 1]; if (last) { last.focus(); last.select(); } },
+  'crit-move': b => { const i = +b.dataset.i, j = i + +b.dataset.d; setConfig(c => { const a = c.criteria; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; }); render(); ACT.jump({ dataset: { to: 'set-crit' } }); },
+  'crit-del': async b => {
+    const i = +b.dataset.i, k = S.config.criteria[i]; if (!k || S.config.criteria.length < 2) return;
+    const used = rowsArr().filter(r => isNum(r.marks[k.id])).length;
+    const ok = await ask({ title: 'Remove ' + k.label + '?', html: used ? `<p>${used} student${used > 1 ? 's have' : ' has'} marks for this criterion. Totals will be recalculated without it.</p>` : '<p>Totals will be recalculated without it.</p>', buttons: [{ label: 'Cancel', v: false }, { label: 'Remove', v: true, kind: 'danger' }], cancel: false });
+    if (!ok) return;
+    setConfig(c => { c.criteria.splice(i, 1); }); render(); ACT.jump({ dataset: { to: 'set-crit' } });
+  },
+  'crit-preset': async b => {
+    const single = b.dataset.v === 'single';
+    const used = rowsArr().some(r => Object.keys(r.marks).length);
+    if (used && !(await ask({ title: 'Change the criteria?', html: '<p>Marks already entered for criteria that are removed will no longer count. Totals will be recalculated.</p>', buttons: [{ label: 'Cancel', v: false }, { label: 'Change', v: true, kind: 'filled' }], cancel: false }))) return;
+    setConfig(c => { c.criteria = single ? [{ id: 'tot', label: 'Marks', desc: 'Overall marks for the intranatal clinical presentation', max: maxOf() || 50 }] : clone(CRITERIA); });
+    render(); ACT.jump({ dataset: { to: 'set-crit' } });
+  },
+  'grade-add': () => { setConfig(c => { c.grades.push({ g: 'New', min: 0, label: '' }); }); render(); ACT.jump({ dataset: { to: 'set-grade' } }); },
+  'grade-del': b => { const i = +b.dataset.i; setConfig(c => { c.grades.splice(i, 1); }); render(); ACT.jump({ dataset: { to: 'set-grade' } }); },
+  'grade-reset': () => { setConfig(c => { c.grades = clone(GRADES); c.pass = 50; }); render(); ACT.jump({ dataset: { to: 'set-grade' } }); toast('Grade scale reset to O, A+, A, B+, B, C, F with 50% to pass'); },
+  theme: b => { S.prefs.theme = b.dataset.v; save(); applyTheme(); $$('[data-act="theme"]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); },
+  install: async () => { const p = ui.install; if (!p) return; ui.install = null; try { await p.prompt(); } catch (e) { /* ignored */ } render(); },
+  backup: () => backup(),
+  erase: async () => {
+    const ok = await ask({ title: 'Erase this device?', html: `<p>All students, marks and settings are removed from this browser.${Sync.on() ? ' Your Google Sheet is not changed.' : ' Download a backup first if you need the marks.'}</p>`, buttons: [{ label: 'Cancel', v: false }, { label: 'Erase', v: true, kind: 'danger' }], cancel: false });
+    if (!ok) return;
+    clearTimeout(Sync.timer);
+    try { localStorage.removeItem(KEY); } catch (e) { /* ignored */ }
+    S = blank(); applyTheme(); location.hash = 'marks'; render(true); toast('This device was erased');
+  },
+  'x-pdf': b => runExport(b, pdfStatement),
+  'x-sheets': b => runExport(b, pdfSheets),
+  'x-xlsx': b => runExport(b, xlsxExport),
+  'x-copy': () => { if (!rowsArr().length) { toast('Add students first.', 'error'); return; } copyText(tableText(), 'Table copied. Paste it into Sheets, Excel or a message.'); }
+};
+
+D.addEventListener('click', e => {
+  const t = e.target.closest('[data-act]');
+  if (t && !t.disabled) { const fn = ACT[t.dataset.act]; if (fn) { if (t.tagName === 'A') e.preventDefault(); fn(t, e); } return; }
+  if (e.target === $('#dEntry')) closeEntry();
+});
+D.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'q') { ui.q = t.value; renderList(); return; }
+  if (t.id === 'syUrl') { ui.syUrl = t.value; return; }
+  if (t.id === 'syPin') { ui.syPin = t.value; return; }
+  if (t.matches('input.mk')) { const k = critById(t.dataset.c), v = t.value.trim(), n = toNum(v); setInvalid(t, !!k && v !== '' && (n === null || n < 0 || n > k.max)); return; }
+  if (t.closest('#dEntry')) entryInput(t);
+});
+D.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'sort') { S.prefs.sort = t.value; save(); renderList(); return; }
+  if (t.matches('input.mk')) { gridCommit(t, true); return; }
+  if (t.matches('select.gst')) { gridStatus(t); return; }
+  if (t.id === 'restoreFile') { restore(t); return; }
+  if (t.dataset.cfg) { const k = t.dataset.cfg; setConfig(c => { c[k] = String(t.value).trim(); }); return; }
+  if (t.dataset.cfgnum) { const v = toNum(t.value); if (v === null || v < 0 || v > 100) { toast('Enter a percentage from 0 to 100.', 'error'); t.value = fmtN(S.config[t.dataset.cfgnum]); return; } setConfig(c => { c[t.dataset.cfgnum] = v; }); return; }
+  if (t.dataset.cfgbool) { const k = t.dataset.cfgbool; setConfig(c => { c[k] = t.checked; }); return; }
+  if (t.dataset.crit != null) { critField(t); return; }
+  if (t.dataset.grade != null) { gradeField(t); return; }
+  if (t.dataset.sign != null) { const i = +t.dataset.sign, k = t.dataset.k; setConfig(c => { if (c.signs[i]) c.signs[i][k] = String(t.value).trim(); }); return; }
+  if (t.dataset.pref) { S.prefs[t.dataset.pref] = String(t.value).trim(); save(); return; }
+  if (t.dataset.sync) { const k = t.dataset.sync; S.sync[k] = k === 'auto' ? t.checked : k === 'every' ? +t.value : String(t.value).trim() || S.sync.device; save(); pollLoop(); return; }
+  if (t.dataset.x) { const k = t.dataset.x; S.prefs.x[k] = t.type === 'checkbox' ? t.checked : t.value; save(); if (k === 'scope') render(); return; }
+});
+D.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.matches && t.matches('input.mk')) {
+    if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); if (gridCommit(t, false)) moveGrid(t, e.key === 'Enter' && e.shiftKey ? -1 : 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (gridCommit(t, false)) moveGrid(t, -1); }
+    else if (e.key === 'Escape') { const r = S.rows[t.closest('tr').dataset.id]; if (r) { t.value = fmtN(r.marks[t.dataset.c]); setInvalid(t, false); } }
+    return;
+  }
+  if (t.classList && t.classList.contains('em') && e.key === 'Enter') { e.preventDefault(); const all = $$('#dEntry .em'), i = all.indexOf(t); if (i > -1 && i < all.length - 1) all[i + 1].focus(); else { const s = $('[data-act="e-savenext"]'); if (s) s.focus(); } return; }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && $('#dEntry').open) { e.preventDefault(); entrySave(true); }
+  if (t.matches && t.matches('label.btn[role=button]') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const f = $('input[type=file]', t); if (f) f.click(); }
+});
+D.addEventListener('focusout', () => { setTimeout(() => { if (ui.needRefresh && !editingGrid() && !ui.entry) { const a = D.activeElement; if (!(a && a.closest && a.closest('#view') && a.matches('input,textarea,select'))) flushRefresh(); } }, 0); });
+$('#dEntry').addEventListener('cancel', e => { e.preventDefault(); closeEntry(); });
+addEventListener('hashchange', route);
+addEventListener('online', () => { syncChip(); Sync.fails = 0; syncNow('online'); });
+addEventListener('offline', syncChip);
+D.addEventListener('visibilitychange', () => { if (D.visibilityState === 'visible' && Sync.on()) syncNow('focus'); });
+addEventListener('scroll', () => { const tp = $('.top'); if (tp) tp.classList.toggle('scrolled', scrollY > 4); }, { passive: true });
+addEventListener('storage', e => { if (e.key === KEY && !ui.entry && !editingGrid()) { S = load(); applyTheme(); render(); } });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ui.install = e; if (view === 'settings') render(); });
+addEventListener('resize', () => { if (!S.prefs.layout && view === 'marks' && !editingGrid()) { const want = curLayout(), has = $('#gridwrap') ? 'grid' : 'cards'; if ($('#list') && want !== has && rowsArr().length) renderList(); } });
+setInterval(syncChip, 30000);
+
+applyTheme();
+route();
+if (Sync.on()) { syncNow('start'); pollLoop(); }
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  setTimeout(() => { if (navigator.serviceWorker.controller && !(navigator.connection && navigator.connection.saveData)) Object.values(LIBS).forEach(l => fetch(l.src[0]).catch(() => {})); }, 12000);
+}
+}
+</script>
+</body>
+</html>
