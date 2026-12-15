@@ -2744,6 +2744,7 @@ function printSubjectOutlinePDF(sid){
   </body></html>`;
   if(NB&&NB.printHtml){NB.printHtml(html,sub.code+'_Outline');toast('Choose "Save as PDF" in the print dialog','pdf')}
   else{
+    if(ARTDL){artSave(sub.code+'_Outline.html',new Blob([html],{type:'text/html'}));return;}
     const fr=document.createElement('iframe');
     fr.style.cssText='position:fixed;width:0;height:0;border:0';
     document.body.appendChild(fr);
@@ -3434,14 +3435,14 @@ function noteKeyFlush(){
   }
 }
 function noteDoc(n){return`<!doctype html><html><head><meta charset="utf-8"><title>${esc(n.title||'Note')}</title><style>body{font-family:Inter,Arial,sans-serif;padding:28px;line-height:1.6;color:#0F172A}h1{color:#1E3A8A;border-bottom:2px solid #2563EB;padding-bottom:8px;margin-bottom:4px}.sub{color:#334155;font-size:15px;font-style:italic;margin-bottom:6px}.m{color:#64748B;font-size:12px;margin-bottom:16px}img{max-width:100%;border-radius:8px}</style></head><body><h1>${esc(n.title||'Untitled note')}</h1>${n.sub?`<div class="sub">${esc(n.sub)}</div>`:''}<div class="m">${n.topic?esc(topicPath(n.topic))+' · ':''}Syllabrix B.Sc. Nursing · ${new Date(n.ts).toLocaleString()}</div><div>${n.html}</div>${n.keys?`<h3>Key Points</h3><pre style="background:#F8FAFC;padding:12px;border-radius:8px">${esc(n.keys)}</pre>`:''}</body></html>`}
-async function saveFile(name,mime,blob){if(NB&&NB.saveFile){const r=new FileReader();r.onload=()=>{try{NB.saveFile(name,mime,String(r.result).split(',')[1]);notify('File saved',name+' → Downloads','exp',true);toast('Saved to Downloads: '+name,'dl')}catch(e){toast('Save failed','x')}};r.readAsDataURL(blob)}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);notify('Exported',name,'exp');toast('Downloaded '+name,'dl')}}
+async function saveFile(name,mime,blob){if(!NB&&ARTDL){artSave(name,blob);return;}if(NB&&NB.saveFile){const r=new FileReader();r.onload=()=>{try{NB.saveFile(name,mime,String(r.result).split(',')[1]);notify('File saved',name+' → Downloads','exp',true);toast('Saved to Downloads: '+name,'dl')}catch(e){toast('Save failed','x')}};r.readAsDataURL(blob)}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);notify('Exported',name,'exp');toast('Downloaded '+name,'dl')}}
 async function toPNG(n){const host=document.createElement('div');host.style.cssText='position:fixed;left:-9999px;top:0;width:760px;background:#fff;padding:32px;font:17px/1.6 Arial,sans-serif;color:#0F172A;box-sizing:border-box';host.innerHTML=`<h1 style="color:#1E3A8A;border-bottom:3px solid #2563EB;margin:0 0 8px">${esc(n.title||'Untitled')}</h1><div style="color:#64748B;font-size:12px;margin-bottom:12px">${n.topic?esc(topicPath(n.topic))+' · ':''}Syllabrix B.Sc. Nursing</div>${n.html}`;document.body.appendChild(host);const w=760,h=host.offsetHeight;const x=new XMLSerializer().serializeToString(host);host.remove();
  const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><foreignObject width="100%" height="100%">${x.replace('position:fixed;left:-9999px;top:0;','')}</foreignObject></svg>`;const img=new Image();await new Promise((r,j)=>{img.onload=r;img.onerror=j;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.scale(2,2);g.drawImage(img,0,0);return new Promise(r=>c.toBlob(r,'image/png'))}
 async function exportNote(f){noteKeyFlush();const n=S.notes[curNote];if(!n)return;const base=(n.title||'note').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_').slice(0,40)||'note';
  try{if(f==='txt')await saveFile(base+'.txt','text/plain',new Blob([(n.title?n.title+'\n\n':'')+n.text+(n.keys?'\n\nKey Points:\n'+n.keys:'')],{type:'text/plain'}));
  else if(f==='doc')await saveFile(base+'.doc','application/msword',new Blob(['\ufeff'+noteDoc(n)],{type:'application/msword'}));
  else if(f==='png')await saveFile(base+'.png','image/png',await toPNG(n));
- else if(f==='pdf'){if(NB&&NB.printHtml){NB.printHtml(noteDoc(n),base);toast('Choose "Save as PDF" in the print dialog','pdf')}else{const fr=document.createElement('iframe');fr.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(fr);fr.srcdoc=noteDoc(n);fr.onload=()=>{fr.contentWindow.print();setTimeout(()=>fr.remove(),5000)}}}
+ else if(f==='pdf'){if(NB&&NB.printHtml){NB.printHtml(noteDoc(n),base);toast('Choose "Save as PDF" in the print dialog','pdf')}else{if(ARTDL){artSave(base+'.html',new Blob([noteDoc(n)],{type:'text/html'}));return;}const fr=document.createElement('iframe');fr.style.cssText='position:fixed;width:0;height:0;border:0';document.body.appendChild(fr);fr.srcdoc=noteDoc(n);fr.onload=()=>{fr.contentWindow.print();setTimeout(()=>fr.remove(),5000)}}}
  else if(f==='share'){if(NB&&NB.shareText)NB.shareText((n.title?n.title+'\n\n':'')+n.text);else if(navigator.share)navigator.share({title:n.title,text:n.text});else{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(n.text)}else{const ta=document.createElement('textarea');ta.value=n.text;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove()}toast('Copied to clipboard')}}}catch(e){toast('Export failed','x')}}
 
 /* ---------- audio ---------- */
@@ -3989,6 +3990,7 @@ async function exportAllotReport(fmt,filterKey='all'){
   if(fmt==='pdf'){
     if(NB&&NB.printHtml){NB.printHtml(html,base);toast('Choose "Save as PDF" in the print dialog','pdf')}
     else{
+      if(ARTDL){artSave(base+'.html',new Blob([html],{type:'text/html'}));return;}
       const fr=document.createElement('iframe');
       fr.style.cssText='position:fixed;width:0;height:0;border:0';
       document.body.appendChild(fr);
@@ -4622,6 +4624,7 @@ function printHtmlDoc(title, bodyHtml, landscape=false){
     NB.printHtml(html, title);
     toast('Choose "Save as PDF" in print dialog','pdf');
   } else {
+    if(ARTDL){ artSave(String(title).replace(/[^A-Za-z0-9 _.-]+/g,'_').replace(/_+/g,'_').slice(0,120)+'.html', new Blob([html],{type:'text/html'})); return; }
     const fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;width:0;height:0;border:0';
     document.body.appendChild(fr);
@@ -7483,6 +7486,21 @@ function centerActiveChips(root){
   const set = () => { const i = $('#topSearchInp'); if(i) i.placeholder = window.innerWidth < 480 ? 'Search…' : 'Search courses, topics, INC rules…'; };
   set(); window.addEventListener('resize', set);
 })();
+
+/* ---------- downloads inside the Claude artifact viewer (platform capability) ---------- */
+let ARTDL = null;
+try { if(window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { ARTDL = d || null; }).catch(() => {}); } catch(e) {}
+async function artSave(name, blob){
+  let fn = String(name || 'Syllabrix_export');
+  if(/\.(xls|doc)$/i.test(fn)) fn = fn.replace(/\.(xls|doc)$/i, '.html');
+  try{
+    const r = await ARTDL.save({filename: fn, data: blob});
+    if(r && r.status === 'saved') toast('Saved ' + fn, 'dl');
+  }catch(e){
+    const c = e && e.code;
+    toast(c === 'declined' ? 'Download cancelled' : c === 'rate_limited' ? 'Please wait a moment and try again' : c === 'rejected_extension' ? 'This file type cannot be saved here' : 'Saving is not available in this view — open Syllabrix from its GitHub link', 'x');
+  }
+}
 
 /* Refresh Home with M3 Play Store Layout on boot */
 applyTheme();
