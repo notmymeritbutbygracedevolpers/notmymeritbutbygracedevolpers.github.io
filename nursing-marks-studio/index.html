@@ -1765,6 +1765,18 @@ const APPS_SCRIPT=`// Nursing Marks Studio — Google Apps Script Backend (v7: a
 // 1. To test/authorize in the editor, select "testSetup" and click Run (do NOT click Run on doPost directly).
 // 2. Deploy -> Manage deployments -> Edit -> New version -> Web App -> Execute as: Me -> Who has access: Anyone.
 
+// Spreadsheet the app writes to. Works for scripts opened from the sheet (Extensions -> Apps Script)
+// and for standalone scripts (uses SHEET_ID below, or Script property SHEET_ID).
+var SHEET_ID = '__SHEET_ID__';
+function getSS_() {
+  var ss = null;
+  try { ss = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
+  if (ss) return ss;
+  var id = PropertiesService.getScriptProperties().getProperty('SHEET_ID') || SHEET_ID;
+  if (!id || id.indexOf('__') === 0) throw new Error('Set SHEET_ID at the top of the script to your spreadsheet ID.');
+  return SpreadsheetApp.openById(id);
+}
+
 function jsonOut_(obj) {
   return ContentService
     .createTextOutput(JSON.stringify(obj))
@@ -1772,7 +1784,7 @@ function jsonOut_(obj) {
 }
 
 function testSetup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = getSS_();
   var store = ss.getSheetByName('_APP_JSON') || ss.insertSheet('_APP_JSON');
   Logger.log('Connected to spreadsheet: ' + ss.getName() + ' | Store tab ready: ' + store.getName());
   return 'OK: Connected to ' + ss.getName();
@@ -1789,13 +1801,13 @@ function doPost(e) {
   try {
     lock.waitLock(15000);
     var data = JSON.parse(e.postData.contents);
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getSS_();
 
     if (data.sheets && typeof data.sheets === 'object') {
       Object.keys(data.sheets).forEach(function(name) {
         var m = data.sheets[name];
         if (!m || !Array.isArray(m.headers) || !m.headers.length) return;
-        var safeName = String(name).replace(/[\\/*?:[\]]/g, '').slice(0, 31) || 'Sheet';
+        var safeName = String(name).replace(/[\\u005C\\u002F*?:\\u005B\\u005D]/g, '').slice(0, 31) || 'Sheet';
         var sheet = ss.getSheetByName(safeName) || ss.insertSheet(safeName);
         sheet.clearContents();
         var rows = [m.headers].concat(Array.isArray(m.rows) ? m.rows : []);
@@ -1846,7 +1858,7 @@ function doPost(e) {
 
 function doGet(e) {
   try {
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var ss = getSS_();
     var store = ss.getSheetByName('_APP_JSON');
     if (!store || store.getLastRow() < 1) return jsonOut_({});
     var vals = store.getRange(1, 1, store.getLastRow(), 1).getValues();
@@ -2156,8 +2168,8 @@ function enteredByModal(){
 function viewScriptModal(){
   openModal('Fixed Google Apps Script (Code.gs)',
     `<p class="card-s" style="margin:0">Paste this into <b>Extensions → Apps Script → Code.gs</b>, save, run <b>testSetup()</b> once (do not run <code>doPost</code> directly), then <b>Deploy → Manage deployments → New version</b>.</p>
-    <div class="code" style="max-height:50vh;overflow:auto;font-size:.73rem">${esc(APPS_SCRIPT)}</div>`,
-    [{label:'Copy Code.gs',cls:'btn-p',icon:'copy',fn:()=>{copyText(APPS_SCRIPT);toast('Fixed Code.gs copied!')}},{label:'Close',cls:'btn-o',fn:closeModal}]);
+    <div class="code" style="max-height:50vh;overflow:auto;font-size:.73rem">${esc(scriptText())}</div>`,
+    [{label:'Copy Code.gs',cls:'btn-p',icon:'copy',fn:()=>{copyText(scriptText());toast('Fixed Code.gs copied!')}},{label:'Close',cls:'btn-o',fn:closeModal}]);
 }
 
 
@@ -2378,7 +2390,7 @@ const A={
   'report-cards':()=>{const ids=scopedStudents().map(s=>s.id);if(!ids.length){toast('No students in selected range');return}reportCardPdf(ids)},
   'sync-push':()=>syncPush(false),'sync-pull':syncPull,
   saveUrl:()=>{state.sync.appsScriptUrl=$('cloudUrl').value.trim();state.sync.status='local';save();updateHeader();toast('URL saved')},
-  copyScript:()=>{copyText(APPS_SCRIPT);toast('Apps Script copied')},
+  copyScript:()=>{copyText(scriptText());toast('Apps Script copied')},
   'st-sec':t=>{ui.setSec=t.dataset.id;renderSettings()},
   'st-addsec':addSectionModal,'st-addassess':addAssessModal,'st-addreq':addReqModal,'st-addstu':()=>studentModal(null),'st-editstu':t=>studentModal(t.dataset.id),'st-import':importModal,
   'preset-as':t=>{$('naName').value=t.dataset.name;$('naMax').value=t.dataset.max},
@@ -3378,6 +3390,7 @@ buildFab();
 window.addEventListener('load',()=>{if(!LS_GET('nms_tour_v7'))setTimeout(()=>{if(!$('modal').classList.contains('open'))openTour(0)},1200)});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/^(localhost|127\.)/.test(location.hostname))window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
 window.addEventListener('load',()=>{const h=(location.hash||'').slice(1);if(['home','marks','ticks','reports','settings','more'].includes(h))setTimeout(()=>{LS_SET('nms_tour_v7','1');switchView(h)},50)});
+function scriptText(){const m=String(state.sync.spreadsheetUrl||'').match(/\/d\/([A-Za-z0-9_-]{20,})/);return APPS_SCRIPT.replace('__SHEET_ID__',m?m[1]:'__SHEET_ID__')}
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
