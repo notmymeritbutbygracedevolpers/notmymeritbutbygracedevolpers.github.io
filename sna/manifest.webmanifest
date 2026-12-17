@@ -1,0 +1,26 @@
+{
+  "name": "SNA · Student Nurses App",
+  "short_name": "SNA",
+  "description": "Syllabus, evaluation forms, semester-wise library, exam writing formats, clinical calculators, study planner and focus timer for B.Sc. Nursing students.",
+  "id": "./",
+  "start_url": "./?source=pwa#/home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b121a",
+  "theme_color": "#0b121a",
+  "lang": "en-IN",
+  "categories": ["education", "medical", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Library", "url": "./#/library", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Evaluation forms", "url": "./#/forms", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Clinical calculators", "url": "./#/tools", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Focus timer", "url": "./#/me/focus", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}
