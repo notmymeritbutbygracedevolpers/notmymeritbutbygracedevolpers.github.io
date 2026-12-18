@@ -80,7 +80,7 @@ public abstract class WBase extends AppWidgetProvider {
 
     static Bitmap render(Context ctx, int wDp, int hDp, Painter p) {
         float dens = ctx.getResources().getDisplayMetrics().density;
-        float u = (float) Math.min(dens, Math.sqrt(720000.0 / (wDp * (double) hDp)));
+        float u = (float) Math.min(dens, Math.sqrt(520000.0 / (wDp * (double) hDp)));
         int W = Math.max(1, Math.round(wDp * u)), H = Math.max(1, Math.round(hDp * u));
         Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(b);
