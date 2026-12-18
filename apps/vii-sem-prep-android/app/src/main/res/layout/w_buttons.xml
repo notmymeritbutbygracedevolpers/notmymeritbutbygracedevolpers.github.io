@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tap zones; weights must match w/Z.java -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/img"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitXY"
+        android:contentDescription="@string/app_name" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+    <FrameLayout android:id="@+id/top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="74" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="26" android:orientation="horizontal">
+    <FrameLayout android:id="@+id/b0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="50" />
+    <FrameLayout android:id="@+id/b1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="50" />
+    </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

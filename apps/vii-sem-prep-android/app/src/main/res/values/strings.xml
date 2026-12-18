@@ -1,3 +1,19 @@
 <resources>
     <string name="app_name">VII Sem Prep</string>
+    <string name="wl_countdown">Exam countdown</string>
+    <string name="wd_countdown">Days to your next exam with a dot calendar of every day left</string>
+    <string name="wl_panic">Panic meter</string>
+    <string name="wd_panic">Hourglass countdown, panic level and today’s 3 tasks to tick</string>
+    <string name="wl_timetable">Exam timetable</string>
+    <string name="wd_timetable">All theory papers and practicals with days left</string>
+    <string name="wl_today">Today’s plan</string>
+    <string name="wd_today">Today’s study blocks from your level plan</string>
+    <string name="wl_pyq">PYQ of the day</string>
+    <string name="wd_pyq">The most-asked past questions, one tap to the answer</string>
+    <string name="wl_card">Flashcards</string>
+    <string name="wd_card">Recall questions and memory tricks to flip</string>
+    <string name="wl_progress">Progress</string>
+    <string name="wd_progress">Topics learned, streak, XP and a ring per subject</string>
+    <string name="wl_focus">Focus timer</string>
+    <string name="wd_focus">25 / 50 minute study sessions and breaks</string>
 </resources>

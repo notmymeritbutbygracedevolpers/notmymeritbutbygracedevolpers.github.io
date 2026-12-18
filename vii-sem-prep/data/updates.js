@@ -4,6 +4,8 @@
    the OCR-garbled copy of the RGUHS NR&S Jul 2026 paper is replaced (dropSources + replace).
    14 Dec 2026: 49 more papers from the Telegram channel "Bsc nursing notes 7th Semester" - RGUHS CHN-II (6) and
    Midwifery/OBG (19, 2015-2024) and RUHS Jaipur Part-IV CHN-II, NR&S and OBG (24, 2017-2024).
+   18 Dec 2026: official DRMGR-ERI timetable – theory exams 19, 21, 23 Jan 2027 (FN 10 AM – 1 PM), practicals 27–30 Jan;
+   exam-eve and exam-day levels added (plan), home page shows the timetable.
    Keep valid JavaScript: window.UPDATES = { ... }; */
 window.UPDATES = {
  "answers": {},
@@ -14267,6 +14269,86 @@ window.UPDATES = {
   {
    "s": "NR",
    "tag": "RGUHS Jul 2026"
+  }
+ ],
+ "exam": "2027-01-19",
+ "exams": [
+  {
+   "subj": "CHN",
+   "short": "CHN II",
+   "name": "Community Health Nursing II",
+   "code": "N-COMH(II) 401T",
+   "date": "2027-01-19"
+  },
+  {
+   "subj": "NR",
+   "short": "NR & Stats",
+   "name": "Nursing Research & Statistics",
+   "code": "NRST 405T",
+   "date": "2027-01-21"
+  },
+  {
+   "subj": "OBG",
+   "short": "OBG I & II",
+   "name": "Midwifery / OBG I & II incl. SBA & Safe Delivery App",
+   "code": "N-MIDW/OBGN I & II 335 & 410T",
+   "date": "2027-01-23"
+  }
+ ],
+ "plan": [
+  {
+   "date": "2027-01-18",
+   "phase": 3,
+   "kind": "revision",
+   "title": "Exam eve – CHN II final revision",
+   "mock": null,
+   "note": "Revise high-yield CHN II topics from your 1-page notes, definitions and mnemonics; pack hall ticket, ID and 2 blue pens; sleep by 10 PM.",
+   "blocks": []
+  },
+  {
+   "date": "2027-01-19",
+   "phase": 3,
+   "kind": "revision",
+   "title": "Exam day – CHN II (10 AM – 1 PM)",
+   "mock": null,
+   "note": "Skim headings only, reach the hall by 9:30 AM. In the evening, start NR & Stats: formulas, designs, sampling, validity & reliability.",
+   "blocks": []
+  },
+  {
+   "date": "2027-01-20",
+   "phase": 3,
+   "kind": "revision",
+   "title": "Exam eve – NR & Stats final revision",
+   "mock": null,
+   "note": "Research process, designs, sampling, tools, validity & reliability, central tendency and dispersion sums; sleep by 10 PM.",
+   "blocks": []
+  },
+  {
+   "date": "2027-01-21",
+   "phase": 3,
+   "kind": "revision",
+   "title": "Exam day – NR & Stats (10 AM – 1 PM)",
+   "mock": null,
+   "note": "Skim formulas only, reach the hall by 9:30 AM. In the evening, start OBG final revision: high-risk pregnancy, labour, puerperium, newborn.",
+   "blocks": []
+  },
+  {
+   "date": "2027-01-22",
+   "phase": 3,
+   "kind": "revision",
+   "title": "Exam eve – OBG final revision",
+   "mock": null,
+   "note": "High-yield OBG I & II topics, drug tables, diagrams (pelvis, fetal skull, placenta), SBA and Safe Delivery App points; sleep by 10 PM.",
+   "blocks": []
+  },
+  {
+   "date": "2027-01-23",
+   "phase": 3,
+   "kind": "revision",
+   "title": "Exam day – OBG I & II (10 AM – 1 PM)",
+   "mock": null,
+   "note": "Skim headings and diagrams only, reach the hall by 9:30 AM. Practicals for CHN II and OBG run 27–30 Jan.",
+   "blocks": []
   }
  ]
 };

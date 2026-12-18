@@ -5,6 +5,7 @@ on:
     branches: [main, master]
     paths:
       - 'apps/vii-sem-prep-android/**'
+      - 'vii-sem-prep/data/widget-data.json'
       - '.github/workflows/android-apk.yml'
   workflow_dispatch:
 
@@ -46,9 +47,20 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          gradle -p apps/vii-sem-prep-android assembleRelease --no-daemon --stacktrace
+          # widgets ship with the latest study data (they also refresh it from the website)
+          cp vii-sem-prep/data/widget-data.json apps/vii-sem-prep-android/app/src/main/assets/widget-data.json
+          set -o pipefail
+          gradle -p apps/vii-sem-prep-android assembleRelease --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log"
           cp apps/vii-sem-prep-android/app/build/outputs/apk/release/app-release.apk vii-sem-prep.apk
           ls -l vii-sem-prep.apk
+
+      - name: Publish the build log when the build fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -c 200000 "$RUNNER_TEMP/build.log" > build-log.txt || echo "no log" > build-log.txt
+          gh release view android-latest > /dev/null 2>&1 && gh release upload android-latest build-log.txt --clobber || true
 
       - uses: actions/upload-artifact@v4
         with:

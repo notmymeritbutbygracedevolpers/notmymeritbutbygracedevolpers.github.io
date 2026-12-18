@@ -30,5 +30,101 @@
                       android:pathPrefix="/vii-sem-prep" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".w.CountdownWidget"
+            android:exported="false"
+            android:label="@string/wl_countdown">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_countdown" />
+        </receiver>
+
+        <receiver
+            android:name=".w.PanicWidget"
+            android:exported="false"
+            android:label="@string/wl_panic">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_panic" />
+        </receiver>
+
+        <receiver
+            android:name=".w.TimetableWidget"
+            android:exported="false"
+            android:label="@string/wl_timetable">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_timetable" />
+        </receiver>
+
+        <receiver
+            android:name=".w.TodayWidget"
+            android:exported="false"
+            android:label="@string/wl_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_today" />
+        </receiver>
+
+        <receiver
+            android:name=".w.PyqWidget"
+            android:exported="false"
+            android:label="@string/wl_pyq">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_pyq" />
+        </receiver>
+
+        <receiver
+            android:name=".w.CardWidget"
+            android:exported="false"
+            android:label="@string/wl_card">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_card" />
+        </receiver>
+
+        <receiver
+            android:name=".w.ProgressWidget"
+            android:exported="false"
+            android:label="@string/wl_progress">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_progress" />
+        </receiver>
+
+        <receiver
+            android:name=".w.FocusWidget"
+            android:exported="false"
+            android:label="@string/wl_focus">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/winfo_focus" />
+        </receiver>
     </application>
 </manifest>

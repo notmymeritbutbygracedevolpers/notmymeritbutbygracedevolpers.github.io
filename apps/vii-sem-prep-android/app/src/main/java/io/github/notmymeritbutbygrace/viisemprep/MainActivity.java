@@ -10,7 +10,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Window;
+import android.content.Context;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -18,8 +20,12 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import io.github.notmymeritbutbygrace.viisemprep.w.WBase;
+import io.github.notmymeritbutbygrace.viisemprep.w.WStore;
+
 /**
- * VII Sem Prep v3 – full-screen Android shell around the live study app.
+ * VII Sem Prep v4 – full-screen Android shell around the live study app, plus 8 home-screen widgets.
+ * The page reports progress to the widgets through the VIIApp JavaScript bridge.
  * Loads GitHub Pages, preserves progress (localStorage), supports offline cache,
  * renders in-app Google Drive PDF & Google Docs /preview modals cleanly,
  * closes active modals on hardware Back press, and opens external links outside.
@@ -54,7 +60,7 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/3");
+        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/4");
         s.setCacheMode(isOnline() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
         CookieManager cm = CookieManager.getInstance();
@@ -63,6 +69,7 @@ public class MainActivity extends Activity {
             cm.setAcceptThirdPartyCookies(web, true); // required for Drive PDF & Docs /preview iframes
         }
 
+        web.addJavascriptInterface(new Bridge(getApplicationContext()), "VIIApp");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -151,6 +158,28 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         if (web != null) web.saveState(out);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WStore.refreshIfStale(this);
+    }
+
+    /** Progress summary from the study page → widgets. Only stores a small JSON string. */
+    static final class Bridge {
+        final Context ctx;
+        Bridge(Context c) { ctx = c; }
+
+        @JavascriptInterface
+        public void saveProgress(String json) {
+            if (json == null || json.length() > 20000 || !json.startsWith("{")) return;
+            WStore.prefs(ctx).edit().putString("progress", json).putLong("progressAt", System.currentTimeMillis()).apply();
+            WBase.refreshAll(ctx);
+        }
+
+        @JavascriptInterface
+        public int widgetsVersion() { return 1; }
     }
 
     @Override

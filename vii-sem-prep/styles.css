@@ -449,3 +449,14 @@ table.pat td:last-child{min-width:180px}
 .st-links a{font-size:.78rem;font-weight:700;white-space:normal}
 .st-qno{width:96px}
 @media (max-width:520px){.st-qno{width:62px;font-size:.72rem}}
+/* exam timetable card (Jan 2027) */
+.exams-card h3{margin-top:0}
+.exrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+.exam-chip{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line)}
+.exam-chip b{grid-row:span 3;font-size:1.6rem;line-height:1;font-weight:900;color:var(--brand)}
+.exam-chip span{font-size:.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
+.exam-chip i{font-style:normal;font-weight:800}
+.exam-chip em{font-style:normal;font-size:.78rem;font-weight:700;color:var(--muted)}
+.exam-chip.today{background:var(--grad);color:#fff;border-color:transparent}
+.exam-chip.today b,.exam-chip.today span,.exam-chip.today em{color:#fff}
+.exam-chip.done{opacity:.55}

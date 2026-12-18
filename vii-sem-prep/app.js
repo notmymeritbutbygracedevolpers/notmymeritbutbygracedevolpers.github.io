@@ -55,6 +55,10 @@
       (U.archive || []).forEach(p => { if (p && p.s && p.secs) AR.push(Object.assign({ u: '', tag: '', y: null, m: '', t: 'University', code: '', id: '', url: '' }, p)); });
       if (U.books && typeof U.books === 'object') { C.books = C.books || {}; Object.entries(U.books).forEach(([u, bs]) => { if (Array.isArray(bs)) C.books[u] = bs; }); }
       if (U.notebooks && typeof U.notebooks === 'object') { C.notebooks = Object.assign(C.notebooks || {}, U.notebooks); }
+      if (typeof U.exam === 'string' && /^\d{4}-\d\d-\d\d$/.test(U.exam)) C.exam = U.exam;
+      if (Array.isArray(U.exams)) C.exams = U.exams;
+      (U.plan || []).forEach(d => { if (d && d.date && d.kind && !C.plan.some(x => x.date === d.date)) C.plan.push(Object.assign({ phase: 3, mock: null, note: '', blocks: [] }, d)); });
+      C.plan.sort((a, b) => a.date < b.date ? -1 : 1);
     } catch (e) { console.warn('updates.js skipped', e); }
   })(window.UPDATES);
   // memory tricks may be stored as {title,x} or as plain text – normalise both
@@ -121,7 +125,20 @@
     } catch (e) { /* ignore */ }
     S.migrated = 1;
   }
-  const save = () => sset(KEY, JSON.stringify(S));
+  const save = () => { sset(KEY, JSON.stringify(S)); pushWidget(); };
+  /* Android app (v4+): send a small progress summary to the home-screen widgets */
+  function pushWidget() {
+    if (!window.VIIApp || typeof window.VIIApp.saveProgress !== 'function') return;
+    clearTimeout(pushWidget.t);
+    pushWidget.t = setTimeout(() => {
+      try {
+        const o = overall(), li = currentLevel(), day = C.plan[li], per = {};
+        SUBJ.forEach(s => { const ids = coreTopics(s); per[s] = [ids.filter(learned).length, ids.length]; });
+        window.VIIApp.saveProgress(JSON.stringify({ v: 1, at: new Date().toISOString(), learned: o.learned, total: o.total, pct: o.pct, hyPct: o.hyPct,
+          streak: streak(), xp: xpTotal(), rank: rank().name, level: li + 1, levelPct: Math.round(levelPct(day) * 100), due: dueList().length, per, days: S.days.slice(-90) }));
+      } catch (e) { /* widgets are optional */ }
+    }, 700);
+  }
   save();
 
   /* ------------------------------------------------------------------ helpers */
@@ -355,6 +372,10 @@
     h += `<div class="today-card"><div class="lvl"><div><small>LEVEL</small>${li + 1}</div></div><div class="info"><div class="tiny muted" style="font-weight:800;text-transform:uppercase;letter-spacing:.04em">${today() < C.plan[0].date ? 'Starts ' + fmt(C.plan[0].date) : li === levelIdx(today()) ? 'Today · ' + fmt(day.date) : fmt(day.date)}</div>
       <h2 style="margin:.15rem 0">${esc(levelTitle(day))}</h2><div class="small muted">${esc(levelSummary(day))}</div><div class="bar" style="margin-top:8px"><i style="width:${lp}%"></i></div></div>
       <a class="btn pri" href="#/level/${day.date}">${ic('play')} ${lp ? (lp >= 100 ? 'Review' : 'Continue') : 'Start'} level</a></div>`;
+    if (Array.isArray(C.exams) && C.exams.length) {
+      const t0 = today();
+      h += `<div class="card soft exams-card"><h3>${ic('clock')} Exam timetable · FN 10 AM – 1 PM</h3><div class="exrow">${C.exams.map(e => { const dl = diffDays(t0, e.date); const st = dl < 0 ? 'done' : dl === 0 ? 'today' : ''; return `<div class="exam-chip ${st}"><b>${parse(e.date).getDate()}</b><span>${esc(fmt(e.date, { weekday: 'short' }) + ' · ' + fmt(e.date, { month: 'short' }))}</span><i>${esc(e.short || e.subj)}</i><em>${dl < 0 ? 'Done' : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : 'in ' + dl + ' d'}</em></div>`; }).join('')}</div>${window.VIIApp ? '<p class="tiny muted" style="margin:8px 0 0">Home-screen widgets: long-press your home screen → Widgets → VII Sem Prep.</p>' : ''}</div>`;
+    }
     const due = dueList();
     h += `<div class="tiles">
       <button class="tile" data-go="#/revise"><span class="ti o">${ic('repeat')}</span><b>Revision due</b><span>${due.length} topic${due.length !== 1 ? 's' : ''} today (1-3-7 rule)</span></button>
