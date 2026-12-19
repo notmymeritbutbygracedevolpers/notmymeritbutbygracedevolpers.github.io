@@ -927,7 +927,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.24.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.25.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1004,6 +1004,7 @@
               <span id="dock-ch-stars" class="mono" style="font-weight:700;color:#FBBF24">F ☆ · P ☆ · E ☆</span>
             </div>
             <div id="dock-step-text" class="muted" style="font-size:11.5px;line-height:1.35">Ready. Connect phone &amp; press Start.</div>
+            <div id="dock-solver-process" class="mono" style="font-size:10.5px;padding:4px 7px;border-radius:8px;background:var(--surface-low);border-left:3px solid var(--tertiary);color:var(--on-surface)">Process: DB-Only · Web OFF</div>
           </div>
 
           <div class="dock-sec">
@@ -1046,8 +1047,9 @@
             <label class="switch dock-switch"><span class="lbl">Clear wrong pre-checks</span><input type="checkbox" id="dock-opt-clear-wrong" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Auto stuck-screen recovery</span><input type="checkbox" id="dock-opt-auto-recover" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Auto-update scenario Q&amp;A</span><input type="checkbox" id="dock-opt-auto-update-scen" checked /></label>
-            <label class="switch dock-switch"><span class="lbl">Auto Web + Full-DB Solver</span><input type="checkbox" id="dock-opt-auto-web-solve" checked /></label>
-            <label class="switch dock-switch"><span class="lbl">Auto Review-Fix &amp; Retest</span><input type="checkbox" id="dock-opt-auto-review-retest" checked /></label>
+            <label class="switch dock-switch"><span class="lbl">Strict Full-DB Matcher</span><input type="checkbox" id="dock-opt-auto-web-solve" checked /></label>
+            <label class="switch dock-switch"><span class="lbl">Web Search (NEW Qs only)</span><input type="checkbox" id="dock-opt-web-search" /></label>
+            <label class="switch dock-switch"><span class="lbl">Strict Review-Fix &amp; Retest</span><input type="checkbox" id="dock-opt-auto-review-retest" checked /></label>
           </div>
 
           <div class="dock-sec">
@@ -1200,8 +1202,9 @@
         <label class="switch"><span class="lbl">Pause after each level<small>show Green/Red audit list &amp; exports</small></span><input type="checkbox" id="opt-pause-level" checked /></label>
         <label class="switch"><span class="lbl">Auto stuck-screen recovery<small>4-stage watchdog: popup → nudge → back → reopen</small></span><input type="checkbox" id="opt-auto-recover" checked /></label>
         <label class="switch"><span class="lbl">Auto-update scenario Q&amp;A live<small>rematch shuffled options, save new wording &amp; move on</small></span><input type="checkbox" id="opt-auto-update-scen" checked /></label>
-        <label class="switch"><span class="lbl">Auto Web + Full-DB Solver<small>search 690+ Q&amp;As + ultrafast web on unknown items &amp; proceed</small></span><input type="checkbox" id="opt-auto-web-solve" checked /></label>
-        <label class="switch"><span class="lbl">Auto Review-Fix &amp; Retest<small>if wrong: analyze Review Results → See why → fix DB &amp; retest</small></span><input type="checkbox" id="opt-auto-review-retest" checked /></label>
+        <label class="switch"><span class="lbl">Strict Full-DB Matcher<small>always use exact DB answer (tolerates letter/typo mismatches)</small></span><input type="checkbox" id="opt-auto-web-solve" checked /></label>
+        <label class="switch"><span class="lbl">Web Search (NEW Qs only)<small>OFF = DB-only · ON = ultrafast web ONLY for brand-new unseen Qs</small></span><input type="checkbox" id="opt-web-search" /></label>
+        <label class="switch"><span class="lbl">Strict Review-Fix &amp; Retest<small>if wrong: Review Results → See why → update memory &amp; retest</small></span><input type="checkbox" id="opt-auto-review-retest" checked /></label>
       </div>
     </section>
 
@@ -1217,6 +1220,7 @@
           </div>
         </div>
         <div id="hud-step" class="hud-step muted">No step detected yet.</div>
+        <div id="hud-solver-process" class="hud-step mono" style="min-height:28px;padding:6px 10px;font-size:11.5px;border-left:3px solid var(--tertiary)">Process: DB-Only Strict Mode · Web Search OFF</div>
         <div class="hud-grid">
           <div class="hud-cell"><div class="k">Job</div><div class="v" id="hud-job">—</div></div>
           <div class="hud-cell"><div class="k">Items</div><div class="v" id="hud-progress">0 / 0</div></div>
@@ -1454,7 +1458,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.24.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.25.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1639,7 +1643,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.24.0';
+const APP_VERSION = '3.25.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3400,36 +3404,63 @@ const jit = () => Math.round(Math.random() * 6 - 3);
    ===================================================================== */
 const SmartSolver = {
   _webCache: new Map(),
+  setProcess(msg, tone = 'info') {
+    const colorMap = {
+      ok: 'var(--success)',
+      db: 'var(--tertiary)',
+      fix: 'var(--warning)',
+      web: 'var(--accent-sky)',
+      err: 'var(--error)',
+      info: 'var(--outline)'
+    };
+    const col = colorMap[tone] || colorMap.info;
+    const h = document.getElementById('hud-solver-process');
+    if (h) { h.textContent = `Process: ${msg}`; h.style.borderLeftColor = col; }
+    const d = document.getElementById('dock-solver-process');
+    if (d) { d.textContent = `Process: ${msg}`; d.style.borderLeftColor = col; }
+  },
   extractNumbers(s) {
     return (String(s || '').match(/\d+(?:[.,]\d+)?\s*(?:%|mg|mcg|g|kg|ml|l|iu|bpm|mmhg|cm|min|hour|hr|day|week|month)?/gi) || []).map((x) => x.toLowerCase().replace(/\s+/g, ''));
   },
-  searchFullBank(live) {
+  // Strict Full-DB Fuzzy & Letter-Mismatch Matcher:
+  // Checks ALL 690+ trained Q&As (all 17 chapters + 18 scenarios) so minor typos / letter mismatches
+  // ALWAYS resolve to the exact trained database answer and NEVER trigger web search.
+  searchFullBank(live, activeJobKey = null) {
     const entries = Fixture.entries();
-    const livePrompt = dedupeText(live.prompt || '');
-    const liveOpts = (live.options || []).map((o) => dedupeText(o)).filter(Boolean);
+    const livePrompt = dedupeText(live?.prompt || '');
+    const liveOpts = (live?.options || []).map((o) => dedupeText(o)).filter(Boolean);
     if (!liveOpts.length) return null;
 
     let bestDirect = null;
     for (const e of entries) {
       const st = e.step;
-      const pSim = Math.max(sim(livePrompt, st.prompt), semanticSim(livePrompt, st.prompt));
+      const pSim = Math.max(
+        sim(livePrompt, st.prompt),
+        semanticSim(livePrompt, st.prompt),
+        contentDice(clinicalNorm(livePrompt), clinicalNorm(st.prompt))
+      );
       let optHits = 0, optScoreSum = 0;
-      const mapped = [];
       for (const lo of liveOpts) {
-        let bs = 0, bo = null;
+        let bs = 0;
         for (const o of (st.options || [])) {
           const s = Math.max(sim(lo, o), semanticSim(lo, o));
-          if (s > bs) { bs = s; bo = o; }
+          if (s > bs) bs = s;
         }
-        if (bs >= 0.48) optHits++;
+        if (bs >= 0.45) optHits++;
         optScoreSum += bs;
-        mapped.push({ liveOpt: lo, matchedOpt: bo, score: bs });
       }
       const optAvg = optScoreSum / Math.max(1, liveOpts.length);
       const optRatio = optHits / Math.max(1, liveOpts.length);
-      const combined = 0.45 * pSim + 0.55 * optAvg;
-      if ((combined >= 0.54 || (optRatio >= 0.65 && optAvg >= 0.55) || (pSim >= 0.72 && optAvg >= 0.35)) && (!bestDirect || combined > bestDirect.score)) {
-        const expNorms = new Set((st.expected || []).map(norm));
+      const sameJobBonus = activeJobKey && e.jobKey === activeJobKey ? 0.04 : 0;
+      const combined = clamp(0.42 * pSim + 0.58 * optAvg + sameJobBonus, 0, 1);
+
+      // Generous letter-mismatch / typo acceptance if options or prompt clearly belong to this DB item
+      const isMatch = (combined >= 0.50)
+        || (optRatio >= 0.60 && optAvg >= 0.50)
+        || (pSim >= 0.65 && optAvg >= 0.30)
+        || (pSim >= 0.42 && optRatio >= 0.50);
+
+      if (isMatch && (!bestDirect || combined > bestDirect.score)) {
         const expMatched = [];
         for (const exp of (st.expected || [])) {
           let bestLo = null, bestS = 0;
@@ -3437,10 +3468,10 @@ const SmartSolver = {
             const s = Math.max(sim(lo, exp), semanticSim(lo, exp));
             if (s > bestS) { bestS = s; bestLo = lo; }
           }
-          if (bestLo && bestS >= 0.35 && !expMatched.includes(bestLo)) expMatched.push(bestLo);
+          if (bestLo && bestS >= 0.32 && !expMatched.includes(bestLo)) expMatched.push(bestLo);
         }
         if (expMatched.length) {
-          bestDirect = { score: combined, step: st, cand: e, expected: expMatched, pSim, optAvg };
+          bestDirect = { score: combined, step: st, cand: e, expected: expMatched, pSim, optAvg, optRatio };
         }
       }
     }
@@ -3449,7 +3480,6 @@ const SmartSolver = {
   scoreOptionsAgainstFullCorpus(livePrompt, liveOpts) {
     const entries = Fixture.entries();
     const pNorm = clinicalNorm(livePrompt);
-    // Find top relevant clinical items in our entire 690-item bank
     const rel = entries.map((e) => ({
       e,
       ps: Math.max(contentDice(pNorm, clinicalNorm(e.step.prompt)), semanticSim(livePrompt, e.step.prompt))
@@ -3472,7 +3502,7 @@ const SmartSolver = {
       return { opt: lo, corpusScore: pos - neg * 0.5, pos, neg };
     });
   },
-  async fetchJsonFast(url, timeoutMs = 2200) {
+  async fetchJsonFast(url, timeoutMs = 2000) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
@@ -3485,7 +3515,7 @@ const SmartSolver = {
       clearTimeout(timer);
     }
   },
-  async searchWebUltrafast(prompt, options) {
+  async searchWebUltrafast(prompt) {
     const cleanQ = dedupeText(prompt || '').replace(/^\d+\.\d+\.?\s*/, '').replace(/[?:"'()]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!cleanQ || cleanQ.length < 8) return '';
     const cacheKey = norm(cleanQ);
@@ -3498,9 +3528,9 @@ const SmartSolver = {
     const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(shortQ)}&format=json&no_html=1&skip_disambig=1`;
 
     const [w1, w2, ddg] = await Promise.all([
-      this.fetchJsonFast(wikiUrl, 2200),
-      this.fetchJsonFast(wikiUrl2, 2200),
-      this.fetchJsonFast(ddgUrl, 1800)
+      this.fetchJsonFast(wikiUrl, 2000),
+      this.fetchJsonFast(wikiUrl2, 2000),
+      this.fetchJsonFast(ddgUrl, 1600)
     ]);
 
     const parts = [];
@@ -3540,23 +3570,32 @@ const SmartSolver = {
     const liveOpts = (live?.options || []).map((o) => dedupeText(o)).filter(Boolean);
     if (!liveOpts.length) return null;
 
-    // Stage 1: Full 690-item Q&A bank direct match (cross-chapter + cross-tier + scenarios)
-    const direct = this.searchFullBank(live);
+    // STAGE 1 (STRICT): Always search our 690+ trained DB first (tolerates letter/typo mismatches).
+    // NEVER call web search if the question exists in our DB!
+    const direct = this.searchFullBank(live, job?.key || null);
     if (direct && direct.expected.length) {
-      Log.ok(`⚡ SmartSolver [FULL-DB]: matched ${direct.step.id} (${direct.score.toFixed(2)}) → ${direct.expected.join(' | ')}`);
-      return { expected: direct.expected, source: 'FULL_DB', conf: direct.score, matchedStep: direct.step };
+      this.setProcess(`DB FUZZY MATCH → ${direct.step.id} (${direct.score.toFixed(2)}) · Exact DB answer`, 'db');
+      Log.ok(`⚡ Strict DB Match (letter/typo tolerant): ${direct.step.id} (${direct.score.toFixed(2)}) → ${direct.expected.join(' | ')}`);
+      return { expected: direct.expected, source: 'DB_EXACT', conf: direct.score, matchedStep: direct.step };
     }
 
-    // Stage 2: Full-Bank Clinical Corpus + Ultrafast Live Web Search
+    // STAGE 2: Question is genuinely NEW (not in DB). Only use Web Search if the Web Search button is ON!
+    if (!opt('opt-web-search')) {
+      this.setProcess('NEW Q (not in DB) · Web Search is OFF — waiting/skipping', 'info');
+      Log.warn('NEW question not found in DB, and Web Search is OFF.');
+      return null;
+    }
+
+    this.setProcess('NEW Q → Searching Web + Full-DB Corpus…', 'web');
     const corpusScores = this.scoreOptionsAgainstFullCorpus(live.prompt, liveOpts);
-    const webText = await this.searchWebUltrafast(live.prompt, liveOpts);
+    const webText = await this.searchWebUltrafast(live.prompt);
     const webScores = this.scoreOptionsWithWeb(webText, liveOpts);
 
-    const ranked = liveOpts.map((opt, idx) => {
+    const ranked = liveOpts.map((optTxt, idx) => {
       const c = corpusScores[idx]?.corpusScore || 0;
       const w = webScores[idx]?.webScore || 0;
       const total = c * 0.65 + w * 0.45;
-      return { opt, total, c, w };
+      return { opt: optTxt, total, c, w };
     }).sort((a, b) => b.total - a.total);
 
     let chosen = [];
@@ -3568,16 +3607,16 @@ const SmartSolver = {
     } else {
       chosen = [ranked[0].opt];
     }
-    const tag = webText ? 'WEB+DB' : 'FULL_DB_CORPUS';
-    Log.ok(`🌐 SmartSolver [${tag}]: selected ${chosen.join(' | ')} (top ${(ranked[0]?.total || 0).toFixed(2)}${webText ? ', web ✓' : ''})`);
-    return { expected: chosen, source: tag, conf: clamp(Math.max(0.65, ranked[0]?.total || 0.65), 0, 1), matchedStep: null };
+    const tag = webText ? 'WEB+DB_NEW' : 'CORPUS_NEW';
+    this.setProcess(`NEW Q [${tag}] → ${chosen[0].slice(0, 42)}`, 'web');
+    Log.ok(`🌐 SmartSolver [${tag}] (NEW Q only): ${chosen.join(' | ')} (score ${(ranked[0]?.total || 0).toFixed(2)})`);
+    return { expected: chosen, source: tag, conf: clamp(Math.max(0.60, ranked[0]?.total || 0.60), 0, 1), matchedStep: null };
   },
-  matchSeeWhyToOptions(live, seeWhyText, fallbackStep = null) {
+  matchSeeWhyToOptions(live, seeWhyText) {
     const opts = (live?.options || []).map((o) => dedupeText(o)).filter(Boolean);
     const why = dedupeText(seeWhyText || '');
     if (!opts.length || !why) return null;
 
-    // Binary True/False or Yes/No fast check
     if (opts.length === 2 && opts.every((o) => /^(true|false|yes|no)$/i.test(norm(o)))) {
       const low = why.toLowerCase();
       if (/\b(false|incorrect|not true|never|should not|do not|no,|no\.)\b/.test(low)) {
@@ -3590,7 +3629,6 @@ const SmartSolver = {
       }
     }
 
-    // Ordering: sort options by their appearance order in seeWhyText
     if (live.type === 'ordering') {
       const lowWhy = norm(why);
       const positioned = opts.map((o, idx) => {
@@ -3607,7 +3645,6 @@ const SmartSolver = {
       return positioned.map((x) => x.o);
     }
 
-    // Score each option against segments + full seeWhyText
     const segs = String(seeWhyText || '').split(/[\n•▪;]+/).map((s) => dedupeText(s)).filter((s) => s.length >= 4);
     const whyNorm = clinicalNorm(why);
     const whyNums = new Set(this.extractNumbers(why));
@@ -3628,7 +3665,6 @@ const SmartSolver = {
     if (live.type === 'single') {
       return scored[0] && scored[0].s >= 0.25 ? [scored[0].o] : null;
     }
-    // Multi-select: pick all strongly supported options
     const bestS = scored[0]?.s || 0;
     if (bestS < 0.25) return null;
     const picked = scored.filter((x, i) => i === 0 || x.s >= Math.max(0.45, bestS * 0.65)).map((x) => x.o);
@@ -3636,35 +3672,45 @@ const SmartSolver = {
   },
   autoFixFromSeeWhy(job, uiQuestion, ident, seeWhyText) {
     const live = LiveAudit.extractLiveScreen(uiQuestion);
-    const corrected = this.matchSeeWhyToOptions(live, seeWhyText, ident?.step || null);
-    if (!corrected || !corrected.length) return false;
+    const corrected = this.matchSeeWhyToOptions(live, seeWhyText);
+    if (!corrected || !corrected.length) {
+      this.setProcess('REVIEW: Could not auto-map "See why" text', 'err');
+      return false;
+    }
 
     const tier = ident?.cand?.tier || Runner.activeTier || LiveAudit.inferActiveTier(job, ident) || 'Familiar';
-    let step = ident?.step || null;
+    // Try ident.step first, then full-DB fuzzy lookup so we ALWAYS update the exact existing DB entry
+    let step = ident?.step || this.searchFullBank(live, job?.key || null)?.step || null;
     if (step) {
-      step.expected = corrected;
-      if (live.options.length >= 2) step.options = live.options;
-      if (live.prompt && live.prompt !== 'Unrecognized Question') step.prompt = live.prompt;
+      const prev = (step.expected || []).join(' | ');
+      step.expected = corrected.slice();
+      if (live.options.length >= 2) step.options = live.options.slice();
       step.changeTag = 'UPDATED';
-      step.note = `Auto-fixed via Review Results "See why"`;
+      step.note = `Verified & fixed via Review Results "See why"`;
+      // Clear any stale aliases and record exact verified option text
+      if (Overrides.map && Overrides.map[step.id]) delete Overrides.map[step.id];
       for (const c of corrected) Overrides.record(step.id, { aliases: { [c]: [c] } });
+      LS.set(K.fixture, Fixture.db);
+      this.setProcess(`REVIEW FIXED ${step.id} → ${corrected.join(' | ').slice(0, 48)}`, 'fix');
+      Log.ok(`✅ MEMORY UPDATED [${step.id}] via Review Results "See why": (${prev}) → (${corrected.join(' | ')})`);
     } else if (job?.kind === 'suite' && job.suite) {
       const arr = job.suite.tiers[tier] || (job.suite.tiers[tier] = []);
-      const newId = `CH${String(job.suite.index).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_NEW${arr.length + 1}`;
-      step = { id: newId, type: live.type || 'single', prompt: live.prompt, options: live.options, expected: corrected, changeTag: 'NEW', note: 'Auto-added from Review Results "See why"' };
+      const newId = `CH${String(job.suite.index).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_REV${arr.length + 1}`;
+      step = { id: newId, type: live.type || 'single', prompt: live.prompt, options: live.options, expected: corrected.slice(), changeTag: 'NEW', note: 'Added & verified via Review Results "See why"' };
       arr.push(step);
       Fixture.rebuild?.();
+      LS.set(K.fixture, Fixture.db);
+      this.setProcess(`REVIEW SAVED NEW ${step.id} → ${corrected.join(' | ').slice(0, 44)}`, 'fix');
+      Log.ok(`✅ MEMORY SAVED NEW [${step.id}] via Review Results "See why": ${corrected.join(' | ')}`);
     }
     if (step) {
-      LS.set(K.fixture, Fixture.db);
-      Log.ok(`✅ Auto-corrected ${step.id} from Review Results "See why" → ${corrected.join(' | ')}`);
       if (typeof QuickEditor !== 'undefined') QuickEditor.render();
       if (opt('opt-auto-sync-sheet') && SheetSync.url) {
         SheetSync.postPayload({
           chapterIndex: job?.suite?.index || `SC${job?.scenario?.caseIndex || ''}`,
           chapterTitle: job?.title || 'Review',
           tier,
-          items: [{ id: step.id, type: step.type, status: 'UPDATED', conf: 1, prompt: step.prompt, options: step.options, expected: step.expected, changeTag: 'UPDATED', note: 'Auto-corrected from See why' }]
+          items: [{ id: step.id, type: step.type, status: 'UPDATED', conf: 1, prompt: step.prompt, options: step.options, expected: step.expected, changeTag: 'UPDATED', note: 'Verified via See why' }]
         }, { silent: true, enqueueOnFail: true }).catch(() => {});
       }
       return true;
@@ -4162,7 +4208,8 @@ const Runner = {
     }
     UI.showStep(best, job);
     HUD.setStep(best);
-    Log.info(`FORM_STEP → ${step.id} [${step.type}] id ${best.score.toFixed(2)} (prompt ${best.prompt.toFixed(2)} · fingerprint ${best.fp.toFixed(2)}${best.cand.context ? ` · ctx ${best.ctxSim.toFixed(2)}` : ''})`);
+    SmartSolver.setProcess(`DB EXACT → ${step.id} (${best.score.toFixed(2)}) · ${step.expected.join(', ').slice(0, 42)}`, 'ok');
+        Log.info(`FORM_STEP → ${step.id} [${step.type}] id ${best.score.toFixed(2)} (prompt ${best.prompt.toFixed(2)} · fingerprint ${best.fp.toFixed(2)}${best.cand.context ? ` · ctx ${best.ctxSim.toFixed(2)}` : ''})`);
     const t0 = performance.now();
     const res = step.type === 'single' ? await this.execSingle(job, step, best, ui)
       : step.type === 'multi' ? await this.execMulti(job, step, best, ui)
@@ -7573,7 +7620,7 @@ const FocusDock = {
     ['dock-opt-pause-level', 'opt-pause-level'],
     ['dock-opt-auto-proceed', 'opt-auto-proceed'],
     ['dock-opt-auto-sync', 'opt-auto-sync-sheet'],
-    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover'], ['dock-opt-auto-update-scen', 'opt-auto-update-scen'], ['dock-opt-auto-web-solve', 'opt-auto-web-solve'], ['dock-opt-auto-review-retest', 'opt-auto-review-retest']
+    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover'], ['dock-opt-auto-update-scen', 'opt-auto-update-scen'], ['dock-opt-auto-web-solve', 'opt-auto-web-solve'], ['dock-opt-web-search', 'opt-web-search'], ['dock-opt-auto-review-retest', 'opt-auto-review-retest']
   ],
   init() {
     $('dock-btn-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
@@ -8552,6 +8599,11 @@ function wire() {
   $('dock-chapter-select').onchange = (e) => setTargetChapter(e.target.value);
   for (const b of $('flow-seg').querySelectorAll('button')) b.onclick = () => UI.setFlow(b.dataset.flow);
   UI.setFlow(Runner.flowMode, { silent: true });
+  $('opt-web-search').addEventListener('change', () => {
+    const on = $('opt-web-search').checked;
+    SmartSolver.setProcess(on ? 'DB-First Strict · Web Search ON (NEW Qs only)' : 'DB-Only Strict Mode · Web Search OFF', on ? 'web' : 'db');
+    Toast.show(on ? 'Web Search ON (only for brand-new unseen questions)' : 'Web Search OFF (strictly DB-only)');
+  });
   for (const b of $('mode-seg').querySelectorAll('button')) b.onclick = () => UI.setMode(b.dataset.mode);
   for (const b of $('speed-seg').querySelectorAll('button')) b.onclick = () => UI.setSpeed(b.dataset.speed);
   $('btn-run-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
