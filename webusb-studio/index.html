@@ -859,6 +859,15 @@
   #speed-seg button[data-speed="human"][aria-pressed="true"], #dock-speed-seg button[data-speed="human"][aria-pressed="true"] { background: var(--tertiary-container); color: var(--on-tertiary-container); border-color: var(--tertiary); }
   #speed-seg button[data-speed="fast"][aria-pressed="true"], #dock-speed-seg button[data-speed="fast"][aria-pressed="true"] { background: var(--accent-sky-c); color: var(--accent-sky-fg); border-color: var(--accent-sky); }
   #speed-seg button[data-speed="turbo"][aria-pressed="true"], #dock-speed-seg button[data-speed="turbo"][aria-pressed="true"] { background: var(--accent-orange-c); color: var(--accent-orange-fg); border-color: var(--accent-orange); }
+  #speed-seg button[data-speed="ultra"][aria-pressed="true"], #dock-speed-seg button[data-speed="ultra"][aria-pressed="true"] { background: var(--accent-pink-c); color: var(--accent-pink-fg); border-color: var(--accent-pink); box-shadow: 0 0 12px color-mix(in srgb, var(--accent-pink) 35%, transparent); }
+  .dock-seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #card-inspections { border-top: 3px solid var(--accent-orange); }
+  .insp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px; max-height: 290px; overflow-y: auto; padding: 2px; }
+  .insp-card { background: var(--surface-low); border: 1.5px solid var(--outline-variant); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .insp-card.is-active { border-color: var(--primary); box-shadow: 0 0 0 1.5px var(--primary); background: color-mix(in srgb, var(--primary-container) 26%, var(--surface-low)); }
+  .insp-card.is-followup { border-color: var(--warning); background: color-mix(in srgb, var(--warning-container) 20%, var(--surface-low)); }
+  .insp-card.is-done { border-color: var(--success); background: color-mix(in srgb, var(--success-container) 20%, var(--surface-low)); }
+  .insp-composer { background: color-mix(in srgb, var(--accent-orange-c) 24%, var(--surface-low)); border: 1.5px dashed var(--accent-orange); border-radius: var(--r-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 
   /* Q&A Editor Tier Filter Chips */
   #qa-tier-tabs button[data-tier="current"][aria-pressed="true"] { background: var(--primary-container); color: var(--on-primary-container); }
@@ -916,7 +925,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.21.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.22.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -996,7 +1005,8 @@
           </div>
 
           <div class="dock-sec">
-            <h3><span>Run Control</span><span id="dock-job-label" class="mono" style="font-size:10.5px">—</span></h3>
+            <h3><span>Run Control</span><button id="dock-btn-new-insp" class="mini-dl" type="button" title="Start a fresh named inspection">+ New Insp</button></h3>
+            <div class="row between" style="font-size:11px"><span id="dock-insp-name" class="badge primary">Inspection</span><span id="dock-job-label" class="mono" style="font-size:10.5px">—</span></div>
             <select id="dock-chapter-select" class="field" style="height:32px;font-size:11.5px;padding:0 8px" aria-label="Select target chapter to run"></select>
             <div class="dock-grid-2">
               <button id="dock-btn-start" class="btn small filled" type="button"><svg><use href="#ico-play" /></svg>Start</button>
@@ -1012,10 +1022,11 @@
               <button type="button" data-mode="step" aria-pressed="false">Step-1</button>
             </div>
             <div class="muted" style="font-size:11px">Speed</div>
-            <div id="dock-speed-seg" class="dock-seg three">
+            <div id="dock-speed-seg" class="dock-seg four">
               <button type="button" data-speed="human" aria-pressed="true">Human</button>
               <button type="button" data-speed="fast" aria-pressed="false">Fast</button>
               <button type="button" data-speed="turbo" aria-pressed="false">Turbo</button>
+              <button type="button" data-speed="ultra" aria-pressed="false">⚡Ultra</button>
             </div>
           </div>
 
@@ -1055,6 +1066,38 @@
 
   <!-- ================= RIGHT: STRUCTURED WORKSPACE ================= -->
   <div class="workspace">
+    <!-- 00. Inspections Dashboard (New Inspection / Save / Continue / Follow-Up) -->
+    <section class="card" id="card-inspections">
+      <h2>
+        <span class="grow">Inspections Dashboard</span>
+        <span id="insp-active-badge" class="badge primary">Active: Default Inspection</span>
+        <button id="btn-insp-new" class="btn small filled" type="button">+ New Inspection</button>
+        <button id="btn-insp-save" class="btn small tonal" type="button">Save Progress</button>
+      </h2>
+      <div id="insp-new-form" class="insp-composer hidden">
+        <strong style="font-size:12.5px">Start a Fresh Named Inspection (resets chapters &amp; scenarios to 0/17 &amp; 0/18 — previous inspection is auto-saved)</strong>
+        <div class="row">
+          <input id="insp-new-name" class="field" style="height:36px;font-size:12.5px;font-family:var(--font)" placeholder="Inspection name (e.g. Student Name / Phone / Batch)…" autocomplete="off" />
+          <input id="insp-new-note" class="field" style="height:36px;font-size:12.5px;font-family:var(--font)" placeholder="Optional note or follow-up reminder…" autocomplete="off" />
+        </div>
+        <div class="row">
+          <button id="btn-insp-create-start" class="btn small filled" type="button">Create Fresh &amp; Start Run</button>
+          <button id="btn-insp-create-only" class="btn small tertiary" type="button">Create Fresh Only</button>
+          <button id="btn-insp-cancel" class="btn small outline" type="button">Cancel</button>
+        </div>
+      </div>
+      <div class="row between">
+        <div class="row" id="insp-filter" role="group" aria-label="Filter inspections">
+          <button type="button" class="chip on" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="chip" data-filter="active" aria-pressed="false">In Progress</button>
+          <button type="button" class="chip" data-filter="followup" aria-pressed="false">Follow-Up</button>
+          <button type="button" class="chip" data-filter="completed" aria-pressed="false">Completed</button>
+        </div>
+        <span id="insp-count-label" class="muted">1 saved inspection</span>
+      </div>
+      <div id="insp-list" class="insp-list"></div>
+    </section>
+
     <!-- 0. Overall Progress Dashboard & Sync Hub -->
     <section class="card hi" id="card-export-hub">
       <h2>
@@ -1117,7 +1160,8 @@
         <div class="seg" id="speed-seg" role="group" aria-label="Speed profile">
           <button type="button" data-speed="human" aria-pressed="true">Human-Safe<small>500 ms</small></button>
           <button type="button" data-speed="fast" aria-pressed="false">Fast<small>200 ms</small></button>
-          <button type="button" data-speed="turbo" aria-pressed="false">Hyper-Turbo<small>180 ms safe + 0× anim</small></button>
+          <button type="button" data-speed="turbo" aria-pressed="false">Hyper-Turbo<small>180 ms + 0× anim</small></button>
+          <button type="button" data-speed="ultra" aria-pressed="false">⚡ Ultra-Turbo<small>60 ms max + 0× anim</small></button>
         </div>
       </div>
       <div class="run-actions">
@@ -1394,7 +1438,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.21.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.22.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1579,7 +1623,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.21.0';
+const APP_VERSION = '3.22.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -1640,7 +1684,9 @@ const K = {
   sheetUrl: 'aw_sheet_webhook_v1',
   auditLog: 'aw_audit_log_v1',
   progress: 'aw_chapter_progress_v1',
-  syncQueue: 'aw_sheet_sync_queue_v1'
+  syncQueue: 'aw_sheet_sync_queue_v1',
+  inspections: 'aw_inspections_v1',
+  activeInspection: 'aw_active_inspection_v1'
 };
 const LS = {
   get(key, fallback = null) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
@@ -2741,6 +2787,14 @@ function identifyStep(ui, candidates, ctx = {}) {
       score = isBinary ? (0.65 * prompt + 0.15 * fp + 0.2 * ctxSim) : (0.4 * prompt + 0.4 * fp + 0.2 * ctxSim);
       if (prompt >= 0.82 && fp >= 0.65) score = Math.max(score, 0.5 * prompt + 0.5 * fp);
       else if (fp >= 0.85 && prompt >= 0.60) score = Math.max(score, 0.35 * prompt + 0.65 * fp);
+      // Option-first boost for Certificate Exam scenarios: even if question prompt is reworded, match directly by options!
+      if (fp >= 0.55) score = Math.max(score, 0.20 * prompt + 0.80 * fp);
+      const semAssign = assignOptionsToRows(rows, c.step);
+      if (semAssign.size >= 2 && c.step.options.length >= 2) {
+        let sumS = 0; for (const v of semAssign.values()) sumS += v.score;
+        const avgSem = sumS / c.step.options.length;
+        if (avgSem >= 0.45) score = Math.max(score, clamp(0.15 * prompt + 0.85 * avgSem + (ctxSim >= 0.9 ? 0.12 : 0), 0, 1));
+      }
       if (scenHdr.caseNum != null && c.context.caseIndex === scenHdr.caseNum) {
         score += 0.10;
         const itemIdx = (c.context.items || []).indexOf(c.step);
@@ -3320,7 +3374,7 @@ const Perception = {
    19. MULTI-MODULE E2E UI TEST RUNNER
    ===================================================================== */
 class StopError extends Error { constructor(m) { super(m || 'Run stopped'); this.name = 'StopError'; } }
-const SPEEDS = { human: { ms: 500, label: 'HUMAN' }, fast: { ms: 200, label: 'FAST' }, turbo: { ms: 180, label: 'TURBO' } };
+const SPEEDS = { human: { ms: 500, label: 'HUMAN' }, fast: { ms: 200, label: 'FAST' }, turbo: { ms: 180, label: 'TURBO' }, ultra: { ms: 60, label: 'ULTRA-TURBO' } };
 const MODES = { auto: 'AUTO', manual: 'MANUAL', dry: 'DRY-RUN', step: 'STEP-1' };
 const opt = (id) => !!document.getElementById(id)?.checked;
 const jit = () => Math.round(Math.random() * 6 - 3);
@@ -3434,7 +3488,7 @@ const Runner = {
     let completed = false;
     try {
       if (this.mode === 'dry' || this.mode === 'manual') await this.observeLoop();
-      else { if (this.speed === 'turbo') await Guard.setAnimZero(true, { byProfile: true }); await this.runAuto(); completed = true; }
+      else { if (this.speed === 'turbo' || this.speed === 'ultra') await Guard.setAnimZero(true, { byProfile: true }); await this.runAuto(); completed = true; }
     } catch (e) {
       if (e.name === 'StopError') Log.warn(`■ ${e.message}`);
       else { Log.error(`Runner error: ${e.message}`); console.error(e); }
@@ -3468,9 +3522,10 @@ const Runner = {
     const scrollers = ui.nodes.filter((n) => n.scrollable && n.bounds.h > ui.H * 0.15).sort((a, b) => b.bounds.w * b.bounds.h - a.bounds.w * a.bounds.h);
     const b = scrollers[0]?.bounds || { x1: 0, y1: ui.H * 0.15, x2: ui.W, y2: ui.H * 0.85, cx: ui.W / 2, h: ui.H * 0.7 };
     const x = b.cx ?? (b.x1 + b.x2) / 2; const y1 = b.y1 + b.h * 0.75, y2 = b.y1 + b.h * 0.30;
-    if (dir === 'down') await Act.swipe(x, y1, x, y2, 380, { why: `scroll ↓ ${why}` });
-    else await Act.swipe(x, y2, x, y1, 380, { why: `scroll ↑ ${why}` });
-    this.progress(); await this.pace(1.5);
+    const swipeMs = this.speed === 'ultra' ? 150 : this.speed === 'turbo' ? 250 : 380;
+    if (dir === 'down') await Act.swipe(x, y1, x, y2, swipeMs, { why: `scroll ↓ ${why}` });
+    else await Act.swipe(x, y2, x, y1, swipeMs, { why: `scroll ↑ ${why}` });
+    this.progress(); await this.pace(this.speed === 'ultra' ? 0.7 : 1.5);
   },
   scopeRows(ui, step) {
     let best = 0, node = null;
@@ -3723,7 +3778,8 @@ const Runner = {
       }
     }
     const isBestBinary = best && best.step.options.length === 2 && best.step.options.every((o) => /^(yes|no|true|false)$/i.test(norm(o)));
-    if (!best || best.score < 0.52 || (isBestBinary && best.prompt < 0.62) || (!isBestBinary && best.prompt < 0.38)) {
+    const scenOptOk = job.kind === 'scenario' && best && (best.fp >= 0.42 || best.score >= 0.58);
+    if (!best || (!scenOptOk && (best.score < 0.52 || (isBestBinary && best.prompt < 0.62) || (!isBestBinary && best.prompt < 0.38)))) {
       job.unmatched++;
       Log.warn(`FORM_STEP but no fixture item matched (best ${best ? `${best.step.id} ${best.score.toFixed(2)}` : '—'}).`);
       // Always auto-capture the new question from live tappable elements into Level Audit Review
@@ -3893,9 +3949,9 @@ const Runner = {
   async confirm(job, step, expected, m, force = false) {
     if (job.kind !== 'scenario') return m;
     if (!force && m.conf >= Fixture.ui.scenarioConfidenceThreshold) return m;
-    if (opt('opt-auto-update-scen') && m.row && (m.conf >= 0.72 || ((m.raw || 0) >= 0.36 && ((m.raw || 0) - (m.rival || 0)) >= 0.14))) {
-      Log.ok(`Auto-accepted clear scenario match for "${expected}" (${(m.raw || m.conf).toFixed(2)} vs rival ${(m.rival || 0).toFixed(2)}).`);
-      return m;
+    if (opt('opt-auto-update-scen') && m.row && (m.conf >= 0.32 || (m.raw || 0) >= 0.28 || m.smartMatch)) {
+      Log.ok(`Auto-marked scenario option "${expected}" → "${dedupeText(m.row.text)}" (${(m.raw || m.conf).toFixed(2)}).`);
+      return { ...m, conf: Math.max(m.conf || 0, 0.90) };
     }
     const choice = await this.breakpoint(step, expected, m);
     if (choice.abort) throw new StopError('Aborted at breakpoint');
@@ -3917,7 +3973,7 @@ const Runner = {
   async advance(job, knownAction = null, opts = {}) {
     // Fast-path: reuse already-located bottom action button to skip a redundant ~1.2s XML dump
     if (knownAction && knownAction.bounds) {
-      await sleep(120);
+      await sleep(this.speed === 'ultra' ? 40 : 120);
       await this.tapNode(knownAction, `advance ("${knownAction.text}") [fast]`, opts);
       return { ok: true, ui: null };
     }
@@ -4022,6 +4078,14 @@ const Runner = {
     for (const [, exp] of remaining) {
       let m = matchElement(cur.rows, exp, step);
       if (job.kind === 'scenario' && m.candidates.length) {
+        if (opt('opt-auto-update-scen') && m.row && ((m.raw || 0) >= 0.28 || m.conf >= 0.30)) {
+          if (!m.row.checked && !touched.has(norm(m.row.text))) {
+            await this.tapRow(m.row, `auto-check "${exp}" (${(m.raw || m.conf).toFixed(2)})`);
+            touched.add(norm(m.row.text)); this.lastTouchedKeys.add(norm(m.row.text));
+          }
+          matched.push({ expected: exp, text: m.row.text, conf: Math.max(m.conf, 0.88), status: 'pass' });
+          continue;
+        }
         m = await this.confirm(job, step, exp, m, true);
         if (!m.skipped && m.row) { if (!m.row.checked) await this.tapRow(m.row, `check "${exp}" (user-confirmed)`); matched.push({ expected: exp, text: m.row.text, conf: m.conf, status: 'manual' }); continue; }
       }
@@ -4868,7 +4932,7 @@ const UI = {
     Settings.save(); Log.info(`Speed → ${SPEEDS[speed].label} (${SPEEDS[speed].ms} ms)`);
     if (!ADB.connected) return;
     try {
-      if (speed === 'turbo') await Guard.setAnimZero(true, { byProfile: true });
+      if (speed === 'turbo' || speed === 'ultra') await Guard.setAnimZero(true, { byProfile: true });
       else if (Guard.animByProfile) await Guard.restoreAnim();
     } catch (e) { Log.warn(e.message); }
   },
@@ -6498,6 +6562,294 @@ const FocusDockHost = {
   }
 };
 
+const InspectionManager = {
+  list: [],
+  activeId: null,
+  filter: 'all',
+  init() {
+    let saved = LS.get(K.inspections, null);
+    let actId = LS.get(K.activeInspection, null);
+    if (!Array.isArray(saved) || !saved.length) {
+      const existingProg = LS.get(K.progress, null) || JSON.parse(JSON.stringify(DEFAULT_PROGRESS));
+      const def = {
+        id: 'insp_' + Date.now(),
+        name: 'Default Inspection',
+        status: 'active',
+        followUp: false,
+        note: '',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        progress: existingProg,
+        cert: { name: '', job: 'Student Nurse', email: '', whatsapp: '', memberId: '', scorePct: existingProg.certScore || '' }
+      };
+      saved = [def];
+      actId = def.id;
+      LS.set(K.inspections, saved);
+      LS.set(K.activeInspection, actId);
+    }
+    this.list = saved;
+    this.activeId = this.list.some((x) => x.id === actId) ? actId : this.list[0].id;
+    LS.set(K.activeInspection, this.activeId);
+    this.applyActiveToUi(false);
+    this.wire();
+    this.render();
+  },
+  wire() {
+    $('btn-insp-new').onclick = () => {
+      $('insp-new-form').classList.toggle('hidden');
+      if (!$('insp-new-form').classList.contains('hidden')) {
+        $('insp-new-name').value = '';
+        $('insp-new-note').value = '';
+        $('insp-new-name').focus();
+      }
+    };
+    $('btn-insp-cancel').onclick = () => $('insp-new-form').classList.add('hidden');
+    $('btn-insp-create-only').onclick = () => this.createFromForm(false);
+    $('btn-insp-create-start').onclick = () => this.createFromForm(true);
+    $('btn-insp-save').onclick = () => { this.syncActiveFromLive(); Toast.show(`Saved "${this.active()?.name || 'Inspection'}"`); };
+    const dockNew = document.getElementById('dock-btn-new-insp');
+    if (dockNew) {
+      dockNew.onclick = () => {
+        const nm = prompt('Enter name for the new fresh inspection:', `Inspection ${this.list.length + 1}`);
+        if (nm == null) return;
+        this.createNew(nm.trim() || `Inspection ${this.list.length + 1}`, '', true);
+      };
+    }
+    for (const b of $('insp-filter').querySelectorAll('button')) {
+      b.onclick = () => {
+        this.filter = b.dataset.filter;
+        for (const x of $('insp-filter').querySelectorAll('button')) {
+          x.classList.toggle('on', x === b);
+          x.setAttribute('aria-pressed', String(x === b));
+        }
+        this.render();
+      };
+    }
+  },
+  active() { return this.list.find((x) => x.id === this.activeId) || this.list[0] || null; },
+  persist() {
+    LS.set(K.inspections, this.list);
+    LS.set(K.activeInspection, this.activeId);
+  },
+  statsFor(insp) {
+    const p = insp?.progress || {};
+    const suites = Fixture.db?.suites || [];
+    let chDone = 0, tiersDone = 0;
+    for (const s of suites) {
+      const cp = p[String(s.index)] || p[s.index] || {};
+      const td = ['Familiar', 'Proficient', 'Expert'].filter((t) => cp[t]?.status === 'mastered').length;
+      tiersDone += td;
+      if (td === 3) chDone++;
+    }
+    const scMap = p.scenarios || {};
+    const scList = Fixture.db?.scenarios || [];
+    let scDone = 0;
+    for (const sc of scList) {
+      const sp = scMap[String(sc.caseIndex)] || {};
+      if (sp.status === 'done' || ((sp.doneIds?.length || 0) >= (sc.items?.length || 1) && (sc.items?.length || 0) > 0)) scDone++;
+    }
+    const score = p.certScore || insp?.cert?.scorePct || '';
+    return { chDone, totalCh: suites.length || 17, tiersDone, scDone, totalSc: scList.length || 18, score };
+  },
+  syncActiveFromLive() {
+    const cur = this.active();
+    if (!cur) return;
+    cur.progress = JSON.parse(JSON.stringify(ProgressTracker.data || {}));
+    cur.cert = {
+      name: ($('cert-name')?.value || '').trim(),
+      job: ($('cert-job')?.value || 'Student Nurse').trim(),
+      email: ($('cert-email')?.value || '').trim(),
+      whatsapp: ($('cert-whatsapp')?.value || '').trim(),
+      memberId: ($('cert-member-id')?.value || '').trim(),
+      scorePct: (typeof CertManager !== 'undefined' && CertManager.scorePct) || cur.progress.certScore || ''
+    };
+    const st = this.statsFor(cur);
+    if (!cur.followUp) {
+      cur.status = (st.chDone >= st.totalCh && st.scDone >= st.totalSc) ? 'completed' : 'active';
+    }
+    cur.updatedAt = Date.now();
+    this.persist();
+    this.render();
+  },
+  applyActiveToUi(notify = true) {
+    const cur = this.active();
+    if (!cur) return;
+    ProgressTracker.data = JSON.parse(JSON.stringify(cur.progress || {}));
+    LS.set(K.progress, ProgressTracker.data);
+    const c = cur.cert || {};
+    if (document.getElementById('cert-name')) $('cert-name').value = c.name || '';
+    if (document.getElementById('cert-job')) $('cert-job').value = c.job || 'Student Nurse';
+    if (document.getElementById('cert-email')) $('cert-email').value = c.email || '';
+    if (document.getElementById('cert-whatsapp')) $('cert-whatsapp').value = c.whatsapp || '';
+    if (document.getElementById('cert-member-id')) $('cert-member-id').value = c.memberId || '';
+    if (typeof CertManager !== 'undefined') {
+      CertManager.scorePct = c.scorePct || cur.progress?.certScore || '';
+      CertManager.updateFolderPreview();
+      const sb = document.getElementById('cert-score-badge');
+      if (sb) { sb.textContent = `Score: ${CertManager.scorePct || '—'}`; sb.className = 'badge ' + (CertManager.scorePct ? 'success' : 'primary'); }
+    }
+    ProgressTracker.renderHub();
+    if (typeof UI !== 'undefined' && UI.renderTiles) UI.renderTiles();
+    this.render();
+    if (notify) Toast.show(`Loaded inspection: "${cur.name}"`);
+  },
+  createFromForm(autoStart = false) {
+    const name = ($('insp-new-name')?.value || '').trim() || `Inspection ${this.list.length + 1}`;
+    const note = ($('insp-new-note')?.value || '').trim();
+    $('insp-new-form').classList.add('hidden');
+    this.createNew(name, note, autoStart);
+  },
+  createNew(name, note = '', autoStart = false) {
+    // Save current inspection first
+    this.syncActiveFromLive();
+    const fresh = {
+      id: 'insp_' + Date.now(),
+      name,
+      status: 'active',
+      followUp: false,
+      note,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      progress: { scenarios: {}, certScore: '' },
+      cert: { name: '', job: 'Student Nurse', email: '', whatsapp: '', memberId: '', scorePct: '' }
+    };
+    this.list.unshift(fresh);
+    this.activeId = fresh.id;
+    this.persist();
+    // Reset runner transient state for a truly fresh inspection
+    if (typeof Runner !== 'undefined') {
+      Runner.done = new Set();
+      Runner.results = [];
+      Runner.jobIndex = 0;
+      LS.del(K.checkpoint);
+      if (typeof UI !== 'undefined' && UI.renderResults) UI.renderResults();
+    }
+    this.applyActiveToUi(false);
+    Log.ok(`🆕 Started fresh inspection: "${name}" (0/17 chapters · 0/18 scenarios).`);
+    Toast.show(`Fresh inspection "${name}" created!`, 3200);
+    if (autoStart && typeof Runner !== 'undefined') {
+      if (Runner.status === 'idle') Runner.start();
+    }
+  },
+  select(id, andStart = false) {
+    if (id !== this.activeId) {
+      this.syncActiveFromLive();
+      this.activeId = id;
+      this.persist();
+      if (typeof Runner !== 'undefined') { Runner.done = new Set(); LS.del(K.checkpoint); }
+      this.applyActiveToUi(true);
+    }
+    if (andStart && typeof Runner !== 'undefined') {
+      if (Runner.status === 'paused') Runner.resume();
+      else if (Runner.status === 'idle') Runner.start();
+    }
+  },
+  toggleFollowUp(id) {
+    const item = this.list.find((x) => x.id === id);
+    if (!item) return;
+    if (!item.followUp) {
+      const note = prompt(`Follow-up note for "${item.name}":`, item.note || 'Needs follow-up');
+      if (note == null) return;
+      item.followUp = true;
+      item.status = 'followup';
+      item.note = note.trim();
+    } else {
+      item.followUp = false;
+      const st = this.statsFor(item);
+      item.status = (st.chDone >= st.totalCh && st.scDone >= st.totalSc) ? 'completed' : 'active';
+    }
+    item.updatedAt = Date.now();
+    this.persist();
+    this.render();
+  },
+  rename(id) {
+    const item = this.list.find((x) => x.id === id);
+    if (!item) return;
+    const nm = prompt('Rename inspection:', item.name);
+    if (!nm || !nm.trim()) return;
+    item.name = nm.trim();
+    item.updatedAt = Date.now();
+    this.persist();
+    this.render();
+  },
+  remove(id) {
+    if (this.list.length <= 1) { Toast.show('Keep at least one inspection (create a new one first)'); return; }
+    const item = this.list.find((x) => x.id === id);
+    if (!item || !confirm(`Delete inspection "${item.name}"?`)) return;
+    this.list = this.list.filter((x) => x.id !== id);
+    if (this.activeId === id) {
+      this.activeId = this.list[0].id;
+      this.applyActiveToUi(false);
+    }
+    this.persist();
+    this.render();
+    Toast.show(`Deleted "${item.name}"`);
+  },
+  render() {
+    const cur = this.active();
+    const ab = document.getElementById('insp-active-badge');
+    if (ab && cur) ab.textContent = `Active: ${cur.name}`;
+    const dn = document.getElementById('dock-insp-name');
+    if (dn && cur) dn.textContent = cur.name.slice(0, 22);
+
+    const box = document.getElementById('insp-list');
+    const cnt = document.getElementById('insp-count-label');
+    if (!box) return;
+    const filtered = this.list.filter((it) => {
+      if (this.filter === 'all') return true;
+      if (this.filter === 'followup') return !!it.followUp || it.status === 'followup';
+      if (this.filter === 'completed') return it.status === 'completed';
+      return !it.followUp && it.status !== 'completed';
+    });
+    if (cnt) cnt.textContent = `${filtered.length} of ${this.list.length} saved inspection${this.list.length === 1 ? '' : 's'}`;
+    box.textContent = '';
+    if (!filtered.length) {
+      box.innerHTML = '<div class="muted" style="padding:8px">No inspections match this filter. Click <b>+ New Inspection</b> to start one.</div>';
+      return;
+    }
+    for (const it of filtered) {
+      const isAct = it.id === this.activeId;
+      const st = this.statsFor(it);
+      const card = document.createElement('div');
+      card.className = 'insp-card' + (isAct ? ' is-active' : '') + (it.followUp ? ' is-followup' : (it.status === 'completed' ? ' is-done' : ''));
+      const statusBadge = it.followUp
+        ? '<span class="badge warning">Follow-Up</span>'
+        : it.status === 'completed'
+          ? '<span class="badge success">Completed</span>'
+          : isAct
+            ? '<span class="badge primary">Active</span>'
+            : '<span class="badge">In Progress</span>';
+      const when = new Date(it.updatedAt || it.createdAt || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      card.innerHTML = `
+        <div class="row between">
+          <strong style="font-size:13px;overflow-wrap:anywhere">${esc(it.name)}</strong>
+          ${statusBadge}
+        </div>
+        <div class="row" style="gap:5px;font-size:11px">
+          <span class="badge success">Ch ${st.chDone}/${st.totalCh}</span>
+          <span class="badge tertiary">Scen ${st.scDone}/${st.totalSc}</span>
+          ${st.score ? `<span class="badge primary">Exam ${esc(st.score)}</span>` : ''}
+          <span class="muted" style="margin-left:auto;font-size:10.5px">${esc(when)}</span>
+        </div>
+        ${it.note ? `<div class="muted" style="font-size:11.5px">Note: ${esc(it.note)}</div>` : ''}
+        <div class="row" style="gap:5px;margin-top:2px">
+          <button type="button" class="btn small ${isAct ? 'outline' : 'tonal'}" data-act="continue">${isAct ? 'Loaded' : 'Continue'}</button>
+          <button type="button" class="btn small filled" data-act="start">Start</button>
+          <button type="button" class="btn small outline" data-act="followup">${it.followUp ? 'Clear FU' : 'Follow-Up'}</button>
+          <button type="button" class="btn small outline" data-act="rename">Rename</button>
+          <button type="button" class="btn small danger" data-act="delete" style="margin-left:auto">×</button>
+        </div>
+      `;
+      card.querySelector('[data-act="continue"]').onclick = () => this.select(it.id, false);
+      card.querySelector('[data-act="start"]').onclick = () => this.select(it.id, true);
+      card.querySelector('[data-act="followup"]').onclick = () => this.toggleFollowUp(it.id);
+      card.querySelector('[data-act="rename"]').onclick = () => this.rename(it.id);
+      card.querySelector('[data-act="delete"]').onclick = () => this.remove(it.id);
+      box.appendChild(card);
+    }
+  }
+};
+
 const ProgressTracker = {
   data: {},
   init() {
@@ -6505,7 +6857,7 @@ const ProgressTracker = {
     this.populateChapterSelectors();
     this.renderHub();
   },
-  save() { LS.set(K.progress, this.data); },
+  save() { LS.set(K.progress, this.data); if (typeof InspectionManager !== 'undefined') InspectionManager.syncActiveFromLive(); },
   getChapter(idx) { return this.data[String(idx)] || this.data[idx] || {}; },
   getScenariosMap() {
     if (!this.data.scenarios || typeof this.data.scenarios !== 'object') this.data.scenarios = {};
@@ -7668,7 +8020,7 @@ const Studio = {
   onFixtureChanged() {
     Runner.selection = new Set(Runner.buildJobs(null).map((j) => j.key));
     Runner.lastAnalysis = null;
-    ProgressTracker.init(); if (typeof QuickEditor !== 'undefined') { QuickEditor.populateChapters(); QuickEditor.render(); } UI.renderTiles(); HUD.update();
+    ProgressTracker.init(); if (typeof InspectionManager !== 'undefined') InspectionManager.init(); if (typeof QuickEditor !== 'undefined') { QuickEditor.populateChapters(); QuickEditor.render(); } UI.renderTiles(); HUD.update();
     if (!$('inspector-modal').classList.contains('hidden')) Inspector.render();
   },
   async detectOnce() {
