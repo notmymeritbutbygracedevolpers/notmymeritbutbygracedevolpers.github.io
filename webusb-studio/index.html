@@ -860,6 +860,8 @@
   #speed-seg button[data-speed="fast"][aria-pressed="true"], #dock-speed-seg button[data-speed="fast"][aria-pressed="true"] { background: var(--accent-sky-c); color: var(--accent-sky-fg); border-color: var(--accent-sky); }
   #speed-seg button[data-speed="turbo"][aria-pressed="true"], #dock-speed-seg button[data-speed="turbo"][aria-pressed="true"] { background: var(--accent-orange-c); color: var(--accent-orange-fg); border-color: var(--accent-orange); }
   #speed-seg button[data-speed="ultra"][aria-pressed="true"], #dock-speed-seg button[data-speed="ultra"][aria-pressed="true"] { background: var(--accent-pink-c); color: var(--accent-pink-fg); border-color: var(--accent-pink); box-shadow: 0 0 12px color-mix(in srgb, var(--accent-pink) 35%, transparent); }
+  #flow-seg button[data-flow="automate"][aria-pressed="true"], #dock-flow-seg button[data-flow="automate"][aria-pressed="true"] { background: var(--success-container); color: var(--on-success-container); border-color: var(--success); box-shadow: 0 0 10px color-mix(in srgb, var(--success) 30%, transparent); }
+  #flow-seg button[data-flow="click"][aria-pressed="true"], #dock-flow-seg button[data-flow="click"][aria-pressed="true"] { background: var(--accent-sky-c); color: var(--accent-sky-fg); border-color: var(--accent-sky); }
   .dock-seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #card-inspections { border-top: 3px solid var(--accent-orange); }
   .insp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px; max-height: 290px; overflow-y: auto; padding: 2px; }
@@ -925,7 +927,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.22.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.23.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1013,6 +1015,11 @@
               <button id="dock-btn-pause" class="btn small tonal" type="button" disabled><svg><use href="#ico-pause" /></svg>Pause</button>
               <button id="dock-btn-step" class="btn small tonal" type="button"><svg><use href="#ico-step" /></svg>Step</button>
               <button id="dock-btn-stop" class="btn small danger" type="button" disabled><svg><use href="#ico-stop" /></svg>Stop</button>
+            </div>
+            <div class="muted" style="font-size:11px">Flow</div>
+            <div id="dock-flow-seg" class="dock-seg">
+              <button type="button" data-flow="automate" aria-pressed="true">🚀 Automate</button>
+              <button type="button" data-flow="click" aria-pressed="false">👆 Click</button>
             </div>
             <div class="muted" style="font-size:11px">Mode</div>
             <div id="dock-mode-seg" class="dock-seg">
@@ -1149,6 +1156,11 @@
       <div class="stack">
         <div class="muted">Target chapter to run</div>
         <select id="run-chapter-select" class="field" style="height:36px;font-size:12.5px" aria-label="Select target chapter to run"></select>
+        <div class="muted">Execution flow (Automate = zero-stop next level &amp; next chapter · Click = interactive as earlier)</div>
+        <div class="seg" id="flow-seg" role="group" aria-label="Execution flow mode">
+          <button type="button" data-flow="automate" aria-pressed="true">🚀 Automate<small>auto next level + next chapter · 0 stops</small></button>
+          <button type="button" data-flow="click" aria-pressed="false">👆 Click<small>interactive popups &amp; pauses (as earlier)</small></button>
+        </div>
         <div class="muted">Operating mode</div>
         <div class="seg" id="mode-seg" role="group" aria-label="Operating mode">
           <button type="button" data-mode="auto" aria-pressed="true">Auto-Run<small>full E2E</small></button>
@@ -1438,7 +1450,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.22.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.23.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1623,7 +1635,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.22.0';
+const APP_VERSION = '3.23.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3380,7 +3392,7 @@ const opt = (id) => !!document.getElementById(id)?.checked;
 const jit = () => Math.round(Math.random() * 6 - 3);
 
 const Runner = {
-  mode: 'auto', speed: 'human', status: 'idle', stopFlag: false, stopReason: '', pauseFlag: false, waiters: [],
+  mode: 'auto', speed: 'human', flowMode: 'automate', status: 'idle', stopFlag: false, stopReason: '', pauseFlag: false, waiters: [],
   stepOnce: false, bp: null, solving: false,
   jobs: [], jobIndex: 0, results: [], done: new Set(), startedAt: 0, lastProgressAt: 0, watchdogHits: 0, lastScreenHash: null, sameScreenCount: 0, recoveryStage: 0,
   activeContext: null, phase: 'suite', flowMismatches: [], unknownSince: 0, lastAnalysis: null,
@@ -3784,7 +3796,7 @@ const Runner = {
       Log.warn(`FORM_STEP but no fixture item matched (best ${best ? `${best.step.id} ${best.score.toFixed(2)}` : '—'}).`);
       // Always auto-capture the new question from live tappable elements into Level Audit Review
       LiveAudit.captureLiveQuestion(job, ui, null, 'NEW_QUESTION');
-      if (opt('opt-audit-popup')) {
+      if (this.flowMode !== 'automate' && opt('opt-audit-popup')) {
         job.unmatched = 0;
         const handled = await LiveAudit.promptUser(job, ui, null, 'NEW_QUESTION');
         if (handled === 'abort') throw new StopError('Stopped at audit popup');
@@ -3949,7 +3961,7 @@ const Runner = {
   async confirm(job, step, expected, m, force = false) {
     if (job.kind !== 'scenario') return m;
     if (!force && m.conf >= Fixture.ui.scenarioConfidenceThreshold) return m;
-    if (opt('opt-auto-update-scen') && m.row && (m.conf >= 0.32 || (m.raw || 0) >= 0.28 || m.smartMatch)) {
+    if ((this.flowMode === 'automate' || opt('opt-auto-update-scen')) && m.row && (this.flowMode === 'automate' || m.conf >= 0.32 || (m.raw || 0) >= 0.28 || m.smartMatch)) {
       Log.ok(`Auto-marked scenario option "${expected}" → "${dedupeText(m.row.text)}" (${(m.raw || m.conf).toFixed(2)}).`);
       return { ...m, conf: Math.max(m.conf || 0, 0.90) };
     }
@@ -4249,18 +4261,21 @@ const Runner = {
       }
     }
     job.reviewedFailedFlow = false;
-    if (opt('opt-pause-level')) {
+    const isAutomate = this.flowMode === 'automate';
+    if (!isAutomate && opt('opt-pause-level')) {
       const cont = await LiveAudit.openLevelReview(job, scoreObj, true);
       if (cont === 'stop') throw new StopError('Stopped at Level Audit Review');
     }
     const remaining = job.cands.filter((c) => !this.done.has(c.step.id)).length;
-    const proceed = cfg.proceedLabel ? findLabels(ui, [cfg.proceedLabel], { clickable: true })[0] : null;
+    const proceed = cfg.proceedLabel
+      ? (findLabels(ui, [cfg.proceedLabel, 'Proceed to next level'], { clickable: true })[0] || findLabels(ui, [cfg.proceedLabel, 'Proceed to next level'])[0])
+      : null;
     const finishedTier = LiveAudit.inferActiveTier(job, null) || this.activeTier;
     const moduleCompleted = !!cfg.completedLabel && findLabels(ui, [cfg.completedLabel]).length > 0;
     const isFullMarks = !failedLevel && (isExcellent || (scoreObj && scoreObj.got >= scoreObj.total));
     const isExpertFullDone = job.kind === 'suite' && isFullMarks && !proceed && (moduleCompleted || finishedTier === 'Expert');
 
-    if (proceed && opt('opt-auto-proceed') && remaining > 0) {
+    if (proceed && (isAutomate || opt('opt-auto-proceed')) && (isAutomate || remaining > 0)) {
       const nextTierMap = { Familiar: 'Proficient', Proficient: 'Expert' };
       if (nextTierMap[finishedTier]) {
         this.activeTier = nextTierMap[finishedTier];
@@ -4917,6 +4932,26 @@ const UI = {
     if (s === 'idle') { $('hud-state').textContent = 'IDLE'; $('hud-state').classList.add('idle'); }
     FocusDock.syncRunStatus();
     this.renderCheckpoint();
+  },
+  setFlow(flow, { silent = false } = {}) {
+    Runner.flowMode = flow === 'click' ? 'click' : 'automate';
+    for (const b of $('flow-seg').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.flow === Runner.flowMode));
+    for (const b of document.querySelectorAll('#dock-flow-seg button')) b.setAttribute('aria-pressed', String(b.dataset.flow === Runner.flowMode));
+    const isAuto = Runner.flowMode === 'automate';
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) { el.checked = v; } };
+    setChk('opt-auto-proceed', true);
+    setChk('dock-opt-auto-proceed', true);
+    setChk('opt-pause-level', !isAuto);
+    setChk('dock-opt-pause-level', !isAuto);
+    setChk('opt-audit-popup', !isAuto);
+    setChk('dock-opt-audit-popup', !isAuto);
+    if (!silent) {
+      Settings.save();
+      Log.ok(isAuto
+        ? '🚀 Flow → AUTOMATE (Auto next level + auto next chapter, zero interruptions)'
+        : '👆 Flow → CLICK (Interactive popups & level review pauses as earlier)');
+      Toast.show(isAuto ? 'Automate mode: zero-stop next level & next chapter' : 'Click mode: interactive popups & pauses enabled');
+    }
   },
   setMode(mode, { silent = false } = {}) {
     if (Runner.status !== 'idle' && !silent) { Toast.show('Stop the run before switching mode'); return; }
@@ -7208,6 +7243,7 @@ const FocusDock = {
     $('dock-btn-pause').onclick = () => Runner.togglePause();
     $('dock-btn-step').onclick = () => Runner.step();
     $('dock-btn-stop').onclick = () => Runner.stop();
+    for (const b of $('dock-flow-seg').querySelectorAll('button')) b.onclick = () => UI.setFlow(b.dataset.flow);
     for (const b of $('dock-mode-seg').querySelectorAll('button')) b.onclick = () => UI.setMode(b.dataset.mode);
     for (const b of $('dock-speed-seg').querySelectorAll('button')) b.onclick = () => UI.setSpeed(b.dataset.speed);
     for (const [dockId, mainId] of this.TOGGLE_PAIRS) {
@@ -8177,6 +8213,8 @@ function wire() {
   };
   $('run-chapter-select').onchange = (e) => setTargetChapter(e.target.value);
   $('dock-chapter-select').onchange = (e) => setTargetChapter(e.target.value);
+  for (const b of $('flow-seg').querySelectorAll('button')) b.onclick = () => UI.setFlow(b.dataset.flow);
+  UI.setFlow(Runner.flowMode, { silent: true });
   for (const b of $('mode-seg').querySelectorAll('button')) b.onclick = () => UI.setMode(b.dataset.mode);
   for (const b of $('speed-seg').querySelectorAll('button')) b.onclick = () => UI.setSpeed(b.dataset.speed);
   $('btn-run-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
