@@ -927,7 +927,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.23.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.24.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1046,6 +1046,8 @@
             <label class="switch dock-switch"><span class="lbl">Clear wrong pre-checks</span><input type="checkbox" id="dock-opt-clear-wrong" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Auto stuck-screen recovery</span><input type="checkbox" id="dock-opt-auto-recover" checked /></label>
             <label class="switch dock-switch"><span class="lbl">Auto-update scenario Q&amp;A</span><input type="checkbox" id="dock-opt-auto-update-scen" checked /></label>
+            <label class="switch dock-switch"><span class="lbl">Auto Web + Full-DB Solver</span><input type="checkbox" id="dock-opt-auto-web-solve" checked /></label>
+            <label class="switch dock-switch"><span class="lbl">Auto Review-Fix &amp; Retest</span><input type="checkbox" id="dock-opt-auto-review-retest" checked /></label>
           </div>
 
           <div class="dock-sec">
@@ -1198,6 +1200,8 @@
         <label class="switch"><span class="lbl">Pause after each level<small>show Green/Red audit list &amp; exports</small></span><input type="checkbox" id="opt-pause-level" checked /></label>
         <label class="switch"><span class="lbl">Auto stuck-screen recovery<small>4-stage watchdog: popup → nudge → back → reopen</small></span><input type="checkbox" id="opt-auto-recover" checked /></label>
         <label class="switch"><span class="lbl">Auto-update scenario Q&amp;A live<small>rematch shuffled options, save new wording &amp; move on</small></span><input type="checkbox" id="opt-auto-update-scen" checked /></label>
+        <label class="switch"><span class="lbl">Auto Web + Full-DB Solver<small>search 690+ Q&amp;As + ultrafast web on unknown items &amp; proceed</small></span><input type="checkbox" id="opt-auto-web-solve" checked /></label>
+        <label class="switch"><span class="lbl">Auto Review-Fix &amp; Retest<small>if wrong: analyze Review Results → See why → fix DB &amp; retest</small></span><input type="checkbox" id="opt-auto-review-retest" checked /></label>
       </div>
     </section>
 
@@ -1450,7 +1454,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.23.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.24.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1635,7 +1639,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.23.0';
+const APP_VERSION = '3.24.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3391,6 +3395,284 @@ const MODES = { auto: 'AUTO', manual: 'MANUAL', dry: 'DRY-RUN', step: 'STEP-1' }
 const opt = (id) => !!document.getElementById(id)?.checked;
 const jit = () => Math.round(Math.random() * 6 - 3);
 
+/* =====================================================================
+   SMART SOLVER: Full-DB Search + Ultrafast Live Web Search + Auto-Fix from Review
+   ===================================================================== */
+const SmartSolver = {
+  _webCache: new Map(),
+  extractNumbers(s) {
+    return (String(s || '').match(/\d+(?:[.,]\d+)?\s*(?:%|mg|mcg|g|kg|ml|l|iu|bpm|mmhg|cm|min|hour|hr|day|week|month)?/gi) || []).map((x) => x.toLowerCase().replace(/\s+/g, ''));
+  },
+  searchFullBank(live) {
+    const entries = Fixture.entries();
+    const livePrompt = dedupeText(live.prompt || '');
+    const liveOpts = (live.options || []).map((o) => dedupeText(o)).filter(Boolean);
+    if (!liveOpts.length) return null;
+
+    let bestDirect = null;
+    for (const e of entries) {
+      const st = e.step;
+      const pSim = Math.max(sim(livePrompt, st.prompt), semanticSim(livePrompt, st.prompt));
+      let optHits = 0, optScoreSum = 0;
+      const mapped = [];
+      for (const lo of liveOpts) {
+        let bs = 0, bo = null;
+        for (const o of (st.options || [])) {
+          const s = Math.max(sim(lo, o), semanticSim(lo, o));
+          if (s > bs) { bs = s; bo = o; }
+        }
+        if (bs >= 0.48) optHits++;
+        optScoreSum += bs;
+        mapped.push({ liveOpt: lo, matchedOpt: bo, score: bs });
+      }
+      const optAvg = optScoreSum / Math.max(1, liveOpts.length);
+      const optRatio = optHits / Math.max(1, liveOpts.length);
+      const combined = 0.45 * pSim + 0.55 * optAvg;
+      if ((combined >= 0.54 || (optRatio >= 0.65 && optAvg >= 0.55) || (pSim >= 0.72 && optAvg >= 0.35)) && (!bestDirect || combined > bestDirect.score)) {
+        const expNorms = new Set((st.expected || []).map(norm));
+        const expMatched = [];
+        for (const exp of (st.expected || [])) {
+          let bestLo = null, bestS = 0;
+          for (const lo of liveOpts) {
+            const s = Math.max(sim(lo, exp), semanticSim(lo, exp));
+            if (s > bestS) { bestS = s; bestLo = lo; }
+          }
+          if (bestLo && bestS >= 0.35 && !expMatched.includes(bestLo)) expMatched.push(bestLo);
+        }
+        if (expMatched.length) {
+          bestDirect = { score: combined, step: st, cand: e, expected: expMatched, pSim, optAvg };
+        }
+      }
+    }
+    return bestDirect;
+  },
+  scoreOptionsAgainstFullCorpus(livePrompt, liveOpts) {
+    const entries = Fixture.entries();
+    const pNorm = clinicalNorm(livePrompt);
+    // Find top relevant clinical items in our entire 690-item bank
+    const rel = entries.map((e) => ({
+      e,
+      ps: Math.max(contentDice(pNorm, clinicalNorm(e.step.prompt)), semanticSim(livePrompt, e.step.prompt))
+    })).filter((x) => x.ps >= 0.16).sort((a, b) => b.ps - a.ps).slice(0, 18);
+
+    return liveOpts.map((lo) => {
+      const lc = clinicalNorm(lo);
+      let pos = 0, neg = 0;
+      for (const { e, ps } of rel) {
+        const weight = 0.4 + ps * 1.6;
+        const expSet = new Set((e.step.expected || []).map(norm));
+        for (const o of (e.step.options || [])) {
+          const s = Math.max(semanticSim(lo, o), contentDice(lc, clinicalNorm(o)));
+          if (s >= 0.42) {
+            if (expSet.has(norm(o))) pos = Math.max(pos, s * weight);
+            else neg = Math.max(neg, s * weight * 0.75);
+          }
+        }
+      }
+      return { opt: lo, corpusScore: pos - neg * 0.5, pos, neg };
+    });
+  },
+  async fetchJsonFast(url, timeoutMs = 2200) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+  async searchWebUltrafast(prompt, options) {
+    const cleanQ = dedupeText(prompt || '').replace(/^\d+\.\d+\.?\s*/, '').replace(/[?:"'()]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleanQ || cleanQ.length < 8) return '';
+    const cacheKey = norm(cleanQ);
+    if (this._webCache.has(cacheKey)) return this._webCache.get(cacheKey);
+
+    const shortQ = cleanQ.split(' ').slice(0, 12).join(' ');
+    const clinicalQ = `${shortQ} obstetrics maternal newborn WHO`;
+    const wikiUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(clinicalQ)}&srlimit=4&format=json&origin=*`;
+    const wikiUrl2 = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(shortQ)}&srlimit=3&format=json&origin=*`;
+    const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(shortQ)}&format=json&no_html=1&skip_disambig=1`;
+
+    const [w1, w2, ddg] = await Promise.all([
+      this.fetchJsonFast(wikiUrl, 2200),
+      this.fetchJsonFast(wikiUrl2, 2200),
+      this.fetchJsonFast(ddgUrl, 1800)
+    ]);
+
+    const parts = [];
+    for (const w of [w1, w2]) {
+      const hits = w?.query?.search || [];
+      for (const h of hits) {
+        const snip = String(h.snippet || '').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        parts.push(`${h.title || ''}: ${snip}`);
+      }
+    }
+    if (ddg?.AbstractText) parts.push(ddg.AbstractText);
+    if (Array.isArray(ddg?.RelatedTopics)) {
+      for (const rt of ddg.RelatedTopics.slice(0, 4)) if (rt?.Text) parts.push(rt.Text);
+    }
+    const text = parts.join(' ').replace(/\s+/g, ' ').trim();
+    if (this._webCache.size > 200) this._webCache.clear();
+    this._webCache.set(cacheKey, text);
+    return text;
+  },
+  scoreOptionsWithWeb(webText, liveOpts) {
+    if (!webText || webText.length < 20) return liveOpts.map((o) => ({ opt: o, webScore: 0 }));
+    const wNorm = clinicalNorm(webText);
+    const wNums = new Set(this.extractNumbers(webText));
+    return liveOpts.map((lo) => {
+      const oc = clinicalNorm(lo);
+      const toks = oc.split(' ').filter((w) => w.length >= 4);
+      let hit = 0;
+      for (const tk of toks) if (wNorm.includes(tk)) hit++;
+      const tokRatio = toks.length ? hit / toks.length : 0;
+      const oNums = this.extractNumbers(lo);
+      let numBonus = 0;
+      for (const n of oNums) if (wNums.has(n)) numBonus += 0.25;
+      return { opt: lo, webScore: clamp(tokRatio * 0.75 + Math.min(0.4, numBonus), 0, 1) };
+    });
+  },
+  async solveLive(job, ui, live) {
+    const liveOpts = (live?.options || []).map((o) => dedupeText(o)).filter(Boolean);
+    if (!liveOpts.length) return null;
+
+    // Stage 1: Full 690-item Q&A bank direct match (cross-chapter + cross-tier + scenarios)
+    const direct = this.searchFullBank(live);
+    if (direct && direct.expected.length) {
+      Log.ok(`⚡ SmartSolver [FULL-DB]: matched ${direct.step.id} (${direct.score.toFixed(2)}) → ${direct.expected.join(' | ')}`);
+      return { expected: direct.expected, source: 'FULL_DB', conf: direct.score, matchedStep: direct.step };
+    }
+
+    // Stage 2: Full-Bank Clinical Corpus + Ultrafast Live Web Search
+    const corpusScores = this.scoreOptionsAgainstFullCorpus(live.prompt, liveOpts);
+    const webText = await this.searchWebUltrafast(live.prompt, liveOpts);
+    const webScores = this.scoreOptionsWithWeb(webText, liveOpts);
+
+    const ranked = liveOpts.map((opt, idx) => {
+      const c = corpusScores[idx]?.corpusScore || 0;
+      const w = webScores[idx]?.webScore || 0;
+      const total = c * 0.65 + w * 0.45;
+      return { opt, total, c, w };
+    }).sort((a, b) => b.total - a.total);
+
+    let chosen = [];
+    if (live.type === 'ordering') {
+      chosen = liveOpts.slice();
+    } else if (live.type === 'multi') {
+      const top = ranked[0]?.total || 0;
+      chosen = ranked.filter((x, i) => i === 0 || (x.total >= Math.max(0.18, top * 0.58))).slice(0, Math.max(2, liveOpts.length - 1)).map((x) => x.opt);
+    } else {
+      chosen = [ranked[0].opt];
+    }
+    const tag = webText ? 'WEB+DB' : 'FULL_DB_CORPUS';
+    Log.ok(`🌐 SmartSolver [${tag}]: selected ${chosen.join(' | ')} (top ${(ranked[0]?.total || 0).toFixed(2)}${webText ? ', web ✓' : ''})`);
+    return { expected: chosen, source: tag, conf: clamp(Math.max(0.65, ranked[0]?.total || 0.65), 0, 1), matchedStep: null };
+  },
+  matchSeeWhyToOptions(live, seeWhyText, fallbackStep = null) {
+    const opts = (live?.options || []).map((o) => dedupeText(o)).filter(Boolean);
+    const why = dedupeText(seeWhyText || '');
+    if (!opts.length || !why) return null;
+
+    // Binary True/False or Yes/No fast check
+    if (opts.length === 2 && opts.every((o) => /^(true|false|yes|no)$/i.test(norm(o)))) {
+      const low = why.toLowerCase();
+      if (/\b(false|incorrect|not true|never|should not|do not|no,|no\.)\b/.test(low)) {
+        const hit = opts.find((o) => /^(false|no)$/i.test(norm(o)));
+        if (hit) return [hit];
+      }
+      if (/\b(true|correct|yes,|yes\.|always|recommended|should)\b/.test(low)) {
+        const hit = opts.find((o) => /^(true|yes)$/i.test(norm(o)));
+        if (hit) return [hit];
+      }
+    }
+
+    // Ordering: sort options by their appearance order in seeWhyText
+    if (live.type === 'ordering') {
+      const lowWhy = norm(why);
+      const positioned = opts.map((o, idx) => {
+        const no = norm(o);
+        let pos = lowWhy.indexOf(no);
+        if (pos < 0) {
+          const toks = clinicalNorm(o).split(' ').filter((w) => w.length >= 4);
+          const idxs = toks.map((tk) => lowWhy.indexOf(tk)).filter((p) => p >= 0);
+          pos = idxs.length ? Math.min(...idxs) : 99999 + idx;
+        }
+        return { o, pos };
+      });
+      positioned.sort((a, b) => a.pos - b.pos);
+      return positioned.map((x) => x.o);
+    }
+
+    // Score each option against segments + full seeWhyText
+    const segs = String(seeWhyText || '').split(/[\n•▪;]+/).map((s) => dedupeText(s)).filter((s) => s.length >= 4);
+    const whyNorm = clinicalNorm(why);
+    const whyNums = new Set(this.extractNumbers(why));
+
+    const scored = opts.map((o) => {
+      const no = norm(o);
+      const co = clinicalNorm(o);
+      let s = Math.max(sim(o, why), semanticSim(o, why), contentDice(co, whyNorm));
+      if (norm(why).includes(no) && no.length >= 4) s = Math.max(s, 0.98);
+      for (const seg of segs) {
+        s = Math.max(s, sim(o, seg), semanticSim(o, seg), contentDice(co, clinicalNorm(seg)));
+      }
+      const oNums = this.extractNumbers(o);
+      if (oNums.length && oNums.every((n) => whyNums.has(n))) s = Math.min(1, s + 0.12);
+      return { o, s };
+    }).sort((a, b) => b.s - a.s);
+
+    if (live.type === 'single') {
+      return scored[0] && scored[0].s >= 0.25 ? [scored[0].o] : null;
+    }
+    // Multi-select: pick all strongly supported options
+    const bestS = scored[0]?.s || 0;
+    if (bestS < 0.25) return null;
+    const picked = scored.filter((x, i) => i === 0 || x.s >= Math.max(0.45, bestS * 0.65)).map((x) => x.o);
+    return picked.length ? picked : null;
+  },
+  autoFixFromSeeWhy(job, uiQuestion, ident, seeWhyText) {
+    const live = LiveAudit.extractLiveScreen(uiQuestion);
+    const corrected = this.matchSeeWhyToOptions(live, seeWhyText, ident?.step || null);
+    if (!corrected || !corrected.length) return false;
+
+    const tier = ident?.cand?.tier || Runner.activeTier || LiveAudit.inferActiveTier(job, ident) || 'Familiar';
+    let step = ident?.step || null;
+    if (step) {
+      step.expected = corrected;
+      if (live.options.length >= 2) step.options = live.options;
+      if (live.prompt && live.prompt !== 'Unrecognized Question') step.prompt = live.prompt;
+      step.changeTag = 'UPDATED';
+      step.note = `Auto-fixed via Review Results "See why"`;
+      for (const c of corrected) Overrides.record(step.id, { aliases: { [c]: [c] } });
+    } else if (job?.kind === 'suite' && job.suite) {
+      const arr = job.suite.tiers[tier] || (job.suite.tiers[tier] = []);
+      const newId = `CH${String(job.suite.index).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_NEW${arr.length + 1}`;
+      step = { id: newId, type: live.type || 'single', prompt: live.prompt, options: live.options, expected: corrected, changeTag: 'NEW', note: 'Auto-added from Review Results "See why"' };
+      arr.push(step);
+      Fixture.rebuild?.();
+    }
+    if (step) {
+      LS.set(K.fixture, Fixture.db);
+      Log.ok(`✅ Auto-corrected ${step.id} from Review Results "See why" → ${corrected.join(' | ')}`);
+      if (typeof QuickEditor !== 'undefined') QuickEditor.render();
+      if (opt('opt-auto-sync-sheet') && SheetSync.url) {
+        SheetSync.postPayload({
+          chapterIndex: job?.suite?.index || `SC${job?.scenario?.caseIndex || ''}`,
+          chapterTitle: job?.title || 'Review',
+          tier,
+          items: [{ id: step.id, type: step.type, status: 'UPDATED', conf: 1, prompt: step.prompt, options: step.options, expected: step.expected, changeTag: 'UPDATED', note: 'Auto-corrected from See why' }]
+        }, { silent: true, enqueueOnFail: true }).catch(() => {});
+      }
+      return true;
+    }
+    return false;
+  }
+};
+
 const Runner = {
   mode: 'auto', speed: 'human', flowMode: 'automate', status: 'idle', stopFlag: false, stopReason: '', pauseFlag: false, waiters: [],
   stepOnce: false, bp: null, solving: false,
@@ -3796,6 +4078,47 @@ const Runner = {
       Log.warn(`FORM_STEP but no fixture item matched (best ${best ? `${best.step.id} ${best.score.toFixed(2)}` : '—'}).`);
       // Always auto-capture the new question from live tappable elements into Level Audit Review
       LiveAudit.captureLiveQuestion(job, ui, null, 'NEW_QUESTION');
+      if (opt('opt-auto-web-solve')) {
+        const live = LiveAudit.extractLiveScreen(ui);
+        const solved = await SmartSolver.solveLive(job, ui, live);
+        if (solved && solved.expected && solved.expected.length && live.rows && live.rows.length) {
+          job.unmatched = 0;
+          const tier = this.activeTier || 'Familiar';
+          const tempStep = {
+            id: solved.matchedStep?.id || `AUTO_${Date.now().toString().slice(-4)}`,
+            type: live.type || 'single',
+            prompt: live.prompt,
+            options: live.options,
+            expected: solved.expected,
+            changeTag: 'NEW'
+          };
+          // Tap the resolved option(s) directly on screen
+          for (const exp of solved.expected) {
+            const idx = live.options.findIndex((o) => norm(o) === norm(exp));
+            const row = idx >= 0 ? live.rows[idx] : matchElement(live.rows, exp, tempStep)?.row;
+            if (row && !row.checked) {
+              await this.tapRow(row, `SmartSolver [${solved.source}] "${exp}"`);
+              await this.pace(0.6);
+            }
+          }
+          // Save newly solved question into live Fixture DB so future retakes are instant
+          if (job.kind === 'suite' && job.suite && !solved.matchedStep) {
+            const arr = job.suite.tiers[tier] || (job.suite.tiers[tier] = []);
+            if (!arr.some((x) => sim(x.prompt, tempStep.prompt) >= 0.85)) {
+              tempStep.id = `CH${String(job.suite.index).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_AUTO${arr.length + 1}`;
+              arr.push(tempStep);
+              LS.set(K.fixture, Fixture.db);
+              if (typeof QuickEditor !== 'undefined') QuickEditor.render();
+            }
+          }
+          // Advance automatically
+          const act = findActionButton(ui);
+          await this.advance(job, act, { why: 'SmartSolver advance' });
+          this.progress();
+          await this.pace(1);
+          return;
+        }
+      }
       if (this.flowMode !== 'automate' && opt('opt-audit-popup')) {
         job.unmatched = 0;
         const handled = await LiveAudit.promptUser(job, ui, null, 'NEW_QUESTION');
@@ -4238,7 +4561,7 @@ const Runner = {
     const failedLevel = !!(scoreObj && scoreObj.got < scoreObj.total);
     LiveAudit.onLevelComplete(job, scoreObj);
     if (opt('opt-auto-sync-sheet') && SheetSync.url) SheetSync.syncLatestLevel(job, scoreObj).catch((e) => Log.warn(`Sheet sync: ${e.message}`));
-    if (failedLevel) {
+    if (failedLevel && (this.flowMode === 'automate' || opt('opt-auto-review-retest'))) {
       const finishedTier = LiveAudit.inferActiveTier(job, null) || this.activeTier;
       if (!justFinishedReview && !job.reviewedFailedFlow) {
         const revBtn = findLabels(ui, [cfg.reviewLabel, 'Review Results'], { clickable: true })[0] || findLabels(ui, [cfg.reviewLabel, 'Review Results'])[0];
@@ -4418,8 +4741,16 @@ const Runner = {
         return;
       }
       const ident = identifyStep(uiForPopup, job.cands, { done: new Set() })[0] || null;
-      const decision = await LiveAudit.promptUser(job, uiForPopup, ident, 'REVIEW_WRONG', { seeWhyText, reviewOnly: true });
-      if (decision === 'abort') throw new StopError('Stopped during Review Results');
+      let autoFixed = false;
+      if (opt('opt-auto-review-retest') && seeWhyText) {
+        autoFixed = SmartSolver.autoFixFromSeeWhy(job, uiForPopup, ident, seeWhyText);
+      }
+      if (!autoFixed || (this.flowMode !== 'automate' && opt('opt-audit-popup'))) {
+        const decision = await LiveAudit.promptUser(job, uiForPopup, ident, 'REVIEW_WRONG', { seeWhyText, reviewOnly: true });
+        if (decision === 'abort') throw new StopError('Stopped during Review Results');
+      } else {
+        Toast.show(`Auto-fixed wrong answer from "See why" — continuing Review Results`);
+      }
       const curUi = await Perception.dumpUiXml();
       if (curUi.labels.some((l) => /the correct answer is/i.test(l.text))) {
         const bBtn = findLabels(curUi, ['Back'], { clickable: true })[0] || findLabels(curUi, ['Back'])[0];
@@ -4945,6 +5276,12 @@ const UI = {
     setChk('dock-opt-pause-level', !isAuto);
     setChk('opt-audit-popup', !isAuto);
     setChk('dock-opt-audit-popup', !isAuto);
+    if (isAuto) {
+      setChk('opt-auto-web-solve', true);
+      setChk('dock-opt-auto-web-solve', true);
+      setChk('opt-auto-review-retest', true);
+      setChk('dock-opt-auto-review-retest', true);
+    }
     if (!silent) {
       Settings.save();
       Log.ok(isAuto
@@ -7236,7 +7573,7 @@ const FocusDock = {
     ['dock-opt-pause-level', 'opt-pause-level'],
     ['dock-opt-auto-proceed', 'opt-auto-proceed'],
     ['dock-opt-auto-sync', 'opt-auto-sync-sheet'],
-    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover'], ['dock-opt-auto-update-scen', 'opt-auto-update-scen']
+    ['dock-opt-clear-wrong', 'opt-clear-wrong'], ['dock-opt-auto-recover', 'opt-auto-recover'], ['dock-opt-auto-update-scen', 'opt-auto-update-scen'], ['dock-opt-auto-web-solve', 'opt-auto-web-solve'], ['dock-opt-auto-review-retest', 'opt-auto-review-retest']
   ],
   init() {
     $('dock-btn-start').onclick = () => Runner.status === 'paused' ? Runner.resume() : Runner.start();
