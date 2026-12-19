@@ -927,7 +927,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.26.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.27.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1009,7 +1009,7 @@
 
           <div class="dock-sec">
             <h3><span>Run Control</span><button id="dock-btn-new-insp" class="mini-dl" type="button" title="Start a fresh named inspection">+ New Insp</button></h3>
-            <div class="row between" style="font-size:11px"><span id="dock-insp-name" class="badge primary">Inspection</span><span id="dock-job-label" class="mono" style="font-size:10.5px">—</span></div>
+            <div class="row between" style="font-size:11px"><span id="dock-insp-name" class="badge primary">Inspection</span><span id="dock-insp-timer" class="badge tertiary mono" style="font-size:10.5px">⏱ 00:00</span><span id="dock-job-label" class="mono" style="font-size:10.5px">—</span></div>
             <select id="dock-chapter-select" class="field" style="height:32px;font-size:11.5px;padding:0 8px" aria-label="Select target chapter to run"></select>
             <div class="dock-grid-2">
               <button id="dock-btn-start" class="btn small filled" type="button"><svg><use href="#ico-play" /></svg>Start</button>
@@ -1082,6 +1082,8 @@
       <h2>
         <span class="grow">Inspections Dashboard</span>
         <span id="insp-active-badge" class="badge primary">Active: Default Inspection</span>
+        <span id="insp-live-timer" class="badge tertiary mono" title="Active inspection total elapsed time">⏱ 00:00</span>
+        <button id="btn-insp-timings" class="btn small outline" type="button" title="View full chapter, level &amp; scenario timing breakdown">⏱ Timings</button>
         <button id="btn-insp-new" class="btn small filled" type="button">+ New Inspection</button>
         <button id="btn-insp-save" class="btn small tonal" type="button">Save Progress</button>
       </h2>
@@ -1125,6 +1127,7 @@
         <div class="kpi-box"><span class="k">Completion</span><span class="v" id="kpi-pct">17.6%</span></div>
         <div class="kpi-box"><span class="k">Scenarios Done</span><span class="v" id="kpi-scenarios">0 / 18</span></div>
         <div class="kpi-box"><span class="k">Total Q&amp;A Bank</span><span class="v" id="kpi-total-q">669</span></div>
+        <div class="kpi-box"><span class="k">Total Time</span><span class="v" id="kpi-total-time">00:00</span></div>
       </div>
       <div class="meter green"><i id="kpi-meter-bar" style="width:17.6%"></i></div>
       <div class="live-ch-bar" id="live-ch-bar">
@@ -1137,11 +1140,12 @@
           <span class="star-pill" id="live-st-pro">P <span class="st">☆☆☆</span></span>
           <span class="star-pill" id="live-st-exp">E <span class="st">☆☆☆</span></span>
         </div>
+        <span class="badge tertiary mono" id="live-ch-timer" style="font-size:10.5px">Ch 00:00 · Lvl 00:00</span>
         <span class="muted" id="live-ch-next" style="font-size:11px">Next unfinished: —</span>
       </div>
       <div class="ch-matrix" id="hub-chapter-matrix" aria-label="All 17 chapters status overview"></div>
       <div class="hub-subhead" id="hub-scen-bar">
-        <span class="ttl">Certificate Scenarios (18 Clinical Cases) <span id="hub-scen-badge" class="badge tertiary">0 / 18 done</span></span>
+        <span class="ttl">Certificate Scenarios (18 Clinical Cases) <span id="hub-scen-badge" class="badge tertiary">0 / 18 done</span> <span id="hub-scen-time" class="badge mono" style="font-size:10.5px">⏱ 00:00</span></span>
         <div class="row" style="gap:6px">
           <button id="hub-btn-run-scenarios" class="btn small tonal" type="button" title="Open Certificate &amp; Share tab &amp; target 18-Case Certificate Exam">Certificate Exam</button>
           <button id="hub-btn-reset-scenarios" class="btn small outline" type="button" title="Reset scenario progress for a fresh exam attempt">Reset Scenarios</button>
@@ -1458,7 +1462,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.26.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.27.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1630,6 +1634,23 @@
   </div>
 </div>
 
+<!-- Inspection Timing Breakdown Modal -->
+<div id="timing-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="timing-title">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="row between">
+        <h2 id="timing-title" style="font-size:17px">⏱ Inspection Timing Breakdown</h2>
+        <div class="row">
+          <button id="btn-timing-copy" class="btn small tonal" type="button">Copy Report</button>
+          <button id="btn-timing-close" class="btn small icon outline" type="button" aria-label="Close timing modal"><svg><use href="#ico-close" /></svg></button>
+        </div>
+      </div>
+      <div id="timing-summary" class="row" style="gap:6px"></div>
+    </div>
+    <div id="timing-body" class="modal-body"></div>
+  </div>
+</div>
+
 <div id="dropzone" class="hidden">Drop fixture JSON to import</div>
 <div id="snackbar" role="status" aria-live="polite"></div>
 
@@ -1643,7 +1664,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.26.0';
+const APP_VERSION = '3.27.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -3809,7 +3830,11 @@ const Runner = {
       if (this.stopFlag) throw new StopError(this.stopReason);
     }
   },
-  setStatus(s) { this.status = s; UI.renderRunStatus(); },
+  setStatus(s) {
+    if (typeof InspectionTimer !== 'undefined') {
+      if (s === 'running') InspectionTimer.start();
+      else if (s === 'paused' || s === 'idle') InspectionTimer.pauseOrStop();
+    } this.status = s; UI.renderRunStatus(); },
   pause(reason = 'Paused by user') {
     if (this.status === 'idle' || this.pauseFlag) return;
     this.pauseFlag = true; this.setStatus('paused'); Log.info(`⏸ ${reason}`); UI.setStepNote(reason);
@@ -7066,6 +7091,209 @@ const FocusDockHost = {
   }
 };
 
+const InspectionTimer = {
+  _iv: null,
+  _lastTick: 0,
+  _saveCounter: 0,
+  fmt(ms) {
+    const s = Math.max(0, Math.floor((ms || 0) / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+  },
+  ensure(insp) {
+    if (!insp) return null;
+    if (!insp.timings || typeof insp.timings !== 'object') {
+      insp.timings = { startedAt: null, finishedAt: null, totalMs: 0, chapters: {}, scenarios: {}, scenariosTotalMs: 0 };
+    }
+    const t = insp.timings;
+    if (!t.chapters) t.chapters = {};
+    if (!t.scenarios) t.scenarios = {};
+    if (typeof t.totalMs !== 'number') t.totalMs = 0;
+    if (typeof t.scenariosTotalMs !== 'number') t.scenariosTotalMs = 0;
+    return t;
+  },
+  getChapterMs(insp, chIdx) {
+    const t = this.ensure(insp);
+    const c = t?.chapters?.[String(chIdx)];
+    return c ? (c.totalMs || 0) : 0;
+  },
+  getLevelMs(insp, chIdx, tier) {
+    const t = this.ensure(insp);
+    return t?.chapters?.[String(chIdx)]?.levels?.[tier] || 0;
+  },
+  getScenarioMs(insp, caseIdx) {
+    const t = this.ensure(insp);
+    return t?.scenarios?.[String(caseIdx)] || 0;
+  },
+  start() {
+    const cur = InspectionManager.active();
+    const t = this.ensure(cur);
+    if (t && !t.startedAt) t.startedAt = Date.now();
+    this._lastTick = Date.now();
+    this._saveCounter = 0;
+    if (this._iv) clearInterval(this._iv);
+    this._iv = setInterval(() => this.tick(), 1000);
+    this.renderLive();
+  },
+  pauseOrStop() {
+    this.flush();
+    if (this._iv) { clearInterval(this._iv); this._iv = null; }
+    const cur = InspectionManager.active();
+    const t = this.ensure(cur);
+    if (t && t.totalMs > 0) t.finishedAt = Date.now();
+    InspectionManager.persist();
+    this.renderLive();
+    InspectionManager.render();
+  },
+  flush() {
+    if (!this._lastTick) return;
+    const now = Date.now();
+    const dt = clamp(now - this._lastTick, 0, 15000);
+    this._lastTick = now;
+    if (dt <= 0) return;
+    const cur = InspectionManager.active();
+    const t = this.ensure(cur);
+    if (!t) return;
+    if (!t.startedAt) t.startedAt = now - dt;
+    t.totalMs += dt;
+    t.finishedAt = now;
+
+    const job = (typeof Runner !== 'undefined') ? (Runner.jobs?.[Runner.jobIndex] || Runner.lastJobRef || null) : null;
+    if (job?.kind === 'suite' && job.suite?.index != null) {
+      const ck = String(job.suite.index);
+      if (!t.chapters[ck]) t.chapters[ck] = { totalMs: 0, levels: { Familiar: 0, Proficient: 0, Expert: 0 } };
+      t.chapters[ck].totalMs += dt;
+      const tier = Runner.activeTier || 'Familiar';
+      if (!t.chapters[ck].levels) t.chapters[ck].levels = { Familiar: 0, Proficient: 0, Expert: 0 };
+      t.chapters[ck].levels[tier] = (t.chapters[ck].levels[tier] || 0) + dt;
+    } else if (job?.kind === 'scenario') {
+      const scIdx = Runner.activeContext?.caseIndex || job.scenario?.caseIndex || 1;
+      const sk = String(scIdx);
+      t.scenarios[sk] = (t.scenarios[sk] || 0) + dt;
+      t.scenariosTotalMs = Object.values(t.scenarios).reduce((a, b) => a + (b || 0), 0);
+    }
+  },
+  tick() {
+    if (typeof Runner === 'undefined' || Runner.status !== 'running' || Runner.pauseFlag) {
+      this._lastTick = Date.now();
+      return;
+    }
+    this.flush();
+    this._saveCounter++;
+    if (this._saveCounter % 10 === 0) InspectionManager.persist();
+    this.renderLive();
+  },
+  renderLive() {
+    const cur = InspectionManager.active();
+    const t = this.ensure(cur);
+    if (!t) return;
+    const totStr = this.fmt(t.totalMs);
+    const b1 = document.getElementById('insp-live-timer');
+    if (b1) b1.textContent = `⏱ ${totStr}`;
+    const b2 = document.getElementById('kpi-total-time');
+    if (b2) b2.textContent = totStr;
+    const b3 = document.getElementById('dock-insp-timer');
+    if (b3) b3.textContent = `⏱ ${totStr}`;
+    const b4 = document.getElementById('hub-scen-time');
+    if (b4) b4.textContent = `⏱ ${this.fmt(t.scenariosTotalMs || 0)}`;
+
+    const job = (typeof Runner !== 'undefined') ? (Runner.jobs?.[Runner.jobIndex] || Runner.lastJobRef || null) : null;
+    const chTimer = document.getElementById('live-ch-timer');
+    if (chTimer) {
+      if (job?.kind === 'suite' && job.suite?.index != null) {
+        const cMs = this.getChapterMs(cur, job.suite.index);
+        const tier = Runner.activeTier || 'Familiar';
+        const lMs = this.getLevelMs(cur, job.suite.index, tier);
+        chTimer.textContent = `Ch ${this.fmt(cMs)} · ${tier.slice(0, 3)} ${this.fmt(lMs)}`;
+      } else if (job?.kind === 'scenario') {
+        const scIdx = Runner.activeContext?.caseIndex || job.scenario?.caseIndex || 1;
+        chTimer.textContent = `Case ${scIdx} ${this.fmt(this.getScenarioMs(cur, scIdx))} · All ${this.fmt(t.scenariosTotalMs)}`;
+      } else {
+        chTimer.textContent = `Total ${totStr}`;
+      }
+    }
+  },
+  buildReportText(insp) {
+    const t = this.ensure(insp);
+    const lines = [];
+    lines.push(`INSPECTION TIMING REPORT: ${insp.name}`);
+    lines.push(`Start: ${t.startedAt ? new Date(t.startedAt).toLocaleString() : '—'}`);
+    lines.push(`End / Last Active: ${t.finishedAt ? new Date(t.finishedAt).toLocaleString() : '—'}`);
+    lines.push(`TOTAL INSPECTION TIME: ${this.fmt(t.totalMs)}`);
+    lines.push('');
+    lines.push('--- CHAPTERS & LEVELS ---');
+    let chSum = 0;
+    for (const s of (Fixture.db?.suites || [])) {
+      const c = t.chapters[String(s.index)] || { totalMs: 0, levels: {} };
+      chSum += c.totalMs || 0;
+      lines.push(`Ch ${String(s.index).padStart(2, '0')} ${s.title}: Total ${this.fmt(c.totalMs)} | Familiar ${this.fmt(c.levels?.Familiar)} | Proficient ${this.fmt(c.levels?.Proficient)} | Expert ${this.fmt(c.levels?.Expert)}`);
+    }
+    lines.push(`All Chapters Subtotal: ${this.fmt(chSum)}`);
+    lines.push('');
+    lines.push('--- CERTIFICATE SCENARIOS (18 CASES) ---');
+    for (const sc of (Fixture.db?.scenarios || [])) {
+      const ms = t.scenarios[String(sc.caseIndex)] || 0;
+      lines.push(`Case ${String(sc.caseIndex).padStart(2, '0')}: ${this.fmt(ms)}`);
+    }
+    lines.push(`All Scenarios Subtotal: ${this.fmt(t.scenariosTotalMs || 0)}`);
+    return lines.join('\n');
+  },
+  openModal(inspId = null) {
+    const insp = inspId ? InspectionManager.list.find((x) => x.id === inspId) : InspectionManager.active();
+    if (!insp) return;
+    const t = this.ensure(insp);
+    $('timing-title').textContent = `⏱ Timing Breakdown — ${insp.name}`;
+    const startStr = t.startedAt ? new Date(t.startedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : 'Not started';
+    const endStr = t.finishedAt ? new Date(t.finishedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+    const chSum = Object.values(t.chapters || {}).reduce((a, c) => a + (c?.totalMs || 0), 0);
+    $('timing-summary').innerHTML = `
+      <span class="badge primary">Total: ${this.fmt(t.totalMs)}</span>
+      <span class="badge success">Chapters: ${this.fmt(chSum)}</span>
+      <span class="badge tertiary">Scenarios: ${this.fmt(t.scenariosTotalMs || 0)}</span>
+      <span class="badge">Start: ${esc(startStr)}</span>
+      <span class="badge">End: ${esc(endStr)}</span>
+    `;
+    const chRows = (Fixture.db?.suites || []).map((s) => {
+      const c = t.chapters[String(s.index)] || { totalMs: 0, levels: {} };
+      return `<tr>
+        <td><b>Ch ${String(s.index).padStart(2, '0')}</b> ${esc(s.title)}</td>
+        <td class="mono">${c.levels?.Familiar ? this.fmt(c.levels.Familiar) : '—'}</td>
+        <td class="mono">${c.levels?.Proficient ? this.fmt(c.levels.Proficient) : '—'}</td>
+        <td class="mono">${c.levels?.Expert ? this.fmt(c.levels.Expert) : '—'}</td>
+        <td class="mono"><b>${c.totalMs ? this.fmt(c.totalMs) : '—'}</b></td>
+      </tr>`;
+    }).join('');
+    const scRows = (Fixture.db?.scenarios || []).map((sc) => {
+      const ms = t.scenarios[String(sc.caseIndex)] || 0;
+      return `<tr><td><b>Case ${String(sc.caseIndex).padStart(2, '0')}</b></td><td class="mono">${ms ? this.fmt(ms) : '—'}</td></tr>`;
+    }).join('');
+    $('timing-body').innerHTML = `
+      <div class="fx-group">Chapters &amp; Levels (Familiar · Proficient · Expert)</div>
+      <div class="results-wrap" style="max-height:260px">
+        <table class="results">
+          <thead><tr><th>Chapter</th><th>Familiar</th><th>Proficient</th><th>Expert</th><th>Chapter Total</th></tr></thead>
+          <tbody>${chRows}</tbody>
+        </table>
+      </div>
+      <div class="fx-group">Certificate Scenarios (18 Clinical Cases) — Subtotal: ${this.fmt(t.scenariosTotalMs || 0)}</div>
+      <div class="results-wrap" style="max-height:200px">
+        <table class="results">
+          <thead><tr><th>Scenario Case</th><th>Time Taken</th></tr></thead>
+          <tbody>${scRows}</tbody>
+        </table>
+      </div>
+    `;
+    $('btn-timing-copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(this.buildReportText(insp)); Toast.show('Copied full timing report'); }
+      catch { Toast.show('Clipboard blocked'); }
+    };
+    $('timing-modal').classList.remove('hidden');
+  }
+};
+
 const InspectionManager = {
   list: [],
   activeId: null,
@@ -7111,6 +7339,8 @@ const InspectionManager = {
     $('btn-insp-create-only').onclick = () => this.createFromForm(false);
     $('btn-insp-create-start').onclick = () => this.createFromForm(true);
     $('btn-insp-save').onclick = () => { this.syncActiveFromLive(); Toast.show(`Saved "${this.active()?.name || 'Inspection'}"`); };
+    $('btn-insp-timings').onclick = () => InspectionTimer.openModal();
+    $('btn-timing-close').onclick = () => $('timing-modal').classList.add('hidden');
     const dockNew = document.getElementById('dock-btn-new-insp');
     if (dockNew) {
       dockNew.onclick = () => {
@@ -7195,6 +7425,7 @@ const InspectionManager = {
     ProgressTracker.renderHub();
     if (typeof UI !== 'undefined' && UI.renderTiles) UI.renderTiles();
     this.render();
+    InspectionTimer.renderLive();
     if (notify) Toast.show(`Loaded inspection: "${cur.name}"`);
   },
   createFromForm(autoStart = false) {
@@ -7333,6 +7564,7 @@ const InspectionManager = {
           <span class="badge success">Ch ${st.chDone}/${st.totalCh}</span>
           <span class="badge tertiary">Scen ${st.scDone}/${st.totalSc}</span>
           ${st.score ? `<span class="badge primary">Exam ${esc(st.score)}</span>` : ''}
+          <span class="badge mono">⏱ ${InspectionTimer.fmt(InspectionTimer.ensure(it)?.totalMs || 0)}</span>
           <span class="muted" style="margin-left:auto;font-size:10.5px">${esc(when)}</span>
         </div>
         ${it.note ? `<div class="muted" style="font-size:11.5px">Note: ${esc(it.note)}</div>` : ''}
@@ -7340,6 +7572,7 @@ const InspectionManager = {
           <button type="button" class="btn small ${isAct ? 'outline' : 'tonal'}" data-act="continue">${isAct ? 'Loaded' : 'Continue'}</button>
           <button type="button" class="btn small filled" data-act="start">Start</button>
           <button type="button" class="btn small outline" data-act="followup">${it.followUp ? 'Clear FU' : 'Follow-Up'}</button>
+          <button type="button" class="btn small outline" data-act="timings">⏱ Timings</button>
           <button type="button" class="btn small outline" data-act="rename">Rename</button>
           <button type="button" class="btn small danger" data-act="delete" style="margin-left:auto">×</button>
         </div>
@@ -7347,6 +7580,7 @@ const InspectionManager = {
       card.querySelector('[data-act="continue"]').onclick = () => this.select(it.id, false);
       card.querySelector('[data-act="start"]').onclick = () => this.select(it.id, true);
       card.querySelector('[data-act="followup"]').onclick = () => this.toggleFollowUp(it.id);
+      card.querySelector('[data-act="timings"]').onclick = () => InspectionTimer.openModal(it.id);
       card.querySelector('[data-act="rename"]').onclick = () => this.rename(it.id);
       card.querySelector('[data-act="delete"]').onclick = () => this.remove(it.id);
       box.appendChild(card);
