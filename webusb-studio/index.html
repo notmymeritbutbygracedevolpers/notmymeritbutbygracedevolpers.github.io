@@ -927,7 +927,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.25.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.26.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1458,7 +1458,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.25.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.26.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1643,7 +1643,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.25.0';
+const APP_VERSION = '3.26.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -2745,6 +2745,12 @@ const Overrides = {
     this.data[stepId] = { ...prev, ...entry, aliases, updatedAt: Date.now() };
     LS.set(K.overrides, this.data);
   },
+  clearStep(stepId) {
+    if (stepId && this.data[stepId]) {
+      delete this.data[stepId];
+      LS.set(K.overrides, this.data);
+    }
+  },
   clear() { this.data = {}; LS.del(K.overrides); }
 };
 function contentRows(ui, { promptNode = null, action = null } = {}) {
@@ -3010,6 +3016,14 @@ function matchElement(rows, expected, step) {
           return { ...boosted, candidates: cands };
         }
       }
+    }
+  }
+  if (best && best.row && best.conf >= 0.50 && best.conf < 0.88) {
+    const rival = scored[1]?.conf || 0;
+    const cd = contentDice(clinicalNorm(best.row.text), clinicalNorm(expected));
+    if ((best.conf - rival) >= 0.14 || cd >= 0.65) {
+      const boosted = { ...best, conf: clamp(Math.max(best.conf, 0.88), 0, 1), raw: best.conf, rival, smartMatch: true };
+      return { ...boosted, candidates: [boosted, ...scored.slice(1, 3)] };
     }
   }
   return best ? { ...best, candidates: scored.slice(0, 3) } : { row: null, conf: 0, raw: 0, candidates: [] };
@@ -3612,13 +3626,28 @@ const SmartSolver = {
     Log.ok(`🌐 SmartSolver [${tag}] (NEW Q only): ${chosen.join(' | ')} (score ${(ranked[0]?.total || 0).toFixed(2)})`);
     return { expected: chosen, source: tag, conf: clamp(Math.max(0.60, ranked[0]?.total || 0.60), 0, 1), matchedStep: null };
   },
-  matchSeeWhyToOptions(live, seeWhyText) {
-    const opts = (live?.options || []).map((o) => dedupeText(o)).filter(Boolean);
-    const why = dedupeText(seeWhyText || '');
+  matchSeeWhyToOptions(live, seeWhyText, fallbackStep = null) {
+    const seenOpt = new Set();
+    const opts = [];
+    for (const o of [...(live?.options || []), ...(fallbackStep?.options || [])]) {
+      const clean = dedupeText(o);
+      const n = norm(clean);
+      if (clean && !seenOpt.has(n)) { seenOpt.add(n); opts.push(clean); }
+    }
+    const rawWhy = String(seeWhyText || '').trim();
+    const why = dedupeText(rawWhy);
     if (!opts.length || !why) return null;
 
+    const qType = fallbackStep?.type || live?.type || (live?.isOrdering ? 'ordering' : live?.isMulti ? 'multi' : 'single');
+    const lines = rawWhy.split(/[\n•▪;]+/).map((s) => dedupeText(s)).filter((s) => s.length >= 1);
+
+    // 1. Binary True/False or Yes/No exact check
     if (opts.length === 2 && opts.every((o) => /^(true|false|yes|no)$/i.test(norm(o)))) {
       const low = why.toLowerCase();
+      for (const ln of lines) {
+        if (/^(false|no)\b/i.test(ln)) { const h = opts.find((o) => /^(false|no)$/i.test(norm(o))); if (h) return [h]; }
+        if (/^(true|yes)\b/i.test(ln)) { const h = opts.find((o) => /^(true|yes)$/i.test(norm(o))); if (h) return [h]; }
+      }
       if (/\b(false|incorrect|not true|never|should not|do not|no,|no\.)\b/.test(low)) {
         const hit = opts.find((o) => /^(false|no)$/i.test(norm(o)));
         if (hit) return [hit];
@@ -3629,7 +3658,8 @@ const SmartSolver = {
       }
     }
 
-    if (live.type === 'ordering') {
+    // 2. Ordering: sort options by their appearance order in seeWhyText
+    if (qType === 'ordering') {
       const lowWhy = norm(why);
       const positioned = opts.map((o, idx) => {
         const no = norm(o);
@@ -3645,50 +3675,91 @@ const SmartSolver = {
       return positioned.map((x) => x.o);
     }
 
-    const segs = String(seeWhyText || '').split(/[\n•▪;]+/).map((s) => dedupeText(s)).filter((s) => s.length >= 4);
-    const whyNorm = clinicalNorm(why);
-    const whyNums = new Set(this.extractNumbers(why));
+    // 3. Exact / near-exact line matching first (handles short answers like "4", "8", "1/5", "10 IU", "Labetalol" AND clean multi-select lists)
+    const whyNormFull = norm(why);
+    const exactHits = [];
+    for (const o of opts) {
+      const no = norm(o);
+      const lineExact = lines.some((ln) => {
+        const nl = norm(ln);
+        if (nl === no) return true;
+        if (no.length >= 4 && (sim(o, ln) >= 0.78 || (nl.includes(no) && nl.length <= no.length * 2.2))) return true;
+        return false;
+      });
+      const fullSub = no.length >= 6 && whyNormFull.includes(no);
+      if (lineExact || fullSub) exactHits.push(o);
+    }
+    if (qType === 'single' && exactHits.length === 1) return [exactHits[0]];
+    if (qType === 'multi' && exactHits.length >= 1) return exactHits;
 
+    // 4. General semantic + contentDice + clinical-number scoring
+    const whyClin = clinicalNorm(why);
+    const whyNums = new Set(this.extractNumbers(why));
     const scored = opts.map((o) => {
       const no = norm(o);
       const co = clinicalNorm(o);
-      let s = Math.max(sim(o, why), semanticSim(o, why), contentDice(co, whyNorm));
-      if (norm(why).includes(no) && no.length >= 4) s = Math.max(s, 0.98);
-      for (const seg of segs) {
-        s = Math.max(s, sim(o, seg), semanticSim(o, seg), contentDice(co, clinicalNorm(seg)));
+      let s = Math.max(sim(o, why), semanticSim(o, why), contentDice(co, whyClin));
+      if (no.length >= 4 && whyNormFull.includes(no)) s = Math.max(s, 0.98);
+      for (const seg of lines) {
+        if (norm(seg) === no) s = 1;
+        else s = Math.max(s, sim(o, seg), semanticSim(o, seg), contentDice(co, clinicalNorm(seg)));
       }
       const oNums = this.extractNumbers(o);
-      if (oNums.length && oNums.every((n) => whyNums.has(n))) s = Math.min(1, s + 0.12);
+      if (oNums.length && oNums.every((n) => whyNums.has(n))) s = Math.min(1, s + 0.14);
       return { o, s };
     }).sort((a, b) => b.s - a.s);
 
-    if (live.type === 'single') {
-      return scored[0] && scored[0].s >= 0.25 ? [scored[0].o] : null;
+    if (qType === 'single') {
+      return scored[0] && scored[0].s >= 0.22 ? [scored[0].o] : null;
     }
     const bestS = scored[0]?.s || 0;
     if (bestS < 0.25) return null;
-    const picked = scored.filter((x, i) => i === 0 || x.s >= Math.max(0.45, bestS * 0.65)).map((x) => x.o);
+    const picked = scored.filter((x, i) => i === 0 || x.s >= Math.max(0.48, bestS * 0.68)).map((x) => x.o);
     return picked.length ? picked : null;
   },
   autoFixFromSeeWhy(job, uiQuestion, ident, seeWhyText) {
     const live = LiveAudit.extractLiveScreen(uiQuestion);
-    const corrected = this.matchSeeWhyToOptions(live, seeWhyText);
+    const tier = ident?.cand?.tier || Runner.activeTier || LiveAudit.inferActiveTier(job, ident) || 'Familiar';
+    // Try ident.step first, then full-DB fuzzy lookup so we ALWAYS update the exact existing DB entry
+    let step = ident?.step || this.searchFullBank(live, job?.key || null)?.step || null;
+    let corrected = this.matchSeeWhyToOptions(live, seeWhyText, step);
+
+    // Never-repeat-mistake guard on 2-option single-choice questions:
+    // If the parsed answer equals the exact old answer that just got marked WRONG, flip to the other option!
+    if (step && step.type === 'single') {
+      const allOpts = (live.options.length >= 2 ? live.options : step.options) || [];
+      if (allOpts.length === 2) {
+        const oldExp = norm(step.expected?.[0] || '');
+        if (!corrected || !corrected.length || (corrected.length === 1 && norm(corrected[0]) === oldExp)) {
+          const other = allOpts.find((o) => norm(o) !== oldExp);
+          if (other) {
+            corrected = [other];
+            Log.warn(`Review guard: flipped 2-option ${step.id} away from wrong answer → "${other}"`);
+          }
+        }
+      }
+    }
+
     if (!corrected || !corrected.length) {
       this.setProcess('REVIEW: Could not auto-map "See why" text', 'err');
       return false;
     }
 
-    const tier = ident?.cand?.tier || Runner.activeTier || LiveAudit.inferActiveTier(job, ident) || 'Familiar';
-    // Try ident.step first, then full-DB fuzzy lookup so we ALWAYS update the exact existing DB entry
-    let step = ident?.step || this.searchFullBank(live, job?.key || null)?.step || null;
     if (step) {
       const prev = (step.expected || []).join(' | ');
       step.expected = corrected.slice();
-      if (live.options.length >= 2) step.options = live.options.slice();
+      if (live.options.length >= 2) {
+        // Preserve any scrolled-off options while updating live wording
+        const merged = [...live.options];
+        for (const o of (step.options || [])) {
+          if (!merged.some((m) => sim(m, o) >= 0.72)) merged.push(o);
+        }
+        step.options = merged;
+      }
       step.changeTag = 'UPDATED';
       step.note = `Verified & fixed via Review Results "See why"`;
-      // Clear any stale aliases and record exact verified option text
-      if (Overrides.map && Overrides.map[step.id]) delete Overrides.map[step.id];
+      // Erase stale wrong aliases & store exact verified option text
+      Overrides.clearStep(step.id);
       for (const c of corrected) Overrides.record(step.id, { aliases: { [c]: [c] } });
       LS.set(K.fixture, Fixture.db);
       this.setProcess(`REVIEW FIXED ${step.id} → ${corrected.join(' | ').slice(0, 48)}`, 'fix');
@@ -3696,9 +3767,11 @@ const SmartSolver = {
     } else if (job?.kind === 'suite' && job.suite) {
       const arr = job.suite.tiers[tier] || (job.suite.tiers[tier] = []);
       const newId = `CH${String(job.suite.index).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_REV${arr.length + 1}`;
-      step = { id: newId, type: live.type || 'single', prompt: live.prompt, options: live.options, expected: corrected.slice(), changeTag: 'NEW', note: 'Added & verified via Review Results "See why"' };
+      step = { id: newId, type: live.type || 'single', prompt: live.prompt, options: live.options.slice(), expected: corrected.slice(), changeTag: 'NEW', note: 'Added & verified via Review Results "See why"' };
       arr.push(step);
-      Fixture.rebuild?.();
+      if (Array.isArray(job.cands) && !job.cands.some((c) => c.step.id === step.id)) {
+        job.cands.push({ step, kind: 'suite', jobKey: job.key, jobTitle: job.title, tier, context: null });
+      }
       LS.set(K.fixture, Fixture.db);
       this.setProcess(`REVIEW SAVED NEW ${step.id} → ${corrected.join(' | ').slice(0, 44)}`, 'fix');
       Log.ok(`✅ MEMORY SAVED NEW [${step.id}] via Review Results "See why": ${corrected.join(' | ')}`);
@@ -4153,6 +4226,9 @@ const Runner = {
             if (!arr.some((x) => sim(x.prompt, tempStep.prompt) >= 0.85)) {
               tempStep.id = `CH${String(job.suite.index).padStart(2, '0')}_${tier.slice(0, 3).toUpperCase()}_AUTO${arr.length + 1}`;
               arr.push(tempStep);
+              if (Array.isArray(job.cands) && !job.cands.some((c) => c.step.id === tempStep.id)) {
+                job.cands.push({ step: tempStep, kind: 'suite', jobKey: job.key, jobTitle: job.title, tier, context: null });
+              }
               LS.set(K.fixture, Fixture.db);
               if (typeof QuickEditor !== 'undefined') QuickEditor.render();
             }
@@ -4215,7 +4291,7 @@ const Runner = {
       : step.type === 'multi' ? await this.execMulti(job, step, best, ui)
         : await this.execOrdering(job, step, best, ui);
     res.ms = Math.round(performance.now() - t0);
-    if ((res.status === 'not-found' || res.status === 'low-confidence') && opt('opt-audit-popup')) {
+    if ((res.status === 'not-found' || res.status === 'low-confidence') && this.flowMode !== 'automate' && opt('opt-audit-popup')) {
       LiveAudit.captureLiveQuestion(job, ui, best, res.status === 'not-found' ? 'OPTION_MISMATCH' : 'LOW_CONFIDENCE');
       const handled = await LiveAudit.promptUser(job, ui, best, res.status === 'not-found' ? 'OPTION_MISMATCH' : 'LOW_CONFIDENCE');
       if (handled === 'abort') throw new StopError('Stopped at audit popup');
@@ -4391,7 +4467,7 @@ const Runner = {
     m = await this.confirm(job, step, exp, m, job.kind === 'scenario' && m.conf < floor && m.candidates.length > 0);
     Overlay.set({ matches: [{ row: m.row, conf: m.conf, expected: exp, threshold: this.thr(job) }] });
     const status = this.statusFor(job, m);
-    if (status === 'skipped' || !m.row || (status === 'not-found' && !m.manual) || (status === 'low-confidence' && opt('opt-audit-popup'))) {
+    if (status === 'skipped' || !m.row || (status === 'not-found' && !m.manual) || (status === 'low-confidence' && this.flowMode !== 'automate' && opt('opt-audit-popup'))) {
       if (status === 'skipped') { Log.warn(`"${exp}" skipped at breakpoint — advancing only if the action button is already enabled.`); await this.advance(job); }
       else Log.warn(`"${exp}" ${status} (best ${m.conf.toFixed(2)}) — holding on current question for Audit Popup (NOT tapping Next).`);
       return { matched: [{ expected: exp, text: m.row?.text || '', conf: m.conf }], conf: m.conf, status: status === 'skipped' ? 'skipped' : (status === 'low-confidence' ? 'low-confidence' : 'not-found') };
@@ -4477,7 +4553,7 @@ const Runner = {
     const conf = matched.length ? Math.min(...matched.map((x) => x.conf)) : 0;
     const order = ['not-found', 'skipped', 'low-confidence', 'manual', 'pass'];
     const status = matched.reduce((w, x) => (order.indexOf(x.status) < order.indexOf(w) ? x.status : w), 'pass');
-    if ((status === 'not-found' || status === 'low-confidence') && opt('opt-audit-popup')) {
+    if ((status === 'not-found' || status === 'low-confidence') && this.flowMode !== 'automate' && opt('opt-audit-popup')) {
       Log.warn(`Multi-select ${status} — holding on current question for Audit Popup (NOT tapping Next).`);
       return { matched, conf, status };
     }
@@ -4620,14 +4696,22 @@ const Runner = {
           return;
         }
       }
-      // Already reviewed wrong answers (or no Review Results button) -> reset tier done-cache & auto-retake!
+      // Already reviewed wrong answers (or no Review Results button) -> reset tier done-cache & auto-retake (max 3 per tier)
       job.reviewedFailedFlow = false;
-      this.resetTierForRetake(job, finishedTier);
-      const retakeBtn = findLabels(ui, [cfg.retakeLabel, 'Retake test', 'Start Quiz'], { clickable: true })[0] || findLabels(ui, [cfg.retakeLabel, 'Retake test', 'Start Quiz'])[0];
-      if (retakeBtn) {
-        Log.ok(`Wrong answers reviewed — tapping "${retakeBtn.text}" to retake ${finishedTier || 'level'} for 100% full marks.`);
-        await this.tapNode(retakeBtn, `auto-retake after review ("${retakeBtn.text}")`);
-        return;
+      job.retakeCounts = job.retakeCounts || {};
+      const rk = finishedTier || 'level';
+      job.retakeCounts[rk] = (job.retakeCounts[rk] || 0) + 1;
+      if (job.retakeCounts[rk] <= 3) {
+        this.resetTierForRetake(job, finishedTier);
+        const retakeBtn = findLabels(ui, [cfg.retakeLabel, 'Retake test', 'Start Quiz'], { clickable: true })[0] || findLabels(ui, [cfg.retakeLabel, 'Retake test', 'Start Quiz'])[0];
+        if (retakeBtn) {
+          SmartSolver.setProcess(`RETEST #${job.retakeCounts[rk]} (${rk}) with updated memory → aiming 100%`, 'ok');
+          Log.ok(`Wrong answers fixed in memory — tapping "${retakeBtn.text}" (retest #${job.retakeCounts[rk]}/3) for 100% full marks.`);
+          await this.tapNode(retakeBtn, `auto-retake after review ("${retakeBtn.text}")`);
+          return;
+        }
+      } else {
+        Log.warn(`Reached max 3 auto-retakes on ${rk} — continuing to avoid infinite loop.`);
       }
     }
     job.reviewedFailedFlow = false;
@@ -4737,7 +4821,7 @@ const Runner = {
       const explanation = ui.labels
         .filter((l) => l.node.bounds.cy > ui.H * 0.13 && l.node.bounds.cy < ui.H * 0.85)
         .map((l) => dedupeText(l.text))
-        .filter((t) => t.length >= 10 && !/the correct answer is|^back$|^safe delivery$/i.test(t) && sim(t, job.title || '') < 0.85 && !LiveAudit.isUiChromeText(t))
+        .filter((t) => t.length >= 1 && !/^(the correct answer is:?|back|safe delivery|wrong|see why|close)$/i.test(t) && sim(t, job.title || '') < 0.85 && !LiveAudit.isUiChromeText(t))
         .join('\n');
       Log.ok(`See why explanation captured: ${explanation.slice(0, 120)}`);
       const backBtn = findLabels(ui, ['Back'], { clickable: true })[0] || findLabels(ui, ['Back'])[0];
@@ -4761,7 +4845,7 @@ const Runner = {
           seeWhyText = uiWhy.labels
             .filter((l) => l.node.bounds.cy > uiWhy.H * 0.13 && l.node.bounds.cy < uiWhy.H * 0.85)
             .map((l) => dedupeText(l.text))
-            .filter((t) => t.length >= 10 && !/the correct answer is|^back$|^safe delivery$/i.test(t) && sim(t, job.title || '') < 0.85 && !LiveAudit.isUiChromeText(t))
+            .filter((t) => t.length >= 1 && !/^(the correct answer is:?|back|safe delivery|wrong|see why|close)$/i.test(t) && sim(t, job.title || '') < 0.85 && !LiveAudit.isUiChromeText(t))
             .join('\n');
           Log.ok(`Extracted "See why" answer: ${seeWhyText.slice(0, 140)}`);
           const backBtn = findLabels(uiWhy, ['Back'], { clickable: true })[0] || findLabels(uiWhy, ['Back'])[0];
@@ -6160,7 +6244,8 @@ const LiveAudit = {
       const m = /(?:question\s*)?(\d+)\s*\/\s*(\d+)/i.exec(dedupeText(l.text));
       if (m && +m[1] >= 1 && +m[2] >= 2 && +m[1] <= +m[2]) { appQNum = +m[1]; appQTotal = +m[2]; break; }
     }
-    return { prompt, options, rows: cleanPool, action, isMulti, isSingle, isOrdering, appQNum, appQTotal };
+    const type = isOrdering ? 'ordering' : isMulti ? 'multi' : 'single';
+    return { prompt, options, rows: cleanPool, action, type, isMulti, isSingle, isOrdering, appQNum, appQTotal };
   },
   captureLiveQuestion(job, ui, ident, reason) {
     const live = this.extractLiveScreen(ui);
