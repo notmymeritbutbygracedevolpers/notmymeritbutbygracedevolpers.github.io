@@ -927,7 +927,7 @@
       <circle cx="32" cy="47" r="1.6" fill="#300818" />
     </svg>
     <div class="brand-text">
-      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.27.0</span></h1>
+      <h1>WebUSB E2E Test Studio <span id="top-version-badge" class="badge primary" style="font-size:10.5px;vertical-align:middle">v3.28.0</span></h1>
       <div class="sub">
         <span id="fixture-status">Loading fixture…</span>
         <span id="fixture-badges" class="row" style="gap:4px"></span>
@@ -1420,8 +1420,8 @@
               <input id="cert-name" class="field" placeholder="Enter full name for certificate…" autocomplete="off" />
             </div>
             <div class="stack" style="gap:4px">
-              <label class="muted" for="cert-job">Job Title (max 25 chars)</label>
-              <input id="cert-job" class="field" value="Student Nurse" placeholder="Job title…" autocomplete="off" />
+              <label class="muted" for="cert-job">Job Title <span id="cert-job-len" class="mono">(13/25)</span></label>
+              <input id="cert-job" class="field" value="Student Nurse" maxlength="25" placeholder="Job title (max 25 chars)…" autocomplete="off" />
             </div>
           </div>
           <div class="row" id="cert-job-chips" role="group" aria-label="Quick job title presets">
@@ -1462,7 +1462,7 @@
 </main>
 
 <footer>
-  <strong id="footer-version">WebUSB E2E Test Studio v3.27.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
+  <strong id="footer-version">WebUSB E2E Test Studio v3.28.0</strong> · Hotkeys: <kbd>Space</kbd> pause/resume · <kbd>S</kbd> step · <kbd>H</kbd> overlay · <kbd>Y</kbd> toolbar action · <kbd>Esc</kbd> exit focus ·
   Drop a <code>.json</code> fixture anywhere · Zero Python · Zero CDN · Requires Chrome/Edge over https:// or localhost
 </footer>
 
@@ -1664,7 +1664,7 @@
 /* =====================================================================
    0. CORE UTILITIES
    ===================================================================== */
-const APP_VERSION = '3.27.0';
+const APP_VERSION = '3.28.0';
 const $ = (id) => {
   const el = document.getElementById(id);
   if (!el) throw new Error(`DOM id #${id} not found`);
@@ -5199,24 +5199,76 @@ const HUD = {
 const CertManager = {
   scorePct: '',
   shotDataUrl: '',
+  busy: false,
   openTab() {
     const btn = document.getElementById('tab-btn-cert');
     if (btn) btn.click();
   },
   updateFolderPreview() {
     const name = ($('cert-name')?.value || '').trim() || 'Unnamed';
-    const job = ($('cert-job')?.value || '').trim() || 'Student Nurse';
+    const jobEl = document.getElementById('cert-job');
+    let job = (jobEl?.value || '').trim();
+    if (job.length > 25) {
+      job = job.slice(0, 25);
+      if (jobEl) jobEl.value = job;
+    }
+    const lenEl = document.getElementById('cert-job-len');
+    if (lenEl) {
+      lenEl.textContent = `(${job.length}/25)`;
+      lenEl.style.color = job.length >= 25 ? 'var(--warning)' : '';
+    }
     const el = document.getElementById('cert-folder-preview');
-    if (el) el.textContent = `${name} - ${job}`;
+    if (el) el.textContent = `${name} - ${job || 'Student Nurse'}`;
+    if (typeof InspectionManager !== 'undefined' && InspectionManager.active()) {
+      const cur = InspectionManager.active();
+      cur.cert = {
+        name: ($('cert-name')?.value || '').trim(),
+        job: job || 'Student Nurse',
+        email: ($('cert-email')?.value || '').trim(),
+        whatsapp: ($('cert-whatsapp')?.value || '').trim(),
+        memberId: ($('cert-member-id')?.value || '').trim(),
+        scorePct: this.scorePct || cur.cert?.scorePct || ''
+      };
+      InspectionManager.persist();
+    }
+  },
+  encodeAdbText(val) {
+    // Android `input text` treats %s as space; single-quote wrap safely handles @, +, ., -, _, etc.
+    const clean = String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
+    const withSpaces = clean.replace(/ /g, '%s');
+    return shQuote(withSpaces);
+  },
+  async clearAndType(bounds, textVal, label = 'field') {
+    if (!bounds) return false;
+    await Act.tap(bounds.cx, bounds.cy, { source: 'user', why: `focus ${label}` });
+    await sleep(320);
+    // Select all & delete any existing text so re-clicking never duplicates text
+    try {
+      await ADB.shell('input keyevent 123'); // MOVE_END
+      await ADB.shell('input keyevent --longpress 67 67 67 67 67 67 67 67');
+      await sleep(120);
+      await ADB.shell(`input text ${this.encodeAdbText(textVal)}`);
+    } catch (e) {
+      Log.warn(`Typing into ${label} failed: ${e.message}`);
+      return false;
+    }
+    await sleep(300);
+    return true;
   },
   async captureScore(knownPct = '') {
     let pct = knownPct;
-    if (!pct && ADB.connected) {
+    if (ADB.connected) {
       try {
-        const ui = await Perception.dumpUiXml();
-        const m = ui.labels.map((l) => /(\d{1,3})\s*%/.exec(dedupeText(l.text))).find(Boolean);
-        if (m) pct = `${m[1]}%`;
-      } catch { /* ignore */ }
+        // Refresh mirror frame if available so screenshot is never stale/blank
+        if (typeof Mirror !== 'undefined' && Mirror.captureOnce) await Mirror.captureOnce().catch(() => {});
+        if (!pct) {
+          const ui = await Perception.dumpUiXml();
+          const m = ui.labels.map((l) => /(\d{1,3})\s*%/.exec(dedupeText(l.text))).find(Boolean);
+          if (m) pct = `${m[1]}%`;
+        }
+      } catch (e) {
+        Log.warn(`captureScore UI dump warning: ${e.message}`);
+      }
     }
     if (pct) {
       this.scorePct = pct;
@@ -5226,49 +5278,68 @@ const CertManager = {
     }
     const canvas = document.getElementById('phone-screen');
     if (canvas && canvas.width > 0) {
-      this.shotDataUrl = canvas.toDataURL('image/png');
-      const img = document.getElementById('cert-shot-img');
-      if (img) { img.src = this.shotDataUrl; img.classList.remove('hidden'); }
-      Log.ok(`Captured certificate score screenshot (${Math.round(this.shotDataUrl.length / 1024)} KB).`);
-      Toast.show(`Screenshot captured${pct ? ` (${pct})` : ''}!`);
-      return true;
+      try {
+        this.shotDataUrl = canvas.toDataURL('image/png');
+        const img = document.getElementById('cert-shot-img');
+        if (img) { img.src = this.shotDataUrl; img.classList.remove('hidden'); }
+        if (typeof InspectionManager !== 'undefined') InspectionManager.syncActiveFromLive();
+        Log.ok(`Captured certificate score screenshot (${Math.round(this.shotDataUrl.length / 1024)} KB)${pct ? ` · ${pct}` : ''}.`);
+        Toast.show(`Screenshot captured${pct ? ` (${pct})` : ''}!`);
+        return true;
+      } catch (e) {
+        Log.error(`Canvas export failed: ${e.message}`);
+        Toast.show(`Screenshot failed: ${e.message}`);
+        return false;
+      }
     }
     Toast.show('Phone Mirror has no frame yet — connect phone first');
     return false;
   },
   async saveToSheetAndDrive() {
+    if (this.busy) { Toast.show('Certificate action already in progress…'); return; }
     const name = ($('cert-name')?.value || '').trim();
-    const job = ($('cert-job')?.value || '').trim() || 'Student Nurse';
+    const job = ($('cert-job')?.value || '').trim().slice(0, 25) || 'Student Nurse';
     if (!name) { Toast.show('Enter Certificate Name first'); $('cert-name')?.focus(); return; }
-    if (!this.shotDataUrl) await this.captureScore();
-    const folderName = `${name} - ${job}`;
-    const payload = {
-      action: 'save_certificate',
-      certificateName: name,
-      jobTitle: job,
-      folderName,
-      scorePercent: this.scorePct || '',
-      email: ($('cert-email')?.value || '').trim(),
-      whatsapp: ($('cert-whatsapp')?.value || '').trim(),
-      memberId: ($('cert-member-id')?.value || '').trim(),
-      deviceModel: Device.model || '',
-      screenshotBase64: this.shotDataUrl || ''
-    };
+    this.busy = true;
     const b = document.getElementById('cert-save-badge');
-    if (b) { b.textContent = 'Saving…'; b.className = 'badge warning'; }
-    const r = await SheetSync.postPayload(payload, { silent: false, enqueueOnFail: true });
-    if (r.ok) {
-      if (b) { b.textContent = 'Saved to Drive & Sheet ✓'; b.className = 'badge success'; }
-      Log.ok(`Saved certificate folder "${folderName}" to Drive & Google Sheets.`);
-      Toast.show(`Saved "${folderName}" to Drive & Google Sheets!`);
-    } else {
-      if (b) { b.textContent = 'Queued / Retry'; b.className = 'badge error'; }
+    try {
+      if (!this.shotDataUrl) await this.captureScore();
+      const folderName = `${name} - ${job}`;
+      const payload = {
+        action: 'save_certificate',
+        certificateName: name,
+        jobTitle: job,
+        folderName,
+        scorePercent: this.scorePct || '',
+        email: ($('cert-email')?.value || '').trim(),
+        whatsapp: ($('cert-whatsapp')?.value || '').trim(),
+        memberId: ($('cert-member-id')?.value || '').trim(),
+        deviceModel: Device.model || '',
+        screenshotMime: 'image/png',
+        screenshotBase64: this.shotDataUrl || ''
+      };
+      if (b) { b.textContent = 'Saving…'; b.className = 'badge warning'; }
+      const r = await SheetSync.postPayload(payload, { silent: false, enqueueOnFail: true });
+      if (typeof InspectionManager !== 'undefined') InspectionManager.syncActiveFromLive();
+      if (r && r.ok) {
+        if (b) { b.textContent = 'Saved to Drive & Sheet ✓'; b.className = 'badge success'; }
+        Log.ok(`Saved certificate folder "${folderName}" to Drive & Google Sheets.`);
+        Toast.show(`Saved "${folderName}" to Drive & Google Sheets!`);
+      } else {
+        if (b) { b.textContent = 'Queued / Retry'; b.className = 'badge error'; }
+      }
+    } catch (e) {
+      if (b) { b.textContent = 'Save Error'; b.className = 'badge error'; }
+      Log.error(`saveToSheetAndDrive error: ${e.message}`);
+      Toast.show(`Save failed: ${e.message}`);
+    } finally {
+      this.busy = false;
     }
   },
   downloadPng() {
     if (!this.shotDataUrl) { Toast.show('Capture a screenshot first'); return; }
     const name = ($('cert-name')?.value || 'Certificate').trim().replace(/[\\/:*?"<>|]/g, '_');
-    const job = ($('cert-job')?.value || 'Student_Nurse').trim().replace(/[\\/:*?"<>|]/g, '_');
+    const job = ($('cert-job')?.value || 'Student_Nurse').trim().slice(0, 25).replace(/[\\/:*?"<>|]/g, '_');
     const a = document.createElement('a');
     a.href = this.shotDataUrl;
     a.download = `${name} - ${job}_${(this.scorePct || 'Score').replace('%', 'pct')}.png`;
@@ -5276,32 +5347,34 @@ const CertManager = {
   },
   async launchExamSequence() {
     if (!ADB.connected) { Toast.show('Connect USB phone first'); return; }
+    if (this.busy) { Toast.show('Certificate action already in progress…'); return; }
+    this.busy = true;
     Log.info('🚀 Starting Post-Chapter Certificate Exam sequence: Save Online → Top of MyLearning → Certificate Center → Start Exam…');
     try {
       await Runner.postSuiteAction({ manual: true });
       await sleep(900);
       let ui = await Perception.dumpUiXml();
       const closeBtn = findLabels(ui, ['Close', 'Close ×', 'OK'], { clickable: true })[0] || findLabels(ui, ['Close', 'Close ×'])[0];
-      if (closeBtn) { await Act.tap(closeBtn.bounds.cx, closeBtn.bounds.cy, { why: 'close Save Online dialog' }); await sleep(700); }
+      if (closeBtn) { await Act.tap(closeBtn.bounds.cx, closeBtn.bounds.cy, { source: 'user', why: 'close Save Online dialog' }); await sleep(700); }
 
       for (let i = 0; i < 6; i++) {
         ui = await Perception.dumpUiXml();
         const certBtn = findLabels(ui, ['Go to the Certificate Center', 'Certificate Center'], { clickable: true })[0]
           || findLabels(ui, ['Go to the Certificate Center', 'Certificate Center'])[0];
         if (certBtn) {
-          await Act.tap(certBtn.bounds.cx, certBtn.bounds.cy, { why: 'open Certificate Center' });
+          await Act.tap(certBtn.bounds.cx, certBtn.bounds.cy, { source: 'user', why: 'open Certificate Center' });
           await sleep(1100);
           break;
         }
         const W = ui.W || Device.w, H = ui.H || Device.h;
-        await Act.swipe(W * 0.5, H * 0.28, W * 0.5, H * 0.82, 260, { why: 'scroll up to Certificate Center' });
+        await Act.swipe(W * 0.5, H * 0.28, W * 0.5, H * 0.82, 260, { source: 'user', why: 'scroll up to Certificate Center' });
         await sleep(550);
       }
 
       ui = await Perception.dumpUiXml();
       const startBtn = findLabels(ui, ['Start exam'], { clickable: true })[0] || findLabels(ui, ['Start exam'])[0];
       if (startBtn) {
-        await Act.tap(startBtn.bounds.cx, startBtn.bounds.cy, { why: 'Start exam' });
+        await Act.tap(startBtn.bounds.cx, startBtn.bounds.cy, { source: 'user', why: 'Start exam' });
         await sleep(1100);
       }
 
@@ -5309,12 +5382,12 @@ const CertManager = {
         ui = await Perception.dumpUiXml();
         const nextBtn = findLabels(ui, ['Next'], { clickable: true })[0] || findLabels(ui, ['Next'])[0];
         if (nextBtn) {
-          await Act.tap(nextBtn.bounds.cx, nextBtn.bounds.cy, { why: 'Next on Certificate Exam instructions' });
+          await Act.tap(nextBtn.bounds.cx, nextBtn.bounds.cy, { source: 'user', why: 'Next on Certificate Exam instructions' });
           await sleep(900);
           break;
         }
         const W = ui.W || Device.w, H = ui.H || Device.h;
-        await Act.swipe(W * 0.5, H * 0.78, W * 0.5, H * 0.22, 280, { why: 'scroll down exam instructions' });
+        await Act.swipe(W * 0.5, H * 0.78, W * 0.5, H * 0.22, 280, { source: 'user', why: 'scroll down exam instructions' });
         await sleep(550);
       }
 
@@ -5327,6 +5400,8 @@ const CertManager = {
     } catch (e) {
       Log.error(`Certificate Exam launch failed: ${e.message}`);
       Toast.show(`Launch error: ${e.message}`);
+    } finally {
+      this.busy = false;
     }
   },
   async typeIntoField(ui, hintLabels, textVal) {
@@ -5337,69 +5412,115 @@ const CertManager = {
       if (edits.length) node = { bounds: edits[0].bounds, text: edits[0].text };
     }
     if (!node) return false;
-    await Act.tap(node.bounds.cx, node.bounds.cy, { source: 'user', why: `focus field "${hintLabels[0]}"` });
-    await sleep(350);
-    const escaped = String(textVal).replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1');
-    await ADB.shell(`input text ${escaped}`);
-    await sleep(350);
-    return true;
+    return this.clearAndType(node.bounds, textVal, hintLabels[0] || 'field');
   },
   async tapLabel(labels, why) {
     if (!ADB.connected) { Toast.show('Connect USB phone first'); return false; }
-    const ui = await Perception.dumpUiXml();
-    const hit = findLabels(ui, labels, { clickable: true })[0] || findLabels(ui, labels)[0];
-    if (!hit) { Toast.show(`Button "${labels[0]}" not visible on phone`); return false; }
-    await Act.tap(hit.bounds.cx, hit.bounds.cy, { source: 'user', why });
-    return true;
+    if (this.busy) { Toast.show('Certificate action already in progress…'); return false; }
+    this.busy = true;
+    try {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const ui = await Perception.dumpUiXml();
+        const hit = findLabels(ui, labels, { clickable: true })[0] || findLabels(ui, labels)[0];
+        if (hit) {
+          await Act.tap(hit.bounds.cx, hit.bounds.cy, { source: 'user', why });
+          Log.ok(`Certificate action: ${why} ("${hit.text}")`);
+          return true;
+        }
+        if (attempt === 0) {
+          const W = ui.W || Device.w, H = ui.H || Device.h;
+          await Act.swipe(W * 0.5, H * 0.78, W * 0.5, H * 0.30, 260, { source: 'user', why: `scroll to find "${labels[0]}"` });
+          await sleep(450);
+        }
+      }
+      Toast.show(`Button "${labels[0]}" not visible on phone`);
+      return false;
+    } catch (e) {
+      Log.error(`tapLabel("${labels[0]}") error: ${e.message}`);
+      Toast.show(`Tap failed: ${e.message}`);
+      return false;
+    } finally {
+      this.busy = false;
+    }
   },
   async fillClaimFields() {
     if (!ADB.connected) { Toast.show('Connect USB phone first'); return; }
+    if (this.busy) { Toast.show('Certificate action already in progress…'); return; }
     const name = ($('cert-name')?.value || '').trim();
-    const job = ($('cert-job')?.value || '').trim() || 'Student Nurse';
+    const job = ($('cert-job')?.value || '').trim().slice(0, 25) || 'Student Nurse';
     if (!name) { Toast.show('Type Certificate Name first'); $('cert-name')?.focus(); return; }
-    const ui = await Perception.dumpUiXml();
-    const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
-    if (edits.length >= 2) {
-      await Act.tap(edits[0].bounds.cx, edits[0].bounds.cy, { source: 'user', why: 'focus Your name' });
-      await sleep(300);
-      await ADB.shell(`input text ${name.replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1')}`);
-      await sleep(350);
-      await Act.tap(edits[1].bounds.cx, edits[1].bounds.cy, { source: 'user', why: 'focus Your job title' });
-      await sleep(300);
-      await ADB.shell(`input text ${job.replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1')}`);
-      await sleep(350);
-      await Act.key(4, { source: 'user', why: 'hide keyboard' }).catch(() => {});
-      Toast.show(`Filled "${name}" / "${job}" — review on phone then tap Claim.`);
-    } else {
-      await this.typeIntoField(ui, ['Your name'], name);
-      await this.typeIntoField(ui, ['Your job title'], job);
-      Toast.show('Attempted to fill Name & Job Title — verify on Phone Mirror.');
+    this.busy = true;
+    try {
+      const ui = await Perception.dumpUiXml();
+      const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
+      if (edits.length >= 2) {
+        await this.clearAndType(edits[0].bounds, name, 'Your name');
+        // Re-dump after typing first field in case keyboard shifted layout
+        const ui2 = await Perception.dumpUiXml();
+        const edits2 = ui2.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
+        const jobField = edits2[1] || edits[1];
+        await this.clearAndType(jobField.bounds, job, 'Your job title');
+        Toast.show(`Filled "${name}" / "${job}" — verify on Phone Mirror then tap Claim.`);
+      } else {
+        const ok1 = await this.typeIntoField(ui, ['Your name', 'Name'], name);
+        const ui2 = await Perception.dumpUiXml();
+        const ok2 = await this.typeIntoField(ui2, ['Your job title', 'Job title'], job);
+        Toast.show((ok1 || ok2) ? 'Filled Name & Job Title — verify on Phone Mirror.' : 'No input fields found on phone — tap "2. Tap Next (Open Claim)" first.');
+      }
+    } catch (e) {
+      Log.error(`fillClaimFields error: ${e.message}`);
+      Toast.show(`Fill error: ${e.message}`);
+    } finally {
+      this.busy = false;
     }
   },
   async shareVia(channel) {
     if (!ADB.connected) { Toast.show('Connect USB phone first'); return; }
+    if (this.busy) { Toast.show('Certificate action already in progress…'); return; }
     const memberId = ($('cert-member-id')?.value || '').trim();
     const targetVal = channel === 'email' ? ($('cert-email')?.value || '').trim() : ($('cert-whatsapp')?.value || '').trim();
-    if (!targetVal) { Toast.show(channel === 'email' ? 'Enter Gmail address first' : 'Enter WhatsApp number first'); return; }
-    let ui = await Perception.dumpUiXml();
-    if (memberId) await this.typeIntoField(ui, ['Member id (optional)', 'Member id'], memberId);
-    const chBtn = findLabels(ui, channel === 'email' ? ['E-mail', 'Email'] : ['WhatsApp'], { clickable: true })[0]
-      || findLabels(ui, channel === 'email' ? ['E-mail', 'Email'] : ['WhatsApp'])[0];
-    if (chBtn) {
-      await Act.tap(chBtn.bounds.cx, chBtn.bounds.cy, { source: 'user', why: `select ${channel}` });
-      await sleep(500);
+    if (!targetVal) {
+      Toast.show(channel === 'email' ? 'Enter Gmail address first' : 'Enter WhatsApp number first');
+      $(channel === 'email' ? 'cert-email' : 'cert-whatsapp')?.focus();
+      return;
     }
-    ui = await Perception.dumpUiXml();
-    const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
-    const targetEdit = edits[edits.length - 1];
-    if (targetEdit) {
-      await Act.tap(targetEdit.bounds.cx, targetEdit.bounds.cy, { source: 'user', why: `focus ${channel} input` });
-      await sleep(300);
-      await ADB.shell(`input text ${targetVal.replace(/ /g, '%s').replace(/([&|;<>()$`\\"'])/g, '\\$1')}`);
-      await sleep(300);
-      Toast.show(`Filled ${channel === 'email' ? 'Email' : 'WhatsApp'} — now click Tap Share Certificate.`);
-    } else {
-      Toast.show(`Selected ${channel} — tap the input on Phone Mirror if keyboard didn't open.`);
+    this.busy = true;
+    try {
+      let ui = await Perception.dumpUiXml();
+      if (memberId) {
+        const memHit = findLabels(ui, ['Member id (optional)', 'Member id', 'Member ID'])[0];
+        if (memHit) {
+          await this.clearAndType(memHit.bounds, memberId, 'Member ID');
+          ui = await Perception.dumpUiXml();
+        }
+      }
+      const chLabels = channel === 'email' ? ['E-mail', 'Email', 'Gmail'] : ['WhatsApp', 'Whatsapp'];
+      let chBtn = findLabels(ui, chLabels, { clickable: true })[0] || findLabels(ui, chLabels)[0];
+      if (!chBtn) {
+        const W = ui.W || Device.w, H = ui.H || Device.h;
+        await Act.swipe(W * 0.5, H * 0.75, W * 0.5, H * 0.30, 260, { source: 'user', why: `scroll to find ${channel}` });
+        await sleep(450);
+        ui = await Perception.dumpUiXml();
+        chBtn = findLabels(ui, chLabels, { clickable: true })[0] || findLabels(ui, chLabels)[0];
+      }
+      if (chBtn) {
+        await Act.tap(chBtn.bounds.cx, chBtn.bounds.cy, { source: 'user', why: `select ${channel}` });
+        await sleep(550);
+      }
+      ui = await Perception.dumpUiXml();
+      const edits = ui.nodes.filter((n) => /EditText/i.test(n.className) && n.bounds.w > 0).sort((a, b) => a.bounds.cy - b.bounds.cy);
+      const targetEdit = edits[edits.length - 1];
+      if (targetEdit) {
+        await this.clearAndType(targetEdit.bounds, targetVal, channel === 'email' ? 'Email' : 'WhatsApp');
+        Toast.show(`Filled ${channel === 'email' ? 'Email' : 'WhatsApp'} — now click "6. Tap Share Certificate".`);
+      } else {
+        Toast.show(`Selected ${channel} — tap the input on Phone Mirror if keyboard didn't open.`);
+      }
+    } catch (e) {
+      Log.error(`shareVia(${channel}) error: ${e.message}`);
+      Toast.show(`Share error: ${e.message}`);
+    } finally {
+      this.busy = false;
     }
   }
 };
@@ -9013,6 +9134,9 @@ function wire() {
   $('btn-cert-tap-share').onclick = () => CertManager.tapLabel(['Share certificate', 'Share', 'Send'], 'tap Share Certificate');
   $('cert-name').oninput = () => CertManager.updateFolderPreview();
   $('cert-job').oninput = () => CertManager.updateFolderPreview();
+  $('cert-email').oninput = () => CertManager.updateFolderPreview();
+  $('cert-whatsapp').oninput = () => CertManager.updateFolderPreview();
+  $('cert-member-id').oninput = () => CertManager.updateFolderPreview();
   for (const b of $('cert-job-chips').querySelectorAll('button[data-job]')) {
     b.onclick = () => {
       $('cert-job').value = b.dataset.job;
