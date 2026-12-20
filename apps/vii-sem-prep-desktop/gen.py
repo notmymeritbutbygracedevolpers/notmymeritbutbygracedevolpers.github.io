@@ -119,7 +119,7 @@ ZONE = 'Fill Color 0,0,0,1 | StrokeWidth 0'
 # ---------------------------------------------------------------- Countdown
 def countdown():
     s = Skin('Countdown', 360, 270, 'countdown', title='Exam countdown')
-    s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient Bg')], Bg='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#D12A68'), rgba('#A5124F')))
+    s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient Bg')], Bg='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#D12A68'), rgba('#A5124F')))
     s.text('mLabel', 18, 27, 15, 500, '255,255,255,224', w=210, clip=1)
     s.text('mHero', 16, 64, 38, 700, w=330, clip=1)
     s.text('mSub', 18, 100, 14, 500, '255,255,255,217', w=324, clip=1)
@@ -141,7 +141,7 @@ def countdown():
 # ---------------------------------------------------------------- Panic meter
 def panic():
     s = Skin('PanicMeter', 360, 270, 'panic', title='Panic meter')
-    s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient Bg')], Bg='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#7E5EF2'), rgba('#5B3CD4')))
+    s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient Bg')], Bg='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#7E5EF2'), rgba('#5B3CD4')))
     # hourglass geometry (same maths as the phone widget)
     x, y, w, h = 18.0, 18.0, 127.2, 221.0
     capH = max(7, h * 0.055)
@@ -180,9 +180,9 @@ def panic():
         rect(x, y + h - capH, w, capH, capH / 2, 'LinearGradient GoldV'),
     ]
     s.shape('mGlass', shapes, Glass=glass, Hl=hl, Heap='0,0 | LineTo 0,0 | ClosePath 1',
-            Sand='90 ; %s ; 0.0 | %s ; 1.0' % (rgba('#FFCF86'), rgba('#F5965A')),
-            GoldH='0 ; %s ; 0.0 | %s ; 1.0' % (rgba('#E2A436'), rgba('#FCE38A')),
-            GoldV='90 ; %s ; 0.0 | %s ; 1.0' % (rgba('#FCE38A'), rgba('#E2A436')))
+            Sand='90 | %s ; 0.0 | %s ; 1.0' % (rgba('#FFCF86'), rgba('#F5965A')),
+            GoldH='0 | %s ; 0.0 | %s ; 1.0' % (rgba('#E2A436'), rgba('#FCE38A')),
+            GoldV='90 | %s ; 0.0 | %s ; 1.0' % (rgba('#FCE38A'), rgba('#E2A436')))
     s.text('mNum', 155, 38, 52, 800, w=187, clip=1)
     s.text('mCap1', 157, 72, 18, 700, w=185, clip=1)
     s.text('mCap2', 157, 91, 14, 500, '255,255,255,204', w=185, clip=1)
@@ -206,10 +206,10 @@ def panic():
 # ---------------------------------------------------------------- Timetable
 def timetable():
     s = Skin('Timetable', 360, 270, 'timetable', title='Exam timetable')
-    s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient Bg')], Bg='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#221C52'), rgba('#100E26')))
+    s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient Bg')], Bg='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#221C52'), rgba('#100E26')))
     s.text('mTitle', 18, 28, 17, 700, text='Exam timetable')
     s.text('mFN', 342, 28, 12, 600, '255,255,255,153', align='RightCenter', text='FN · 10 AM – 1 PM')
-    s.shape('mRows', [NONE] * 12, Hot='0 ; %s ; 0.0 | %s ; 1.0' % (rgba('#7C3AED'), rgba('#DB2777')))
+    s.shape('mRows', [NONE] * 12, Hot='0 | %s ; 0.0 | %s ; 1.0' % (rgba('#7C3AED'), rgba('#DB2777')))
     for i in range(4):
         t = 46 + i * 53
         cy = t + 23.5
@@ -228,8 +228,8 @@ def today():
                    'RegKey=Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', 'RegValue=AppsUseLightTheme', 'UpdateDivider=60',
                    '', '[MeasureRing]', 'Measure=Calc', 'Formula=0', 'MinValue=0', 'MaxValue=1']
     s.shape('mBg', [rect(0, 0, 360, 270, 22, 'LinearGradient BgLight')],
-            BgLight='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#FFFFFF'), rgba('#F2EEFF')),
-            BgDark='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#231F3A'), rgba('#15132A')))
+            BgLight='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#FFFFFF'), rgba('#F2EEFF')),
+            BgDark='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#231F3A'), rgba('#15132A')))
     s.text('mKick', 18, 30, 11, 700, w=270, clip=1, InlineSetting='CharacterSpacing | 0.6')
     s.text('mTitle', 18, 54, 16, 700, w=270, clip=1)
     s.shape('mRingTrack', [NONE])
@@ -265,7 +265,7 @@ def buttons(s, left_label, left_fill, left_ink, right_label='Next  ›', left_ac
 # ---------------------------------------------------------------- PYQ
 def pyq():
     s = Skin('PYQ', 360, 180, 'pyq', title='PYQ of the day')
-    s.shape('mBg', [rect(0, 0, 360, 180, 22, 'LinearGradient Bg')], Bg='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#221C36'), rgba('#121019')))
+    s.shape('mBg', [rect(0, 0, 360, 180, 22, 'LinearGradient Bg')], Bg='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#221C36'), rgba('#121019')))
     s.text('mKick', 18, 26, 12.5, 600, '255,255,255,179', w=220, clip=1)
     s.text('mAsked', 342, 26, 12.5, 700, rgba('#FBBF24'), align='RightCenter')
     s.shape('mChips', [NONE] * 3)
@@ -279,7 +279,7 @@ def pyq():
 # ---------------------------------------------------------------- Flashcards
 def card():
     s = Skin('Flashcards', 360, 180, 'card', title='Flashcards')
-    s.shape('mBg', [rect(0, 0, 360, 180, 22, 'LinearGradient Bg')], Bg='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#E4572E'), rgba('#A5194F')),
+    s.shape('mBg', [rect(0, 0, 360, 180, 22, 'LinearGradient Bg')], Bg='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#E4572E'), rgba('#A5194F')),
             LeftMouseUpAction='[!CommandMeasure MeasureScript "Flip()"]')
     s.shape('mChips', [NONE])
     s.text('mC1', 26, 24, 11.5, 600)
@@ -294,7 +294,7 @@ def card():
 # ---------------------------------------------------------------- Focus timer
 def focus():
     s = Skin('FocusTimer', 190, 190, 'focus', title='Focus timer')
-    s.shape('mBg', [rect(0, 0, 190, 190, 22, 'LinearGradient Bg')], Bg='100 ; %s ; 0.0 | %s ; 1.0' % (rgba('#0F8A80'), rgba('#0A4A47')),
+    s.shape('mBg', [rect(0, 0, 190, 190, 22, 'LinearGradient Bg')], Bg='100 | %s ; 0.0 | %s ; 1.0' % (rgba('#0F8A80'), rgba('#0A4A47')),
             LeftMouseUpAction='["%s"]' % SITE)
     s.text('mTitle', 16, 24, 14, 600, rgba('#99F6E4'))
     s.shape('mDots', [NONE] * 6)
@@ -313,7 +313,9 @@ def resources():
     os.makedirs(os.path.join(r, 'Scripts'), exist_ok=True)
     os.makedirs(os.path.join(r, 'Fonts'), exist_ok=True)
     os.makedirs(os.path.join(r, 'Sounds'), exist_ok=True)
-    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vii.lua'), os.path.join(r, 'Scripts', 'vii.lua'))
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vii.lua'), encoding='utf-8').read()
+    with open(os.path.join(r, 'Scripts', 'vii.lua'), 'w', encoding='utf-16') as fh:  # BOM => Rainmeter treats strings as UTF-8
+        fh.write(src.replace('\n', '\r\n'))
     for wgt in ('Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'):
         shutil.copy('/usr/share/fonts/opentype/inter/Inter-%s.otf' % wgt, os.path.join(r, 'Fonts'))
     shutil.copy('/usr/share/doc/fonts-inter/copyright', os.path.join(r, 'Fonts', 'LICENSE-Inter-OFL.txt'))
@@ -341,7 +343,7 @@ def layout():
     L = []
     # two columns anchored to the right edge of the main screen
     items = [('Countdown', 400, 24), ('PanicMeter', 24, 24), ('Today', 400, 310), ('Timetable', 24, 310),
-             ('PYQ', 400, 596), ('Flashcards', 24, 596), ('FocusTimer', 400, 792)]
+             ('PYQ', 400, 596), ('Flashcards', 24, 596), ('FocusTimer', 776, 596)]
     for name, xr, y in items:
         L += ['[VIISemPrep\\%s]' % name, 'Active=1', 'WindowX=%dR' % xr, 'WindowY=%d' % y, 'AnchorX=100%', 'ClickThrough=0',
               'Draggable=1', 'SnapEdges=1', 'KeepOnScreen=1', 'AlwaysOnTop=-2', '']
@@ -357,6 +359,6 @@ if __name__ == '__main__':
     resources()
     layout()
     with open(os.path.join(OUT, 'RMSKIN.ini'), 'w', encoding='utf-16') as fh:
-        fh.write('\r\n'.join(['[rmskin]', 'Name=VII Sem Prep', 'Author=VII Sem Prep', 'Version=1.0', 'MinimumRainmeter=4.5.0.0',
+        fh.write('\r\n'.join(['[rmskin]', 'Name=VII Sem Prep', 'Author=VII Sem Prep', 'Version=1.1', 'MinimumRainmeter=4.5.0.0',
                               'MinimumWindows=10.0', 'LoadType=Layout', 'Load=VII Sem Prep', 'VariableFiles=VIISemPrep\\@Resources\\Settings.inc', '']))
     print('ok')

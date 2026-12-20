@@ -184,7 +184,19 @@ end
 local function SK(i) if i == 1 then return 'Shape' end return 'Shape' .. i end
 local function n2(x) return string.format('%.2f', x * S) end
 local function opt(m, o, v) SKIN:Bang('!SetOption', m, o, v) end
-local function txt(m, v) opt(m, 'Text', v or '') end
+-- Non-ASCII text goes to Rainmeter as character variables ([\xHHHH]), so it
+-- shows correctly whatever encoding Rainmeter uses for this Lua call.
+local function esc(v)
+  return (string.gsub(v, '[\194-\244][\128-\191]*', function(ch)
+    local b1 = string.byte(ch, 1)
+    local cp, n
+    if b1 < 0xE0 then cp, n = b1 % 0x20, 2 elseif b1 < 0xF0 then cp, n = b1 % 0x10, 3 else cp, n = b1 % 0x08, 4 end
+    if #ch ~= n then return '?' end
+    for i = 2, n do cp = cp * 64 + string.byte(ch, i) % 64 end
+    return string.format('[\\x%04X]', cp)
+  end))
+end
+local function txt(m, v) opt(m, 'Text', esc(v or '')) end
 local function show(m, on) SKIN:Bang(on and '!ShowMeter' or '!HideMeter', m) end
 
 local function rgba(hex, a)
