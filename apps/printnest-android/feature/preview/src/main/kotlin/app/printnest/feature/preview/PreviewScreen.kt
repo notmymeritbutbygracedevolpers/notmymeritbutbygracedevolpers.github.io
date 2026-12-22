@@ -145,6 +145,7 @@ fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -
                         Spacer(Modifier.height(12.dp))
                     }
                 }
+                val pagesHeight = (maxHeight * 0.5f).coerceIn(220.dp, 520.dp)
                 if (maxWidth >= 720.dp) {
                     Row(Modifier.fillMaxSize()) {
                         Pages(state, viewModel, pager, Modifier.weight(1.15f).fillMaxHeight())
@@ -152,7 +153,7 @@ fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        Pages(state, viewModel, pager, Modifier.fillMaxWidth().height((maxHeight * 0.5f).coerceIn(220.dp, 520.dp)))
+                        Pages(state, viewModel, pager, Modifier.fillMaxWidth().height(pagesHeight))
                         settings(Modifier.weight(1f).fillMaxWidth())
                     }
                 }

@@ -96,7 +96,7 @@ data class MakerState(
     val entries: List<String> get() = message.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
     /** The first label text that the chosen barcode cannot hold. */
-    val badEntry: String? get() = if (code == CodeKind.NONE) null else entries.firstOrNull { Stationery.encode(it, code) == null }
+    val badEntry: String? get() = if (code == CodeKind.NONE) null else entries.firstOrNull { !Stationery.canEncode(it, code) }
 }
 
 @HiltViewModel

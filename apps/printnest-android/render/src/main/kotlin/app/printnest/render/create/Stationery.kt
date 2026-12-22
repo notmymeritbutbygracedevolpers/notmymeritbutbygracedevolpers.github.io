@@ -221,8 +221,10 @@ object Stationery {
         }
     }
 
-    /** Null when [text] cannot be written in this kind of code. */
-    fun encode(text: String, code: CodeKind): BitMatrix? {
+    /** False when [text] does not fit this kind of code, for example letters in an EAN-13 number. */
+    fun canEncode(text: String, code: CodeKind): Boolean = encode(text, code) != null
+
+    private fun encode(text: String, code: CodeKind): BitMatrix? {
         val format = when (code) {
             CodeKind.QR -> BarcodeFormat.QR_CODE
             CodeKind.CODE_128 -> BarcodeFormat.CODE_128
