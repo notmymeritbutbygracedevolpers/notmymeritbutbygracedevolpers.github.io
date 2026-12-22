@@ -60,6 +60,8 @@ object Support {
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { save(it, name) }
     }
 
+    fun pageSize(document: PreparedDocument) = PdfPages.open(hooks.documents().pdf(document.id)).use { it.sizes[0] }
+
     /** The white space to the left of everything on a page, and above it, in millimetres. */
     fun whiteSpace(document: PreparedDocument, page: Int = 0): Pair<Float, Float> = PdfPages.open(hooks.documents().pdf(document.id)).use { pages ->
         val bitmap = SheetRenderer.preview(pages, PdfOutput.wholePage(page, pages.sizes[page]), 1400, PreviewLook.Color)

@@ -58,7 +58,10 @@ class PipelineTest {
         assertEquals(2, docx.pageCount)
         assertTrue(Support.ink(docx, saveAs = "file-docx") > 0.01f)
         val pptx = Support.open("sample.pptx")
+        // Slides fill their page exactly. A page that is a hair too small would split every slide in two.
         assertEquals(3, pptx.pageCount)
+        val slide = Support.pageSize(pptx)
+        assertEquals("slide shape", 16f / 9, slide.width / slide.height, 0.01f)
         assertTrue(Support.ink(pptx, 2, "file-pptx") > 0.2f)
         val xlsx = Support.open("sample.xlsx")
         assertEquals(2, xlsx.pageCount)
@@ -68,7 +71,7 @@ class PipelineTest {
     /** WebView 133 on Android 16 never answered when it was asked for the margins of a Word file, so every one took 90 seconds. */
     @Test
     fun wordMarginsAreKeptWithoutWaiting() = runBlocking<Unit> {
-        Support.open("sample.csv")
+        Support.open("table.csv")
         val start = android.os.SystemClock.elapsedRealtime()
         val document = Support.open("sample.docx")
         val seconds = (android.os.SystemClock.elapsedRealtime() - start) / 1000

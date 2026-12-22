@@ -159,21 +159,21 @@ object PdfOutput {
     }
 
     /**
-     * Puts the pages of [file] on larger sheets with this much white space around them, in points.
-     * Pages that do not have the size [width] by [height] brought their own page setup, and stay as they are.
+     * Puts the pages of [file] on sheets of the size [sheet], [left] and [top] points away from the corner.
+     * Pages that do not have the size [area] brought their own page setup, and stay as they are.
      */
-    fun addMargins(file: File, left: Float, top: Float, right: Float, bottom: Float, width: Float, height: Float) {
-        if (left + top + right + bottom < 1f) return
+    fun addMargins(file: File, left: Float, top: Float, sheet: SizePt, area: SizePt) {
         val framed = File(file.path + ".framed")
         load(file).use { document ->
             for (page in document.pages) {
                 val box = page.mediaBox
-                if (abs(box.width - width) > 3 || abs(box.height - height) > 3) continue
-                PDPageContentStream(document, page, PDPageContentStream.AppendMode.PREPEND, true).use { it.transform(Matrix.getTranslateInstance(left, bottom)) }
+                if (abs(box.width - area.width) > 3 || abs(box.height - area.height) > 3) continue
+                val up = sheet.height - top - box.height
+                PDPageContentStream(document, page, PDPageContentStream.AppendMode.PREPEND, true).use { it.transform(Matrix.getTranslateInstance(left, up)) }
                 for (link in page.annotations) {
-                    link.rectangle?.let { link.rectangle = PDRectangle(it.lowerLeftX + left, it.lowerLeftY + bottom, it.width, it.height) }
+                    link.rectangle?.let { link.rectangle = PDRectangle(it.lowerLeftX + left, it.lowerLeftY + up, it.width, it.height) }
                 }
-                page.mediaBox = PDRectangle(box.width + left + right, box.height + top + bottom)
+                page.mediaBox = PDRectangle(sheet.width, sheet.height)
                 page.cropBox = page.mediaBox
             }
             document.save(framed)

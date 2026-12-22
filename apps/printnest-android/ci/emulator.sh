@@ -22,14 +22,6 @@ run() { # name, class, extra arguments
   grep -q "^OK (" "$OUT/$name.txt" || { echo "FAILED: $name"; FAILED=1; }
 }
 
-# PROBE START
-if [ "$API" -ge 36 ]; then
-  for plan in X; do
-    adb shell am instrument -w -e plan $plan -e class app.printnest.WebProbe "$APP.test/androidx.test.runner.AndroidJUnitRunner" > /dev/null; adb shell am force-stop "$APP"
-  done
-  grep "I/WebProbe" "$OUT/logcat.txt" | cut -c1-200
-fi
-# PROBE END
 run share ShareTest
 adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
@@ -51,6 +43,10 @@ if [ "$API" = 34 ]; then
 fi
 adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
+# The finished, optimised APK: used through the screen only, because test code cannot reach into it.
+adb uninstall "$APP.test" > /dev/null; adb uninstall "$APP" > /dev/null
+adb shell wm size reset; adb shell wm density reset; adb shell settings put system user_rotation 0
+timeout 900 python3 ci/release_check.py apks/app-release.apk "$OUT/shots" || { echo "FAILED: release APK"; FAILED=1; }
 grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
 grep "ANR in $APP" "$OUT/logcat.txt" && { echo "FAILED: the app stopped answering"; FAILED=1; }
 if [ "$FAILED" = 1 ]; then

@@ -157,3 +157,36 @@ jobs:
           zip -qr "review-${{ matrix.api }}.zip" emulator-results/shots emulator-results/received emulator-results/*.txt -x "*logcat*" || true
           gh release view printnest-review > /dev/null 2>&1 || gh release create printnest-review --draft --title "PrintNest test pictures (draft)" --notes "Made by CI." || true
           gh release upload printnest-review "review-${{ matrix.api }}.zip" --clobber
+
+  # Only a build that passed everything above is published.
+  release:
+    needs: [build, emulator]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apps/printnest-android/downloaded
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p ../../out
+          cp "$(find downloaded -name app-release.apk)" ../../out/printnest.apk
+          git -C ../.. archive --format=zip --prefix=printnest-android/ -o out/printnest-source.zip HEAD:apps/printnest-android
+          cd ../../out
+          sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
+          TAG=printnest-android
+          NOTES="Prints, scans and prepares documents over Wi-Fi, Bluetooth, USB and Wi-Fi Direct. Free, without ads, accounts or tracking.
+
+          **Install:** open this page on your phone, download printnest.apk and open it. Android 8.0 or newer.
+
+          Version 1.0.${{ github.run_number }}, built from commit ${GITHUB_SHA::7}. Tested on emulators with virtual printers, not yet on real printers. What was tested: [TEST_REPORT.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/apps/printnest-android/TEST_REPORT.md)."
+          NOTES=$(echo "$NOTES" | sed 's/^ *//')
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "PrintNest – Android app" --latest=false --notes "$NOTES"
+          fi
+          gh release upload "$TAG" printnest.apk printnest-source.zip SHA256SUMS.txt --clobber

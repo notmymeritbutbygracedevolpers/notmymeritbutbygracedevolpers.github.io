@@ -17,6 +17,7 @@ import android.webkit.WebViewClient
 import app.printnest.convert.office.HtmlDocument
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.SizePt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -102,7 +103,8 @@ object WebPdf {
      */
     private suspend fun throughPrintEngine(web: WebView, setup: WebPageSetup, out: File): Boolean {
         val adapter = web.createPrintDocumentAdapter("PrintNest")
-        val area = PrintAttributes.MediaSize("page", "page", mils(setup.widthMm - setup.leftMm - setup.rightMm), mils(setup.heightMm - setup.topMm - setup.bottomMm))
+        // A hair more room than needed, or a slide that fills its page exactly would spill onto a second one after rounding.
+        val area = PrintAttributes.MediaSize("page", "page", mils(setup.widthMm - setup.leftMm - setup.rightMm) + SPARE_MILS, mils(setup.heightMm - setup.topMm - setup.bottomMm) + SPARE_MILS)
         val attributes = PrintAttributes.Builder()
             .setMediaSize(area)
             .setResolution(PrintAttributes.Resolution("pdf", "pdf", PDF_DPI, PDF_DPI))
@@ -125,7 +127,7 @@ object WebPdf {
             }
         }
         if (written && out.length() >= MIN_PDF_BYTES) {
-            withContext(Dispatchers.IO) { PdfOutput.addMargins(out, pt(setup.leftMm), pt(setup.topMm), pt(setup.rightMm), pt(setup.bottomMm), area.widthMils * MIL_PT, area.heightMils * MIL_PT) }
+            withContext(Dispatchers.IO) { PdfOutput.addMargins(out, pt(setup.leftMm), pt(setup.topMm), SizePt(pt(setup.widthMm), pt(setup.heightMm)), SizePt(area.widthMils * MIL_PT, area.heightMils * MIL_PT)) }
         }
         return written
     }
@@ -209,6 +211,7 @@ object WebPdf {
     private const val WRITE_MODE = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
     private const val PDF_DPI = 300
     private const val MIL_PT = 0.072f
+    private const val SPARE_MILS = 15
     private const val LOAD_TIMEOUT_MS = 60_000L
     private const val PRINT_PATIENCE_MS = 12_000L
     private const val PRINT_PATIENCE_MAX_MS = 90_000L
