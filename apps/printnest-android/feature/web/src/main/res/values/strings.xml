@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="web_page_needed_more_memory_than">This page needed more memory than the phone could give. Close other apps and try again.</string>
     <string name="web_print_web_page">Print a web page</string>
     <string name="web_previous_page">Previous page</string>
     <string name="web_load_again">Load again</string>

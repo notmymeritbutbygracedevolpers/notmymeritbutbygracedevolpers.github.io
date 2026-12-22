@@ -49,8 +49,11 @@ adb uninstall "$APP.test" > /dev/null; adb uninstall "$APP" > /dev/null
 adb shell wm size reset; adb shell wm density reset; adb shell settings put system user_rotation 0
 timeout 900 python3 ci/release_check.py apks/app-release.apk "$OUT/shots" || { echo "FAILED: release APK"; FAILED=1; }
 grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
+grep -E "crash wasn.t handled by all associated webviews|>>> $APP <<<" "$OUT/logcat.txt" && { echo "FAILED: native crash in the log"; FAILED=1; }
 grep "ANR in $APP" "$OUT/logcat.txt" && { echo "FAILED: the app stopped answering"; FAILED=1; }
 if [ "$FAILED" = 1 ]; then
+  echo "---- around crashes"
+  grep -nE -B25 -A5 "Process crashed|crash wasn.t handled|Fatal signal|>>> $APP <<<" "$OUT/logcat.txt" | tail -n 120 | cut -c1-240
   echo "---- log of the app"
   grep -E "AndroidRuntime|TestRunner|WebView|chromium|cr_|ActivityManager.*(ANR|died|Killing).*printnest|PrintSpooler|PrintManager|Choreographer|JavaBinder|System.err" "$OUT/logcat.txt" | grep -v "InputDispatcher\|WindowManager" | tail -n 250 | cut -c1-260
 fi

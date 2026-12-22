@@ -3,6 +3,7 @@ package app.printnest.feature.web
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.view.ViewGroup
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -68,6 +69,7 @@ import java.net.URLEncoder
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -83,13 +85,21 @@ class WebViewModel @Inject constructor(private val documents: DocumentStore, pri
     private val _state = MutableStateFlow(WebState())
     val state: StateFlow<WebState> = _state.asStateFlow()
 
+    private var work: Job? = null
+
+    /** The page is gone, so there is nothing left to capture. */
+    fun abort() {
+        work?.cancel()
+        _state.value = WebState()
+    }
+
     /** The WebView has to be used on the main thread. Only the finished file is handled elsewhere. */
     fun capture(web: WebView) {
         if (_state.value.busy) return
         _state.value = WebState(busy = true)
         val title = web.title?.ifBlank { null } ?: web.url ?: "Web page"
         val paper = Papers.defaultFor(Locale.getDefault().country)
-        viewModelScope.launch {
+        work = viewModelScope.launch {
             try {
                 val document = documents.create(title, DocumentKind.WEB) { out ->
                     withContext(Dispatchers.Main) { WebPdf.write(web, WebPageSetup(paper.widthMm, paper.heightMm, MARGIN, MARGIN, MARGIN, MARGIN), out) }
@@ -128,6 +138,8 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: WebViewM
     var failure by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
+    val outOfMemory = stringResource(R.string.web_page_needed_more_memory_than)
     val focus = LocalFocusManager.current
 
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.shown(); onReady(it) } }
@@ -136,6 +148,7 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: WebViewM
         if (address.isNotBlank()) {
             val target = toUrl(address)
             failure = null
+            gone = false
             focus.clearFocus()
             url = target
             web?.loadUrl(target)
@@ -170,10 +183,13 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: WebViewM
                 if (url == null) {
                     StateView(Art.WEB, stringResource(R.string.web_any_page_paper), stringResource(R.string.web_recipes_tickets_notes_open_page))
                 } else {
-                    Browser(
-                        url.orEmpty(), onCreated = { web = it }, onProgress = { progress = it },
-                        onPage = { at, back -> url = at; address = at; canGoBack = back; failure = null }, onFailure = { failure = it },
-                    )
+                    if (!gone) {
+                        Browser(
+                            url.orEmpty(), onCreated = { web = it }, onProgress = { progress = it },
+                            onPage = { at, back -> url = at; address = at; canGoBack = back; failure = null }, onFailure = { failure = it },
+                            onGone = { gone = true; web = null; canGoBack = false; progress = 100; failure = outOfMemory; viewModel.abort() },
+                        )
+                    }
                     failure?.let { reason -> Surface(Modifier.fillMaxSize()) { StateView(Art.PROBLEM, stringResource(R.string.web_page_did_not_load), reason, action = stringResource(R.string.web_try_again), onAction = go) } }
                 }
                 if (state.busy) Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.large, shadowElevation = 8.dp) {
@@ -187,7 +203,7 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: WebViewM
 /** Scripts run, because most pages need them, but they get no bridge into the app and no access to files. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun Browser(start: String, onCreated: (WebView) -> Unit, onProgress: (Int) -> Unit, onPage: (String, Boolean) -> Unit, onFailure: (String) -> Unit) {
+private fun Browser(start: String, onCreated: (WebView) -> Unit, onProgress: (Int) -> Unit, onPage: (String, Boolean) -> Unit, onFailure: (String) -> Unit, onGone: () -> Unit) {
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
@@ -210,6 +226,8 @@ private fun Browser(start: String, onCreated: (WebView) -> Unit, onProgress: (In
                     override fun onProgressChanged(view: WebView, newProgress: Int) = onProgress(newProgress)
                 }
                 webViewClient = object : WebViewClient() {
+                    /** Android ended the process that draws the page. Without this answer it would end the whole app as well. */
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = true.also { onGone() }
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = request.url.scheme !in setOf("http", "https")
                     override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = onPage(url, view.canGoBack())
                     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = onPage(url, view.canGoBack())

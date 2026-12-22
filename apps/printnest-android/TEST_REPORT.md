@@ -8,11 +8,12 @@ Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. Nothing here was tested wi
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
 | `test testDebugUnitTest`: 89 tests | RAN: PASS |
-| `lintDebug` without errors | RAN: PASS |
+| `lintDebug` | RAN: PASS. 0 errors, 96 warnings, which were not worked through |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
 | `zipalign -c -P 16`: aligned for 16 KB memory pages | RAN: PASS |
-| Advertising, analytics or tracking library | None in `gradle/libs.versions.toml` |
+| Known advertising, analytics or tracking libraries among all 335 dependencies | RAN: PASS, none found |
+| Google's usage logging, which ML Kit brings along, has nowhere to send to | RAN: PASS. The code is in the APK, but its sender is removed from the manifest |
 
 ## Protocols and page languages, on the computer
 
@@ -39,6 +40,9 @@ Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. Nothing here was tested wi
 | Word margins are right, and the file opens in under 11 seconds | PASS | PASS | PASS |
 | Locked, damaged and wrong-password PDF give a clear message, and good files still open afterwards | PASS | PASS | PASS |
 | Passport photo, card, label and ID card sizes in the PDF | PASS | PASS | PASS |
+| A web page gets exactly the chosen margins | PASS | PASS | PASS |
+| When WebView cannot print, the app draws the pages itself, with right margins and no line cut in two | PASS | PASS | PASS |
+| Tapping Smart scanner always gives an answer: the scanner, or a hint with the other way to scan | PASS | PASS | PASS |
 | Page drawn in bands equals the page drawn at once | PASS | PASS | PASS |
 | PDF tools keep pages, order and rotation | PASS | PASS | PASS |
 | PDF, PWG Raster and Apple Raster to CUPS `ippeveprinter` | PASS | PASS | PASS |
@@ -70,14 +74,17 @@ All rows marked PASS or FAIL were run (`RAN`).
 | A printer that drops the line after the last byte was reported as a failed job | Errors after everything was handed over are ignored | `sendsPrinterLanguagesToPort9100` |
 | WebView 133, delivered with Android 16, never answers when the side margins add up to about 2 inches or more, so Word files waited 90 seconds | The app adds margins itself, and waits 12 seconds at most before drawing the page on its own | `wordMarginsAreKeptWithoutWaiting` |
 | That fix made slides spill onto a second page through rounding | A hair more room, and the exact slide size afterwards | `openOfficeFiles` |
-| A file shared before the first start was dropped behind the welcome screen | The welcome waits | `aFileSharedBeforeTheWelcomeOpens` |
+| WebViews on Android 8 and 14 add 1 cm of margin when a page does not name one, found while checking the fix above | The margin is set to zero before printing | `wordMarginsAreKeptWithoutWaiting`, `webPagesGetTheChosenMargins` |
+| ML Kit's library contained an uploader for usage figures, against the rule of no tracking | Its entry is removed from the manifest, and CI checks every release APK for it | `usageLoggingHasNowhereToGo` |
+| Nothing on screen explained a smart scanner that is slow, missing or broken | Progress line and hints | `smartScannerOpensOrExplains` |
+| A file shared before the first start was lost, because the welcome screen came back over it | The welcome waits | `aFileSharedBeforeTheWelcomeOpens` |
 | A file shared while another screen was open waited until Home was opened | The app goes to Home first | `aFileSharedWhileAnotherScreenIsOpenReplacesIt` |
 
 ## Not verified
 
 - Wi-Fi, Bluetooth, Bluetooth LE, USB and Wi-Fi Direct on real devices: **not verified on hardware**
 - Automatic discovery on a real network, because the emulator has no access to one
-- The ML Kit scanner and network scanners
+- Scanning a page with the smart scanner: on the emulators Google Play services did not start it. Network scanners were only tested against recorded and made-up answers
 - TalkBack and 200% font size with a person
 
 ### How you can check it, in five minutes

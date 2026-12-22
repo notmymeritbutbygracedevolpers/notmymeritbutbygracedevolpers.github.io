@@ -10,6 +10,7 @@ import android.os.ParcelFileDescriptor
 import android.print.PdfPrintBridge
 import android.print.PrintAttributes
 import android.view.View
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -20,7 +21,9 @@ import app.printnest.core.model.PrintException
 import app.printnest.core.model.SizePt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -45,8 +48,23 @@ object WebPdf {
         WebView.enableSlowWholeDocumentDraw()
     }
 
+    /** WebView draws in a process of its own, and Android may end that one when memory runs low. */
+    private class RendererGone : Exception()
+
     /** Renders a converted Office file. It runs with scripts, network and file access switched off. */
-    suspend fun fromHtml(context: Context, document: HtmlDocument, out: File) = withContext(Dispatchers.Main) {
+    suspend fun fromHtml(context: Context, document: HtmlDocument, out: File) {
+        try {
+            convert(context, document, out)
+        } catch (_: RendererGone) {
+            try {
+                convert(context, document, out)
+            } catch (e: RendererGone) {
+                throw PrintException(PrintError.NotEnoughMemory, e)
+            }
+        }
+    }
+
+    private suspend fun convert(context: Context, document: HtmlDocument, out: File) = withContext(Dispatchers.Main) {
         prepare()
         val setup = WebPageSetup(
             document.pageWidthMm, document.pageHeightMm, document.margins.top, document.margins.right, document.margins.bottom, document.margins.left,
@@ -62,7 +80,11 @@ object WebPdf {
             }
             web.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             val loaded = CompletableDeferred<Unit>()
+            val gone = CompletableDeferred<Unit>()
             web.webViewClient = object : WebViewClient() {
+                /** Without this answer Android would end the whole app as well. */
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = true.also { gone.complete(Unit) }
+
                 override fun onPageFinished(view: WebView, url: String?) {
                     loaded.complete(Unit)
                 }
@@ -72,11 +94,17 @@ object WebPdf {
             }
             val widthPx = contentWidthPx(web, setup)
             layout(web, widthPx, widthPx)
-            // A file is used because very large pages do not fit in a data address.
-            web.loadDataWithBaseURL("about:blank", document.html + "<style>$NO_PAGE_MARGIN</style>", "text/html", "utf-8", null)
-            withTimeout(LOAD_TIMEOUT_MS) { loaded.await() }
-            delay(SETTLE_MS)
-            write(web, setup, out, patienceMs(document.html.length))
+            coroutineScope {
+                val watch = launch {
+                    gone.await()
+                    throw RendererGone()
+                }
+                web.loadDataWithBaseURL("about:blank", document.html + "<style>$NO_PAGE_MARGIN</style>", "text/html", "utf-8", null)
+                withTimeout(LOAD_TIMEOUT_MS) { loaded.await() }
+                delay(SETTLE_MS)
+                write(web, setup, out, patienceMs(document.html.length))
+                watch.cancel()
+            }
         } finally {
             web.destroy()
         }
@@ -174,7 +202,7 @@ object WebPdf {
         }
     }
 
-    /** Moves the end of a page up to the emptiest line nearby, so that text and pictures are not cut in two. */
+    /** Moves the end of a page up into the emptiest gap nearby, so that text and pictures are not cut in two. */
     private fun cleanEnd(web: WebView, widthPx: Int, top: Float, bottom: Float): Float {
         val window = (bottom - top) * BREAK_WINDOW
         val scale = PROBE_WIDTH.toFloat() / widthPx
@@ -187,19 +215,18 @@ object WebPdf {
             web.draw(this)
         }
         val line = IntArray(PROBE_WIDTH)
-        var best = rows - 1
-        var fewest = Int.MAX_VALUE
-        for (y in rows - 1 downTo 0) {
+        val changes = IntArray(rows) { y ->
             bitmap.getPixels(line, 0, PROBE_WIDTH, 0, y, PROBE_WIDTH, 1)
-            val changes = (1 until PROBE_WIDTH).count { line[it] != line[it - 1] }
-            if (changes < fewest) {
-                fewest = changes
-                best = y
-            }
-            if (changes == 0) break
+            (1 until PROBE_WIDTH).count { line[it] != line[it - 1] }
         }
         bitmap.recycle()
-        return bottom - window + (best + 0.5f) / scale
+        // The small picture hides thin strokes, so the rows next to a row count as well.
+        val busy = IntArray(rows) { y -> maxOf(changes[(y - 1).coerceAtLeast(0)], changes[y], changes[(y + 1).coerceAtMost(rows - 1)]) }
+        val fewest = busy.min()
+        val end = busy.indexOfLast { it == fewest }
+        var start = end
+        while (start > 0 && end - start < GAP_ROWS && busy[start - 1] == fewest) start--
+        return bottom - window + ((start + end) / 2 + 0.5f) / scale
     }
 
     private fun layout(web: WebView, width: Int, height: Int) {
@@ -224,7 +251,8 @@ object WebPdf {
     private const val PRINT_PATIENCE_MS = 12_000L
     private const val PRINT_PATIENCE_MAX_MS = 90_000L
     private const val BREAK_WINDOW = 0.25f
-    private const val PROBE_WIDTH = 400
+    private const val PROBE_WIDTH = 800
+    private const val GAP_ROWS = 12
     private const val SETTLE_MS = 250L
     private const val MIN_PDF_BYTES = 200L
     private const val MAX_PAGES = 500

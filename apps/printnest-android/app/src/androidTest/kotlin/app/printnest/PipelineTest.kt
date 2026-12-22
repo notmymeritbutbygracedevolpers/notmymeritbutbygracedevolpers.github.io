@@ -1,5 +1,7 @@
 package app.printnest
 
+import kotlinx.coroutines.async
+import android.webkit.RenderProcessGoneDetail
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.webkit.WebView
@@ -121,6 +123,27 @@ class PipelineTest {
         assertEquals("left margin", 12f, left, 1.5f)
         assertEquals("top margin", 12f, top, 1.5f)
         assertEquals(1, document.pageCount)
+    }
+
+    /** Android ends the process that draws web content when memory runs low. That used to end the app, too. */
+    @Test
+    fun aDyingWebProcessDoesNotEndTheApp() = runBlocking<Unit> {
+        val died = CompletableDeferred<Unit>()
+        val opening = async(Dispatchers.Default) { Support.open("sample.docx") }
+        delay(400)
+        val other = withContext(Dispatchers.Main) {
+            WebView(Support.context).apply {
+                webViewClient = object : WebViewClient() {
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = true.also { died.complete(Unit) }
+                }
+                // An address of WebView's own that ends its drawing process on purpose.
+                loadUrl("chrome://crash")
+            }
+        }
+        withTimeout(20_000) { died.await() }
+        assertEquals(2, opening.await().pageCount)
+        withContext(Dispatchers.Main) { other.destroy() }
+        assertEquals("and the next file opens", 2, Support.open("sample.docx").pageCount)
     }
 
     /** A phone whose WebView cannot print. With no patience at all, the app has to draw the pages itself. */

@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: printnest-apk
@@ -24,6 +25,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # TEMPORARY: why did the app end in an earlier run?
+      - name: Earlier log
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51051300763 -n emulator-34 -D /tmp/old || true
+          L=$(find /tmp/old -name logcat.txt); wc -l "$L"
+          N=$(grep -n "everyScreenOpens" "$L" | head -1 | cut -d: -f1); grep -nE "Process crashed|INSTRUMENTATION|Force finishing|Fatal signal|wasn.t handled|lowmemorykiller|has died|FATAL" "$L" | head -40 | cut -c1-250
+          C=$(grep -nE "Fatal signal|wasn.t handled|crash of a WebView|io.github.notmymeritbutbygrace.printnest.*has died" "$L" | head -1 | cut -d: -f1); [ -n "$C" ] && sed -n "$((C>60?C-60:1)),$((C+40))p" "$L" | cut -c1-250
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -154,15 +164,6 @@ jobs:
           path: |
             apps/printnest-android/emulator-results
             apps/printnest-android/*.log
-      # A draft is only visible to the owner of this repository.
-      - name: Pictures for review
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          zip -qr "review-${{ matrix.api }}.zip" emulator-results/shots emulator-results/received emulator-results/*.txt -x "*logcat*" || true
-          gh release view printnest-review > /dev/null 2>&1 || gh release create printnest-review --draft --title "PrintNest test pictures (draft)" --notes "Made by CI." || true
-          gh release upload printnest-review "review-${{ matrix.api }}.zip" --clobber
 
   # Only a build that passed everything above is published.
   release:
