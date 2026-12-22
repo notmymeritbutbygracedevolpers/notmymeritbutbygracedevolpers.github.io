@@ -1,7 +1,7 @@
 """Uses the finished release APK like a person would. Usage: release_check.py APK PICTURES API"""
 import sys, time
 import screen
-from screen import adb, back, finish, install, picture, tap, tap_if_there, type_into, wait
+from screen import adb, back, finish, install, picture, seen, tap, tap_if_there, type_into, wait
 
 APK, screen.folder, API = sys.argv[1], sys.argv[2], int(sys.argv[3])
 install(APK)
@@ -39,7 +39,11 @@ print("ok    the test page was printed")
 if API >= 29:
     tap("Home")
     tap("PDF")
-    tap("Ward-report.pdf")
+    # Android's own list swallows a tap now and then while it is still filling itself.
+    for _ in range(4):
+        tap("Ward-report.pdf")
+        if seen("Copies", 15):
+            break
     wait("Copies")
     tap("Print")
     time.sleep(3)

@@ -81,15 +81,20 @@ def places(shown, text, exact):
     return [(x, y) for t, x, y in shown if t == text or (not exact and text in t)]
 
 
-def wait(text, seconds=60, exact=True):
-    """Where [text] is."""
+def seen(text, seconds, exact=True):
+    """Where [text] is, or None when it does not come in time."""
     start = time.time()
     while time.time() < start + seconds:
         found = places(screen(), text, exact)
         if found:
             return found[0]
         time.sleep(1)
-    fail(text)
+    return None
+
+
+def wait(text, seconds=60, exact=True):
+    """Where [text] is."""
+    return seen(text, seconds, exact) or fail(text)
 
 
 def reach(text, seconds=150, exact=True):
