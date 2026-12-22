@@ -1,7 +1,7 @@
 """Decodes what the virtual USB printer received and compares it with the files that were printed. Usage: check_usb.py CAPTURES PICTURES"""
 import os, struct, sys
 import pymupdf
-from PIL import Image
+from PIL import Image, ImageChops
 from epson import Epson, likeness
 
 captures, pictures = sys.argv[1:3]
@@ -76,5 +76,22 @@ after = job("usb-cancel", 2, cancelled=True)
 if after:
     check(len(after[0].pages) < 10, f"usb-cancel: the cancelled job ends after {len(after[0].pages)} pages, in the proper way")
     same_pages("usb-cancel, the next job", after, 4, 1)
+for name, what in (("usb-test-page", "the test page"), ("usb-release", "the test page of the finished APK")):
+    found = job(name, 1)
+    if found:
+        page = found[0].pages[0]
+        small = page.convert("L").resize((page.width // 8, page.height // 8), Image.BOX)
+        ink = sum(1 for v in small.getdata() if v < 200) / (small.width * small.height)
+        check(len(found[0].pages) == 1 and 0.005 < ink < 0.6, f"{name}: {what}, {ink:.1%} of it is printed")
+photos = job("usb-photo-page", 1)
+if photos:
+    p = photos[0]
+    page = p.pages[0]
+    left, top, right, bottom = ImageChops.invert(page.convert("L")).point(lambda v: 255 if v > 24 else 0).getbbox()
+    mm = 25.4 / 360
+    edges = [(p.left + left) * mm, (p.top + top) * mm, (p.paper[0] - p.left - right) * mm, (p.paper[1] - p.top - bottom) * mm]
+    print("usb-photo-page: white edges in mm:", [round(e, 2) for e in edges])
+    side = min(edges[0], edges[1])
+    check(abs(side - 5) < 0.3 and abs(edges[0] - edges[2]) < 0.4 and abs(edges[1] - edges[3]) < 0.4, f"usb-photo-page: the margin is {side:.2f} mm on the paper, as chosen, and the photos are in the middle")
 print("PROBLEMS:", problems or "none")
 sys.exit(1 if problems else 0)

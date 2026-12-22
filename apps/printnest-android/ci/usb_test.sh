@@ -53,6 +53,9 @@ LONG=1500 phone shell am instrument -w -e class app.printnest.UsbPrinterTest "$A
 grep -q "^OK (" "$OUT/usb.txt" || { echo "FAILED: USB"; FAILED=1; }
 phone pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"
 grep "RAN:" "$OUT/logcat.txt" | sed 's/.*RAN:/RAN:/'
+# The finished, optimised APK, which is what people install.
+phone uninstall "$APP.test" > /dev/null
+timeout 600 python3 ci/release_usb.py apks/app-release.apk "$OUT/shots" || { echo "FAILED: release APK over USB"; FAILED=1; }
 echo "---- the printer"; cat usb.log
 grep -A8 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -A8 "$APP" && FAILED=1
 [ "$FAILED" = 1 ] && grep -E "AndroidRuntime|TestRunner|Usb|usb" "$OUT/logcat.txt" | tail -n 160 | cut -c1-240

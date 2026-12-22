@@ -45,7 +45,7 @@ class EpsonModel internal constructor(val name: String, val papers: List<PaperSi
 }
 
 /**
- * The Epson inkjets that take ESC/P-R data, which covers 586 models. The file lists for each one which
+ * The Epson inkjets that take ESC/P-R data, which covers 586 models. The list says for each one which
  * paper sizes, edge-to-edge sizes and paper types it accepts, as bit sets in the order of [SIZES].
  */
 object EpsonModels {
@@ -55,8 +55,7 @@ object EpsonModels {
     )
 
     private val models: Map<String, EpsonModel> by lazy {
-        val stream = checkNotNull(EpsonModels::class.java.getResourceAsStream("epson-models.txt")) { "The list of Epson printers is missing" }
-        stream.bufferedReader().useLines { lines -> lines.mapNotNull(::parse).associateBy { key(it.name) } }
+        EPSON_MODEL_LIST.lineSequence().mapNotNull(::parse).associateBy { key(it.name) }
     }
 
     /** Used for a printer that says it takes ESC/P-R but is newer than the list. */

@@ -14,6 +14,8 @@ The full licence texts are in `feature/settings/src/main/assets/licences` and in
 | Material Symbols icons, by Google | shapes copied as vector drawings | Apache 2.0 |
 | Bricolage Grotesque typeface, by the Bricolage Grotesque Project Authors | 2022 | SIL Open Font License 1.1 |
 
+**Epson printers.** PrintNest's driver for Epson inkjets is its own code. How the print data has to look, and which paper sizes and types each model takes, was learned from Epson's open-source driver for Linux, `epson-inkjet-printer-escpr` 1.7.17 (copyright Seiko Epson Corporation and AVASYS Corporation, GPL 2.0 or later), and from its printer descriptions. No code was copied from it. Epson is a trademark of Seiko Epson Corporation. PrintNest is not made or approved by Epson.
+
 Only used while building and testing, not part of the app: JUnit 4 (EPL 1.0), AndroidX Test and Espresso (Apache 2.0), UI Automator (Apache 2.0), detekt (Apache 2.0), CUPS `ippeveprinter` (Apache 2.0).
 
 All illustrations, the app icon, layouts, templates and texts were made for PrintNest. Nothing was taken from other printing apps.

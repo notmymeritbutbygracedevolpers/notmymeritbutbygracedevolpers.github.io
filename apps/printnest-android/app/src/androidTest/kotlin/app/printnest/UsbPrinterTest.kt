@@ -1,7 +1,11 @@
 package app.printnest
 
 import android.os.SystemClock
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -190,6 +194,46 @@ class UsbPrinterTest {
         assertEquals(JobState.CANCELLED, job(id, 30) { it.state.finished }.state)
         Support.expect(job(start("ten.pdf", printer, PrintSettings(pageRange = "5")), 120) { it.state.finished }, JobState.SENT)
         println("RAN: ${printer("save usb-cancel")}")
+    }
+
+    private fun printed(seconds: Long = 120) {
+        walk.allowNotifications { walk.shows("Print queue") }
+        walk.wait("Print queue")
+        val id = runBlocking { Support.hooks.jobs().jobs.first { it.isNotEmpty() }.first().id }
+        Support.expect(job(id, seconds) { it.state.finished }, JobState.SENT)
+    }
+
+    @Test
+    fun step8_theHelpPageShowsThePrinterAndPrintsATestPage() = walk.follow("8") {
+        walk.start()
+        ready()
+        walk.tap("Details")
+        walk.wait("Print test page")
+        app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Help with the USB cable"))
+        walk.tap("Help with the USB cable")
+        walk.wait("EPSON L3150 Series is ready")
+        walk.wait("Printer, 04b8:1143")
+        walk.shot("11-help")
+        walk.tap("Print test page")
+        printed()
+        println("RAN: ${printer("save usb-test-page")}")
+    }
+
+    /** From four photos to paper: the page keeps its true size, so its margin of 5 mm is there on the paper. */
+    @Test
+    fun step9_aPhotoPageIsPrintedInItsTrueSize() = walk.follow("9") {
+        walk.start()
+        ready()
+        Support.share(app.activity, *Array(4) { Support.file("photo-$it.jpg") })
+        walk.waitForName("Page 1 of 1, 4 photos", 60)
+        walk.tap("Another arrangement")
+        walk.tap("Continue to print")
+        walk.wait("Copies", 90)
+        Thread.sleep(2_000)
+        walk.shot("12-photo-page")
+        walk.tap("Print")
+        printed()
+        println("RAN: ${printer("save usb-photo-page")}")
     }
 
     private fun delayed(ms: Long, action: () -> Unit) = runBlocking {

@@ -7,7 +7,7 @@ The master prompt asked for six answers first. The project owner asked for a com
 | Question | Decision | Reason |
 |---|---|---|
 | Minimum Android | 8.0, API 26 | Default |
-| Test printers | Virtual printers | Default. Nothing here was verified on real hardware |
+| Test printers | Virtual printers, one of them an Epson L3150 on the USB port of the phone | Default. Nothing here was verified on real hardware by the developer |
 | Office files | Built-in light renderer, plus hand-off of old formats | Default. Keeps the app small and files on the phone |
 | Camera scanner | ML Kit document scanner, plus a photo route that works without Google Play services | Default, with a fallback so that no phone is left out |
 | Look | Material 3 Expressive, light and dark, tonal cards | Default. Wallpaper colours are one of five themes |
@@ -19,6 +19,9 @@ Other decisions:
 - **Everything becomes a PDF.** Photos, text, Office files, web pages and templates are all turned into one private PDF. Preview and print draw that PDF with the same code.
 - **Bands, not whole pages.** Page images for printers are drawn about two million pixels at a time, so memory use does not depend on paper size or resolution.
 - **Own IPP client.** Standard Android HTTP clients cannot run over USB. One small client works over TCP, TLS, USB and Wi-Fi Direct.
+- **A driver for Epson inkjets.** They are the most common home printers in India and take neither PCL nor PostScript. The first version refused them. Their language ESC/P-R is documented by Epson's own open-source driver, so it was added for all 586 models that this driver lists.
+- **The printer on the cable comes first.** Whoever plugs a printer in wants to use it. `UsbCable` follows the port, saves a new printer by itself and makes it the active one while it is plugged in.
+- **No "All files access".** Listing the PDFs of all other apps would need Android's broadest storage permission, which the specification rules out. The Downloads list of Android, connected folders and recent files do the job without it.
 - **No WorkManager.** A print job is something the user started and wants now. A foreground service of type `connectedDevice` fits better.
 - **Network scanning from all-in-one printers is included**, because the owner asked for all features. SMB printers are not.
 
@@ -64,16 +67,16 @@ core/model          paper, settings, page ranges, layout, printers, errors, job 
 core/data           Room, DataStore, repositories
 core/ui             theme, components, illustrations, icons, permission screens
 print/ipp           IPP messages, HTTP client, printer attributes                         (pure Kotlin)
-print/raster        PWG Raster, Apple Raster, PCL 5, PostScript                           (pure Kotlin)
+print/raster        PWG Raster, Apple Raster, PCL 5, PostScript, Epson ESC/P-R             (pure Kotlin)
 print/escpos        ESC/POS, TSPL, ZPL, dithering                                         (pure Kotlin)
 print/net           TCP, pinned TLS, LPD, SNMP, address search, connection check          (pure Kotlin)
 print/transport     Bluetooth, Bluetooth LE, USB, Wi-Fi Direct
 print/discovery     mDNS, USB and Bluetooth lists, merging of duplicates
-print/service       job queue, print engine, foreground service, Android print service
-render              PDF pages, sheets and bands, import, web to PDF, photos, templates
+print/service       USB follower, job queue, print engine, foreground service, Android print service
+render              PDF pages, sheets and bands, import, connected folders, web to PDF, photo pages, templates
 convert/office      DOCX, XLSX, PPTX, CSV and Markdown to HTML                            (pure Kotlin)
 scan/escl           network scanner client                                                (pure Kotlin)
-feature/*           home, preview, printers, scan, web, templates, history, tools, settings
+feature/*           home, photos, preview, printers, scan, web, templates, history, tools, settings
 ci                  virtual printers, test files and checks for GitHub Actions
 ```
 
@@ -81,13 +84,13 @@ The pure Kotlin modules have no Android imports, so their output is tested byte 
 
 ## 5. Data
 
-Room database, version 1. Complex values are stored as JSON.
+Room database, version 2. Complex values are stored as JSON. Version 1 (PrintNest 1.0.21 and older) is upgraded without losing anything.
 
 - **printers:** `id` (key), `name`, `nickname`, `endpoint` (JSON), `capabilities` (JSON), `is_default`, `last_settings` (JSON), `certificate` (pinned SHA-256), `location`, `scanner_url`, `added_at`
-- **jobs:** `id` (key), `title`, `printer_id`, `printer_name`, `document_path`, `page_count`, `settings` (JSON), `state`, `sheets_done`, `sheets_total`, `error_title`, `error_message`, `error_next_step`, `format`, `created_at`, `finished_at`
+- **jobs:** `id` (key), `title`, `printer_id`, `printer_name`, `document_path`, `page_count`, `settings` (JSON), `state`, `sheets_done`, `sheets_total`, `error_title`, `error_message`, `error_next_step`, `can_retry` (new in version 2), `format`, `created_at`, `finished_at`
 - **recents:** `document_id` (key), `title`, `kind`, `pages`, `opened_at`
 
-DataStore keeps the light or dark choice, the colour theme, and whether the welcome was shown. Documents live in private cache folders and are removed after 7 days, unless a job still needs them.
+DataStore keeps the light or dark choice, the colour theme, and whether the welcome was shown. Documents live in private cache folders. They are removed after 30 days, or the oldest first when they take up more than 700 MB, unless a job still needs them. Android itself keeps the list of connected folders.
 
 ## 6. Interfaces and job states
 
@@ -96,7 +99,7 @@ DataStore keeps the light or dark choice, the colour theme, and whether the welc
 | PrinterTransport | `ByteLink` and `LinkFactory`: one two-way byte stream, whatever carries it |
 | PrinterDiscoverer | `PrinterDiscoverer`: a Flow of found printers |
 | PageSource | `PdfPages`, guarded by a mutex because Android's PDF renderer allows one page at a time |
-| PageEncoder | `PageRaster` feeds bands to the PWG, URF, PCL, PostScript and thermal encoders |
+| PageEncoder | `PageRaster` feeds bands to the PWG, URF, PCL, PostScript, ESC/P-R and thermal encoders |
 | CapabilityResolver | `CapabilityResolver` returns an `OutputPlan`: which format, or why none |
 | PrintJobManager | `PrintJobManager`: one job at a time per printer, different printers in parallel |
 
@@ -119,7 +122,10 @@ A job that was cut off because the app was closed is marked FAILED with "Interru
 
 | Screen | Loading | Empty | Error and denied states |
 |---|---|---|---|
-| Home | "Hello" card until printers are read | "Let's find your printer" | Locked, damaged or unsupported file dialogs |
+| Home | "Hello" card until printers are read | "Let's find your printer" | Printer on the cable that needs permission or is not understood. Locked, damaged or unsupported file dialogs |
+| Files | Progress bar while folders are read | Invitation to connect a folder | No folder app on this phone |
+| USB cable | "Getting your printer ready" | Steps for this brand of phone | No USB port for devices, OTG off, other device, permission missing, private language |
+| Photo page | Progress circle | "Put photos on a page" | Photo that cannot be opened, not enough memory |
 | Preview | Page placeholder and progress | Not possible, a document is always open | Invalid page range, no printer, unsupported printer with alternatives |
 | Printers | Progress circle | Nest illustration and "Find printers" | Status label on each printer |
 | Add printer | Search animation | Advice on what to check while the search goes on | Bluetooth off, permission denied, permission blocked, wrong address |
@@ -141,11 +147,28 @@ Phones have a floating bar at the bottom, wide screens a rail at the side. Touch
 | LPD | Control and data file | No |
 | Bluetooth Classic | Serial port profile, small paced chunks | No |
 | Bluetooth LE | Writable characteristic, best effort | No |
-| USB | Class 7: IPP over USB (protocol 4) and bulk transfer (1 and 2), IEEE 1284 device ID | IPP over USB: yes |
+| USB | Class 7: bulk transfer (protocols 1 and 2) and IPP over USB (4), IEEE 1284 device ID, port status for "out of paper" | IPP over USB: yes |
 | Wi-Fi Direct | Joins the group, then IPP or port 9100 | With IPP |
 | eSCL | Scanner capabilities, scan job, pages | Not applicable |
 
-Format chosen for each job, first match wins: PDF, PWG Raster, Apple Raster, JPEG (all over IPP), PostScript, PCL 5, ESC/POS, TSPL, ZPL. If nothing matches, nothing is sent.
+Format chosen for each job, first match wins: PDF, PWG Raster, Apple Raster, JPEG (all over IPP), ESC/P-R, PostScript, PCL 5, ESC/POS, TSPL, ZPL. If nothing matches, nothing is sent.
+
+### USB printing
+
+1. Android tells every app about a new USB device. `UsbCable` listens while the app runs, and looks again whenever the app comes to the front. The manifest also registers PrintNest for USB printers (class 7), so Android offers to open it, and gives the permission without asking again when the user ticks the box.
+2. The printer is asked for its IEEE 1284 identity. The answer names the languages it understands. `EpsonModels` adds what is known about Epson inkjets. An unknown language is never guessed.
+3. Eight blocks of 16 KB are always on their way (`UsbRequest`). A block is never given up and sent again: nobody knows how much of it has arrived, and one repeated block ruins the page. A printer without paper simply takes no data, for as long as it needs.
+4. When it has taken nothing for 6 seconds, its port status is read on the side, and the job shows "Out of paper".
+5. What the printer sends back is read and dropped, because some printers stop when nobody collects their messages.
+6. A cancelled job still gets its proper end, so the page comes out and the next job starts clean. Only a job that was cut off is followed by the USB reset request.
+
+### Epson ESC/P-R
+
+The printer mixes its inks itself. It gets plain RGB rows at 360 dpi, packed with run-length coding over whole pixels, white rows left out. `EscprEncoder` was compared with the output of Epson's own Linux driver for the L3150: 48 of 48 test pages were the same, byte for byte, apart from the clock time. 3 mm at each edge cannot be printed, except on borderless sizes.
+
+### Photo pages
+
+A page is divided in two again and again until there is one part for each photo. For each way of dividing there is exactly one size at which no photo is cropped and all gaps are as wide as wanted, which follows from two linear equations. Up to 5 photos, every way is tried, up to 12 photos 3,000 different ones, and beyond that rows and columns. The best one covers most of the paper without making one photo tiny. "Another arrangement" goes through the next ones.
 
 | File | Support |
 |---|---|
@@ -157,7 +180,9 @@ Format chosen for each job, first match wins: PDF, PWG Raster, Apple Raster, JPE
 
 ## 9. Known limits
 
-- **Not verified on hardware.** Everything was tested against virtual printers. See `TEST_REPORT.md`.
+- **Not verified on hardware by the developer.** Everything was tested against virtual printers. See `TEST_REPORT.md`.
+- Epson inkjets print colour and black, on paper from the rear feed or cassette. Ink levels, head cleaning and scanning over USB are not supported.
+- Canon, HP and Brother inkjets that have neither IPP nor PCL 5 cannot be used over USB. They usually work over Wi-Fi.
 - Printers that accept only their maker's private language cannot work. PrintNest detects many of them and says so.
 - Word, Excel and PowerPoint layouts can differ from Microsoft Office. Charts, SmartArt, macros and unusual fonts are not drawn. PowerPoint animations are ignored.
 - "Sent" does not prove that paper came out.
@@ -172,6 +197,8 @@ Format chosen for each job, first match wins: PDF, PWG Raster, Apple Raster, JPE
 
 | Part | How it is tested |
 |---|---|
+| USB | A printer made of software (`ci/usb_printer.py`) is plugged into the test computer with the kernel's USB/IP port and handed on to the emulator. Android's own USB code finds it, asks for permission and prints on it. What arrives is decoded and compared with the file |
+| Epson | A second decoder, written for the tests, checks every command. A network printer that answers like an L3150 on port 9100 |
 | Protocols and encoders | Exact-byte and malformed-input tests on the computer. Output of every page language is decoded again and compared with the source image |
 | IPP | CUPS `ippeveprinter` as three virtual printers: PDF, PWG only, Apple Raster only |
 | Port 9100, LPD | A capture server. What it receives is decoded and checked |

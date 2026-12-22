@@ -1,4 +1,10 @@
-Artisan 1430;182783;182783;41;0
+package app.printnest.core.model
+
+/**
+ * The Epson inkjets that take ESC/P-R data. Each line has the name, the paper sizes, the borderless sizes, the paper types
+ * with their qualities, and 1 for printers without colour. The three in the middle are bit sets, see [EpsonModels].
+ */
+internal const val EPSON_MODEL_LIST = """Artisan 1430;182783;182783;41;0
 Artisan 630;1583;1583;ff;0
 Artisan 700;1583;0;f5;0
 Artisan 710;1583;1583;ff;0
@@ -583,4 +589,4 @@ XP-850;9797;1783;33ff;0
 XP-860;19fbf;1783;33fb;0
 XP-900;29ffbf;83783;3ffb;0
 XP-950;99fbf;81783;33fb;0
-XP-960;9bfbf;83783;33fb;0
+XP-960;9bfbf;83783;33fb;0"""

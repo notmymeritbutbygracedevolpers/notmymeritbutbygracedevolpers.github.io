@@ -4,7 +4,7 @@ PrintNest has no server, no account, no ads, no analytics and no tracking. It co
 
 ## Your files
 
-- Files you open are copied to storage that only PrintNest can read. The copies are removed after 7 days, or at once with **Clear now** in Settings.
+- Files you open are copied to storage that only PrintNest can read. The copies are removed after 30 days, earlier when they take up more than 700 MB, or at once with **Clear now** in Settings.
 - Files are prepared on the phone. They are sent only to the printer you choose.
 - Your originals are never changed.
 
@@ -30,7 +30,9 @@ Nothing else. There is no code in the app that contacts the makers of PrintNest.
 | Notifications (Android 13 and newer) | You print for the first time | Jobs still print, without a progress message |
 | Contacts | You print a contact list | Everything else still works |
 
-PrintNest does not ask for access to your storage. You pick files and photos in Android's own picker.
+PrintNest does not ask for access to your storage. You pick files and photos in Android's own picker. When you add a folder under **Files**, Android gives PrintNest the right to read that folder only. You can take it back there at any time.
+
+A USB printer needs your permission as well. Android asks for it when you plug the printer in.
 
 ## Secure printers
 

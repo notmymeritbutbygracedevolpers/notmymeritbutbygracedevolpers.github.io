@@ -135,7 +135,8 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
             view.fit()
             viewModel.goTo(state.page + step)
         }
-        val text = stringResource(R.string.photos_page_photos, state.page + 1, state.pages, state.project.drawn.count { it.place.page == state.page })
+        val count = state.project.drawn.count { it.place.page == state.page }
+        val text = if (count == 1) stringResource(R.string.photos_page_1_photo, state.page + 1, state.pages) else stringResource(R.string.photos_page_photos, state.page + 1, state.pages, count)
         Box(m.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             PageCanvas(state.project, state.page, bitmaps, state.selected, state.edgeMm, lines, view, actions, text, Modifier.fillMaxSize())
             if (state.project.isEmpty && !state.loading) Empty(pick)

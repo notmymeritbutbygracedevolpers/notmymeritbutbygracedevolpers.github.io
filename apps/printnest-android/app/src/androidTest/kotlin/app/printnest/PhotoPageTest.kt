@@ -11,8 +11,10 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -117,6 +119,27 @@ class PhotoPageTest {
         // Turning the phone, or coming back later, keeps the page.
         app.activityRule.scenario.recreate()
         walk.waitForName("Page 1 of 1, 2 photos", 60)
+    }
+
+    /** A single photo opens in the preview, and gets to the photo page from there. */
+    @Test
+    fun aSinglePhotoGetsWords() = walk.follow("words") {
+        walk.start()
+        Support.share(app.activity, Support.file("photo-1.jpg"))
+        walk.wait("Copies", 60)
+        walk.tap("Edit photos")
+        walk.waitForName("Page 1 of 1, 1 photo", 60)
+        walk.tap("Add")
+        walk.tap("Text")
+        app.onNode(hasSetTextAction()).performTextInput("Happy birthday")
+        walk.tap("OK")
+        walk.wait("Change text")
+        walk.shot("28-words")
+        walk.tap("Done")
+        walk.tap("Continue to print")
+        walk.wait("Copies", 90)
+        Thread.sleep(2_000)
+        walk.shot("29-words-preview")
     }
 
     // ---- What ends up on the paper ----

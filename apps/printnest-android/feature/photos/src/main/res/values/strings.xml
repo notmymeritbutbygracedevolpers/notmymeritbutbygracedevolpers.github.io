@@ -24,6 +24,7 @@
     <string name="photos_photo_changes">The photo with your changes</string>
     <string name="photos_crop_frame_drag_corners">Crop frame. Drag the corners.</string>
     <string name="photos_photo_page">Photo page</string>
+    <string name="photos_page_1_photo">Page %1$d of %2$d, 1 photo</string>
     <string name="photos_page_photos">Page %1$d of %2$d, %3$d photos</string>
     <string name="photos_leave_full_screen">Leave full screen</string>
     <string name="photos_full_screen">Full screen</string>

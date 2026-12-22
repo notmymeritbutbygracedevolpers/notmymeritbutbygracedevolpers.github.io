@@ -21,13 +21,21 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 
 ## What it does
 
-**Print** photos, PDF, Word, Excel, PowerPoint, text, CSV, Markdown, HTML and web pages. The preview uses the same drawing code as the printer, so both always agree. Copies, page ranges, two-sided, colour, quality, tray, margins, scaling, 1 to 16 pages per sheet, booklets, posters, and only the options that your printer supports.
+**Print over a USB cable**, without Wi-Fi and without a computer. Plug the printer in with an OTG adapter, allow it once, and it is ready. Next time it connects by itself. When the paper runs out, the job waits and goes on.
 
-**Connect** over Wi-Fi and network (IPP, secure IPP, port 9100, LPD), Bluetooth, Bluetooth LE, USB cable and Wi-Fi Direct. Printers are found automatically, by a search of the network, or by typing an address.
+**Built-in driver for 586 Epson inkjets** such as the L3150, L3110, L805 and ET-2720. Laser printers that understand PCL 5 or PostScript, printers with IPP, and receipt and label printers work as well.
+
+**Photo pages**: several photos next to each other with nothing cut off, in arrangements that fill the paper. Choose the gaps and the margin, or move, size and turn each photo by hand, with lines that show the edges of the page. Crop, straighten, colours, filters, frames and text.
+
+**Quick files**: the newest downloads, recent files with small pictures, and the newest files of folders you connect, such as WhatsApp documents.
+
+**Print** photos, PDF, Word, Excel, PowerPoint, text, CSV, Markdown, HTML and web pages. The preview uses the same drawing code as the printer, also on the full screen, so both always agree. Copies, page ranges, two-sided, colour, paper type, quality, tray, margins, scaling, 1 to 16 pages per sheet, booklets, posters, and only the options that your printer supports.
+
+**Connect** over a USB cable, Wi-Fi and network (IPP, secure IPP, port 9100, LPD), Bluetooth, Bluetooth LE and Wi-Fi Direct. Printers are found automatically, by a search of the network, or by typing an address.
 
 **Scan** with the camera (edge detection, straightening, four filters, text on the page) or from an all-in-one printer on the network.
 
-**Create** passport photos, ID card copies, collages, business cards, calendars, labels with QR codes and barcodes, postcards, lined paper, banners and contact lists, all at true size.
+**Create** passport photos, ID card copies, photo pages, business cards, calendars, labels with QR codes and barcodes, postcards, lined paper, banners and contact lists, all at true size.
 
 **PDF tools**: join, split, reorder, turn, watermark, number, shrink and unlock (when you know the password).
 
@@ -37,7 +45,7 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 
 1. Open the release page on your phone and download `printnest.apk`.
 2. Open the file. If Android asks, allow your browser to install apps.
-3. Start PrintNest and tap **Add a printer**.
+3. Start PrintNest. Plug in your printer, or tap **Add a printer** for Wi-Fi and Bluetooth.
 
 ## Build it yourself
 
@@ -49,7 +57,7 @@ You need JDK 21 and the Android SDK (platform 37.1).
 ./gradlew assembleRelease                                 # small, optimised build
 ```
 
-GitHub Actions does the same on every push, then runs the app on Android 8, 14 and 16 against virtual printers. See `.github/workflows/printnest-apk.yml` in the root of this repository.
+GitHub Actions does the same on every push, then runs the app on Android 8, 14 and 16 against virtual printers. One of them is a virtual Epson L3150 on the USB port. See `.github/workflows/printnest-apk.yml` in the root of this repository.
 
 ### Sign with your own key
 
