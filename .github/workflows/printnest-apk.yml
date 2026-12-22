@@ -222,6 +222,9 @@ jobs:
           cp "$(find downloaded/apks -name app-release.apk)" "$OUT/printnest.apk"
           git -C ../.. archive --format=zip --prefix=printnest-android/ -o "$OUT/printnest-source.zip" HEAD:apps/printnest-android
           python3 ci/screenshots.py downloaded "$OUT/screenshots"
+          # The documents in the source get the same pictures.
+          mkdir -p "$RUNNER_TEMP/zip/printnest-android/docs" && cp -r "$OUT/screenshots" "$RUNNER_TEMP/zip/printnest-android/docs/"
+          (cd "$RUNNER_TEMP/zip" && zip -q -r "$OUT/printnest-source.zip" printnest-android)
           cd "$OUT"
           sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
           printf '# PrintNest test build\n\nVersion 1.0.%s, built from commit %s. All automatic tests passed.\n\n[Download printnest.apk](https://github.com/%s/raw/printnest-builds/printnest.apk) and open it on your phone.\n' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$GITHUB_REPOSITORY" > README.md

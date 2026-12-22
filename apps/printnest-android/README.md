@@ -13,9 +13,15 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 | Open-source parts | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 <p>
-<img src="docs/screenshots/home.webp" width="24%" alt="Home screen with a connected printer">
+<img src="docs/screenshots/home.webp" width="24%" alt="Home screen with an Epson L3150 that is ready on the USB cable">
+<img src="docs/screenshots/photos-other.webp" width="24%" alt="Four photos on one page with nothing cut off">
+<img src="docs/screenshots/photos-by-hand.webp" width="24%" alt="Moving and sizing a photo by hand">
+<img src="docs/screenshots/crop.webp" width="24%" alt="Cropping a photo">
+</p>
+<p>
+<img src="docs/screenshots/files.webp" width="24%" alt="The newest files of a connected folder">
+<img src="docs/screenshots/preview.webp" width="24%" alt="Preview of a PDF with print settings">
 <img src="docs/screenshots/create.webp" width="24%" alt="Templates on the Create screen">
-<img src="docs/screenshots/preview.webp" width="24%" alt="Preview of a Word file with print settings">
 <img src="docs/screenshots/home-dark.webp" width="24%" alt="Home screen in the dark look">
 </p>
 

@@ -25,6 +25,12 @@ def screen():
         if text and spot:
             a, b, c, d = map(int, spot.groups())
             found.append((text.replace("&amp;", "&"), (a + c) // 2, (b + d) // 2))
+    if any(text in TABS and (x, y) == (0, 0) for text, x, y in found):
+        # On Android 11 and a screen with a notch, the tool forgets where things are that stand right above the bar with Back.
+        (width, _), bottom, dp = size(), free_area()[1], density()
+        side = 23 * dp
+        place = {tab: (round(side + (i + 0.5) * (width - 2 * side) / len(TABS)), round(bottom - 48 * dp)) for i, tab in enumerate(TABS)}
+        found = [(t, *place[t]) if t in TABS and (x, y) == (0, 0) else (t, x, y) for t, x, y in found]
     return found
 
 
@@ -40,10 +46,14 @@ def size():
     return tuple(map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]))
 
 
+def density():
+    return int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
+
+
 def free_area():
     """Top and bottom of what belongs to the app. A tap on the bar with the clock or on the one with Back goes to Android."""
     windows, (width, height) = adb("shell", "dumpsys", "window"), size()
-    dp = int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
+    dp = density()
     # Android lists these bars for other positions of the phone too, and with the size that they have when they are pulled down.
     clock = [int(h) for h in re.findall(rf"type=(?:ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[{width},(\d+)\]", windows) if 0 < int(h) < height // 8]
     keys = [int(h) for h in re.findall(rf"type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[0,(\d+)\]\[{width},{height}\]", windows) if height * 7 // 8 < int(h) < height]
@@ -82,10 +92,10 @@ def wait(text, seconds=60, exact=True):
     fail(text)
 
 
-def reach(text, seconds=90, exact=True):
+def reach(text, seconds=150, exact=True):
     """Where [text] can be tapped. Scrolls like a person does: out from under the bars, further down, and back up from the end."""
     start = time.time()
-    down, before = True, None
+    down, before, still = True, None, 0
     while time.time() < start + seconds:
         shown = screen()
         top, bottom = free_area()
@@ -106,16 +116,17 @@ def reach(text, seconds=90, exact=True):
         if time.time() < start + 6:
             time.sleep(1)
             continue
-        if shown == before:
-            # Nothing has moved, so this is the end of the page.
-            down = not down
+        still = still + 1 if shown == before else 0
+        if still == 2:
+            # Nothing has moved twice, so this is the end of the page.
+            down, still = not down, 0
         before = shown
         print(f"looking for {text}, {'down' if down else 'up'} from", [t for t, _, _ in shown][:3], flush=True)
         scroll(size()[1] if down else -size()[1])
     fail(text)
 
 
-def tap(text, seconds=90, exact=True):
+def tap(text, seconds=150, exact=True):
     x, y = reach(text, seconds, exact)
     print(f"tap {text} at {x},{y}", flush=True)
     adb("shell", "input", "tap", str(x), str(y))
