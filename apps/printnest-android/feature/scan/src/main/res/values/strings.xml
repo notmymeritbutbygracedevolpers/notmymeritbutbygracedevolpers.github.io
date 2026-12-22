@@ -6,7 +6,10 @@
     <string name="scan_print_or_save">Print or save</string>
     <string name="scan_ok">OK</string>
     <string name="scan_paper_clean_pages_out">Paper in, clean pages out</string>
-    <string name="scan_smart_scanner_needs_google_play">The smart scanner needs Google Play services, which are not available here. Taking a photo works just as well: PrintNest finds the edges itself.</string>
+    <string name="scan_opening_scanner_first_time_take">Opening the scanner. The first time can take a moment.</string>
+    <string name="scan_google_play_services_still_getting">Google Play services is still getting the smart scanner ready. Take a photo works just as well: PrintNest finds the edges itself.</string>
+    <string name="scan_smart_scanner_closed_by_itself">The smart scanner closed by itself. Google Play services may need an update. Take a photo works just as well: PrintNest finds the edges itself.</string>
+    <string name="scan_smart_scanner_needs_google_play">The smart scanner needs Google Play services, which are not available here. Take a photo works just as well: PrintNest finds the edges itself.</string>
     <string name="scan_smart_scanner">Smart scanner</string>
     <string name="scan_finds_edges_removes_shadows_while">Finds edges and removes shadows while you scan</string>
     <string name="scan_take_photo">Take a photo</string>

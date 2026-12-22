@@ -39,9 +39,14 @@ class ScannerTest {
             if (compose.onAllNodesWithText("Start").fetchSemanticsNodes().isNotEmpty()) tap("Start")
             tap("Scan")
             tap("Smart scanner")
-            Thread.sleep(15_000)
+            // Either Google's scanner comes to the front, or PrintNest says what is going on.
+            val answered = (1..25).any {
+                Thread.sleep(1_000)
+                device.currentPackageName != Support.context.packageName || compose.onAllNodesWithText("works just as well", substring = true).fetchSemanticsNodes().isNotEmpty()
+            }
             Support.screenshot("smart-scanner")
             if (device.currentPackageName != Support.context.packageName) device.pressBack()
+            assertTrue("nothing happened after the tap", answered)
         }
     }
 

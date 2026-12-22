@@ -1,6 +1,7 @@
 package app.printnest.feature.scan
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
@@ -43,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -89,18 +91,34 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import kotlin.math.hypot
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.printnest.core.ui.R as Ui
+
+/** How opening Google's scanner is going. It lives in Google Play services, so it can be slow, missing or broken. */
+private enum class Smart { IDLE, OPENING, SLOW, CLOSED, MISSING }
+
+/** A scanner that ends sooner than this was not closed by a person. */
+private const val TOO_SHORT_MS = 2_500L
+private const val PATIENCE_MS = 12_000L
 
 @Composable
 fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scanners by viewModel.scanners.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var noPlay by rememberSaveable { mutableStateOf(false) }
+    var smartState by rememberSaveable { mutableStateOf(Smart.IDLE) }
+    var openedAt by rememberSaveable { mutableLongStateOf(0L) }
+    LaunchedEffect(smartState) {
+        if (smartState == Smart.OPENING) {
+            delay(PATIENCE_MS)
+            smartState = Smart.SLOW
+        }
+    }
 
     val scanner = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         val pages = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages.orEmpty().map { it.imageUri }
+        if (pages.isEmpty() && SystemClock.elapsedRealtime() - openedAt < TOO_SHORT_MS) smartState = Smart.CLOSED
         viewModel.import(pages, findEdges = false)
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { viewModel.cameraDone(it) }
@@ -108,12 +126,17 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: ScanVie
 
     val smart: () -> Unit = {
         val activity = context.activity()
-        if (activity != null) {
+        if (activity != null && smartState != Smart.OPENING) {
+            smartState = Smart.OPENING
             val options = GmsDocumentScannerOptions.Builder().setGalleryImportAllowed(true).setPageLimit(50).setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
                 .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL).build()
             GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
-                .addOnSuccessListener { scanner.launch(IntentSenderRequest.Builder(it).build()) }
-                .addOnFailureListener { noPlay = true }
+                .addOnSuccessListener {
+                    smartState = Smart.IDLE
+                    openedAt = SystemClock.elapsedRealtime()
+                    scanner.launch(IntentSenderRequest.Builder(it).build())
+                }
+                .addOnFailureListener { smartState = Smart.MISSING }
         }
     }
     val photo: () -> Unit = { camera.launch(viewModel.cameraTarget()) }
@@ -127,7 +150,7 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: ScanVie
             if (state.pages.isNotEmpty()) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigButton(stringResource(R.string.scan_add_page), if (noPlay) photo else smart, Modifier.weight(1f), icon = Ui.drawable.ic_add, tonal = true)
+                        BigButton(stringResource(R.string.scan_add_page), if (smartState == Smart.MISSING || smartState == Smart.CLOSED) photo else smart, Modifier.weight(1f), icon = Ui.drawable.ic_add, tonal = true)
                         BigButton(stringResource(R.string.scan_print_or_save), viewModel::finish, Modifier.weight(1f), enabled = !state.busy)
                     }
                 }
@@ -138,7 +161,7 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: ScanVie
         val network = state.network
         when {
             network != null -> NetworkScanner(network, viewModel, padding)
-            state.pages.isEmpty() -> Start(padding, noPlay, scanners, smart, photo, pick, viewModel::openScanner)
+            state.pages.isEmpty() -> Start(padding, smartState, scanners, smart, photo, pick, viewModel::openScanner)
             else -> Editor(state, viewModel, padding)
         }
         if (state.busy) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -149,12 +172,21 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: ScanVie
 }
 
 @Composable
-private fun Start(padding: PaddingValues, noPlay: Boolean, scanners: List<ScannerChoice>, onSmart: () -> Unit, onPhoto: () -> Unit, onPick: () -> Unit, onScanner: (ScannerChoice) -> Unit) {
+private fun Start(padding: PaddingValues, smart: Smart, scanners: List<ScannerChoice>, onSmart: () -> Unit, onPhoto: () -> Unit, onPick: () -> Unit, onScanner: (ScannerChoice) -> Unit) {
     val tiles = LocalExtras.current.tiles
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Illustration(Art.SCAN, Modifier.size(280.dp, 198.dp))
         Text(stringResource(R.string.scan_paper_clean_pages_out), style = MaterialTheme.typography.headlineSmall)
-        if (noPlay) Note(stringResource(R.string.scan_smart_scanner_needs_google_play))
+        when (smart) {
+            Smart.IDLE -> Unit
+            Smart.OPENING -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(24.dp))
+                Text(stringResource(R.string.scan_opening_scanner_first_time_take))
+            }
+            Smart.SLOW -> Note(stringResource(R.string.scan_google_play_services_still_getting))
+            Smart.CLOSED -> Note(stringResource(R.string.scan_smart_scanner_closed_by_itself))
+            Smart.MISSING -> Note(stringResource(R.string.scan_smart_scanner_needs_google_play))
+        }
         Panel(onClick = onSmart, padding = 12.dp) { Line(stringResource(R.string.scan_smart_scanner), subtitle = stringResource(R.string.scan_finds_edges_removes_shadows_while), leading = { Badge(Ui.drawable.ic_document_scanner, tiles[0].first, tiles[0].second) }) }
         Panel(onClick = onPhoto, padding = 12.dp) { Line(stringResource(R.string.scan_take_photo), subtitle = stringResource(R.string.scan_camera_app), leading = { Badge(Ui.drawable.ic_photo_camera, tiles[1].first, tiles[1].second) }) }
         Panel(onClick = onPick, padding = 12.dp) { Line(stringResource(R.string.scan_use_pictures), subtitle = stringResource(R.string.scan_straighten_photos_already_have), leading = { Badge(Ui.drawable.ic_photo_library, tiles[2].first, tiles[2].second) }) }
