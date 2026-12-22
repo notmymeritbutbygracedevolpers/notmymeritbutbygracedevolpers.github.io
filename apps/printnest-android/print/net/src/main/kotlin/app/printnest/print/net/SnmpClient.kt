@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 sealed interface SnmpValue {
     data class Number(val value: Long) : SnmpValue
     data class Text(val bytes: List<Byte>) : SnmpValue {
-        val text: String get() = String(bytes.toByteArray(), Charsets.UTF_8).trimEnd('\u0000').trim()
+        val string: String get() = String(bytes.toByteArray(), Charsets.UTF_8).trimEnd('\u0000').trim()
     }
     data class ObjectId(val value: String) : SnmpValue
     data object None : SnmpValue
@@ -118,7 +118,7 @@ class SnmpClient(private val host: String, private val port: Int = 161, private 
             return out.toByteArray()
         }
 
-        fun decodeResponse(packet: ByteArray): Response = try {
+        fun decodeResponse(packet: ByteArray): Response {
             val message = Reader(packet).enter(0x30)
             message.next()
             message.next()
@@ -129,9 +129,7 @@ class SnmpClient(private val host: String, private val port: Int = 161, private 
             val binding = pdu.enter(0x30).enter(0x30)
             val oid = decodeOid(binding.next().second)
             val (tag, raw) = binding.next()
-            Response(id, error, oid, value(tag, raw))
-        } catch (e: IndexOutOfBoundsException) {
-            throw IOException("The SNMP answer is damaged", e)
+            return Response(id, error, oid, value(tag, raw))
         }
 
         private fun value(tag: Int, raw: ByteArray): SnmpValue = when (tag) {
@@ -162,14 +160,19 @@ class SnmpClient(private val host: String, private val port: Int = 161, private 
         private class Reader(private val data: ByteArray) {
             private var at = 0
 
+            private fun byte(): Int {
+                if (at >= data.size) throw IOException("The SNMP answer is damaged")
+                return data[at++].toInt() and 0xFF
+            }
+
             fun next(): Pair<Int, ByteArray> {
-                val tag = data[at++].toInt() and 0xFF
-                var length = data[at++].toInt() and 0xFF
+                val tag = byte()
+                var length = byte()
                 if (length >= 0x80) {
                     val count = length and 0x7F
                     if (count !in 1..2) throw IOException("The SNMP answer is damaged")
                     length = 0
-                    repeat(count) { length = (length shl 8) or (data[at++].toInt() and 0xFF) }
+                    repeat(count) { length = (length shl 8) or byte() }
                 }
                 if (at + length > data.size) throw IOException("The SNMP answer is damaged")
                 return tag to data.copyOfRange(at, at + length).also { at += length }

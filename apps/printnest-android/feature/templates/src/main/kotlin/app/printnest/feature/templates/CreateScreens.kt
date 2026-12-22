@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,7 +89,6 @@ import app.printnest.render.create.PostcardDesign
 import app.printnest.render.create.RuledKind
 import java.time.DayOfWeek
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.roundToInt
 import app.printnest.core.ui.R as Ui
 
@@ -362,17 +362,18 @@ private fun CardForm(s: MakerState, vm: MakerViewModel) {
 
 @Composable
 private fun CalendarForm(s: MakerState, vm: MakerViewModel) {
+    val locale = LocalConfiguration.current.locales[0]
     Pictures(s, vm, single = true)
     Panel {
         Heading(stringResource(R.string.templates_first_month))
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.IconButton({ vm.change { it.copy(month = it.month.minusMonths(1)) } }) { Glyph(Ui.drawable.ic_arrow_back, label = stringResource(R.string.templates_month_before)) }
-            Text("${s.month.month.getDisplayName(TextStyle.FULL_STANDALONE, Locale.getDefault())} ${s.month.year}", Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+            Text("${s.month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)} ${s.month.year}", Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
             androidx.compose.material3.IconButton({ vm.change { it.copy(month = it.month.plusMonths(1)) } }) { Glyph(Ui.drawable.ic_arrow_forward, label = stringResource(R.string.templates_next_month)) }
         }
         Pills(listOf(1, 3, 6, 12), s.monthCount, { v -> vm.change { it.copy(monthCount = v) } }, { if (it == 1) stringResource(R.string.templates_1_month) else stringResource(R.string.templates_months, it) })
         Heading(stringResource(R.string.templates_week_starts))
-        Pills(listOf(DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.SATURDAY), s.weekStart, { v -> vm.change { it.copy(weekStart = v) } }, { it.getDisplayName(TextStyle.FULL, Locale.getDefault()) })
+        Pills(listOf(DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.SATURDAY), s.weekStart, { v -> vm.change { it.copy(weekStart = v) } }, { it.getDisplayName(TextStyle.FULL, locale) })
         Colours(s, vm)
         PaperPills(s, vm, listOf(Papers.A4, Papers.LETTER, Papers.A3, Papers.A5))
     }

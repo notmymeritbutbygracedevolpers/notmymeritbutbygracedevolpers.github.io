@@ -8,7 +8,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.SocketTimeoutException
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -57,14 +56,15 @@ internal class SocketLink(private val socket: Socket) : ByteLink {
     override fun finish() {
         output.flush()
         if (socket is SSLSocket) return
+        socket.shutdownOutput()
         try {
-            socket.shutdownOutput()
             socket.soTimeout = FINISH_TIMEOUT_MS
             val scrap = ByteArray(1024)
             var reads = 0
             while (input.read(scrap) >= 0 && reads < MAX_SCRAP_READS) reads++
-        } catch (_: SocketTimeoutException) {
-            // Many printers keep the connection open. Everything has been handed over by now.
+        } catch (_: IOException) {
+            // Everything has been handed over by now. Some printers keep the line open until the wait ends,
+            // and others drop it without a goodbye. Neither says anything about the job.
         }
     }
 

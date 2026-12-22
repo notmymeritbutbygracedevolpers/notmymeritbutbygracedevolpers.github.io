@@ -177,9 +177,7 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
         val html: HtmlDocument? = try {
             when (f.kind) {
                 FileKind.PDF -> {
-                    // Opening it here finds locked and damaged files before anything else happens.
-                    PdfPages.open(f.file).close()
-                    f.file.copyTo(out, overwrite = true)
+                    PdfOutput.prepare(f.file, out)
                     null
                 }
                 FileKind.IMAGE -> { images(listOf(f.file), out); null }

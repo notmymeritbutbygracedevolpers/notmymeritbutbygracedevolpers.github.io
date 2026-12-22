@@ -233,7 +233,13 @@ private fun PaperSheet(state: PreviewState, viewModel: PreviewViewModel, onDismi
                     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                     OutlinedTextField(width, { width = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.preview_width_mm)) }, singleLine = true, keyboardOptions = number, shape = MaterialTheme.shapes.medium)
                     OutlinedTextField(height, { height = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.preview_height_mm)) }, singleLine = true, keyboardOptions = number, shape = MaterialTheme.shapes.medium)
-                    Button({ if (w != null && h != null) viewModel.change { it.copy(paper = Papers.custom(w, h)) }; onDismiss() }, enabled = valid) { Text(stringResource(R.string.preview_use)) }
+                    Button(
+                        {
+                            if (w != null && h != null) viewModel.change { it.copy(paper = Papers.custom(w, h)) }
+                            onDismiss()
+                        },
+                        enabled = valid,
+                    ) { Text(stringResource(R.string.preview_use)) }
                 }
             }
             items(state.options.papers, key = { it.id + it.pwgName }) { p ->

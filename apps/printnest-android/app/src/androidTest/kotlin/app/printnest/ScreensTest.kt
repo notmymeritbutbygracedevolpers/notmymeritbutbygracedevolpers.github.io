@@ -1,5 +1,6 @@
 package app.printnest
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -38,7 +40,8 @@ class ScreensTest {
     private fun button(text: String): SemanticsNodeInteraction = app.onAllNodes(hasText(text) and hasClickAction()).onFirst()
     private fun tap(text: String) {
         wait(text)
-        button(text).performClick()
+        // The action is called directly, because the floating bar can cover the middle of a tile.
+        button(text).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun back() = app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }.also { app.waitForIdle() }
@@ -74,7 +77,7 @@ class ScreensTest {
             back()
         }
         tap("Business cards")
-        app.onAllNodes(hasText("Name") and androidx.compose.ui.test.hasSetTextAction()).onFirst().performScrollTo().performTextInput("Romal Roy")
+        app.onAllNodes(hasText("Name") and androidx.compose.ui.test.hasSetTextAction()).onFirst().performScrollTo().performTextInput("Asha Kumar")
         app.onAllNodes(hasText("Job or role") and androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("Nursing student")
         app.onAllNodes(hasText("Phone") and androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextInput("+91 90000 00000")
         androidx.test.espresso.Espresso.closeSoftKeyboard()

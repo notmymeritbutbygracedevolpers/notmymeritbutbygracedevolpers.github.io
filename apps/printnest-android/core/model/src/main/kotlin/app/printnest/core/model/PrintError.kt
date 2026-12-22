@@ -72,6 +72,13 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         "Check capital letters and try again.",
     )
 
+    data object PrintingNotAllowed : PrintError(
+        "Printing is not allowed",
+        "The author of this PDF has switched printing off.",
+        "Ask the author for a copy that can be printed.",
+        canRetry = false,
+    )
+
     data class CorruptFile(val name: String) : PrintError(
         "This file cannot be read",
         "$name is damaged or is not the type its name says it is.",

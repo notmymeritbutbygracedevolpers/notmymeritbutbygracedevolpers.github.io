@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.os.Build
 import app.printnest.core.model.Affine
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
@@ -135,16 +136,41 @@ object PdfOutput {
 
     // ---- Tools ----
 
+    /**
+     * Makes the private copy that is previewed and printed, and finds locked and damaged files on the way.
+     *
+     * This has to happen before Android's own renderer sees the file. On Android 8 the renderer keeps the
+     * error of one bad file and then refuses every good file until the app is started again.
+     */
+    fun prepare(source: File, out: File) {
+        try {
+            load(source).use { document ->
+                if (document.numberOfPages == 0) throw PrintException(PrintError.CorruptFile(source.name))
+                if (document.isEncrypted) saveOpen(document, out) else source.copyTo(out, overwrite = true)
+            }
+        } catch (e: InvalidPasswordException) {
+            throw PrintException(PrintError.PasswordNeeded, e)
+        } catch (e: IOException) {
+            // Newer versions recover from bad files, so there the system gets a try with unusual ones.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw PrintException(PrintError.CorruptFile(source.name), e)
+            source.copyTo(out, overwrite = true)
+        }
+    }
+
     /** Saves a copy without its password. The original file is not changed. */
     fun unlock(source: File, password: String, out: File) {
         try {
-            load(source, password).use {
-                it.isAllSecurityToBeRemoved = true
-                it.save(out)
-            }
+            load(source, password).use { saveOpen(it, out) }
         } catch (e: InvalidPasswordException) {
             throw PrintException(PrintError.WrongPassword, e)
         }
+    }
+
+    private fun saveOpen(document: PDDocument, out: File) {
+        // The author can allow reading and still forbid printing. That choice is respected.
+        if (!document.currentAccessPermission.canPrint()) throw PrintException(PrintError.PrintingNotAllowed)
+        document.isAllSecurityToBeRemoved = true
+        document.save(out)
     }
 
     fun merge(sources: List<File>, out: File) = guarded(sources.first()) {

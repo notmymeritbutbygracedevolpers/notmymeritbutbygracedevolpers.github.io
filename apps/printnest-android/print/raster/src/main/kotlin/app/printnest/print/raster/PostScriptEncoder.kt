@@ -89,7 +89,7 @@ internal class Ascii85Stream(private val out: OutputStream) : OutputStream() {
 
     private fun emit(value: Long, digits: Int) {
         var divisor = 85L * 85 * 85 * 85
-        for (i in 0 until digits) {
+        repeat(digits) {
             put((value / divisor % 85).toInt() + 33)
             divisor /= 85
         }

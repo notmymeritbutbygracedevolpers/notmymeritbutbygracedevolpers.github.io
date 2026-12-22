@@ -148,3 +148,12 @@ jobs:
           path: |
             apps/printnest-android/emulator-results
             apps/printnest-android/*.log
+      # A draft is only visible to the owner of this repository.
+      - name: Pictures for review
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip -qr "review-${{ matrix.api }}.zip" emulator-results/shots emulator-results/received emulator-results/*.txt -x "*logcat*" || true
+          gh release view printnest-review > /dev/null 2>&1 || gh release create printnest-review --draft --title "PrintNest test pictures (draft)" --notes "Made by CI." || true
+          gh release upload printnest-review "review-${{ matrix.api }}.zip" --clobber

@@ -172,7 +172,10 @@ internal object ExcelNumbers {
             if (keep > 0) tail.append('.')
             for (t in fraction) {
                 when (t) {
-                    is Token.Digit -> { if (d < keep) tail.append(decimals[d]); d++ }
+                    is Token.Digit -> {
+                        if (d < keep) tail.append(decimals[d])
+                        d++
+                    }
                     is Token.Literal -> tail.append(t.text)
                     Token.Point -> Unit
                 }

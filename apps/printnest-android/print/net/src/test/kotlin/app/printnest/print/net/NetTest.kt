@@ -26,6 +26,7 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -36,6 +37,15 @@ import java.util.concurrent.CopyOnWriteArrayList
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import kotlin.concurrent.thread
+
+/** One text line without its line end. */
+private fun InputStream.readUntilNewline(): String = buildString {
+    while (true) {
+        val c = read()
+        if (c < 0 || c == 10) break
+        if (c != 13) append(c.toChar())
+    }
+}
 
 private val LOCAL: InetAddress = InetAddress.getByName("127.0.0.1")
 
@@ -135,7 +145,7 @@ class NetTest {
         val lines = CopyOnWriteArrayList<String>()
         val server = Server { s ->
             val input = s.getInputStream()
-            fun line() = buildString { while (true) { val c = input.read(); if (c < 0 || c == 10) break; append(c.toChar()) } }
+            fun line() = input.readUntilNewline()
             fun ack() = s.getOutputStream().write(0)
             repeat(3) { step ->
                 val l = line()
@@ -229,7 +239,7 @@ class NetTest {
         val head = StringBuilder()
         while (!head.endsWith("\r\n\r\n")) head.append(input.read().toChar())
         while (true) {
-            val size = buildString { while (true) { val c = input.read(); if (c == 10) break; if (c != 13) append(c.toChar()) } }.toInt(16)
+            val size = input.readUntilNewline().toInt(16)
             input.readNBytes(size + 2)
             if (size == 0) break
         }

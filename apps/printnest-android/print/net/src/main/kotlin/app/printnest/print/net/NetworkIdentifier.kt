@@ -15,8 +15,8 @@ data class Identified(val makeAndModel: String, val language: LanguageGuess, val
 object NetworkIdentifier {
 
     fun identify(client: SnmpClient): Identified? = try {
-        val deviceId = (client.get(SnmpClient.DEVICE_ID) as? SnmpValue.Text)?.text?.let(Ieee1284DeviceId::parse)
-        val description = (client.get(SnmpClient.DEVICE_DESCRIPTION) as? SnmpValue.Text)?.text
+        val deviceId = (client.get(SnmpClient.DEVICE_ID) as? SnmpValue.Text)?.string?.let(Ieee1284DeviceId::parse)
+        val description = (client.get(SnmpClient.DEVICE_DESCRIPTION) as? SnmpValue.Text)?.string
         if (deviceId == null && description == null) null else describe(client, deviceId, description.orEmpty())
     } catch (_: IOException) {
         // No SNMP on this printer. The caller then asks the user for the language.
@@ -25,7 +25,7 @@ object NetworkIdentifier {
 
     private fun describe(client: SnmpClient, deviceId: Ieee1284DeviceId?, description: String): Identified {
         val names = deviceId?.commandSets.orEmpty().ifEmpty {
-            client.walk(SnmpClient.INTERPRETERS).filterIsInstance<SnmpValue.Text>().map { it.text }
+            client.walk(SnmpClient.INTERPRETERS).filterIsInstance<SnmpValue.Text>().map { it.string }
         }
         val supplies = supplies(client)
         val colourSupply = supplies.any { s -> listOf("cyan", "magenta", "yellow", "tri-color", "tri-colour").any { it in s.name.lowercase() } }
@@ -56,7 +56,7 @@ object NetworkIdentifier {
     }
 
     private fun supplies(client: SnmpClient): List<SupplyLevel> {
-        val names = client.walk(SnmpClient.SUPPLY_NAMES).filterIsInstance<SnmpValue.Text>().map { it.text }
+        val names = client.walk(SnmpClient.SUPPLY_NAMES).filterIsInstance<SnmpValue.Text>().map { it.string }
         if (names.isEmpty()) return emptyList()
         val max = client.walk(SnmpClient.SUPPLY_MAX).filterIsInstance<SnmpValue.Number>().map { it.value }
         val level = client.walk(SnmpClient.SUPPLY_LEVEL).filterIsInstance<SnmpValue.Number>().map { it.value }

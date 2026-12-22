@@ -42,7 +42,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
-import kotlin.math.abs
 
 /** Files in, pages out, on a real Android system with virtual printers. */
 @RunWith(AndroidJUnit4::class)
@@ -87,6 +86,8 @@ class PipelineTest {
         val opened = importer.unlock(locked, "secret")
         assertTrue("$opened", opened is ImportResult.Ready)
         assertTrue(importer.import(listOf(Support.asset("broken.pdf"))) is ImportResult.Failed)
+        // Android 8 used to refuse every good file after a bad one.
+        assertEquals(10, Support.open("ten.pdf").pageCount)
     }
 
     @Test
@@ -105,14 +106,20 @@ class PipelineTest {
             val side = LayoutEngine.layout(pages.sizes, PrintSettings(pagesPerSheet = 2)).first()
             assertTrue(side.isLandscape)
             val inBands = pixels(SheetRaster(pages, side, 827, 1169, 100, color = false))
-            // The same page drawn at once and turned by hand has to give the same picture.
+            // The same page drawn at once and turned by hand has to give the same picture. Letter edges are
+            // smoothed differently after a turn, so a dark point may be up to two pixels away.
             val whole = SheetRenderer.preview(pages, side, 1169, PreviewLook.Grey)
-            var different = 0
-            for (y in 0 until 1169 step 3) for (x in 0 until 827 step 3) {
-                val expected = Color.red(whole.getPixel(y.coerceAtMost(whole.width - 1), (whole.height - 1 - x).coerceIn(0, whole.height - 1)))
-                if (abs(expected - (inBands[y * 827 + x].toInt() and 0xFF)) > 90) different++
+            fun printed(x: Int, y: Int) = x in 0 until 827 && y in 0 until 1169 && (inBands[y * 827 + x].toInt() and 0xFF) < 190
+            fun shown(x: Int, y: Int) = y in 0 until whole.width && whole.height - 1 - x in 0 until whole.height && Color.red(whole.getPixel(y, whole.height - 1 - x)) < 190
+            fun near(test: (Int, Int) -> Boolean, x: Int, y: Int) = (-2..2).any { dy -> (-2..2).any { dx -> test(x + dx, y + dy) } }
+            var dark = 0
+            var lost = 0
+            for (y in 0 until 1169 step 2) for (x in 0 until 827 step 2) {
+                if (shown(x, y)) { dark++; if (!near(::printed, x, y)) lost++ }
+                if (printed(x, y)) { dark++; if (!near(::shown, x, y)) lost++ }
             }
-            assertTrue("$different points differ", different < 1200)
+            assertTrue("the page should not be empty", dark > 3_000)
+            assertTrue("$lost of $dark points differ", lost * 200 < dark)
         }
     }
 
