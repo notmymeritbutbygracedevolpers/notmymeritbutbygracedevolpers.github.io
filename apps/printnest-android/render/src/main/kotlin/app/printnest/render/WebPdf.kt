@@ -73,7 +73,7 @@ object WebPdf {
             val widthPx = contentWidthPx(web, setup)
             layout(web, widthPx, widthPx)
             // A file is used because very large pages do not fit in a data address.
-            web.loadDataWithBaseURL("about:blank", document.html, "text/html", "utf-8", null)
+            web.loadDataWithBaseURL("about:blank", document.html + "<style>$NO_PAGE_MARGIN</style>", "text/html", "utf-8", null)
             withTimeout(LOAD_TIMEOUT_MS) { loaded.await() }
             delay(SETTLE_MS)
             write(web, setup, out, patienceMs(document.html.length))
@@ -102,6 +102,7 @@ object WebPdf {
      * WebView 133, which Android 16 came with, never answers when it is asked for wide margins itself.
      */
     private suspend fun throughPrintEngine(web: WebView, setup: WebPageSetup, out: File): Boolean {
+        if (web.settings.javaScriptEnabled) removePageMargin(web)
         val adapter = web.createPrintDocumentAdapter("PrintNest")
         // A hair more room than needed, or a slide that fills its page exactly would spill onto a second one after rounding.
         val area = PrintAttributes.MediaSize("page", "page", mils(setup.widthMm - setup.leftMm - setup.rightMm) + SPARE_MILS, mils(setup.heightMm - setup.topMm - setup.bottomMm) + SPARE_MILS)
@@ -130,6 +131,12 @@ object WebPdf {
             withContext(Dispatchers.IO) { PdfOutput.addMargins(out, pt(setup.leftMm), pt(setup.topMm), SizePt(pt(setup.widthMm), pt(setup.heightMm)), SizePt(area.widthMils * MIL_PT, area.heightMils * MIL_PT)) }
         }
         return written
+    }
+
+    /** Pages from the web may ask for margins of their own, and old WebViews add some unasked. The chosen margins replace both. */
+    private suspend fun removePageMargin(web: WebView) = suspendCancellableCoroutine { continuation ->
+        val script = "(function(){var s=document.createElement('style');s.textContent='$NO_PAGE_MARGIN';(document.head||document.documentElement).appendChild(s)})()"
+        web.evaluateJavascript(script) { if (continuation.isActive) continuation.resume(Unit) }
     }
 
     private fun drawPages(web: WebView, setup: WebPageSetup, out: File) {
@@ -209,6 +216,7 @@ object WebPdf {
 
     private val BLOCKED = setOf("http", "https", "file", "content", "ftp")
     private const val WRITE_MODE = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
+    private const val NO_PAGE_MARGIN = "@page{margin:0}"
     private const val PDF_DPI = 300
     private const val MIL_PT = 0.072f
     private const val SPARE_MILS = 15

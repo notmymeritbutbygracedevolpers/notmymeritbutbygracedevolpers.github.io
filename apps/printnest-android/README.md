@@ -12,6 +12,13 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 | Privacy | [PRIVACY.md](PRIVACY.md) |
 | Open-source parts | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
+<p>
+<img src="docs/screenshots/home.webp" width="24%" alt="Home screen with a connected printer">
+<img src="docs/screenshots/create.webp" width="24%" alt="Templates on the Create screen">
+<img src="docs/screenshots/preview.webp" width="24%" alt="Preview of a Word file with print settings">
+<img src="docs/screenshots/home-dark.webp" width="24%" alt="Home screen in the dark look">
+</p>
+
 ## What it does
 
 **Print** photos, PDF, Word, Excel, PowerPoint, text, CSV, Markdown, HTML and web pages. The preview uses the same drawing code as the printer, so both always agree. Copies, page ranges, two-sided, colour, quality, tray, margins, scaling, 1 to 16 pages per sheet, booklets, posters, and only the options that your printer supports.

@@ -2,6 +2,8 @@ package app.printnest
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.Duplex
@@ -17,6 +19,7 @@ import app.printnest.print.raster.PageRaster
 import app.printnest.print.raster.forEachRow
 import app.printnest.print.service.PrinterGateway
 import app.printnest.render.CanvasPdf
+import app.printnest.render.DocumentKind
 import app.printnest.render.ImageTools
 import app.printnest.render.ImportResult
 import app.printnest.render.PdfOutput
@@ -25,15 +28,21 @@ import app.printnest.render.PreviewLook
 import app.printnest.render.ScanFilter
 import app.printnest.render.SheetRaster
 import app.printnest.render.SheetRenderer
+import app.printnest.render.WebPageSetup
+import app.printnest.render.WebPdf
 import app.printnest.render.create.CodeKind
 import app.printnest.render.create.Creations
 import app.printnest.render.create.LabelLayout
 import app.printnest.render.create.PassportSize
 import app.printnest.render.create.Stationery
+import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -41,7 +50,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
 
 /** Files in, pages out, on a real Android system with virtual printers. */
 @RunWith(AndroidJUnit4::class)
@@ -80,6 +88,33 @@ class PipelineTest {
         assertEquals("left margin", 31.75f, left, 1.5f)
         assertTrue("top margin $top", top in 25f..36f)
         assertEquals(2, document.pageCount)
+    }
+
+    /** The browser screen prints the page it shows. The black bar touches every margin, so the margins can be measured. */
+    @Test
+    fun webPagesGetTheChosenMargins() = runBlocking<Unit> {
+        val document = Support.hooks.documents().create("Web page", DocumentKind.WEB) { out ->
+            withContext(Dispatchers.Main) {
+                WebPdf.prepare()
+                val web = WebView(Support.context)
+                web.settings.javaScriptEnabled = true
+                val loaded = CompletableDeferred<Unit>()
+                web.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String?) {
+                        loaded.complete(Unit)
+                    }
+                }
+                web.loadDataWithBaseURL("about:blank", "<!DOCTYPE html><style>@page{margin:3cm}body{margin:0}</style><hr style='margin:0;border:0;border-top:60px solid #000'><p>Hello</p>", "text/html", "utf-8", null)
+                loaded.await()
+                delay(300)
+                WebPdf.write(web, WebPageSetup(210f, 297f, 12f, 12f, 12f, 12f), out)
+                web.destroy()
+            }
+        }
+        val (left, top) = Support.whiteSpace(document)
+        assertEquals("left margin", 12f, left, 1.5f)
+        assertEquals("top margin", 12f, top, 1.5f)
+        assertEquals(1, document.pageCount)
     }
 
     @Test
