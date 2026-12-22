@@ -63,7 +63,7 @@ def scroll(pixels):
 def fail(text):
     picture("failed")
     print("on the screen:", [t for t, _, _ in screen()])
-    print("size", size(), "between", free_area())
+    print("size", size(), "between", free_area(), [place for place in screen() if place[0] in TABS])
     raise SystemExit(f"RELEASE CHECK FAILED: '{text}' did not appear")
 
 
@@ -110,12 +110,14 @@ def reach(text, seconds=90, exact=True):
             # Nothing has moved, so this is the end of the page.
             down = not down
         before = shown
+        print(f"looking for {text}, {'down' if down else 'up'} from", [t for t, _, _ in shown][:3], flush=True)
         scroll(size()[1] if down else -size()[1])
     fail(text)
 
 
 def tap(text, seconds=90, exact=True):
     x, y = reach(text, seconds, exact)
+    print(f"tap {text} at {x},{y}", flush=True)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.5)
 

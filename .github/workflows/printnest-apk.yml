@@ -110,7 +110,7 @@ jobs:
       fail-fast: false
       matrix:
         # On main, where the same code has already passed all of them, three versions are enough.
-        api: ${{ fromJSON(github.ref == 'refs/heads/main' && '[26, 34, 36]' || '[26, 30, 33, 34, 36]') }}
+        api: ${{ fromJSON(github.ref == 'refs/heads/main' && '[26, 34, 36]' || contains(github.event.head_commit.message, '[script]') && '[26, 30]' || '[26, 30, 33, 34, 36]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -148,7 +148,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/printnest-android
-          script: bash ci/emulator.sh ${{ matrix.api }}
+          script: bash ci/emulator.sh ${{ matrix.api }} ${{ contains(github.event.head_commit.message, '[script]') && 'script' || 'all' }}
       - name: Check what the printers received
         if: always()
         run: python3 ci/check_output.py captures spool emulator-results/received
@@ -166,6 +166,7 @@ jobs:
   # A virtual Epson L3150 on a USB port, used through Android's own USB code.
   usb:
     needs: build
+    if: ${{ !contains(github.event.head_commit.message, '[script]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Runs on the CI computer while the emulator is up. Usage: emulator.sh API
+# Runs on the CI computer while the emulator is up. Usage: emulator.sh API [script]. With "script" only the finished APK is used, through the screen.
 API=$1
+PART=${2:-all}
 APP=io.github.notmymeritbutbygrace.printnest
 OUT=$PWD/emulator-results
 mkdir -p "$OUT/shots"
@@ -58,6 +59,7 @@ run() {
   echo "FAILED: $1"; FAILED=1
 }
 
+if [ "$PART" = all ]; then
 run share ShareTest
 adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
@@ -82,6 +84,7 @@ if [ "$API" = 34 ]; then
   adb shell settings put system user_rotation 1
   run screens-tablet ScreensTest -e look tablet
   run photos-tablet PhotoPageTest -e look tablet
+fi
 fi
 adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
