@@ -33,12 +33,29 @@ def picture(name):
         f.write(adb("exec-out", "screencap", "-p", binary=True))
 
 
-def wait(text, seconds=60, exact=True):
-    end = time.time() + seconds
-    while time.time() < end:
-        for t, x, y in screen():
+TABS = ("Home", "Create", "Printers", "Queue")
+
+
+def scroll():
+    width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
+    adb("shell", "input", "swipe", str(width // 2), str(height * 6 // 10), str(width // 2), str(height * 3 // 10), "400")
+    time.sleep(1)
+
+
+def wait(text, seconds=60, exact=True, reach=False):
+    """Where [text] is. With [reach] it also scrolls down to it, and out from under the bar with the tabs."""
+    start = time.time()
+    scrolled = 0
+    while time.time() < start + seconds:
+        shown = screen()
+        bar = min((y for t, _, y in shown if t in TABS), default=0) if all(any(t == tab for t, _, _ in shown) for tab in TABS) else 1 << 20
+        for t, x, y in shown:
             if t == text or (not exact and text in t):
-                return x, y
+                if not reach or text in TABS or y < bar - 60 or scrolled > 5:
+                    return x, y
+        if reach and scrolled <= 5 and (time.time() > start + 6 or any(t == text for t, _, _ in shown)):
+            scroll()
+            scrolled += 1
         time.sleep(1)
     picture("failed")
     print("on the screen:", [t for t, _, _ in screen()])
@@ -46,7 +63,7 @@ def wait(text, seconds=60, exact=True):
 
 
 def tap(text, seconds=60, exact=True):
-    x, y = wait(text, seconds, exact)
+    x, y = wait(text, seconds, exact, reach=True)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.5)
 

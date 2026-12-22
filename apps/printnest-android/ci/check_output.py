@@ -140,13 +140,15 @@ for kind in ("pcl", "ps", "escpos", "tspl", "lpd"):
 
 # What an L3150 would have printed. The text pages are compared with the file, the photo with the photo.
 jobs = [Epson(open(p, "rb").read()) for p in sorted(glob.glob(f"{captures}/escpr-*.prn"))]
-check(len(jobs) == 3, f"three jobs reached the Epson printer ({len(jobs)})")
+check(len(jobs) >= 3, f"the jobs reached the Epson printer ({len(jobs)})")
+for job in jobs[3:]:
+    check(len(job.pages) == 1 and 0.005 < ink(job.pages[0]) < 0.6, f"test page after the update from the published version, {ink(job.pages[0]):.1%} of it is printed")
 for n, job in enumerate(jobs):
     print("epson job", n + 1, len(job.pages), "pages, paper and area in mm:", job.millimetres(), "type", job.type, "quality", job.quality, "grey" if job.grey else "colour")
     for i, page in enumerate(job.pages):
         page.resize((page.width // 4, page.height // 4), Image.BOX).save(f"{pictures}/epson-{n + 1}-{i + 1}.png")
-if len(jobs) == 3:
-    text, photo, mono = jobs
+if len(jobs) >= 3:
+    text, photo, mono = jobs[:3]
     import pymupdf
     source = pymupdf.open("app/src/androidTest/assets/ten.pdf")
     check(len(text.pages) == 3 and (text.type, text.quality, text.grey) == (0, 1, 0), "three pages of text on plain paper")

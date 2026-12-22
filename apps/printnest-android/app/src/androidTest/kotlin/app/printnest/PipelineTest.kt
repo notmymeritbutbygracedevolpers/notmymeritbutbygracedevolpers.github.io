@@ -373,6 +373,23 @@ class PipelineTest {
         for (p in listOf(nobody, private, dying)) Support.hooks.printers().remove(p.id)
     }
 
+    /**
+     * Android ends the app when a job starts at the very moment in which the service of the last one stops itself. Jobs for a
+     * printer that is switched off end at once, so this moment comes up again and again.
+     */
+    @Test
+    fun jobsInQuickSuccessionDoNotEndTheApp() = runBlocking {
+        val nobody = Support.printer("Nobody", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9999), DirectCapabilities.of(PageLanguage.PCL, "x", color = false, hostBased = null))
+        val document = Support.open("photo.jpg")
+        repeat(60) { n ->
+            Support.expect(Support.print(document, nobody, seconds = 60), JobState.FAILED)
+            delay(n % 12L)
+        }
+        // The message of Android comes a little later.
+        delay(6_000)
+        Support.hooks.printers().remove(nobody.id)
+    }
+
     @Test
     fun runningJobCanBeCancelled() = runBlocking {
         val printer = Support.printer("PWG only", pwgOnly)

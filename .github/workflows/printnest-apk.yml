@@ -118,7 +118,10 @@ jobs:
           path: apps/printnest-android/downloaded
       - name: Virtual printers
         run: |
-          mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \; && ls -l apks
+          mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \;
+          # What people have on their phones now. The new version is installed over it.
+          curl -fsSL -o apks/published.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/printnest-android/printnest.apk" || rm -f apks/published.apk
+          ls -l apks
           sudo apt-get update -qq && sudo apt-get install -y -qq cups-ipp-utils > /dev/null
           pip install --quiet pymupdf pillow numpy
           python3 ci/fixtures.py > /dev/null

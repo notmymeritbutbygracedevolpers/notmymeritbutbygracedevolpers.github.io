@@ -20,9 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -36,25 +36,33 @@ class PrintJobService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watching = false
 
+    /** The number that Android gave to the latest start of this service. */
+    private val starts = MutableStateFlow(0)
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         show(null, 0)
         if (intent?.action == ACTION_CANCEL) manager.cancel(intent.getLongExtra(EXTRA_JOB, -1))
+        starts.value = startId
         if (!watching) {
             watching = true
-            scope.launch {
-                jobs.jobs.map { list -> list.filter { !it.state.finished } }.distinctUntilChanged().collectLatest { active ->
-                    if (active.isEmpty()) {
-                        ServiceCompat.stopForeground(this@PrintJobService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                        stopSelf()
-                    } else {
-                        show(active.lastOrNull { it.state != JobState.QUEUED } ?: active.last(), active.size)
-                    }
-                }
-            }
+            scope.launch { combine(jobs.jobs, starts, ::Pair).collectLatest { (list, start) -> look(list, start) } }
         }
         return START_NOT_STICKY
+    }
+
+    private suspend fun look(list: List<PrintJob>, start: Int) {
+        // A start can overtake the news about its own job. Before the service goes, the queue is asked once more.
+        val active = list.filter { !it.state.finished }.ifEmpty { jobs.unfinished() }
+        if (active.isEmpty()) {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            // Only ends the start that it names. Without the number, a job that comes in at this very moment would find the
+            // service gone, and Android ends the whole app for that.
+            stopSelf(start)
+        } else {
+            show(active.lastOrNull { it.state != JobState.QUEUED } ?: active.last(), active.size)
+        }
     }
 
     private fun show(job: PrintJob?, count: Int) {

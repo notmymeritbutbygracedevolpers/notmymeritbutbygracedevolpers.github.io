@@ -285,7 +285,7 @@ private fun RecentStrip(recent: List<RecentEntity>, found: List<FoundFile>, view
     fun keyOf(card: Any): String = if (card is RecentEntity) card.documentId else (card as FoundFile).uri.toString()
     // The list keeps its place when something is added at the front. A file that has just arrived would then wait out of sight.
     val row = rememberLazyListState()
-    LaunchedEffect(cards.firstOrNull()?.let(::keyOf)) { row.scrollToItem(0) }
+    LaunchedEffect(cards.firstOrNull()?.let(::keyOf)) { row.requestScrollToItem(0) }
     LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(cards, key = ::keyOf) { card ->
             when (card) {

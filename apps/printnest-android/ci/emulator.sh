@@ -86,6 +86,11 @@ if [ "$API" = 34 ]; then
   adb shell wm density reset
   adb shell settings put system user_rotation 0
 fi
+if [ -f apks/published.apk ]; then
+  timeout 600 python3 ci/update_check.py apks/published.apk apks/app-release.apk "$OUT/shots" || { echo "FAILED: update from the published version"; FAILED=1; }
+else
+  echo "NOT RUN: there is no published version to update from"
+fi
 timeout 900 python3 ci/release_check.py apks/app-release.apk "$OUT/shots" "$API" || { echo "FAILED: release APK"; FAILED=1; }
 grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
 grep -E "crash wasn.t handled by all associated webviews|>>> $APP <<<" "$OUT/logcat.txt" && { echo "FAILED: native crash in the log"; FAILED=1; }
