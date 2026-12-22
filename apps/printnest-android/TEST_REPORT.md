@@ -15,7 +15,7 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 131 tests | RAN: PASS |
+| `test testDebugUnitTest`: 137 tests | RAN: PASS |
 | `lintDebug` | RAN: PASS. 0 errors, 104 warnings, which were not worked through |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -27,15 +27,16 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 
 | Check | Result |
 |---|---|
-| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages: 60 tests | RAN: PASS |
+| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, unexpected errors: 63 tests | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
 | USB transport against a pretend port: long waits, short writes, unplugging, cancelling, answers: 6 tests | RAN: PASS |
 | IPP messages byte by byte, damaged answers, chunked upload: 13 tests | RAN: PASS |
 | PWG Raster, Apple Raster, PCL 5, PostScript and ESC/P-R, decoded again by the project's own decoders and compared: 16 tests | RAN: PASS |
 | ESC/POS, TSPL and ZPL, decoded again: 4 tests | RAN: PASS |
 | LPD, SNMP, address search, connection check, changed certificate refused: 10 tests | RAN: PASS |
-| Word, Excel, PowerPoint, CSV, Markdown: 10 tests | RAN: PASS |
-| Network scanner client, damaged answers: 3 tests | RAN: PASS |
+| Word, Excel, PowerPoint, CSV, Markdown: 12 tests | RAN: PASS |
+| Network scanner client, damaged answers: 4 tests | RAN: PASS |
+| Random damage: 22,000 changed Word, Excel and PowerPoint files, and over a million changed answers of printers and scanners, number formats, texts and page ranges. Run by hand, not part of CI | RAN: PASS. It found three errors that would have ended the app. They are fixed, and each has a test of its own now |
 | Discovery records, page edge finder, file types: 9 tests | RAN: PASS |
 | Decoding PostScript with Ghostscript and PCL with GhostPCL | NOT RUN (running the downloaded programs was not permitted in the build session) |
 
@@ -64,7 +65,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 
 | Check | 8.0 | 14 | 16 |
 |---|---|---|---|
-| Share a file before the first start, share while another screen is open, own private files refused | PASS | PASS | PASS |
+| Share a file before the first start, share while another screen is open, share words and a web link, own private files refused | PASS | PASS | PASS |
 | Every main screen opens. Word file from preview to "Printed" | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | PASS | NOT RUN |
 | Epson L3150 that the network knows only as "port 9100": recognised, 3 pages of text, borderless photo and black and white | PASS | PASS | PASS |
@@ -73,9 +74,13 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | PDF button, newest download in Android's list, preview | NOT RUN (the list of Android 8 only knows files that a browser downloaded) | PASS | PASS |
 | Connected folder: its newest file is in Files and on Home, and opens | PASS | PASS | PASS |
 | Update from version 1.0.21: printers, queue and recent files survive | PASS | PASS | PASS |
+| The published version 1.0.21 with a saved Epson L3150 and its failed job: this version is installed over it, and **Try again** prints the same job | PASS | PASS | PASS |
+| While the keyboard is open, every field and button can still be reached above it | PASS | PASS | PASS |
 | Word, Excel, PowerPoint, text, CSV, mixed photos and PDF open with the right number of pages | PASS | PASS | PASS |
 | Word margins are right, and the file opens in under 11 seconds | PASS | PASS | PASS |
 | Locked, damaged and wrong-password PDF give a clear message, and good files still open afterwards | PASS | PASS | PASS |
+| 14 damaged files, among them half downloads, empty files and PDFs without pages: each opens or is named in a message, the app never closes, and a good file opens after each of them | PASS | PASS | PASS |
+| 60 jobs in quick succession | PASS | PASS | PASS |
 | Passport photo, card, label and ID card sizes in the PDF | PASS | PASS | PASS |
 | A web page gets exactly the chosen margins | PASS | PASS | PASS |
 | When WebView cannot print, the app draws the pages itself, with right margins and no line cut in two | PASS | PASS | PASS |
@@ -109,6 +114,13 @@ All rows marked PASS or FAIL were run (`RAN`).
 
 | Root cause | Fix | Test that catches it |
 |---|---|---|
+| The app closed when a job began at the very moment when the print service ended itself. Version 1.0.21 had this too | The service only ends the start that it knows of | `jobsInQuickSuccessionDoNotEndTheApp` |
+| Half a download, or an odd answer of a printer, could close the app, because libraries report such things with errors that nobody had announced. Found by random damage and by reading the code | Every call into a library, a driver or another app goes through one shield, which turns these errors into messages | `damagedFilesNeverEndTheApp`, `ShieldTest` |
+| Messages about damaged files named the private copy instead of the file | They use the name that the user knows | `damagedFilesNeverEndTheApp` |
+| The keyboard covered the lower fields and the button of a form | The page moves up | `nothingHidesBehindTheKeyboard` |
+| PrintNest was offered for shared words and links, but did nothing with them | Words become a page, links open as a web page | `sharedWordsBecomeAPage`, `aSharedLinkOpensAsAWebPage` |
+| The newest file of a connected folder was added to the left of the visible part of Recent files | The row goes back to its start | `FilesTest` |
+| On a phone, the button of the empty photo page was cut off | A start screen of its own | `release_check.py` |
 | On Android 8, one bad PDF makes Android's PDF renderer refuse every good file until restart | Files are checked with PdfBox first | `lockedAndDamagedPdf` |
 | A printer that drops the line after the last byte was reported as a failed job | Errors after everything was handed over are ignored | `sendsPrinterLanguagesToPort9100` |
 | WebView 133, delivered with Android 16, never answers when the side margins add up to about 2 inches or more, so Word files waited 90 seconds | The app adds margins itself, and waits 12 seconds at most before drawing the page on its own | `wordMarginsAreKeptWithoutWaiting` |

@@ -165,17 +165,25 @@ object PdfOutput {
      * Makes the private copy that is previewed and printed, and finds locked and damaged files on the way.
      *
      * This has to happen before Android's own renderer sees the file. On Android 8 the renderer keeps the
-     * error of one bad file and then refuses every good file until the app is started again.
+     * error of one bad file and then refuses every good file until the app is started again. Therefore it
+     * never gets a file that is not put together properly.
      */
     fun prepare(source: File, out: File) {
         try {
             reading {
+                val tidy = PdfShape.isTidy(source)
+                // The last page of half a download would come out half empty, and nobody would know why.
+                if (!tidy && PdfShape.isCut(source)) throw PrintException(PrintError.CorruptFile(source.name))
                 load(source).use { document ->
                     val pages = present(document)
                     if (pages == 0) throw PrintException(PrintError.CorruptFile(source.name))
-                    // Half a download still knows how many pages it once had.
                     if (pages < document.numberOfPages) throw IOException("Pages are missing")
-                    if (document.isEncrypted) saveOpen(document, out) else source.copyTo(out, overwrite = true)
+                    when {
+                        document.isEncrypted -> saveOpen(document, out)
+                        tidy -> source.copyTo(out, overwrite = true)
+                        // All pages are there, only the end of the file is damaged. Written anew, Android can read it as well.
+                        else -> document.save(out)
+                    }
                 }
             }
         } catch (e: InvalidPasswordException) {

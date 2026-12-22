@@ -33,7 +33,7 @@ If PrintNest is not sure which language a printer speaks, it asks you and offers
 
 ## Print something
 
-1. Tap **PDF** for your newest downloads, **Photos**, or **Files**. You can also share a file to PrintNest from another app.
+1. Tap **PDF** for your newest downloads, **Photos**, or **Files**. You can also share files, words or a web link to PrintNest from another app.
 2. Check the preview. Tap a page to see it on the full screen, and pinch to look closer. The dashed line shows how far your printer reaches.
 3. Choose copies, pages, paper, **paper type** and colour. More choices are under **More options**.
 4. Tap **Print**.
@@ -95,5 +95,8 @@ Then choose a filter, add more pages, and print or save as PDF.
 | This printer needs its own driver | It only understands its maker's own app. Epson inkjets are not among them, they have a built-in driver. In the preview menu choose **Android print dialog** with the maker's print service, or save as PDF |
 | A Word, Excel or PowerPoint page looks different | Charts, SmartArt and unusual fonts are not fully supported. For an exact copy, print from your Office app and choose PrintNest there |
 | Old .doc, .xls or .ppt files | PrintNest passes them to an Office app on your phone |
+| This file cannot be read | Mostly half a download. Download it again |
+| The file could not be opened | It is still in the cloud, or the other app keeps it to itself. Open it there once, then choose it again |
+| The phone is full | Free some storage. In **Settings**, **Clear now** removes the copies that PrintNest keeps for printing again |
 
 Paper jams, empty ink and an open door are shown on the job as soon as the printer reports them. The job continues when you have fixed it.

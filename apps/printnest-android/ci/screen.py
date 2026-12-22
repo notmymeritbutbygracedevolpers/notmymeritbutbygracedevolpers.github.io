@@ -51,9 +51,9 @@ def free_area():
 
 def scroll(down=True):
     width, height = size()
-    low, high = height * 6 // 10, height * 3 // 10
-    adb("shell", "input", "swipe", str(width // 2), str(low if down else high), str(width // 2), str(high if down else low), "500")
-    time.sleep(1)
+    low, high = height * 68 // 100, height * 30 // 100
+    adb("shell", "input", "swipe", str(width // 2), str(low if down else high), str(width // 2), str(high if down else low), "600")
+    time.sleep(0.5)
 
 
 def fail(text):
@@ -80,24 +80,28 @@ def wait(text, seconds=60, exact=True):
 def reach(text, seconds=60, exact=True):
     """Where [text] can be tapped. Scrolls like a person does: out from under the bars, further down, and back up from the end."""
     start = time.time()
-    steps = 0
+    down, before = True, None
     while time.time() < start + seconds:
         shown = screen()
-        tabs = [y for t, _, y in shown if t in TABS]
         top, bottom = free_area()
-        if len(tabs) >= len(TABS) and text not in TABS:
+        # The title of a page can have the same word as its tab, so the lowest of both counts.
+        tabs = [max((y for t, _, y in shown if t == tab), default=0) for tab in TABS]
+        if min(tabs) > 0 and text not in TABS:
             bottom = min(tabs) - 60
         found = places(shown, text, exact)
         free = [(x, y) for x, y in found if top + 8 < y < bottom]
         if free:
-            return free[0]
+            return free[-1] if text in TABS else free[0]
         if found:
-            scroll(down=found[0][1] >= bottom)
-        elif time.time() > start + 6:
-            # Six times down and then six times up, in case it is above.
-            scroll(down=steps % 12 < 6)
-            steps += 1
-        time.sleep(1)
+            down = found[0][1] >= bottom
+        elif time.time() < start + 6:
+            time.sleep(1)
+            continue
+        elif shown == before:
+            # Nothing has moved, so this is the end of the page.
+            down = not down
+        before = shown
+        scroll(down)
     fail(text)
 
 

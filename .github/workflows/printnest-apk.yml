@@ -109,7 +109,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 34, 36]
+        api: [26, 30, 33, 34, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -153,7 +153,7 @@ jobs:
         run: python3 ci/check_output.py captures spool emulator-results/received
       - name: Pictures of the screens
         if: always()
-        run: python3 ci/pictures.py emulator-results ${{ matrix.api == 36 && 'failed android- release epson' || ' ' }}
+        run: python3 ci/pictures.py emulator-results ${{ contains(fromJSON('[30, 33, 36]'), matrix.api) && 'failed android- release epson keyboard' || ' ' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -170,7 +170,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 36]
+        api: [30, 33, 34, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

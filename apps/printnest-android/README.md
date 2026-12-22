@@ -39,7 +39,7 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 
 **PDF tools**: join, split, reorder, turn, watermark, number, shrink and unlock (when you know the password).
 
-**From other apps**: use the Share menu, or choose PrintNest in the Print dialog of Chrome, Gmail or Gallery.
+**From other apps**: share files, words or web links to PrintNest, or choose PrintNest in the Print dialog of Chrome, Gmail or Gallery.
 
 ## Install
 
