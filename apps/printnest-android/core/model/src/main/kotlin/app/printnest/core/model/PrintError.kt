@@ -87,8 +87,8 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
 
     data class CorruptFile(val name: String) : PrintError(
         "This file cannot be read",
-        "$name is damaged or is not the type its name says it is.",
-        "Open it in the app that made it and save a new copy.",
+        "$name is damaged or incomplete, or it is not the type its name says it is.",
+        "Download it again, or open it in the app that made it and save a new copy.",
         canRetry = false,
     )
 
@@ -104,6 +104,19 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         "The copy made for this job has been removed.",
         "Open the original file again and print it.",
         canRetry = false,
+    )
+
+    data object NotHandedOver : PrintError(
+        "The file could not be opened",
+        "The app that keeps this file did not hand it over.",
+        "Open the file there once, for example to finish its download, and then choose it here again.",
+        canRetry = false,
+    )
+
+    data object StorageFull : PrintError(
+        "The phone is full",
+        "There is not enough free storage to prepare this document.",
+        "Delete something you no longer need, or clear the copies in the settings of PrintNest, and try again.",
     )
 
     data object BluetoothOff : PrintError(

@@ -20,6 +20,8 @@ internal object ExcelNumbers {
     fun code(id: Int, custom: Map<Int, String>): String = custom[id] ?: BUILT_IN[id] ?: "General"
 
     fun format(value: Double, code: String, date1904: Boolean = false): String {
+        // Only a damaged file holds such a value. Excel shows this word for it.
+        if (!value.isFinite()) return "#NUM!"
         if (code == "General" || code == "@" || code.isBlank()) return general(value)
         val (section, negativeShown) = pickSection(value, code)
         if (section == "General") return general(value)
@@ -41,7 +43,7 @@ internal object ExcelNumbers {
         if (conditional) {
             for (s in sections) {
                 val m = condition.find(s) ?: return s to false
-                if (matches(value, m.groupValues[1], m.groupValues[2].toDouble())) return s to false
+                if (matches(value, m.groupValues[1], m.groupValues[2].toDoubleOrNull() ?: 0.0)) return s to false
             }
             return sections.last() to false
         }

@@ -7,11 +7,13 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.activity.result.contract.ActivityResultContract
+import app.printnest.core.model.shielded
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,8 +33,16 @@ class WatchedFolders @Inject constructor(@ApplicationContext private val context
 
     fun list(): List<WatchedFolder> = resolver.persistedUriPermissions.filter { it.isReadPermission }.map { WatchedFolder(it.uri, nameOf(it.uri)) }.sortedBy { it.name.lowercase() }
 
-    fun add(uri: Uri) = resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    fun remove(folder: WatchedFolder) = resolver.releasePersistableUriPermission(folder.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    fun add(uri: Uri) = asking { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    fun remove(folder: WatchedFolder) = asking { resolver.releasePersistableUriPermission(folder.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+
+    private inline fun asking(change: () -> Unit) {
+        try {
+            change()
+        } catch (_: SecurityException) {
+            // The access was never given, or it has just been taken back. The list is read again after this and shows it.
+        }
+    }
 
     private fun nameOf(tree: Uri): String {
         val document = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
@@ -69,12 +79,9 @@ class WatchedFolders @Inject constructor(@ApplicationContext private val context
     private class Row(val id: String, val name: String, val mime: String, val size: Long, val modified: Long)
 
     private fun <T> query(uri: Uri, columns: Array<String>, read: (android.database.Cursor) -> T): List<T> = try {
-        resolver.query(uri, columns, null, null, null)?.use { c -> buildList { while (c.moveToNext()) add(read(c)) } }.orEmpty()
-    } catch (_: SecurityException) {
-        // The access has been taken back in Settings.
-        emptyList()
-    } catch (_: IllegalArgumentException) {
-        // The folder is gone.
+        shielded({ IOException(it) }) { resolver.query(uri, columns, null, null, null)?.use { c -> buildList { while (c.moveToNext()) add(read(c)) } }.orEmpty() }
+    } catch (_: IOException) {
+        // The folder is gone, or the access has been taken back in Settings.
         emptyList()
     }
 

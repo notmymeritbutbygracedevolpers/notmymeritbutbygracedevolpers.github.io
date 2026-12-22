@@ -41,6 +41,7 @@ import app.printnest.core.model.PageRange
 import app.printnest.core.model.PageRangeResult
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.asFileError
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Line
@@ -126,9 +127,10 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
                 val base = document.title.substringBeforeLast('.')
                 finished(documents.create("$base ($suffix)", DocumentKind.PDF) { out -> action(document, documents.pdf(document.id), out) })
             } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
+                // The private copy has a name of its own. The message uses the one that the user knows.
+                _state.update { it.copy(busy = false, error = if (e.error is PrintError.CorruptFile) PrintError.CorruptFile(document.title) else e.error) }
             } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = PrintError.Unexpected(e.message.orEmpty())) }
+                _state.update { it.copy(busy = false, error = e.asFileError()) }
             } catch (_: OutOfMemoryError) {
                 _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
             }

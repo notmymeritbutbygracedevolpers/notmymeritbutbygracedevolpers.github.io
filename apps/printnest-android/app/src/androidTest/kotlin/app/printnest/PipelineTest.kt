@@ -192,6 +192,31 @@ class PipelineTest {
         assertEquals(10, Support.open("ten.pdf").pageCount)
     }
 
+    /** Half downloads are common. Whatever is wrong with a file, the answer names it, and the next good file still opens. */
+    @Test
+    fun damagedFilesNeverEndTheApp() = runBlocking {
+        val whole = Support.file("ten.pdf").readBytes()
+        val word = Support.file("sample.docx").readBytes()
+        val photo = Support.file("photo-0.jpg").readBytes()
+        fun pdf(objects: String) = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n${objects}trailer<</Root 1 0 R>>\n%%EOF".toByteArray()
+        val bad = LinkedHashMap<String, ByteArray>()
+        for (percent in listOf(1, 20, 50, 80, 97)) bad["Half $percent.pdf"] = whole.copyOf(whole.size * percent / 100)
+        bad["No pages.pdf"] = pdf("")
+        bad["Odd pages.pdf"] = pdf("2 0 obj 5 endobj\n")
+        bad["Circle.pdf"] = pdf("2 0 obj<</Type/Pages/Count 1/Kids[2 0 R]>>endobj\n")
+        bad["Lost pages.pdf"] = pdf("2 0 obj<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n")
+        bad["Empty.pdf"] = ByteArray(0)
+        bad["Half.docx"] = word.copyOf(word.size / 2)
+        bad["Not a sheet.xlsx"] = word
+        bad["Tiny.jpg"] = photo.copyOf(60)
+        bad["Text.png"] = "not a picture".toByteArray()
+        for ((name, bytes) in bad) {
+            val result = importer.import(listOf(Support.made(name, bytes)))
+            if (result is ImportResult.Failed) assertTrue("$name: ${result.error}", name in result.error.message) else assertTrue("$name: $result", result is ImportResult.Ready)
+            assertEquals("after $name", 10, Support.open("ten.pdf").pageCount)
+        }
+    }
+
     @Test
     fun hugePhotoOpens() = runBlocking {
         val photo = Support.open("photo50mp.jpg")

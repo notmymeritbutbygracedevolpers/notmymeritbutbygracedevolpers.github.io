@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -105,11 +106,13 @@ private fun SystemIcons(onDark: Boolean) {
 private class Tab(val route: String, val label: String, val icon: Int, val filled: Int)
 
 @Composable
-fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, onWelcomed: () -> Unit) {
+fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: MutableStateFlow<String?>, onWelcomed: () -> Unit) {
     val uris by shared.collectAsStateWithLifecycle()
+    val said by words.collectAsStateWithLifecycle()
+    val arrived = uris.isNotEmpty() || said != null
     // A shared file goes straight to its preview. The welcome can wait until the app is opened by itself.
     var openedWithFile by rememberSaveable { mutableStateOf(false) }
-    if (uris.isNotEmpty() && !openedWithFile) openedWithFile = true
+    if (arrived && !openedWithFile) openedWithFile = true
     if (!welcomed && !openedWithFile) {
         Welcome(onWelcomed)
         return
@@ -123,16 +126,17 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, onWelcomed: 
         Tab("printers", stringResource(R.string.app_printers), Ui.drawable.ic_print, Ui.drawable.ic_print_fill), Tab("queue", stringResource(R.string.app_queue), Ui.drawable.ic_history, Ui.drawable.ic_history_fill),
     )
     val onTab = tabs.any { it.route == route }
-    // Home opens shared files, so a file that arrives on another screen leads there first.
-    LaunchedEffect(uris, route) { if (uris.isNotEmpty() && route != null && route != "home") nav.popBackStack("home", false) }
+    // Home opens what other apps share, so a file that arrives on another screen leads there first.
+    LaunchedEffect(arrived, route) { if (arrived && route != null && route != "home") nav.popBackStack("home", false) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The keyboard pushes everything up, so that no field and no button is left behind it.
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             val wide = maxWidth >= 720.dp
             val bars = WindowInsets.systemBars.asPaddingValues()
             val padding = PaddingValues(top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding() + if (wide) 0.dp else 84.dp)
             Row(Modifier.fillMaxSize()) {
                 if (wide && onTab) SideRail(tabs, route) { nav.tab(it) }
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, padding, shared, uris) }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, padding, shared, uris, words, said) }
             }
             if (!wide && onTab) {
                 val paper = MaterialTheme.colorScheme.background
@@ -176,7 +180,7 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onPick: (St
 }
 
 @Composable
-private fun Screens(nav: NavHostController, padding: PaddingValues, shared: MutableStateFlow<List<Uri>>, uris: List<Uri>) {
+private fun Screens(nav: NavHostController, padding: PaddingValues, shared: MutableStateFlow<List<Uri>>, uris: List<Uri>, words: MutableStateFlow<String?>, said: String?) {
     val back: () -> Unit = { nav.popBackStack() }
     val preview: (String) -> Unit = { nav.navigate("preview/$it") }
     val photos: () -> Unit = { nav.navigate("photos") }
@@ -198,6 +202,12 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
                     home.open(uris)
                 }
             }
+            LaunchedEffect(said) {
+                said?.let { text ->
+                    words.value = null
+                    if (isAddress(text)) nav.navigate("web?address=${Uri.encode(text.trim())}") else home.note(text, NOTE_PT)
+                }
+            }
             val links = HomeLinks(
                 document = preview, addPrinter = { nav.navigate("add") }, printer = { nav.navigate("printer/$it") }, scan = { nav.navigate("scan") }, web = { nav.navigate("web") },
                 tools = { nav.navigate("tools") }, create = { nav.navigate("make/$it") }, photos = photos, files = { nav.navigate("files") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
@@ -214,13 +224,18 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("add") { AddPrinterScreen(back, onAdded = { back() }, onUsb = usb) }
         composable("printer/{id}", id) { PrinterDetailsScreen(back, queue, { nav.navigate("scan?scanner=${Uri.encode(it)}") }, usb) }
         composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview) }
-        composable("web") { WebScreen(back, preview) }
+        composable("web?address={address}", listOf(navArgument("address") { type = NavType.StringType; defaultValue = "" })) { WebScreen(back, preview, it.arguments?.getString("address").orEmpty()) }
         composable("tools") { ToolsScreen(back, preview) }
         composable("make/{type}", listOf(navArgument("type") { type = NavType.StringType })) { MakerScreen(back, preview) }
         composable("settings") { SettingsScreen(back, { nav.navigate("page/$it") }, BuildConfig.VERSION_NAME) }
         composable("page/{name}", listOf(navArgument("name") { type = NavType.StringType })) { TextPageScreen(it.arguments?.getString("name").orEmpty(), back) }
     }
 }
+
+private const val NOTE_PT = 12f
+
+/** A link that is shared from a browser opens as a page. Everything else is printed as the words that it is. */
+private fun isAddress(text: String): Boolean = text.trim().let { (it.startsWith("https://") || it.startsWith("http://")) && it.none(Char::isWhitespace) }
 
 /** Shown once. One screen, one button. The dark picture reaches under the clock, so the system icons turn white here. */
 @Composable

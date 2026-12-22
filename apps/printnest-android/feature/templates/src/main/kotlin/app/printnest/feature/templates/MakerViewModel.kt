@@ -15,6 +15,7 @@ import app.printnest.core.model.PaperSize
 import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.shielded
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -122,6 +123,8 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
                 }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }
+            } catch (_: OutOfMemoryError) {
+                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
             }
         }
     }
@@ -140,8 +143,12 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
     fun loadContacts() {
         if (_state.value.contacts != null) return
         viewModelScope.launch {
-            val list = withContext(Dispatchers.IO) { readContacts() }
-            _state.update { it.copy(contacts = list) }
+            try {
+                val list = withContext(Dispatchers.IO) { shielded({ PrintException(PrintError.PermissionMissing("your contacts"), it) }) { readContacts() } }
+                _state.update { it.copy(contacts = list) }
+            } catch (e: PrintException) {
+                _state.update { it.copy(contacts = emptyList(), error = e.error) }
+            }
         }
     }
 

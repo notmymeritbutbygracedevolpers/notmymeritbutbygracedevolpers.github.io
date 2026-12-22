@@ -18,6 +18,7 @@ import app.printnest.convert.office.HtmlDocument
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.SizePt
+import app.printnest.core.model.shielded
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -47,6 +48,17 @@ object WebPdf {
         WebView.enableSlowWholeDocumentDraw()
     }
 
+    /** Null while this phone has no web engine. That is the case for a minute whenever Android updates it. */
+    fun newWebView(context: Context): WebView? = try {
+        shielded({ IOException(it) }) {
+            prepare()
+            WebView(context)
+        }
+    } catch (_: IOException) {
+        // The callers tell the user to wait a moment.
+        null
+    }
+
     /** WebView draws in a process of its own, and Android may end that one when memory runs low. */
     private class RendererGone : Exception()
 
@@ -64,11 +76,10 @@ object WebPdf {
     }
 
     private suspend fun convert(context: Context, document: HtmlDocument, out: File) = withContext(Dispatchers.Main) {
-        prepare()
         val setup = WebPageSetup(
             document.pageWidthMm, document.pageHeightMm, document.margins.top, document.margins.right, document.margins.bottom, document.margins.left,
         )
-        val web = WebView(context)
+        val web = newWebView(context) ?: throw PrintException(PrintError.Unexpected("Android is updating its web engine right now. Wait a minute and try again."))
         try {
             web.settings.apply {
                 javaScriptEnabled = false

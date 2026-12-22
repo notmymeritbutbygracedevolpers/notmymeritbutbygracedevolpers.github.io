@@ -21,6 +21,7 @@ import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
 import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SupportedOptions
+import app.printnest.core.model.asFileError
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.DocumentActions
 import app.printnest.print.service.PrintJobManager
@@ -174,6 +175,10 @@ class PreviewViewModel @Inject constructor(
                 } catch (_: IOException) {
                     // The screen was closed while this page was waiting for its turn.
                     null
+                } catch (_: OutOfMemoryError) {
+                    // The page stays empty for now. The pictures that are not on the screen make room for the next try.
+                    cache.evictAll()
+                    null
                 }
             }
         }
@@ -200,14 +205,24 @@ class PreviewViewModel @Inject constructor(
                 actions.savePdf(document, s.settings, target)
                 _state.update { it.copy(busy = false, savedPdf = true) }
             } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = PrintError.Unexpected(e.message.orEmpty())) }
+                _state.update { it.copy(busy = false, error = e.asFileError()) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }
+            } catch (_: OutOfMemoryError) {
+                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
             }
         }
     }
 
-    suspend fun shareIntent(): Intent? = _state.value.document?.let { withContext(Dispatchers.IO) { actions.shareIntent(it) } }
+    suspend fun shareIntent(): Intent? {
+        val document = _state.value.document ?: return null
+        return try {
+            withContext(Dispatchers.IO) { actions.shareIntent(document) }
+        } catch (e: IOException) {
+            _state.update { it.copy(error = e.asFileError()) }
+            null
+        }
+    }
 
     fun systemPrint(context: Context) {
         _state.value.document?.let { actions.systemPrint(context, it) }

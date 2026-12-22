@@ -13,6 +13,7 @@ import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import app.printnest.core.model.ConnectionType
@@ -32,6 +33,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -261,17 +263,23 @@ class DiscoveryManager @Inject constructor(@ApplicationContext private val conte
     fun printers(bluetooth: Boolean): Flow<List<DiscoveredPrinter>> {
         val none: Flow<List<DiscoveredPrinter>> = flowOf(emptyList())
         return combine(
-            MdnsDiscoverer(context).printers(),
-            cable.printers(),
-            if (bluetooth) BluetoothDiscoverer(context).printers() else none,
-            if (bluetooth) WifiDirectDiscoverer(wifiDirect).printers() else none,
+            MdnsDiscoverer(context).printers().alone(),
+            cable.printers().alone(),
+            if (bluetooth) BluetoothDiscoverer(context).printers().alone() else none,
+            if (bluetooth) WifiDirectDiscoverer(wifiDirect).printers().alone() else none,
         ) { network, cable, radio, direct -> DiscoveredPrinter.merge(network + cable + radio + direct).filter { it.endpoints.isNotEmpty() } }
+    }
+
+    /** A search that breaks off, for example because Android has just taken a permission back, does not stop the others. */
+    private fun Flow<List<DiscoveredPrinter>>.alone(): Flow<List<DiscoveredPrinter>> = catch {
+        Log.w(TAG, "One of the searches has ended", it)
+        emit(emptyList())
     }
 
     /** Asks every address on the current network. Empty when there is no local network. */
     fun deepScan(): Flow<ScanEvent>? {
         val ip = localAddress() ?: return null
-        return NetworkScan().scan(NetworkScan.neighbours(ip))
+        return NetworkScan().scan(NetworkScan.neighbours(ip)).catch { Log.w(TAG, "The network search has ended", it) }
     }
 
     fun localAddress(): String? {
@@ -281,5 +289,9 @@ class DiscoveryManager @Inject constructor(@ApplicationContext private val conte
         val local = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
         if (!local) return null
         return manager.getLinkProperties(network)?.linkAddresses?.map { it.address }?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
+    }
+
+    private companion object {
+        const val TAG = "PrintNest"
     }
 }

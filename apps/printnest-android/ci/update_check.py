@@ -22,8 +22,6 @@ tap("By address")
 tap("Port 9100")
 type_into("Address or name", "10.0.2.2")
 type_into("9100", "9107", clear=5)
-# Closes the keyboard, which can cover the button.
-back()
 tap("Connect")
 wait("EPSON L3150", 60, exact=False)
 tap("EPSON L3150", exact=False)

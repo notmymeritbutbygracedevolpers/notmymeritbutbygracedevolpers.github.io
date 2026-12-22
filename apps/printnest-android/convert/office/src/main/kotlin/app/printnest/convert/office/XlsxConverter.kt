@@ -64,7 +64,7 @@ class XlsxConverter private constructor(private val pkg: OoxmlPackage) {
         val widths = DoubleArray(columns) { default * CHAR_PT }
         for (col in root.child("cols")?.children("col").orEmpty()) {
             val width = if (col.attr("hidden") == "1") 0.0 else (col.attr("width")?.toDoubleOrNull() ?: default) * CHAR_PT
-            for (i in (col.intAttr("min") ?: 1)..minOf(col.intAttr("max") ?: 1, columns)) widths[i - 1] = width
+            for (i in (col.intAttr("min") ?: 1).coerceAtLeast(1)..minOf(col.intAttr("max") ?: 1, columns)) widths[i - 1] = width
         }
         return Sheet(name, if (columns == 0) emptyList() else rows, widths.toList(), merges, covered, columns, root.child("pageSetup")?.attr("orientation") == "landscape")
     }

@@ -36,34 +36,73 @@ def picture(name):
 TABS = ("Home", "Create", "Printers", "Queue")
 
 
-def scroll():
-    width, height = map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1])
-    adb("shell", "input", "swipe", str(width // 2), str(height * 6 // 10), str(width // 2), str(height * 3 // 10), "400")
+def size():
+    return tuple(map(int, re.findall(r"(\d+)x(\d+)", adb("shell", "wm", "size"))[-1]))
+
+
+def free_area():
+    """Top and bottom of what belongs to the app. A tap on the bar with the clock or on the one with Back goes to Android."""
+    windows, height = adb("shell", "dumpsys", "window"), size()[1]
+    dp = int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
+    clock = re.search(r"type=(?:ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[\d+,(\d+)\]", windows)
+    keys = re.search(r"type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[0,([1-9]\d+)\]\[\d+,\d+\]", windows)
+    return int(clock[1]) if clock else round(24 * dp), int(keys[1]) if keys else round(height - 48 * dp)
+
+
+def scroll(down=True):
+    width, height = size()
+    low, high = height * 6 // 10, height * 3 // 10
+    adb("shell", "input", "swipe", str(width // 2), str(low if down else high), str(width // 2), str(high if down else low), "500")
     time.sleep(1)
 
 
-def wait(text, seconds=60, exact=True, reach=False):
-    """Where [text] is. With [reach] it also scrolls down to it, and out from under the bar with the tabs."""
-    start = time.time()
-    scrolled = 0
-    while time.time() < start + seconds:
-        shown = screen()
-        bar = min((y for t, _, y in shown if t in TABS), default=0) if all(any(t == tab for t, _, _ in shown) for tab in TABS) else 1 << 20
-        for t, x, y in shown:
-            if t == text or (not exact and text in t):
-                if not reach or text in TABS or y < bar - 60 or scrolled > 5:
-                    return x, y
-        if reach and scrolled <= 5 and (time.time() > start + 6 or any(t == text for t, _, _ in shown)):
-            scroll()
-            scrolled += 1
-        time.sleep(1)
+def fail(text):
     picture("failed")
     print("on the screen:", [t for t, _, _ in screen()])
     raise SystemExit(f"RELEASE CHECK FAILED: '{text}' did not appear")
 
 
+def places(shown, text, exact):
+    return [(x, y) for t, x, y in shown if t == text or (not exact and text in t)]
+
+
+def wait(text, seconds=60, exact=True):
+    """Where [text] is."""
+    start = time.time()
+    while time.time() < start + seconds:
+        found = places(screen(), text, exact)
+        if found:
+            return found[0]
+        time.sleep(1)
+    fail(text)
+
+
+def reach(text, seconds=60, exact=True):
+    """Where [text] can be tapped. Scrolls like a person does: out from under the bars, further down, and back up from the end."""
+    start = time.time()
+    steps = 0
+    while time.time() < start + seconds:
+        shown = screen()
+        tabs = [y for t, _, y in shown if t in TABS]
+        top, bottom = free_area()
+        if len(tabs) >= len(TABS) and text not in TABS:
+            bottom = min(tabs) - 60
+        found = places(shown, text, exact)
+        free = [(x, y) for x, y in found if top + 8 < y < bottom]
+        if free:
+            return free[0]
+        if found:
+            scroll(down=found[0][1] >= bottom)
+        elif time.time() > start + 6:
+            # Six times down and then six times up, in case it is above.
+            scroll(down=steps % 12 < 6)
+            steps += 1
+        time.sleep(1)
+    fail(text)
+
+
 def tap(text, seconds=60, exact=True):
-    x, y = wait(text, seconds, exact, reach=True)
+    x, y = reach(text, seconds, exact)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.5)
 
@@ -83,6 +122,9 @@ def type_into(label, text, clear=0):
         adb("shell", "input", "keyevent", *["KEYCODE_DEL"] * clear)
     adb("shell", "input", "text", text)
     time.sleep(1)
+    # The keyboard covers half of a small screen. BACK closes it, but would leave the page if it was not there.
+    if "mInputShown=false" not in adb("shell", "dumpsys", "input_method"):
+        back()
 
 
 def back():

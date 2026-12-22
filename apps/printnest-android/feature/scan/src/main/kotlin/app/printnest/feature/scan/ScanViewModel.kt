@@ -12,6 +12,7 @@ import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.shielded
 import app.printnest.print.net.ErrorMapper
 import app.printnest.print.net.LinkRegistry
 import app.printnest.print.net.TcpLinkFactory
@@ -24,6 +25,7 @@ import app.printnest.render.PdfOutput
 import app.printnest.render.Quad
 import app.printnest.render.ScanFilter
 import app.printnest.render.TextOverlay
+import app.printnest.render.takeCopy
 import app.printnest.scan.escl.EsclClient
 import app.printnest.scan.escl.ScanColor
 import app.printnest.scan.escl.ScanRequest
@@ -111,16 +113,11 @@ class ScanViewModel @Inject constructor(
             try {
                 val files = withContext(Dispatchers.IO) {
                     folder.mkdirs()
-                    uris.map { uri ->
-                        val file = File(folder, UUID.randomUUID().toString())
-                        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("The picture is not available")
-                        input.use { from -> file.outputStream().use { from.copyTo(it) } }
-                        file
-                    }
+                    uris.map { uri -> File(folder, UUID.randomUUID().toString()).also { context.takeCopy(uri, it) } }
                 }
                 add(files, findEdges)
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = PrintError.Unexpected(e.message.orEmpty())) }
+            } catch (e: PrintException) {
+                _state.update { it.copy(busy = false, error = e.error) }
             }
         }
     }
@@ -140,6 +137,8 @@ class ScanViewModel @Inject constructor(
                 _state.update { it.copy(busy = false, pages = it.pages + pages, current = it.pages.size, network = null) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }
+            } catch (_: OutOfMemoryError) {
+                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
             }
         }
     }
@@ -161,16 +160,19 @@ class ScanViewModel @Inject constructor(
     suspend fun original(page: ScanPage): Bitmap? = guarded { ImageTools.decode(page.file, ImageTools.SCREEN_PIXELS) }
     suspend fun result(page: ScanPage): Bitmap? = guarded { develop(page, ImageTools.SCREEN_PIXELS) }
 
-    private suspend fun guarded(block: () -> Bitmap): Bitmap? = withContext(Dispatchers.Default) {
+    private suspend fun <T> guarded(block: () -> T): T? = withContext(Dispatchers.Default) {
         try {
             block()
         } catch (e: PrintException) {
             _state.update { it.copy(error = e.error) }
             null
+        } catch (_: OutOfMemoryError) {
+            _state.update { it.copy(error = PrintError.NotEnoughMemory) }
+            null
         }
     }
 
-    suspend fun findEdges(page: ScanPage): Quad? = withContext(Dispatchers.Default) {
+    suspend fun findEdges(page: ScanPage): Quad? = guarded {
         val bitmap = ImageTools.decode(page.file, ImageTools.SCREEN_PIXELS)
         ImageTools.findPage(bitmap).also { bitmap.recycle() }
     }
@@ -272,7 +274,7 @@ class ScanViewModel @Inject constructor(
     private suspend fun talk(choice: ScannerChoice, block: (EsclClient) -> Unit): Boolean {
         val registry = LinkRegistry()
         return try {
-            withContext(Dispatchers.IO) { block(client(choice.url, registry)) }
+            withContext(Dispatchers.IO) { shielded({ IOException("The scanner sent an answer that PrintNest does not understand.", it) }) { block(client(choice.url, registry)) } }
             true
         } catch (e: IOException) {
             _state.update { it.copy(error = ErrorMapper.map(e, choice.name.ifBlank { "the scanner" }), network = it.network?.copy(scanning = false)) }

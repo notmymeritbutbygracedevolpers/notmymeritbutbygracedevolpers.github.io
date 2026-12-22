@@ -19,10 +19,12 @@ import app.printnest.core.model.PrinterCapabilities
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.model.PrinterState
 import app.printnest.core.model.PrinterStatus
+import app.printnest.core.model.shielded
 import app.printnest.print.discovery.DiscoveryManager
 import app.printnest.print.net.CheckResult
 import app.printnest.print.net.CheckStep
 import app.printnest.print.net.ConnectionCheck
+import app.printnest.print.net.ErrorMapper
 import app.printnest.print.net.NetworkScan
 import app.printnest.print.net.ScanEvent
 import app.printnest.print.service.DocumentActions
@@ -86,6 +88,13 @@ class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryMa
     private val _state = MutableStateFlow(AddState())
     val state: StateFlow<AddState> = _state.asStateFlow()
     private var scanning: Job? = null
+    private var asking: Job? = null
+
+    /** The printer takes too long, or it was the wrong one. */
+    fun stop() {
+        asking?.cancel()
+        _state.update { it.copy(connecting = null) }
+    }
 
     /** Restarts the radio search, for example after a permission was given. */
     fun searchBluetooth(on: Boolean) {
@@ -140,9 +149,9 @@ class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryMa
     private fun connect(name: String, build: suspend () -> Printer) {
         if (_state.value.connecting != null) return
         _state.update { it.copy(connecting = name, error = null) }
-        viewModelScope.launch {
+        asking = viewModelScope.launch {
             try {
-                val printer = build()
+                val printer = shielded({ PrintException(PrintError.PrinterUnreachable(name), it) }) { build() }
                 val caps = printer.capabilities
                 if (!printer.endpoint.isIpp && printer.endpoint.type != ConnectionType.WIFI_DIRECT && caps.language == null && caps.hostBasedLanguage == null) {
                     _state.update { it.copy(connecting = null, needsLanguage = printer) }
@@ -151,6 +160,8 @@ class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryMa
                 }
             } catch (e: PrintException) {
                 _state.update { it.copy(connecting = null, error = e.error) }
+            } catch (e: IOException) {
+                _state.update { it.copy(connecting = null, error = ErrorMapper.map(e, name)) }
             }
         }
     }
@@ -274,7 +285,7 @@ class PrinterDetailsViewModel @Inject constructor(
     private fun run(block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
-                block()
+                shielded({ PrintException(PrintError.Unexpected(it.message.orEmpty()), it) }) { block() }
             } catch (e: PrintException) {
                 _state.update { it.copy(refreshing = false, error = e.error) }
             } catch (e: IOException) {

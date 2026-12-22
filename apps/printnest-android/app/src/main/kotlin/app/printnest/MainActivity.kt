@@ -34,6 +34,9 @@ class AppViewModel @Inject constructor(private val repository: SettingsRepositor
     /** Files shared from another app that Home has not taken over yet. */
     val shared = MutableStateFlow<List<Uri>>(emptyList())
 
+    /** Words or a web address shared from another app, until Home has taken them over. */
+    val words = MutableStateFlow<String?>(null)
+
     fun welcomed() {
         viewModelScope.launch { repository.setWelcomed() }
     }
@@ -53,7 +56,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by model.settings.collectAsStateWithLifecycle()
             settings?.let { s ->
-                PrintNestTheme(s.mode, s.color) { AppRoot(s.welcomed, model.shared, model::welcomed) }
+                PrintNestTheme(s.mode, s.color) { AppRoot(s.welcomed, model.shared, model.words, model::welcomed) }
             }
         }
     }
@@ -77,6 +80,7 @@ class MainActivity : ComponentActivity() {
             // Started from the launcher or by plugging in a printer. Files that wait to be opened are left alone.
             else -> return
         }
+        if (uris.isEmpty() && intent.action == Intent.ACTION_SEND) model.words.value = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.ifBlank { null }
         // Only files handed over by other apps are taken. A path into this app's own storage is refused.
         model.shared.value = uris.filter { it.scheme == "content" && packageManager.resolveContentProvider(it.authority.orEmpty(), 0)?.packageName != packageName }
     }

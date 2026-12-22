@@ -17,6 +17,9 @@ import app.printnest.convert.office.TextDecoder
 import app.printnest.convert.office.XlsxConverter
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.asFileError
+import app.printnest.core.model.isStorageFull
+import app.printnest.core.model.shielded
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -27,6 +30,7 @@ import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
@@ -42,6 +46,29 @@ data class PreparedDocument(
     val pageCount: Int,
     val notices: Set<LayoutNotice> = emptySet(),
 )
+
+/**
+ * Copies a file of another app into [target]. This happens at once, because Android can take the access back at any time.
+ * Throws a [PrintException] when the other app does not hand the file over.
+ */
+fun Context.takeCopy(uri: Uri, target: File) {
+    try {
+        shielded({ IOException(it) }) {
+            val input = contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
+            input.use { from -> target.outputStream().use { from.copyTo(it) } }
+        }
+    } catch (e: IOException) {
+        target.delete()
+        throw PrintException(if (e.isStorageFull) PrintError.StorageFull else PrintError.NotHandedOver, e)
+    }
+}
+
+/** The private copies have names of their own, which mean nothing to anybody. Messages use the [name] that the user knows. */
+private inline fun <T> naming(name: String, block: () -> T): T = try {
+    block()
+} catch (e: PrintException) {
+    throw if (e.error is PrintError.CorruptFile) PrintException(PrintError.CorruptFile(name), e) else e
+}
 
 /** Private copies of everything the user opens. Old ones are cleared so the cache stays small. */
 @Singleton
@@ -65,15 +92,15 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
         withContext(Dispatchers.IO) {
             val file = File(folder, "document.pdf")
             try {
-                write(file)
-                val pages = PdfPages.open(file).use { it.count }
-                if (pages == 0) throw PrintException(PrintError.CorruptFile(title))
-                val document = PreparedDocument(folder.name, title.ifBlank { "Document" }, kind, pages, notices)
-                save(document)
-                document
+                shielded({ PrintException(if (kind == DocumentKind.CREATED) PrintError.Unexpected(it.message.orEmpty()) else PrintError.CorruptFile(title), it) }) {
+                    write(file)
+                    val pages = naming(title) { PdfPages.open(file).use { it.count } }
+                    if (pages == 0) throw PrintException(PrintError.CorruptFile(title))
+                    PreparedDocument(folder.name, title.ifBlank { "Document" }, kind, pages, notices).also { save(it) }
+                }
             } catch (e: IOException) {
                 folder.deleteRecursively()
-                throw PrintException(PrintError.Unexpected(e.message.orEmpty()), e)
+                throw PrintException(e.asFileError(), e)
             }
         }
 
@@ -119,6 +146,8 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
             // The list shows an icon instead.
             null
         } catch (_: PrintException) {
+            null
+        } catch (_: OutOfMemoryError) {
             null
         }
     }
@@ -178,15 +207,13 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
             val notices = LinkedHashSet<LayoutNotice>()
             val kind = kindOf(files.map { it.kind })
             val document = store.create(title, kind, notices, folder) { out ->
-                if (files.all { it.kind == FileKind.IMAGE }) images(files.map { it.file }, out) else convertAll(files, folder, out, notices)
+                if (files.all { it.kind == FileKind.IMAGE }) images(files, out) else convertAll(files, folder, out, notices)
             }
             ImportResult.Ready(document.copy(notices = notices))
         } catch (e: PrintException) {
             if (e.error == PrintError.PasswordNeeded && uris.size == 1) ImportResult.Locked(folder.name, displayName(uris[0])) else failed(folder, e.error)
         } catch (e: IOException) {
-            failed(folder, PrintError.Unexpected(e.message.orEmpty()))
-        } catch (_: SecurityException) {
-            failed(folder, PrintError.FileGone)
+            failed(folder, e.asFileError())
         } catch (_: OutOfMemoryError) {
             failed(folder, PrintError.NotEnoughMemory)
         } catch (_: TimeoutCancellationException) {
@@ -223,11 +250,8 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
     private suspend fun convert(f: Copied, out: File): HtmlDocument? {
         val html: HtmlDocument? = try {
             when (f.kind) {
-                FileKind.PDF -> {
-                    PdfOutput.prepare(f.file, out)
-                    null
-                }
-                FileKind.IMAGE -> { images(listOf(f.file), out); null }
+                FileKind.PDF -> { naming(f.name) { PdfOutput.prepare(f.file, out) }; null }
+                FileKind.IMAGE -> { images(listOf(f), out); null }
                 FileKind.TEXT -> { CanvasPdf.write(TextPages.layout(text(f.file), TextStyle(monospace = f.name.substringAfterLast('.') in CODE)), out); null }
                 FileKind.CSV -> CsvConverter.convert(text(f.file))
                 FileKind.MARKDOWN -> MarkdownConverter.convert(text(f.file))
@@ -244,8 +268,8 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
         return html
     }
 
-    private fun images(files: List<File>, out: File) {
-        PdfOutput.fromImages(files.asSequence().map { ImageTools.decode(it, ImageTools.PRINT_PIXELS) }, out)
+    private fun images(files: List<Copied>, out: File) {
+        PdfOutput.fromImages(files.asSequence().map { f -> naming(f.name) { ImageTools.decode(f.file, ImageTools.PRINT_PIXELS) } }, out)
     }
 
     private fun text(file: File): String {
@@ -255,8 +279,7 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
 
     private fun copy(uri: Uri, folder: File, index: Int): Copied {
         val file = File(folder, "${DocumentStore.SOURCE}$index")
-        val input = context.contentResolver.openInputStream(uri) ?: throw PrintException(PrintError.FileGone)
-        input.use { from -> file.outputStream().use { from.copyTo(it) } }
+        context.takeCopy(uri, file)
         val head = ByteArray(8192)
         val read = file.inputStream().use { it.read(head) }.coerceAtLeast(0)
         val name = displayName(uri)
@@ -266,17 +289,26 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
         return Copied(file, name, mime, FileKind.detect(name, mime, if (tail.isEmpty()) head.copyOf(read) else byteArrayOf(0x50, 0x4B, 3, 4) + tail))
     }
 
-    private fun tail(file: File): ByteArray = java.util.zip.ZipFile(file).use { zip ->
-        zip.entries().asSequence().map { it.name }.filter { it.startsWith("word/") || it.startsWith("xl/") || it.startsWith("ppt/") }.take(3).joinToString(" ").toByteArray()
+    private fun tail(file: File): ByteArray = try {
+        java.util.zip.ZipFile(file).use { zip ->
+            zip.entries().asSequence().map { it.name }.filter { it.startsWith("word/") || it.startsWith("xl/") || it.startsWith("ppt/") }.take(3).joinToString(" ").toByteArray()
+        }
+    } catch (_: IOException) {
+        // Half a download. The name of the file still tells its type, and its converter then says that it is damaged.
+        ByteArray(0)
     }
 
     private fun displayName(uri: Uri): String {
-        if (uri.scheme == "content") {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getString(0)
+        val told = try {
+            shielded({ IOException(it) }) {
+                if (uri.scheme != "content") return@shielded null
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getString(0) else null }
             }
+        } catch (_: IOException) {
+            // The other app keeps the name to itself, so the address has to do.
+            null
         }
-        return uri.lastPathSegment?.substringAfterLast('/') ?: "Document"
+        return told ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Document"
     }
 
     private fun kindOf(kinds: List<FileKind>): DocumentKind = when {

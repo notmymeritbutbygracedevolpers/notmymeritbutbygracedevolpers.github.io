@@ -16,7 +16,9 @@ import android.text.TextPaint
 import androidx.exifinterface.media.ExifInterface
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.shielded
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import kotlin.math.hypot
@@ -45,8 +47,8 @@ object ImageTools {
     const val PRINT_PIXELS = 12_000_000
     const val SCREEN_PIXELS = 1_600_000
 
-    fun decode(context: Context, uri: Uri, maxPixels: Int): Bitmap = decode(uri.lastPathSegment ?: "picture", maxPixels) {
-        context.contentResolver.openInputStream(uri) ?: throw IOException("Cannot open the picture")
+    fun decode(context: Context, uri: Uri, maxPixels: Int): Bitmap = decode("This picture", maxPixels) {
+        context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
     }
 
     fun decode(file: File, maxPixels: Int): Bitmap = decode(file.name, maxPixels) { file.inputStream() }
@@ -54,18 +56,20 @@ object ImageTools {
     /** Reads the size first and then only as many pixels as needed, so a 50-megapixel photo is safe. */
     private fun decode(name: String, maxPixels: Int, open: () -> InputStream): Bitmap {
         try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            open().use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw PrintException(PrintError.CorruptFile(name))
-            val options = BitmapFactory.Options()
-            options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxPixels)
-            val raw = open().use { BitmapFactory.decodeStream(it, null, options) } ?: throw PrintException(PrintError.CorruptFile(name))
-            val turn = open().use { orientation(it) }
-            return if (turn.isIdentity) raw else transformed(raw, turn)
+            return shielded({ if (it is SecurityException) PrintException(PrintError.NotHandedOver, it) else IOException(it) }) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                open().use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw PrintException(PrintError.CorruptFile(name))
+                val options = BitmapFactory.Options()
+                options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxPixels)
+                val raw = open().use { BitmapFactory.decodeStream(it, null, options) } ?: throw PrintException(PrintError.CorruptFile(name))
+                val turn = open().use { orientation(it) }
+                if (turn.isIdentity) raw else transformed(raw, turn)
+            }
+        } catch (e: FileNotFoundException) {
+            throw PrintException(PrintError.NotHandedOver, e)
         } catch (e: IOException) {
             throw PrintException(PrintError.CorruptFile(name), e)
-        } catch (e: SecurityException) {
-            throw PrintException(PrintError.FileGone, e)
         }
     }
 

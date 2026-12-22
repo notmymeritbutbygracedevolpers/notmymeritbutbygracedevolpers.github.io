@@ -37,6 +37,8 @@ import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.PrinterRepository
 import app.printnest.core.model.Margins
 import app.printnest.core.model.Papers
+import app.printnest.core.model.PrintError
+import app.printnest.core.model.PrintException
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Scaling
 import app.printnest.core.ui.Badge
@@ -85,6 +87,8 @@ class UsbViewModel @Inject constructor(
     val port: StateFlow<UsbPortState?> = looks.flowOn(Dispatchers.IO).stateIn(viewModelScope, SharingStarted.WhileSubscribed(2_000), null)
     private val _testJob = MutableStateFlow<Long?>(null)
     val testJob: StateFlow<Long?> = _testJob.asStateFlow()
+    private val _problem = MutableStateFlow<PrintError?>(null)
+    val problem: StateFlow<PrintError?> = _problem.asStateFlow()
 
     fun refresh() = cable.refresh()
 
@@ -93,9 +97,15 @@ class UsbViewModel @Inject constructor(
     }
 
     fun testPage(id: String) {
+        _problem.value = null
         viewModelScope.launch {
             val printer = printers.byId(id) ?: return@launch
-            val page = actions.testPage(printer)
+            val page = try {
+                actions.testPage(printer)
+            } catch (e: PrintException) {
+                _problem.value = e.error
+                return@launch
+            }
             val paper = printer.capabilities.papers.firstOrNull { it.sameSizeAs(Papers.A4) } ?: printer.capabilities.papers.firstOrNull() ?: Papers.A4
             _testJob.value = manager.submit(page.title, printer, documents.pdf(page.id), page.pageCount, PrintSettings(paper = paper, margins = Margins.NONE, scaling = Scaling.FIT), printer.lastSettings ?: PrintSettings(paper = paper))
         }
@@ -112,12 +122,14 @@ fun UsbScreen(onBack: () -> Unit, onSetUp: () -> Unit, onJob: () -> Unit, viewMo
     val cable by viewModel.state.collectAsStateWithLifecycle()
     val port by viewModel.port.collectAsStateWithLifecycle()
     val job by viewModel.testJob.collectAsStateWithLifecycle()
+    val problem by viewModel.problem.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) { viewModel.refresh() }
     LaunchedEffect(job) { if (job != null) onJob() }
     Scaffold(topBar = { TopBar(stringResource(R.string.printers_print_over_usb_cable), onBack) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Now(cable, port, viewModel, onSetUp, onBack)
+            problem?.let { Note("${it.message} ${it.nextStep}", warning = true, icon = Ui.drawable.ic_warning) }
             if (cable !is CableState.Ready) Steps(context)
             port?.let { Seen(it) }
         }

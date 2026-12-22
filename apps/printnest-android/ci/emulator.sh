@@ -12,6 +12,8 @@ adb logcat -c
 # Crashes and hangs of the app itself are still found in the log at the end.
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure show_first_crash_dialog 0
+# The emulator has a keyboard of its own, which would keep the one on the screen away.
+adb shell settings put secure show_ime_with_hard_keyboard 1
 # Android 8 plays a small phone, so that things that only fit on large screens are found.
 if [ "$API" = 26 ]; then
   adb shell wm size 720x1280
@@ -58,6 +60,7 @@ adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
 run photos PhotoPageTest -e look light
 run files FilesTest -e look light
+run keyboard KeyboardTest
 run update UpdateTest
 run pipeline PipelineTest
 run system-print SystemPrintTest

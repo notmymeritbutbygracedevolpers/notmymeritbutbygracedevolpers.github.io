@@ -53,6 +53,24 @@ class ShareTest {
         }
     }
 
+    private fun words(text: String) = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+
+    @Test
+    fun sharedWordsBecomeAPage() {
+        ActivityScenario.launch<MainActivity>(words("Ward round at nine\nBring the charts")).use {
+            wait("Ward round at nine")
+            wait("1 of 1")
+        }
+    }
+
+    @Test
+    fun aSharedLinkOpensAsAWebPage() {
+        ActivityScenario.launch<MainActivity>(words("http://localhost:1/notes")).use {
+            wait("Print a web page")
+            wait("localhost:1/notes")
+        }
+    }
+
     @Test
     fun theAppsOwnFilesAreRefused() {
         val own = Support.asset("ten.pdf")

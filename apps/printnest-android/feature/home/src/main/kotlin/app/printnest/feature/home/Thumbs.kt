@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import app.printnest.core.data.RecentEntity
+import app.printnest.core.model.shielded
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.LocalExtras
 import app.printnest.render.FileKind
@@ -64,12 +65,11 @@ internal fun pictureOf(f: FoundFile): Bitmap? {
 
 private suspend fun small(context: Context, f: FoundFile): Bitmap? = withContext(Dispatchers.IO) {
     try {
-        DocumentsContract.getDocumentThumbnail(context.contentResolver, f.uri, Point(THUMB_PX, THUMB_PX), null)
+        shielded({ IOException(it) }) { DocumentsContract.getDocumentThumbnail(context.contentResolver, f.uri, Point(THUMB_PX, THUMB_PX), null) }
     } catch (_: IOException) {
+        // This app does not draw small pictures of its files. The list shows an icon instead.
         null
-    } catch (_: SecurityException) {
-        null
-    } catch (_: UnsupportedOperationException) {
+    } catch (_: OutOfMemoryError) {
         null
     }
 }

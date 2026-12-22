@@ -5,6 +5,7 @@ import app.printnest.core.model.LinkFactory
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.PrinterEndpoint
+import app.printnest.core.model.isStorageFull
 import app.printnest.print.ipp.HttpStatusException
 import app.printnest.print.ipp.IppClient
 import app.printnest.print.ipp.IppFormatException
@@ -38,8 +39,14 @@ object IppSessions {
 
 /** Turns low-level failures into the plain-language errors shown on screen. */
 object ErrorMapper {
-    fun map(error: Throwable, address: String): PrintError = when (error) {
-        is PrintException -> error.error
+    fun map(error: Throwable, address: String): PrintError = when {
+        error is PrintException -> error.error
+        // Large jobs are prepared in a file first.
+        error.isStorageFull -> PrintError.StorageFull
+        else -> connection(error, address)
+    }
+
+    private fun connection(error: Throwable, address: String): PrintError = when (error) {
         is CertificateChangedException -> PrintError.CertificateChanged
         is IppStatusException -> ipp(error)
         is HttpStatusException -> PrintError.PrinterRejectedJob(error.message.orEmpty())

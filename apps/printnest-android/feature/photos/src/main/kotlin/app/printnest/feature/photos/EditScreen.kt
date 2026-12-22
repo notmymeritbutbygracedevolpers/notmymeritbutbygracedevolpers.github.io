@@ -125,7 +125,7 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onCancel) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.photos_cancel)) }
-                Text(stringResource(R.string.photos_edit_photo), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.photos_edit_photo), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 TextButton({ edit = PhotoEdit(); ratio = 0f }, enabled = edit != PhotoEdit()) { Text(stringResource(R.string.photos_reset)) }
                 IconButton({ full = true }) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.photos_full_screen)) }
                 Button({ onDone(edit) }) { Text(stringResource(R.string.photos_done)) }

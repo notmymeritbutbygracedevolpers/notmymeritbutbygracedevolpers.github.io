@@ -26,8 +26,6 @@ tap("Find printers")
 tap("By address")
 type_into("Address or name", "10.0.2.2")
 type_into("631", "8631", clear=4)
-# Closes the keyboard, which can cover the button.
-back()
 tap("Connect")
 wait("Virtual MFP", 60, exact=False)
 print("ok    the printer was added by its address")

@@ -186,7 +186,7 @@ fun AddPrinterScreen(onBack: () -> Unit, onAdded: (String) -> Unit, onUsb: () ->
         }
     }
     state.connecting?.let { name ->
-        AlertDialog({}, confirmButton = {}, title = { Text(stringResource(R.string.printers_connecting)) }, text = {
+        AlertDialog({}, confirmButton = { TextButton(viewModel::stop) { Text(stringResource(R.string.printers_cancel)) } }, title = { Text(stringResource(R.string.printers_connecting)) }, text = {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(); Text(stringResource(R.string.printers_asking_what_do_nothing_printed, name)) }
         })
     }

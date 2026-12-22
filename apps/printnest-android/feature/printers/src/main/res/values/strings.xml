@@ -17,6 +17,7 @@
     <string name="printers_looking_bluetooth_printers">Looking for Bluetooth printers</string>
     <string name="printers_switch_printer_keep_close_if">Switch the printer on and keep it close. If it asks for a code, try 0000 or 1234.</string>
     <string name="printers_receipt_printer_not_listed_pair">Receipt printer not listed? Pair it in the Bluetooth settings of your phone first, then come back.</string>
+    <string name="printers_cancel">Cancel</string>
     <string name="printers_connecting">Connecting</string>
     <string name="printers_asking_what_do_nothing_printed">Asking %1$s what it can do. Nothing is printed.</string>
     <string name="printers_ok">OK</string>
@@ -43,7 +44,6 @@
     <string name="printers_which_language_does_use">Which language does it use?</string>
     <string name="printers_did_not_say_what_understands">%1$s did not say what it understands. The manual or the label on the printer usually tells you. After this you can print one test page to check.</string>
     <string name="printers_add_printer_2">Add printer</string>
-    <string name="printers_cancel">Cancel</string>
     <string name="printers_refresh">Refresh</string>
     <string name="printers_printer_only_accepts_its_maker_2">This printer only accepts its maker’s private language (%1$s). Use the Android print dialog with the maker’s print service, or save as PDF.</string>
     <string name="printers_print_test_page">Print test page</string>

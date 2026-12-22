@@ -6,6 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 class ExcelNumbersTest {
     private fun f(value: Double, code: String) = ExcelNumbers.format(value, code)
@@ -25,6 +28,13 @@ class ExcelNumbersTest {
         assertEquals("\u20B9 99", f(99.0, "[\$\u20B9-4009]\\ 0"))
         assertEquals("1.2K", f(1234.0, "0.0,\"K\""))
         assertEquals("0", f(-0.2, "0"))
+    }
+
+    @Test
+    fun damagedNumbersAndFormats() {
+        assertEquals("#NUM!", f(Double.POSITIVE_INFINITY, "0.00"))
+        assertEquals("#NUM!", f(Double.NaN, "General"))
+        assertEquals("5", f(5.0, "[>=1.2.3]0;0.0"))
     }
 
     @Test
@@ -49,6 +59,29 @@ class ExcelNumbersTest {
 
 class ConverterTest {
     private fun sample(name: String) = File(checkNotNull(javaClass.classLoader?.getResource(name)).toURI())
+
+    /** A copy of a sample in which one part has been changed. */
+    private fun changed(name: String, part: String, change: (String) -> String): File {
+        val out = File.createTempFile("changed", name).apply { deleteOnExit() }
+        ZipFile(sample(name)).use { zip ->
+            ZipOutputStream(out.outputStream()).use { target ->
+                for (entry in zip.entries()) {
+                    val bytes = zip.getInputStream(entry).readBytes()
+                    target.putNextEntry(ZipEntry(entry.name))
+                    target.write(if (entry.name == part) change(String(bytes)).also { check(it != String(bytes)) }.toByteArray() else bytes)
+                }
+            }
+        }
+        return out
+    }
+
+    @Test
+    fun oddColumnsAndValuesInASheet() {
+        val odd = changed("sample.xlsx", "xl/worksheets/sheet1.xml") { x ->
+            x.replace(Regex("<col [^>]*/>"), "<col min=\"0\" max=\"3\" width=\"12\"/>").replace("<v>2755</v>", "<v>1e999</v>")
+        }
+        assertTrue(XlsxConverter.convert(odd).html.contains("#NUM!"))
+    }
 
     @Test
     fun docx() {

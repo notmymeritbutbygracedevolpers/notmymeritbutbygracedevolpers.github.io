@@ -34,6 +34,15 @@ class EsclTest {
     }
 
     @Test
+    fun senselessSizesAreIgnored() {
+        for (odd in listOf("0", "-5", "99999999999")) {
+            val caps = EsclClient.parseCapabilities(xml.replace("2550", odd).toByteArray())
+            val settings = EsclClient.settingsXml(caps, ScanRequest(ScanSource.GLASS, ScanColor.COLOR, 300, 210f, 297f))
+            assertTrue(odd, settings.contains("<pwg:Width>2480</pwg:Width>"))
+        }
+    }
+
+    @Test
     fun wholeScanConversation() {
         val scanner = Scanner(
             "HTTP/1.1 201 Created\r\nLocation: http://wrong-name.local/eSCL/ScanJobs/42\r\nContent-Length: 0\r\n\r\n",

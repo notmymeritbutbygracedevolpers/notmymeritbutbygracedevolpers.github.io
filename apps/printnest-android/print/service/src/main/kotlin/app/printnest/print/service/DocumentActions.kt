@@ -17,6 +17,7 @@ import app.printnest.core.model.LayoutEngine
 import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
+import app.printnest.core.model.shielded
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -29,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -40,11 +42,23 @@ class DocumentActions @Inject constructor(@ApplicationContext private val contex
     suspend fun savePdf(document: PreparedDocument, settings: PrintSettings, target: Uri) = withContext(Dispatchers.IO) {
         val laidOut = laidOut(document, settings)
         try {
-            val out = context.contentResolver.openOutputStream(target, "wt") ?: throw IOException("The chosen place cannot be written to")
-            out.use { stream -> laidOut.inputStream().use { it.copyTo(stream) } }
+            openForWriting(target).use { stream -> laidOut.inputStream().use { it.copyTo(stream) } }
         } finally {
             laidOut.delete()
         }
+    }
+
+    private fun openForWriting(target: Uri): OutputStream {
+        var problem: IOException? = null
+        // "wt" also empties a file that was there before. Some cloud apps only know the plain way.
+        for (mode in listOf("wt", "w")) {
+            try {
+                shielded({ IOException(it) }) { context.contentResolver.openOutputStream(target, mode) }?.let { return it }
+            } catch (e: IOException) {
+                problem = e
+            }
+        }
+        throw IOException("The chosen place cannot be written to", problem)
     }
 
     private fun laidOut(document: PreparedDocument, settings: PrintSettings): File {

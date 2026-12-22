@@ -41,6 +41,9 @@ object Support {
         return file
     }
 
+    /** A file with these contents, handed over like one from another app. */
+    fun made(name: String, bytes: ByteArray): Uri = address(File(File(context.cacheDir, "shared").apply { mkdirs() }, name).apply { writeBytes(bytes) })
+
     private fun address(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     fun asset(name: String): Uri = address(file(name))
 

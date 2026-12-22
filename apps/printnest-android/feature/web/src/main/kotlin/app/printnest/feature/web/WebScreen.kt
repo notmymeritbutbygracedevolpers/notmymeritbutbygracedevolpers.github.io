@@ -2,6 +2,7 @@ package app.printnest.feature.web
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
@@ -108,6 +109,8 @@ class WebViewModel @Inject constructor(private val documents: DocumentStore, pri
                 _state.value = WebState(ready = document.id)
             } catch (e: PrintException) {
                 _state.value = WebState(error = e.error)
+            } catch (_: OutOfMemoryError) {
+                _state.value = WebState(error = PrintError.NotEnoughMemory)
             }
         }
     }
@@ -129,11 +132,12 @@ internal fun toUrl(typed: String): String {
     }
 }
 
+/** [start] is a link that another app has shared. It is empty when the screen is opened from Home. */
 @Composable
-fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: WebViewModel = hiltViewModel()) {
+fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, start: String = "", viewModel: WebViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var address by rememberSaveable { mutableStateOf("") }
-    var url by rememberSaveable { mutableStateOf<String?>(null) }
+    var address by rememberSaveable { mutableStateOf(start) }
+    var url by rememberSaveable { mutableStateOf(start.ifBlank { null }?.let(::toUrl)) }
     var progress by remember { mutableIntStateOf(100) }
     var failure by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<WebView?>(null) }
@@ -204,11 +208,11 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: WebViewM
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun Browser(start: String, onCreated: (WebView) -> Unit, onProgress: (Int) -> Unit, onPage: (String, Boolean) -> Unit, onFailure: (String) -> Unit, onGone: () -> Unit) {
+    val noEngine = stringResource(R.string.web_android_updating_its_web_engine)
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
-            WebPdf.prepare()
-            WebView(context).apply {
+            WebPdf.newWebView(context)?.apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.apply {
                     javaScriptEnabled = true
@@ -237,8 +241,11 @@ private fun Browser(start: String, onCreated: (WebView) -> Unit, onProgress: (In
                 }
                 onCreated(this)
                 loadUrl(start)
+            } ?: View(context).also {
+                onGone()
+                onFailure(noEngine)
             }
         },
-        onRelease = { it.destroy() },
+        onRelease = { (it as? WebView)?.destroy() },
     )
 }

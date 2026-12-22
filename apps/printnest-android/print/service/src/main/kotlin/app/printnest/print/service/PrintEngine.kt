@@ -25,6 +25,7 @@ import app.printnest.core.model.Printer
 import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SizePt
 import app.printnest.core.model.SupportedOptions
+import app.printnest.core.model.shielded
 import app.printnest.print.escpos.EscPosEncoder
 import app.printnest.print.escpos.HeadWidth
 import app.printnest.print.escpos.TsplEncoder
@@ -104,14 +105,16 @@ class PrintEngine @Inject constructor(
     /** Runs the job to its end. Always leaves it in a finished state, also when the coroutine is cancelled. */
     suspend fun run(job: PrintJob) {
         try {
-            if (!jobs.move(job.id, JobState.PREPARING)) return
-            val printer = printers.byId(job.printerId) ?: throw PrintException(PrintError.PrinterRemoved)
-            val live = gateway.reachable(printer.endpoint)
-            try {
-                val ready = gateway.refresh(printer.copy(endpoint = live))
-                print(job, ready)
-            } finally {
-                gateway.release(printer.endpoint)
+            shielded({ PrintException(PrintError.Unexpected(it.message.orEmpty()), it) }) {
+                if (!jobs.move(job.id, JobState.PREPARING)) return
+                val printer = printers.byId(job.printerId) ?: throw PrintException(PrintError.PrinterRemoved)
+                val live = gateway.reachable(printer.endpoint)
+                try {
+                    val ready = gateway.refresh(printer.copy(endpoint = live))
+                    print(job, ready)
+                } finally {
+                    gateway.release(printer.endpoint)
+                }
             }
         } catch (e: CancellationException) {
             withContext(NonCancellable) { jobs.move(job.id, JobState.CANCELLED) }
@@ -122,10 +125,6 @@ class PrintEngine @Inject constructor(
             jobs.move(job.id, JobState.FAILED, ErrorMapper.map(e, job.printerName))
         } catch (_: OutOfMemoryError) {
             jobs.move(job.id, JobState.FAILED, PrintError.NotEnoughMemory)
-        } catch (e: IllegalStateException) {
-            jobs.move(job.id, JobState.FAILED, PrintError.Unexpected(e.message.orEmpty()))
-        } catch (e: IllegalArgumentException) {
-            jobs.move(job.id, JobState.FAILED, PrintError.Unexpected(e.message.orEmpty()))
         } finally {
             _progress.update { it - job.id }
         }

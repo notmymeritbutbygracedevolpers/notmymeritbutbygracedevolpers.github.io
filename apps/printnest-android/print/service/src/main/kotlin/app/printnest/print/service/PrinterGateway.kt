@@ -17,6 +17,7 @@ import app.printnest.core.model.PrinterCapabilities
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.model.PrinterState
 import app.printnest.core.model.PrinterStatus
+import app.printnest.core.model.shielded
 import app.printnest.print.discovery.DiscoveryManager
 import app.printnest.print.ipp.IppClient
 import app.printnest.print.ipp.IppMapping
@@ -165,7 +166,7 @@ class PrinterGateway @Inject constructor(
 
     private suspend fun <T> guarded(address: String, block: () -> T): T = runInterruptible(Dispatchers.IO) {
         try {
-            block()
+            shielded({ PrintException(PrintError.PrinterRejectedJob("The printer sent an answer that PrintNest does not understand."), it) }, block)
         } catch (e: IOException) {
             throw PrintException(ErrorMapper.map(e, address), e)
         }

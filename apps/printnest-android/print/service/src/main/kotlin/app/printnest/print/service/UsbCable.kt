@@ -3,8 +3,10 @@ package app.printnest.print.service
 import android.hardware.usb.UsbDevice
 import app.printnest.core.data.PrinterRepository
 import app.printnest.core.model.DiscoveredPrinter
+import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.Printer
+import app.printnest.core.model.shielded
 import app.printnest.print.discovery.DiscoveryManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +54,14 @@ class UsbCable @Inject constructor(private val discovery: DiscoveryManager, priv
 
     /** Called once when the app starts. */
     fun follow() = scope.launch {
-        merge(discovery.usb.changes(), nudges).onStart { emit(Unit) }.collectLatest { look() }
+        merge(discovery.usb.changes(), nudges).onStart { emit(Unit) }.collectLatest {
+            try {
+                shielded({ PrintException(PrintError.UsbUnplugged, it) }) { look() }
+            } catch (_: PrintException) {
+                // It was pulled out while it was being looked at. The port tells when something is there again.
+                _state.value = CableState.Empty
+            }
+        }
     }
 
     /** Looks at the port again, for example when the app comes back to the front. */
@@ -62,7 +71,11 @@ class UsbCable @Inject constructor(private val discovery: DiscoveryManager, priv
 
     /** Shows Android's question for the printer on the cable. */
     fun allow() = scope.launch {
-        discovery.usb.list().firstOrNull()?.let { discovery.usb.requestPermission(it) }
+        try {
+            shielded({ PrintException(PrintError.UsbPermissionDenied, it) }) { discovery.usb.list().firstOrNull()?.let { discovery.usb.requestPermission(it) } }
+        } catch (_: PrintException) {
+            // Pulled out before Android could ask. What is there now is shown next.
+        }
         refresh()
     }
 

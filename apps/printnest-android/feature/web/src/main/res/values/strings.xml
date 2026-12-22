@@ -13,4 +13,5 @@
     <string name="web_page_did_not_load">The page did not load</string>
     <string name="web_try_again">Try again</string>
     <string name="web_making_pages">Making pages</string>
+    <string name="web_android_updating_its_web_engine">Android is updating its web engine right now. Wait a minute and try again.</string>
 </resources>

@@ -12,6 +12,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SizePt
+import app.printnest.core.model.shielded
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.LayerUtility
@@ -40,13 +41,20 @@ object PdfOutput {
     private fun load(file: File, password: String = ""): PDDocument =
         PDDocument.load(file, password, MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(file.parentFile))
 
+    /** The PDF library answers some damaged files, such as half a download, with unchecked errors. Here they count as unreadable files, like all others. */
+    private inline fun <T> reading(block: () -> T): T = try {
+        shielded({ IOException("The PDF is damaged", it) }, block)
+    } catch (e: StackOverflowError) {
+        throw IOException("The PDF is damaged", e)
+    }
+
     /** Lays [sides] out as a new PDF. A null side becomes an empty page. */
-    fun compose(source: File, sides: List<SheetSide?>, out: File) {
+    fun compose(source: File, sides: List<SheetSide?>, out: File) = reading {
         load(source).use { input ->
             PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { output ->
                 val layers = LayerUtility(output)
                 val forms = HashMap<Int, PDFormXObject>()
-                val blank = sides.firstNotNullOfOrNull { it?.size } ?: return
+                val blank = sides.firstNotNullOfOrNull { it?.size } ?: return@reading
                 for (side in sides) {
                     val size = side?.size ?: blank
                     val page = PDPage(PDRectangle(size.width, size.height))
@@ -161,9 +169,14 @@ object PdfOutput {
      */
     fun prepare(source: File, out: File) {
         try {
-            load(source).use { document ->
-                if (document.numberOfPages == 0) throw PrintException(PrintError.CorruptFile(source.name))
-                if (document.isEncrypted) saveOpen(document, out) else source.copyTo(out, overwrite = true)
+            reading {
+                load(source).use { document ->
+                    val pages = present(document)
+                    if (pages == 0) throw PrintException(PrintError.CorruptFile(source.name))
+                    // Half a download still knows how many pages it once had.
+                    if (pages < document.numberOfPages) throw IOException("Pages are missing")
+                    if (document.isEncrypted) saveOpen(document, out) else source.copyTo(out, overwrite = true)
+                }
             }
         } catch (e: InvalidPasswordException) {
             throw PrintException(PrintError.PasswordNeeded, e)
@@ -172,6 +185,14 @@ object PdfOutput {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw PrintException(PrintError.CorruptFile(source.name), e)
             source.copyTo(out, overwrite = true)
         }
+    }
+
+    /** How many of its pages a file really holds. */
+    private fun present(document: PDDocument): Int = try {
+        document.pages.count()
+    } catch (_: IllegalStateException) {
+        // Unusual page entries are no reason to refuse a file that Android may still be able to show.
+        document.numberOfPages
     }
 
     /**
@@ -220,7 +241,7 @@ object PdfOutput {
     /** Saves a copy without its password. The original file is not changed. */
     fun unlock(source: File, password: String, out: File) {
         try {
-            load(source, password).use { saveOpen(it, out) }
+            reading { load(source, password).use { saveOpen(it, out) } }
         } catch (e: InvalidPasswordException) {
             throw PrintException(PrintError.WrongPassword, e)
         }
@@ -308,7 +329,7 @@ object PdfOutput {
 
     private inline fun guarded(source: File, block: () -> Unit) {
         try {
-            block()
+            reading(block)
         } catch (e: InvalidPasswordException) {
             throw PrintException(PrintError.PasswordNeeded, e)
         } catch (e: IOException) {

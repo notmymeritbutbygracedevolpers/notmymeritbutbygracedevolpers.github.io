@@ -15,12 +15,14 @@ import app.printnest.core.model.PhotoProject
 import app.printnest.core.model.Place
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.shielded
 import app.printnest.print.service.ActivePrinter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
 import app.printnest.render.ImageTools
 import app.printnest.render.PhotoInbox
 import app.printnest.render.create.PhotoPainter
+import app.printnest.render.takeCopy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -88,7 +90,7 @@ class PhotosViewModel @Inject constructor(
             val printer = active.printer.first()
             val papers = printer?.capabilities?.papers?.ifEmpty { null } ?: Papers.sheets
             val usual = printer?.lastSettings?.paper?.takeIf { p -> papers.any { it.sameSizeAs(p) } } ?: Papers.defaultFor(Locale.getDefault().country)
-            val before = withContext(Dispatchers.IO) { store.takeIf { it.exists() }?.readText()?.let(ProjectCodec::read) }
+            val before = withContext(Dispatchers.IO) { saved() }
             val project = before ?: PhotoProject().let { it.copy(setup = it.setup.copy(paper = usual.takeIf { p -> !p.isRoll } ?: Papers.A4)) }
             _state.update { it.copy(project = project, papers = papers.filter { p -> !p.isRoll }, edgeMm = printer?.capabilities?.edgeMm ?: 0f, printerName = printer?.displayName.orEmpty()) }
             if (before != null) load(before.shapes.keys)
@@ -97,6 +99,15 @@ class PhotosViewModel @Inject constructor(
     }
 
     private val store: File get() = File(folder, "project.json")
+
+    /** The page as it was before Android closed the app in the background. */
+    private fun saved(): PhotoProject? = try {
+        store.takeIf { it.exists() }?.readText()?.let(ProjectCodec::read)
+    } catch (_: IOException) {
+        // Then the page starts empty.
+        null
+    }
+
     private fun file(source: Int): File = File(folder, "photo-$source")
 
     // ---- Photos ----
@@ -127,14 +138,13 @@ class PhotosViewModel @Inject constructor(
     /** Android can take the access back at any time, so each photo is copied at once. Returns its shape. */
     private fun copy(uri: Uri, source: Int): Float {
         val target = file(source)
+        context.takeCopy(uri, target)
         try {
-            val input = context.contentResolver.openInputStream(uri) ?: throw PrintException(PrintError.FileGone)
-            input.use { from -> target.outputStream().use { from.copyTo(it) } }
-            return ImageTools.ratio(target)
+            return shielded({ IOException(it) }) { ImageTools.ratio(target) }
         } catch (e: IOException) {
-            throw PrintException(PrintError.CorruptFile(uri.lastPathSegment?.substringAfterLast('/') ?: "photo"), e)
-        } catch (e: SecurityException) {
-            throw PrintException(PrintError.FileGone, e)
+            throw PrintException(PrintError.CorruptFile("One of the photos"), e)
+        } catch (e: PrintException) {
+            throw PrintException(PrintError.CorruptFile("One of the photos"), e)
         }
     }
 
@@ -184,7 +194,15 @@ class PhotosViewModel @Inject constructor(
         saving?.cancel()
         saving = viewModelScope.launch {
             delay(SAVE_AFTER_MS)
-            withContext(Dispatchers.IO) { if (folder.isDirectory) store.writeText(ProjectCodec.write(project)) }
+            withContext(Dispatchers.IO) { keep(project) }
+        }
+    }
+
+    private fun keep(project: PhotoProject) {
+        try {
+            if (folder.isDirectory) store.writeText(ProjectCodec.write(project))
+        } catch (_: IOException) {
+            // The phone is full. The page is still on the screen and can be printed, it just would not survive a restart.
         }
     }
 

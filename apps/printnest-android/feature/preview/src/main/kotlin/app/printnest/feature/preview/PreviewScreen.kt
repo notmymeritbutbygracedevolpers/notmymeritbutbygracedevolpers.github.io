@@ -210,20 +210,25 @@ private fun MoreMenu(onSave: () -> Unit, onShare: () -> Unit, onSystem: () -> Un
 
 @Composable
 private fun PrintBar(state: PreviewState, onAddPrinter: () -> Unit, onSave: () -> Unit, onPrint: () -> Unit) {
+    val sheets = state.sheetCount * state.settings.copies
+    val count = if (sheets == 1) stringResource(R.string.preview_1_sheet) else stringResource(R.string.preview_sheets, sheets)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
-                val sheets = state.sheetCount * state.settings.copies
-                Text(if (sheets == 1) stringResource(R.string.preview_1_sheet) else stringResource(R.string.preview_sheets, sheets), style = MaterialTheme.typography.titleMedium)
-                Text(state.printer?.displayName ?: stringResource(R.string.preview_no_printer_yet), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
-            when {
-                state.busy -> CircularProgressIndicator()
-                state.printer == null -> {
-                    BigButton(stringResource(R.string.preview_save_pdf), onSave, tonal = true)
-                    BigButton(stringResource(R.string.preview_add_printer), onAddPrinter)
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (state.printer == null && !state.busy) {
+                // Two buttons need the whole width of a small phone.
+                Text("$count \u00b7 " + stringResource(R.string.preview_no_printer_yet), style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BigButton(stringResource(R.string.preview_save_pdf), onSave, Modifier.weight(1f), tonal = true)
+                    BigButton(stringResource(R.string.preview_add_printer), onAddPrinter, Modifier.weight(1f))
                 }
-                else -> BigButton(stringResource(R.string.preview_print), onPrint, icon = Ui.drawable.ic_print_fill, enabled = state.canPrint && state.rangeError == null)
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(count, style = MaterialTheme.typography.titleMedium)
+                        Text(state.printer?.displayName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
+                    if (state.busy) CircularProgressIndicator() else BigButton(stringResource(R.string.preview_print), onPrint, icon = Ui.drawable.ic_print_fill, enabled = state.canPrint && state.rangeError == null)
+                }
             }
         }
     }
