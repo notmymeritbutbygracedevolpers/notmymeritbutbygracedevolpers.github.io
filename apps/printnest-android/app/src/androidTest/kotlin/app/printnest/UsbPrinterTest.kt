@@ -1,0 +1,199 @@
+package app.printnest
+
+import android.os.SystemClock
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import app.printnest.core.model.JobState
+import app.printnest.core.model.PageLanguage
+import app.printnest.core.model.PrintJob
+import app.printnest.core.model.PrintSettings
+import app.printnest.core.model.Printer
+import app.printnest.core.model.Quality
+import app.printnest.print.service.CableState
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.net.Socket
+import java.util.regex.Pattern
+
+/**
+ * Prints over the USB port of the phone. ci/usb_printer.py plays an Epson L3150 there: Android sees it as a real device,
+ * and everything goes through Android's own USB code. The steps depend on each other, so they run in the order of their names.
+ */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class UsbPrinterTest {
+    @get:Rule
+    val app = createAndroidComposeRule<MainActivity>()
+    private val walk by lazy { Walker(app, "usb") }
+
+    /** Works the printer from outside: plug, unplug, pause, resume, save NAME, state. */
+    private fun printer(command: String): String = Socket(HOST, 9200).use { s ->
+        s.getOutputStream().write("$command\n".toByteArray())
+        s.getInputStream().bufferedReader().readLine().orEmpty()
+    }
+
+    private val cable: CableState get() = Support.hooks.cable().state.value
+    private fun waitForCable(seconds: Long, test: (CableState) -> Boolean) = runBlocking { withTimeout(seconds * 1000) { Support.hooks.cable().state.first(test) } }
+    private fun ready(): Printer = runBlocking {
+        val state = waitForCable(20) { it is CableState.Ready } as CableState.Ready
+        checkNotNull(Support.hooks.printers().byId(state.printerId))
+    }
+
+    private fun start(name: String, printer: Printer, settings: PrintSettings = PrintSettings()): Long = runBlocking {
+        val document = Support.open(name)
+        Support.hooks.manager().submit(document.title, printer, Support.hooks.documents().pdf(document.id), document.pageCount, settings)
+    }
+
+    private fun job(id: Long, seconds: Long, test: (PrintJob) -> Boolean): PrintJob = runBlocking {
+        try {
+            withTimeout(seconds * 1000) { checkNotNull(Support.hooks.jobs().watch(id).first { it != null && test(it) }) }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            throw AssertionError("the job is ${Support.hooks.jobs().byId(id)}, the cable $cable, the printer ${printer("state")}", e)
+        }
+    }
+
+    /** Presses the button of a question that Android itself asks. [always] ticks the box that makes Android remember the answer. */
+    private fun answer(picture: String, always: Boolean) {
+        val ok = checkNotNull(walk.device.wait(Until.findObject(By.res("android:id/button1")), 20_000)) { "Android asks nothing, the cable is $cable" }
+        if (always) checkNotNull(walk.device.findObject(By.checkable(true))) { "no box to tick" }.click()
+        Support.screenshot("usb-$picture")
+        ok.click()
+    }
+
+    @Test
+    fun step1_aNewPrinterIsReadyAfterOneQuestion() = walk.follow("1") {
+        walk.start()
+        waitForCable(20) { it is CableState.NeedsPermission }
+        walk.wait("EPSON L3150 Series")
+        walk.shot("01-home-plugged-in")
+        val pressed = SystemClock.elapsedRealtime()
+        walk.tap("Allow and connect")
+        answer("02-android-asks", always = false)
+        val found = ready()
+        println("RAN: ready ${SystemClock.elapsedRealtime() - pressed} ms after the button")
+        assertEquals("EPSON L3150 Series", found.capabilities.makeAndModel)
+        assertEquals(PageLanguage.ESCPR, found.capabilities.language)
+        assertTrue("colour", found.capabilities.color)
+        walk.wait("Ready on the USB cable")
+        walk.shot("03-home-ready")
+        walk.tap("Printers")
+        walk.wait("EPSON L3150 Series")
+        walk.shot("04-printers")
+    }
+
+    @Test
+    fun step2_pagesArePrintedFromTheScreen() = walk.follow("2") {
+        walk.start()
+        ready()
+        printer("save usb-nothing")
+        Support.share(app.activity, Support.file("ten.pdf"))
+        walk.wait("Copies", 60)
+        Thread.sleep(2_000)
+        walk.shot("05-preview")
+        walk.tap("Print")
+        walk.allowNotifications { walk.shows("Print queue") }
+        walk.wait("Print queue")
+        val id = runBlocking { Support.hooks.jobs().jobs.first { it.isNotEmpty() }.first().id }
+        Support.expect(job(id, 180) { it.state.finished }, JobState.SENT)
+        walk.shot("06-queue")
+        println("RAN: ${printer("save usb-text")}")
+    }
+
+    @Test
+    fun step3_aBorderlessPhoto() {
+        val printer = ready()
+        val small = printer.capabilities.papers.first { it.widthMm in 101f..102f && it.heightMm in 152f..153f }
+        val id = start("photo.jpg", printer, PrintSettings(paper = small, borderless = true, mediaType = "photographic-glossy", quality = Quality.HIGH))
+        Support.expect(job(id, 120) { it.state.finished }, JobState.SENT)
+        println("RAN: ${printer("save usb-photo")}")
+    }
+
+    /** Version 1.0.21 gave up after ten seconds without an answer, and sent the same data again. That spoiled the print. */
+    @Test
+    fun step4_anEmptyPaperTrayIsWaitedFor() = walk.follow("4") {
+        walk.start()
+        val printer = ready()
+        val id = start("ten.pdf", printer, PrintSettings(pageRange = "1-4"))
+        job(id, 60) { it.state == JobState.SENDING }
+        printer("pause")
+        val waiting = job(id, 60) { it.state == JobState.NEEDS_ATTENTION }
+        walk.tap("Queue")
+        walk.wait(waiting.errorTitle)
+        walk.shot("07-no-paper")
+        println("RAN: the app says ${waiting.errorTitle}")
+        assertEquals("Out of paper", waiting.errorTitle)
+        Thread.sleep(25_000)
+        printer("resume")
+        Support.expect(job(id, 180) { it.state.finished }, JobState.SENT)
+        println("RAN: ${printer("save usb-paper")}")
+    }
+
+    @Test
+    fun step5_aPulledCableIsExplainedAndTheJobCanBeRepeated() = walk.follow("5") {
+        walk.start()
+        val printer = ready()
+        val id = start("ten.pdf", printer)
+        job(id, 60) { it.state == JobState.SENDING }
+        delayed(1_500) { printer("unplug") }
+        val failed = job(id, 30) { it.state.finished }
+        Support.expect(failed, JobState.FAILED)
+        println("RAN: ${failed.errorTitle}. ${failed.errorMessage} ${failed.errorNextStep}")
+        waitForCable(10) { it is CableState.Empty }
+        walk.tap("Queue")
+        walk.wait(failed.errorTitle)
+        walk.shot("08-unplugged")
+        println("RAN: ${printer("save usb-cut")}")
+        // Now Android itself offers PrintNest for this printer. The box makes it remember.
+        printer("plug")
+        answer("09-android-offers", always = true)
+        val again = ready()
+        assertEquals("it is the same printer, not a second one", printer.id, again.id)
+        walk.tap("Queue")
+        walk.tap("Try again")
+        Support.expect(job(id, 180) { it.state.finished && it.state != JobState.FAILED }, JobState.SENT)
+        println("RAN: ${printer("save usb-again")}")
+    }
+
+    /** "Next time without any errors": no question any more, no tap, ready in seconds. */
+    @Test
+    fun step6_nextTimeItConnectsByItself() = walk.follow("6") {
+        walk.start()
+        printer("unplug")
+        waitForCable(10) { it is CableState.Empty }
+        val before = SystemClock.elapsedRealtime()
+        printer("plug")
+        val printer = ready()
+        println("RAN: ready ${SystemClock.elapsedRealtime() - before} ms after plugging in")
+        walk.wait("Ready on the USB cable")
+        walk.shot("10-next-time")
+        Support.expect(job(start("photo.jpg", printer), 120) { it.state.finished }, JobState.SENT)
+        println("RAN: ${printer("save usb-next")}")
+    }
+
+    @Test
+    fun step7_afterACancelledJobTheNextOneIsClean() {
+        val printer = ready()
+        val id = start("ten.pdf", printer)
+        runBlocking { withTimeout(60_000) { Support.hooks.manager().progress.first { (it[id] ?: 0f) > 0.15f } } }
+        Support.hooks.manager().cancel(id)
+        assertEquals(JobState.CANCELLED, job(id, 30) { it.state.finished }.state)
+        Support.expect(job(start("ten.pdf", printer, PrintSettings(pageRange = "5")), 120) { it.state.finished }, JobState.SENT)
+        println("RAN: ${printer("save usb-cancel")}")
+    }
+
+    private fun delayed(ms: Long, action: () -> Unit) = runBlocking {
+        delay(ms)
+        action()
+    }
+}

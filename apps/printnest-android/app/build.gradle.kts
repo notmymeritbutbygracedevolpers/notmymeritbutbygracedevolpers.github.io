@@ -120,6 +120,7 @@ dependencies {
     androidTestImplementation(libs.espresso)
     androidTestImplementation(libs.hilt.android)
     androidTestImplementation(libs.coroutines.android)
+    androidTestImplementation(libs.room.runtime)
     androidTestImplementation(project(":print:raster"))
     androidTestImplementation(libs.androidx.lifecycle.viewmodel)
     debugImplementation(libs.compose.ui.test.manifest)

@@ -254,6 +254,10 @@ private class AndroidUsbPort(
     private class Slot(val request: UsbRequest, val buffer: ByteBuffer)
 
     private val lock = Any()
+
+    /** Keeps the line open while the printer is asked something. The other lock is hardly ever free while a job waits for paper. */
+    private val door = Any()
+    private var gone = false
     private val all = ArrayList<Slot>()
     private val free = ArrayDeque<Slot>()
     private val busy = HashSet<Slot>()
@@ -304,7 +308,7 @@ private class AndroidUsbPort(
         read
     }
 
-    fun status(): Int? = synchronized(lock) { if (closed) null else UsbPrinters.portStatus(connection, target) }
+    fun status(): Int? = synchronized(door) { if (gone) null else UsbPrinters.portStatus(connection, target) }
 
     /** Some printers stop taking data when nobody collects their messages. They are read during a job and dropped. */
     private fun listen() {
@@ -368,8 +372,11 @@ private class AndroidUsbPort(
             val end = SystemClock.uptimeMillis() + CANCEL_MS
             while (busy.isNotEmpty() && SystemClock.uptimeMillis() < end && attached) collect(end)
             if (!clean && classic) connection.controlTransfer(UsbPrinters.TO_PRINTER, SOFT_RESET, 0, target.id, null, 0, UsbPrinters.CONTROL_TIMEOUT_MS)
-            connection.releaseInterface(target)
-            connection.close()
+            synchronized(door) {
+                gone = true
+                connection.releaseInterface(target)
+                connection.close()
+            }
             all.forEach { it.request.close() }
         }
         onClosed()

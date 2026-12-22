@@ -4,6 +4,7 @@ import app.printnest.core.data.JobRepository
 import app.printnest.core.data.PrinterRepository
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrinterGateway
+import app.printnest.print.service.UsbCable
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentStore
 import dagger.hilt.EntryPoint
@@ -20,4 +21,5 @@ interface TestHooks {
     fun printers(): PrinterRepository
     fun importer(): DocumentImporter
     fun documents(): DocumentStore
+    fun cable(): UsbCable
 }
