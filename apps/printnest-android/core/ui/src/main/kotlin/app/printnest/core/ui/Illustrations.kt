@@ -253,9 +253,9 @@ private fun DrawScope.searching(body: Color, ink: Color, turn: Float) {
     ground(120f, 158f, 150f, ink)
     listOf(Inks.Cyan, Inks.Magenta, Inks.Yellow).forEachIndexed { i, color ->
         val t = (turn + i / 3f) % 1f
-        drawCircle(color.copy(alpha = (1 - t) * 0.75f), 24f + 62f * t, Offset(120f, 82f), style = Stroke(5f))
+        drawCircle(color.copy(alpha = (1 - t) * 0.75f), 44f + 40f * t, Offset(120f, 82f), style = Stroke(5f))
     }
-    translate(68f, 44f) { scale(0.44f, 0.44f, Offset.Zero) { printer(body, ink, 1f, shadow = false) } }
+    translate(48f, 27f) { scale(0.6f, 0.6f, Offset.Zero) { printer(body, ink, 1f, shadow = false) } }
 }
 
 private fun DrawScope.create(ink: Color) {

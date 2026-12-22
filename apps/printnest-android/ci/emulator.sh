@@ -16,6 +16,8 @@ run() { # name, class, extra arguments
   grep -q "^OK (" "$OUT/$name.txt" || { echo "FAILED: $name"; FAILED=1; }
 }
 
+run share ShareTest
+adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
 run pipeline PipelineTest
 if [ "$API" = 34 ]; then
@@ -32,4 +34,8 @@ fi
 adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
 grep -E "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" && { echo "FAILED: crash in the log"; FAILED=1; }
+if [ "$FAILED" = 1 ]; then
+  echo "---- log of the app"
+  grep -E "AndroidRuntime|TestRunner|WebView|chromium|cr_|PrintNest|printnest|ActivityManager.*(ANR|died|Killing)|Choreographer|JavaBinder|System.err" "$OUT/logcat.txt" | grep -v "InputDispatcher\|WindowManager" | tail -n 250 | cut -c1-260
+fi
 exit $FAILED

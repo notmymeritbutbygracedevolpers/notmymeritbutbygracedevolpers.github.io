@@ -52,7 +52,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -74,7 +73,10 @@ import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.SectionTitle
+import app.printnest.core.ui.TabHeader
 import app.printnest.core.ui.Tag
+import app.printnest.core.ui.TileGrid
+import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.halftone
 import kotlin.math.roundToInt
 import app.printnest.core.ui.R as Ui
@@ -85,7 +87,6 @@ class HomeLinks(
     val tools: () -> Unit, val create: (String) -> Unit, val queue: () -> Unit, val settings: () -> Unit,
 )
 
-private class Tile(val icon: Int, val title: String, val subtitle: String, val onClick: () -> Unit)
 private class Maker(val id: String, val icon: Int, val title: String)
 
 @Composable
@@ -109,12 +110,12 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
     }
 
     val tiles = listOf(
-        Tile(Ui.drawable.ic_photo_library, stringResource(R.string.home_photos), stringResource(R.string.home_one_or_many_any_size)) { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        Tile(Ui.drawable.ic_folder_open, stringResource(R.string.home_files), stringResource(R.string.home_pdf_word_excel_slides)) { files.launch(OPENABLE) },
-        Tile(Ui.drawable.ic_document_scanner, stringResource(R.string.home_scan), stringResource(R.string.home_paper_clean_pdf)) { links.scan() },
-        Tile(Ui.drawable.ic_language, stringResource(R.string.home_web_page), stringResource(R.string.home_print_any_site)) { links.web() },
-        Tile(Ui.drawable.ic_picture_as_pdf, stringResource(R.string.home_pdf_tools), stringResource(R.string.home_join_split_stamp)) { links.tools() },
-        Tile(Ui.drawable.ic_edit_note, stringResource(R.string.home_write_note), stringResource(R.string.home_type_print)) { writing = true },
+        TileSpec(Ui.drawable.ic_photo_library, stringResource(R.string.home_photos), stringResource(R.string.home_one_or_many_any_size)) { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        TileSpec(Ui.drawable.ic_folder_open, stringResource(R.string.home_files), stringResource(R.string.home_pdf_word_excel_slides)) { files.launch(OPENABLE) },
+        TileSpec(Ui.drawable.ic_document_scanner, stringResource(R.string.home_scan), stringResource(R.string.home_paper_clean_pdf)) { links.scan() },
+        TileSpec(Ui.drawable.ic_language, stringResource(R.string.home_web_page), stringResource(R.string.home_print_any_site)) { links.web() },
+        TileSpec(Ui.drawable.ic_picture_as_pdf, stringResource(R.string.home_pdf_tools), stringResource(R.string.home_join_split_stamp)) { links.tools() },
+        TileSpec(Ui.drawable.ic_edit_note, stringResource(R.string.home_write_note), stringResource(R.string.home_type_print)) { writing = true },
     )
 
     LazyVerticalGrid(
@@ -126,7 +127,7 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
         wide("hero") { Hero(loaded, printer, status, links) }
         if (active.isNotEmpty()) wide("active") { ActiveJob(active, links.queue) }
         wide("print-title") { SectionTitle(stringResource(R.string.home_what_do_want_print)) }
-        items(tiles.withIndex().toList(), key = { it.value.title }) { (index, tile) -> TileCard(tile, index) }
+        wide("tiles") { TileGrid(tiles) }
         wide("make-title") { SectionTitle(stringResource(R.string.home_make_something)) }
         wide("make") { Makers(links.create) }
         if (recent.isNotEmpty()) {
@@ -143,10 +144,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.wide(key: String
 
 @Composable
 private fun Header(onSettings: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("PrintNest", Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
-        IconButton(onClick = onSettings) { Glyph(Ui.drawable.ic_settings, label = stringResource(R.string.home_settings)) }
-    }
+    TabHeader("PrintNest") { IconButton(onClick = onSettings) { Glyph(Ui.drawable.ic_settings, label = stringResource(R.string.home_settings)) } }
 }
 
 @Composable
@@ -194,23 +192,6 @@ private fun StatusTag(status: PrinterStatus?) {
         Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(dot))
         Spacer(Modifier.width(8.dp))
         Text(text, color = extras.onHero, style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
-private fun TileCard(tile: Tile, index: Int) {
-    val (container, content) = LocalExtras.current.tiles.let { it[index % it.size] }
-    Column(
-        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(container).halftone(lerp(container, content, 0.13f), spacing = androidx.compose.ui.unit.Dp(11f))
-            .clickable(role = Role.Button, onClick = tile.onClick).padding(16.dp).heightIn(min = 104.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Badge(tile.icon, content, container, size = 46.dp)
-        Spacer(Modifier.height(12.dp))
-        Column {
-            Text(tile.title, style = MaterialTheme.typography.titleLarge, color = content)
-            Text(tile.subtitle, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.86f))
-        }
     }
 }
 

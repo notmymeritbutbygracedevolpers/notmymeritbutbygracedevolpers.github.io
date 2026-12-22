@@ -68,6 +68,7 @@ import app.printnest.core.ui.PermissionGate
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.SwitchLine
+import app.printnest.core.ui.TabHeader
 import app.printnest.core.ui.Tag
 import app.printnest.core.ui.TopBar
 import app.printnest.print.net.CheckOutcome
@@ -113,10 +114,7 @@ fun PrintersScreen(padding: PaddingValues, onAdd: () -> Unit, onOpen: (String) -
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.printers_printers), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineMedium)
-                if (!list.isNullOrEmpty()) BigButton(stringResource(R.string.printers_add), onAdd, icon = Ui.drawable.ic_add)
-            }
+            TabHeader(stringResource(R.string.printers_printers)) { if (!list.isNullOrEmpty()) BigButton(stringResource(R.string.printers_add), onAdd, icon = Ui.drawable.ic_add) }
         }
         when {
             list == null -> item { Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
@@ -136,6 +134,21 @@ fun PrintersScreen(padding: PaddingValues, onAdd: () -> Unit, onOpen: (String) -
             }
         }
     }
+}
+
+/** The everyday name of a format. An empty name means that the entry says nothing useful. */
+private fun formatName(mime: String): String = when (mime.lowercase()) {
+    "application/octet-stream" -> ""
+    "application/pdf" -> "PDF"
+    "image/jpeg" -> "JPEG"
+    "image/png" -> "PNG"
+    "image/urf" -> "Apple Raster"
+    "image/pwg-raster" -> "PWG Raster"
+    "application/postscript" -> "PostScript"
+    "application/pcl", "application/vnd.hp-pcl" -> "PCL"
+    "application/vnd.hp-pclxl" -> "PCL XL"
+    "text/plain" -> "Text"
+    else -> mime
 }
 
 private enum class AddTab { NEARBY, BLUETOOTH, ADDRESS }
@@ -400,7 +413,7 @@ private fun Abilities(p: Printer) {
         if (c.source == CapabilitySource.ASSUMED) Text(stringResource(R.string.printers_assumed_values_printer_does_not), style = MaterialTheme.typography.bodySmall)
         val rows = listOf(
             stringResource(R.string.printers_colour) to if (c.color) stringResource(R.string.printers_yes) else stringResource(R.string.printers_no), stringResource(R.string.printers_two_sided) to if (c.duplex) stringResource(R.string.printers_yes) else stringResource(R.string.printers_no),
-            stringResource(R.string.printers_resolution) to c.resolutionsDpi.joinToString { "$it dpi" }, stringResource(R.string.printers_paper) to c.papers.take(12).joinToString { it.label }, stringResource(R.string.printers_accepts) to c.formats.ifEmpty { listOfNotNull(c.language?.label) }.joinToString("\n"),
+            stringResource(R.string.printers_resolution) to c.resolutionsDpi.joinToString { "$it dpi" }, stringResource(R.string.printers_paper) to c.papers.take(12).joinToString { it.label }, stringResource(R.string.printers_accepts) to c.formats.map(::formatName).filter { it.isNotEmpty() }.ifEmpty { listOfNotNull(c.language?.label) }.joinToString(),
         )
         rows.filter { it.second.isNotBlank() }.forEach { (name, value) ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

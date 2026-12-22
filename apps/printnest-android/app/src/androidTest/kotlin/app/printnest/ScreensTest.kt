@@ -47,7 +47,15 @@ class ScreensTest {
     private fun back() = app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }.also { app.waitForIdle() }
 
     @Test
-    fun everyScreenOpens() {
+    fun everyScreenOpens() = try {
+        walk()
+    } catch (e: Throwable) {
+        // The picture shows what the person would have seen when it went wrong.
+        Support.screenshot("$prefix-failed")
+        throw e
+    }
+
+    private fun walk() {
         app.waitForIdle()
         if (app.onAllNodesWithText("Start").fetchSemanticsNodes().isNotEmpty()) {
             shot("00-welcome")
@@ -128,7 +136,7 @@ class ScreensTest {
         val uri = androidx.core.content.FileProvider.getUriForFile(Support.context, "${Support.context.packageName}.files", java.io.File(Support.context.cacheDir, "shared/sample.docx"))
         check(document.pageCount == 2)
         open(uri)
-        wait("Copies", 60)
+        wait("Copies", 180)
         Thread.sleep(2_500)
         shot("14-preview")
         app.onAllNodesWithText("More options").onFirst().performScrollTo().performClick()

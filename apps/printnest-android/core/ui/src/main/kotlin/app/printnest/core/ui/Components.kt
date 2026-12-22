@@ -6,14 +6,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,8 +83,52 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
             if (onBack != null) IconButton(onClick = onBack) { Glyph(R.drawable.ic_arrow_back, label = stringResource(R.string.ui_back)) }
         },
         actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
     )
+}
+
+/** The large title of a main screen, with room for a button, so that titles never jump between screens. */
+@Composable
+fun TabHeader(title: String, action: @Composable () -> Unit = {}) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
+        action()
+    }
+}
+
+/** What a coloured tile shows and does. */
+class TileSpec(@param:DrawableRes val icon: Int, val title: String, val subtitle: String, val onClick: () -> Unit)
+
+/** Coloured tiles in rows. All tiles of a row have the same height, whatever their text needs. */
+@Composable
+fun TileGrid(tiles: List<TileSpec>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = (maxWidth / 168.dp).toInt().coerceIn(1, 5)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            tiles.withIndex().chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    row.forEach { (index, tile) -> TileCard(tile, index, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TileCard(tile: TileSpec, index: Int, modifier: Modifier) {
+    val (container, content) = LocalExtras.current.tiles.let { it[index % it.size] }
+    Column(
+        modifier.clip(MaterialTheme.shapes.large).background(container).halftone(lerp(container, content, 0.13f), 11.dp)
+            .clickable(role = Role.Button, onClick = tile.onClick).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Badge(tile.icon, content, container, size = 46.dp)
+        Column {
+            Text(tile.title, style = MaterialTheme.typography.titleLarge, color = content)
+            Text(tile.subtitle, style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.86f))
+        }
+    }
 }
 
 @Composable

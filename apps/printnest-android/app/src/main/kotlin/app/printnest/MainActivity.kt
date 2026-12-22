@@ -68,6 +68,6 @@ class MainActivity : ComponentActivity() {
             else -> emptyList()
         }
         // Only files handed over by other apps are taken. A path into this app's own storage is refused.
-        model.shared.value = uris.filter { it.scheme == "content" && it.authority?.startsWith(packageName) != true }
+        model.shared.value = uris.filter { it.scheme == "content" && packageManager.resolveContentProvider(it.authority.orEmpty(), 0)?.packageName != packageName }
     }
 }

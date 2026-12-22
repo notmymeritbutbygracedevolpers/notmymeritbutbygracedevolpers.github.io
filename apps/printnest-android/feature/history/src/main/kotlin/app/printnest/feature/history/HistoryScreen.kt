@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,6 +35,7 @@ import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.SectionTitle
 import app.printnest.core.ui.StateView
+import app.printnest.core.ui.TabHeader
 import app.printnest.core.ui.Tag
 import app.printnest.print.service.PrintJobManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -81,10 +81,7 @@ fun HistoryScreen(padding: PaddingValues, onStart: () -> Unit, viewModel: Histor
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.history_print_queue), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.headlineMedium)
-                if (done.isNotEmpty()) TextButton(viewModel::clear) { Text(stringResource(R.string.history_clear_finished)) }
-            }
+            TabHeader(stringResource(R.string.history_print_queue)) { if (done.isNotEmpty()) TextButton(viewModel::clear) { Text(stringResource(R.string.history_clear_finished)) } }
         }
         if (list.isEmpty()) item { StateView(Art.NO_JOBS, stringResource(R.string.history_nothing_printed_yet), stringResource(R.string.history_jobs_show_up_here_while), action = stringResource(R.string.history_print_something), onAction = onStart) }
         items(active, key = { it.id }) { JobCard(it, viewModel) }

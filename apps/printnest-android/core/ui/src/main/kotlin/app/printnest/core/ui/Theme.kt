@@ -72,13 +72,14 @@ private val AppShapes = Shapes(
     large = RoundedCornerShape(26.dp), extraLarge = RoundedCornerShape(32.dp),
 )
 
-private class Seeds(val primary: Color, val secondary: Color, val tertiary: Color, val key: Color)
+/** [glow] and [glow2] are the bright versions of the first two colours for the dark look. */
+private class Seeds(val primary: Color, val secondary: Color, val tertiary: Color, val key: Color, val glow: Color, val glow2: Color)
 
 private fun seeds(color: ThemeColor): Seeds = when (color) {
-    ThemeColor.INK, ThemeColor.WALLPAPER -> Seeds(Color(0xFF00719E), Color(0xFFB9006A), Color(0xFF806000), Inks.Key)
-    ThemeColor.OCEAN -> Seeds(Color(0xFF00696E), Color(0xFF2A5BB5), Color(0xFFA8442A), Color(0xFF062C3A))
-    ThemeColor.GARDEN -> Seeds(Color(0xFF2B6A2F), Color(0xFFA83B52), Color(0xFF7A5B00), Color(0xFF14301A))
-    ThemeColor.SUNSET -> Seeds(Color(0xFFB03A12), Color(0xFF7B3A86), Color(0xFF7D5700), Color(0xFF3A1530))
+    ThemeColor.INK, ThemeColor.WALLPAPER -> Seeds(Color(0xFF00719E), Color(0xFFB9006A), Color(0xFF806000), Inks.Key, Color(0xFF5CCBFA), Color(0xFFFF8CC6))
+    ThemeColor.OCEAN -> Seeds(Color(0xFF00696E), Color(0xFF2A5BB5), Color(0xFFA8442A), Color(0xFF062C3A), Color(0xFF55DADF), Color(0xFF9FBDFF))
+    ThemeColor.GARDEN -> Seeds(Color(0xFF2B6A2F), Color(0xFFA83B52), Color(0xFF7A5B00), Color(0xFF14301A), Color(0xFF8CDD87), Color(0xFFFFA5B4))
+    ThemeColor.SUNSET -> Seeds(Color(0xFFB03A12), Color(0xFF7B3A86), Color(0xFF7D5700), Color(0xFF3A1530), Color(0xFFFFA684), Color(0xFFE9AAF2))
 }
 
 private fun light(s: Seeds): ColorScheme {
@@ -101,17 +102,16 @@ private fun light(s: Seeds): ColorScheme {
 private fun dark(s: Seeds): ColorScheme {
     val night = lerp(Color(0xFF0B0F14), s.key, 0.22f)
     fun up(amount: Float) = lerp(night, Color.White, amount)
-    fun pale(c: Color) = lerp(c, Color.White, 0.58f)
     fun deep(c: Color) = lerp(c, Color.Black, 0.38f)
     return darkColorScheme(
-        primary = pale(s.primary), onPrimary = lerp(s.primary, Color.Black, 0.7f), primaryContainer = deep(s.primary), onPrimaryContainer = lerp(s.primary, Color.White, 0.84f),
-        secondary = pale(s.secondary), onSecondary = lerp(s.secondary, Color.Black, 0.7f), secondaryContainer = deep(s.secondary), onSecondaryContainer = lerp(s.secondary, Color.White, 0.86f),
+        primary = s.glow, onPrimary = lerp(s.primary, Color.Black, 0.7f), primaryContainer = deep(s.primary), onPrimaryContainer = lerp(s.primary, Color.White, 0.84f),
+        secondary = s.glow2, onSecondary = lerp(s.secondary, Color.Black, 0.7f), secondaryContainer = deep(s.secondary), onSecondaryContainer = lerp(s.secondary, Color.White, 0.86f),
         tertiary = Color(0xFFFFDC5E), onTertiary = Color(0xFF2B1F00), tertiaryContainer = Color(0xFF5C4600), onTertiaryContainer = Color(0xFFFFE9A6),
         background = night, onBackground = Color(0xFFE5EBF1), surface = night, onSurface = Color(0xFFE5EBF1),
         surfaceVariant = up(0.12f), onSurfaceVariant = Color(0xFFB4C0CC),
         surfaceContainerLowest = lerp(night, Color.Black, 0.3f), surfaceContainerLow = up(0.05f), surfaceContainer = up(0.07f),
         surfaceContainerHigh = up(0.1f), surfaceContainerHighest = up(0.14f),
-        outline = Color(0xFF8593A1), outlineVariant = up(0.2f), surfaceTint = pale(s.primary),
+        outline = Color(0xFF8593A1), outlineVariant = up(0.2f), surfaceTint = s.glow,
         inverseSurface = Color(0xFFE5EBF1), inverseOnSurface = Color(0xFF121A24), inversePrimary = s.primary,
     )
 }

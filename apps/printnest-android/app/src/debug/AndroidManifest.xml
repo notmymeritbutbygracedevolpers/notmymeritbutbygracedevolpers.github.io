@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Lets test builds see the stand-in app that shares files with them. Not part of the release. -->
+    <queries>
+        <provider android:authorities="app.printnest.otherapp" />
+    </queries>
+</manifest>

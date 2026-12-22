@@ -1,6 +1,7 @@
 package app.printnest
 
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,16 +36,23 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
@@ -77,16 +86,32 @@ import app.printnest.feature.web.WebScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.printnest.core.ui.R as Ui
 
+/** Keeps the clock and battery readable. The look chosen in the app can differ from the look of the phone. */
+@Composable
+private fun SystemIcons(onDark: Boolean) {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    SideEffect {
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = !onDark
+            isAppearanceLightNavigationBars = !onDark
+        }
+    }
+}
+
 private class Tab(val route: String, val label: String, val icon: Int, val filled: Int)
 
 @Composable
 fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, onWelcomed: () -> Unit) {
     val uris by shared.collectAsStateWithLifecycle()
-    // A shared file goes straight to its preview. The welcome can wait for a quieter moment.
-    if (!welcomed && uris.isEmpty()) {
+    // A shared file goes straight to its preview. The welcome can wait until the app is opened by itself.
+    var openedWithFile by rememberSaveable { mutableStateOf(false) }
+    if (uris.isNotEmpty() && !openedWithFile) openedWithFile = true
+    if (!welcomed && !openedWithFile) {
         Welcome(onWelcomed)
         return
     }
+    SystemIcons(onDark = LocalExtras.current.dark)
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -95,6 +120,8 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, onWelcomed: 
         Tab("printers", stringResource(R.string.app_printers), Ui.drawable.ic_print, Ui.drawable.ic_print_fill), Tab("queue", stringResource(R.string.app_queue), Ui.drawable.ic_history, Ui.drawable.ic_history_fill),
     )
     val onTab = tabs.any { it.route == route }
+    // Home opens shared files, so a file that arrives on another screen leads there first.
+    LaunchedEffect(uris, route) { if (uris.isNotEmpty() && route != null && route != "home") nav.popBackStack("home", false) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 720.dp
@@ -103,6 +130,10 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, onWelcomed: 
             Row(Modifier.fillMaxSize()) {
                 if (wide && onTab) SideRail(tabs, route) { nav.tab(it) }
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, padding, shared, uris) }
+            }
+            if (!wide && onTab) {
+                val paper = MaterialTheme.colorScheme.background
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padding.calculateBottomPadding() + 26.dp).background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), 0.55f to paper.copy(alpha = 0.92f), 1f to paper)))
             }
             if (!wide && onTab) FloatingBar(tabs, route, Modifier.align(Alignment.BottomCenter)) { nav.tab(it) }
         }
@@ -179,10 +210,11 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
     }
 }
 
-/** Shown once. One screen, one button. */
+/** Shown once. One screen, one button. The dark picture reaches under the clock, so the system icons turn white here. */
 @Composable
 private fun Welcome(onDone: () -> Unit) {
     val extras = LocalExtras.current
+    SystemIcons(onDark = true)
     Box(Modifier.fillMaxSize().background(extras.hero).halftone(lerp(extras.hero, Inks.Cyan, 0.5f), 18.dp).halftone(lerp(extras.hero, Inks.Magenta, 0.6f), 18.dp, fromRight = false, strength = 0.6f)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(28.dp),

@@ -7,3 +7,8 @@ local.properties
 *.jks
 *.keystore
 captures/
+apks/
+downloaded/
+spool/
+emulator-results/
+app/src/androidTest/assets/

@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,14 +19,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -53,7 +50,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -66,20 +62,19 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.model.Papers
 import app.printnest.core.ui.Art
-import app.printnest.core.ui.Badge
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Illustration
 import app.printnest.core.ui.Line
-import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.PermissionGate
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.Stepper
 import app.printnest.core.ui.SwitchLine
+import app.printnest.core.ui.TileGrid
+import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.TopBar
-import app.printnest.core.ui.halftone
 import app.printnest.render.create.CardDesign
 import app.printnest.render.create.CardDetails
 import app.printnest.render.create.CodeKind
@@ -135,7 +130,6 @@ private fun blurbOf(maker: Maker): String = when (maker) {
 
 @Composable
 fun CreateScreen(padding: PaddingValues, onOpen: (String) -> Unit) {
-    val tiles = LocalExtras.current.tiles
     LazyVerticalGrid(
         GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -149,19 +143,7 @@ fun CreateScreen(padding: PaddingValues, onOpen: (String) -> Unit) {
                 Illustration(Art.CREATE, Modifier.size(150.dp, 106.dp))
             }
         }
-        items(Maker.entries, key = { it.id }) { maker ->
-            val (container, content) = tiles[maker.ordinal % tiles.size]
-            Column(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(container).halftone(lerp(container, content, 0.13f), 11.dp).clickable(role = Role.Button) { onOpen(maker.id) }.padding(16.dp).heightIn(min = 112.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Badge(iconOf(maker), content, container, size = 46.dp)
-                Column {
-                    Text(nameOf(maker), style = MaterialTheme.typography.titleLarge, color = content)
-                    Text(blurbOf(maker), style = MaterialTheme.typography.bodyMedium, color = content.copy(alpha = 0.86f))
-                }
-            }
-        }
+        item(span = { GridItemSpan(maxLineSpan) }) { TileGrid(Maker.entries.map { TileSpec(iconOf(it), nameOf(it), blurbOf(it)) { onOpen(it.id) } }) }
     }
 }
 

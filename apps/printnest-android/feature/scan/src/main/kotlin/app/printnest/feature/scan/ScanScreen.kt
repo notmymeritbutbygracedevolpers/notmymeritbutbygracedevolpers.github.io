@@ -72,7 +72,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.BigButton
-import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Illustration
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Line
