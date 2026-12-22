@@ -1,0 +1,53 @@
+package app.printnest
+
+import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The smart scanner belongs to Google Play services, which an emulator may refuse. Either way the app has to stay
+ * alive, also without the usage logging that is removed in the manifest.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScannerTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private fun tap(text: String) {
+        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(hasText(text) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    @Test
+    fun smartScannerOpensOrExplains() {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            if (compose.onAllNodesWithText("Start").fetchSemanticsNodes().isNotEmpty()) tap("Start")
+            tap("Scan")
+            tap("Smart scanner")
+            Thread.sleep(15_000)
+            Support.screenshot("smart-scanner")
+            if (device.currentPackageName != Support.context.packageName) device.pressBack()
+        }
+    }
+
+    @Test
+    fun usageLoggingHasNowhereToGo() {
+        val senders = Support.context.packageManager.queryIntentServices(Intent().setClassName(Support.context, "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"), 0)
+        assertTrue(senders.toString(), senders.isEmpty())
+    }
+}

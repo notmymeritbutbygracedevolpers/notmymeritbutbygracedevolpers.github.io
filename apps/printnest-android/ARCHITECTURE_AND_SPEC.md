@@ -39,7 +39,7 @@ All versions are pinned in `gradle/libs.versions.toml`. They were read from the 
 | ML Kit document scanner | 16.0.0 |
 | ZXing core | 3.6.0 |
 
-There is no advertising, analytics or tracking library.
+There is no advertising or tracking library. ML Kit brings Google's `datatransport` library, which would send usage figures. The manifest removes its `TransportBackendDiscovery` entry, so it finds nowhere to send them. CI stops the build if that entry, or a known advertising or analytics library, comes back.
 
 ## 3. Permissions
 

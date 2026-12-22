@@ -36,7 +36,7 @@
     <string name="settings_files_stay">Your files stay with you</string>
     <string name="settings_printnest_has_no_server_no">PrintNest has no server, no account, no ads and no tracking. Files are prepared on this phone and sent only to the printer you choose.</string>
     <string name="settings_what_uses_network">What uses the network</string>
-    <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, web pages that you open yourself (words you type are searched on DuckDuckGo), and Google Play services when you use the smart scanner. Nothing else.</string>
+    <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, web pages that you open yourself (words you type are searched on DuckDuckGo), and Google Play services when you use the smart scanner, which belongs to Google. Take a photo works without it. Nothing else.</string>
     <string name="settings_permissions">Permissions</string>
     <string name="settings_nearby_devices_asked_when_look">Nearby devices is asked for when you look for Bluetooth or Wi-Fi Direct printers. Contacts is asked for only when you print a contact list. Notifications show printing progress. You can refuse any of them and keep using the rest.</string>
     <string name="settings_copies">Copies</string>

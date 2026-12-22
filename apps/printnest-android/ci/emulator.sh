@@ -27,6 +27,7 @@ adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
 run pipeline PipelineTest
 run system-print SystemPrintTest
+run scanner ScannerTest
 run killed "RestartTest#startsAJobThatNeverEnds"
 adb shell am force-stop "$APP"
 run restarted "RestartTest#theInterruptedJobIsExplained"

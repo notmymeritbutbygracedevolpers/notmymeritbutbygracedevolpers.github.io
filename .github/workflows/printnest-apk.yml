@@ -70,6 +70,12 @@ jobs:
           "$TOOLS/aapt2" dump permissions "$APK"
           ls -l "$APK"
           echo "Native libraries:"; unzip -l "$APK" | grep "\.so$" || echo none
+          echo "Parts of the app that Android can start:"
+          "$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -A3 -E "E: (activity|service|receiver|provider)" | grep -oE 'name\([^)]*\)="[^"]*"' | cut -d'"' -f2 | sort | tee parts.txt
+          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath | grep -oE "[a-z][a-zA-Z0-9.-]+:[a-zA-Z0-9.-]+:[0-9][^ ]*" | sort -u > libraries.txt
+          echo "Libraries: $(wc -l < libraries.txt)"; grep -E "google\.(android\.gms|mlkit|firebase|android\.datatransport)" libraries.txt || true
+          if grep -E "TransportBackendDiscovery" parts.txt; then echo "Usage logging can still be sent"; exit 1; fi
+          if grep -iE "play-services-(ads|measurement|analytics)|firebase-(analytics|crashlytics|perf)|facebook|appsflyer|adjust\.|unity3d|applovin|admob" libraries.txt; then echo "Advertising or tracking library found"; exit 1; fi
 
       - name: Results
         if: always()

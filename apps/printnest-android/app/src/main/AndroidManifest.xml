@@ -99,6 +99,11 @@
             <meta-data android:name="android.printservice" android:resource="@xml/print_service" />
         </service>
 
+        <!-- The library of the smart scanner brings Google's usage logging along. Without this entry it finds no way to send anything. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

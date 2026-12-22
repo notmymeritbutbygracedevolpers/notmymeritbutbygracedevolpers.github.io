@@ -19,6 +19,8 @@ PrintNest has no server, no account, no ads, no analytics and no tracking. It co
 
 Nothing else. There is no code in the app that contacts the makers of PrintNest.
 
+**About the smart scanner.** Its library, Google's ML Kit, normally also sends usage figures to Google. PrintNest removes the part that sends them. The scanner itself runs inside Google Play services, though, and what Play services does is decided by Google. If you do not want that, use **Take a photo** instead. It works entirely inside PrintNest.
+
 ## Permissions
 
 | Permission | Asked when | Without it |

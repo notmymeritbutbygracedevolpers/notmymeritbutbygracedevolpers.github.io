@@ -10,7 +10,7 @@ The full licence texts are in `feature/settings/src/main/assets/licences` and in
 | PdfBox-Android, by Tom Roush, based on Apache PDFBox | 2.0.27.0 | Apache 2.0 |
 | Bouncy Castle, used by PdfBox-Android for locked files | as required by PdfBox-Android | Bouncy Castle Licence (MIT style) |
 | ZXing core, for QR codes and barcodes | 3.6.0 | Apache 2.0 |
-| ML Kit document scanner, by Google | 16.0.0 | Not open source. ML Kit Terms of Service: https://developers.google.com/ml-kit/terms |
+| ML Kit document scanner, by Google | 16.0.0 | Not open source. ML Kit Terms of Service: https://developers.google.com/ml-kit/terms. Its usage logging is switched off in PrintNest |
 | Material Symbols icons, by Google | shapes copied as vector drawings | Apache 2.0 |
 | Bricolage Grotesque typeface, by the Bricolage Grotesque Project Authors | 2022 | SIL Open Font License 1.1 |
 
