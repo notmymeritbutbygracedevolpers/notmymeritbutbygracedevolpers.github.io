@@ -40,7 +40,7 @@ import kotlin.math.roundToInt
 /** Makes saved printers available in the Print dialog of every app. */
 @AndroidEntryPoint
 class SystemPrintService : PrintService() {
-    @Inject lateinit var printers: PrinterRepository
+    @Inject lateinit var repository: PrinterRepository
 
     @Inject lateinit var jobs: JobRepository
 
@@ -62,7 +62,7 @@ class SystemPrintService : PrintService() {
         override fun onStartPrinterDiscovery(priorityList: MutableList<PrinterId>) {
             listing?.cancel()
             listing = scope.launch {
-                printers.printers.collect { list ->
+                repository.printers.collect { list ->
                     val shown = list.map { info(it, PrinterInfo.STATUS_IDLE) }
                     val gone = getPrinters().map { it.id }.filter { id -> shown.none { it.id == id } }
                     if (gone.isNotEmpty()) removePrinters(gone)
@@ -80,7 +80,7 @@ class SystemPrintService : PrintService() {
         override fun onStartPrinterStateTracking(printerId: PrinterId) {
             tracking[printerId]?.cancel()
             tracking[printerId] = scope.launch {
-                val saved = printers.byId(printerId.localId) ?: return@launch
+                val saved = repository.byId(printerId.localId) ?: return@launch
                 addPrinters(listOf(info(saved, PrinterInfo.STATUS_IDLE)))
                 val state = gateway.status(saved).state
                 val fresh = try {
@@ -126,7 +126,7 @@ class SystemPrintService : PrintService() {
         }
         printJob.start()
         scope.launch {
-            val printer = printers.byId(target)
+            val printer = repository.byId(target)
             if (printer == null) {
                 data.close()
                 printJob.fail(getString(R.string.error_printer_removed))

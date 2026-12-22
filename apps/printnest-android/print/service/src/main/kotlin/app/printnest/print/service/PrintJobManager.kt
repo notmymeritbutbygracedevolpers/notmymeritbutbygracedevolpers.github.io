@@ -39,7 +39,7 @@ class PrintJobManager @Inject constructor(
     /** Called once when the app starts. Jobs that were cut off are marked, waiting ones continue. */
     fun recover() = scope.launch {
         for (job in jobs.unfinished()) {
-            if (job.id in running) continue
+            if (running.containsKey(job.id)) continue
             if (job.state == JobState.QUEUED) start(job.id, job.printerId) else jobs.move(job.id, JobState.FAILED, PrintError.Interrupted)
         }
         documents.clean(neededDocuments())
