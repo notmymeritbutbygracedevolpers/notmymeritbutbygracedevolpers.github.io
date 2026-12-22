@@ -203,7 +203,7 @@ A page is divided in two again and again until there is one part for each photo.
 | IPP | CUPS `ippeveprinter` as three virtual printers: PDF, PWG only, Apple Raster only |
 | Port 9100, LPD | A capture server. What it receives is decoded and checked |
 | Faults | Nobody listening, a line that drops in the middle, a changed certificate, silent and damaged SNMP answers, cancelling, the app being killed |
-| Android parts | Instrumented tests on Android 8, 14 and 16 |
+| Android parts | Instrumented tests on Android 8, 11, 13, 14 and 16 |
 | Android's Print dialog | UI Automator prints from the system dialog through PrintNest |
 | Screens | Every main screen is opened and photographed on a phone in light and dark, and on a tablet |
 

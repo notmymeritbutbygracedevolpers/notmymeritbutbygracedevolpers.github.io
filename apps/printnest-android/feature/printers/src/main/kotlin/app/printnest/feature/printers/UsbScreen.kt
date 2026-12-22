@@ -197,6 +197,7 @@ private fun Steps(context: Context) = Panel {
     Step(2, stringResource(R.string.printers_join_cables), stringResource(R.string.printers_otg_adapter_goes_into_phone))
     Step(3, stringResource(R.string.printers_switch_printer), stringResource(R.string.printers_wait_until_its_light_stops))
     Step(4, stringResource(R.string.printers_say_yes_android), stringResource(R.string.printers_when_asks_choose_printnest_tick))
+    Note(stringResource(R.string.printers_does_another_printing_app_open))
 }
 
 @Composable

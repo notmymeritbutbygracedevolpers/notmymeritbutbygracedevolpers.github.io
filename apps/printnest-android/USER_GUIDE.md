@@ -20,6 +20,8 @@ From then on the printer connects by itself, and every print goes over the cable
 | No printer on the cable | Something else is plugged in, or the printer's square plug is loose |
 | This phone cannot use USB printers | Its USB port only charges and copies files. Use Wi-Fi or Bluetooth |
 
+**Another printing app opens instead?** It was chosen for this printer once. In the phone's Settings open **Apps**, choose that app, tap **Open by default** and clear its default preferences. Then plug the printer in again and choose PrintNest.
+
 ## Add your printer another way
 
 Open **Printers** and tap **Add**.
@@ -90,6 +92,7 @@ Then choose a filter, add more pages, and print or save as PDF.
 |---|---|
 | Out of paper, or the printer is busy | Add paper, or look at the lights of the printer. The job goes on by itself |
 | The printer was unplugged | Plug it in again and tap **Try again** in the queue |
+| Another app has the printer | Close the other printing app. If that does not help, unplug the cable and plug it in again |
 | The printer cannot be reached | Check that it is on and on the same Wi-Fi. Open its page and tap **Run check** |
 | The certificate has changed | Expected after a printer reset or replacement. Remove the printer and add it again. If nothing changed, ask the person who runs the network |
 | This printer needs its own driver | It only understands its maker's own app. Epson inkjets are not among them, they have a built-in driver. In the preview menu choose **Android print dialog** with the maker's print service, or save as PDF |

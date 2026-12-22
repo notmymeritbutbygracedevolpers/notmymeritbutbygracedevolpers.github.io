@@ -14,6 +14,7 @@ import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SizePt
 import app.printnest.core.model.shielded
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSNull
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.LayerUtility
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
@@ -171,16 +172,16 @@ object PdfOutput {
     fun prepare(source: File, out: File) {
         try {
             reading {
-                val tidy = PdfShape.isTidy(source)
+                val shape = PdfShape.of(source)
                 // The last page of half a download would come out half empty, and nobody would know why.
-                if (!tidy && PdfShape.isCut(source)) throw PrintException(PrintError.CorruptFile(source.name))
+                if (shape == PdfShape.CUT) throw PrintException(PrintError.CorruptFile(source.name))
                 load(source).use { document ->
                     val pages = present(document)
-                    if (pages == 0) throw PrintException(PrintError.CorruptFile(source.name))
+                    if (pages == 0 || shape == PdfShape.OPEN && isMissingParts(document)) throw PrintException(PrintError.CorruptFile(source.name))
                     if (pages < document.numberOfPages) throw IOException("Pages are missing")
                     when {
                         document.isEncrypted -> saveOpen(document, out)
-                        tidy -> source.copyTo(out, overwrite = true)
+                        shape == PdfShape.TIDY -> source.copyTo(out, overwrite = true)
                         // All pages are there, only the end of the file is damaged. Written anew, Android can read it as well.
                         else -> document.save(out)
                     }
@@ -194,6 +195,9 @@ object PdfOutput {
             source.copyTo(out, overwrite = true)
         }
     }
+
+    /** True when something refers to an object that never arrived, because the download stopped before it. */
+    private fun isMissingParts(document: PDDocument): Boolean = document.document.objects.any { it.getObject().let { o -> o == null || o is COSNull } }
 
     /** How many of its pages a file really holds. */
     private fun present(document: PDDocument): Int = try {

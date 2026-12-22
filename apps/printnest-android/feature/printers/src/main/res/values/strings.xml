@@ -120,6 +120,7 @@
     <string name="printers_wait_until_its_light_stops">Wait until its light stops blinking.</string>
     <string name="printers_say_yes_android">Say yes to Android</string>
     <string name="printers_when_asks_choose_printnest_tick">When it asks, choose PrintNest and tick Always. From then on the printer connects by itself.</string>
+    <string name="printers_does_another_printing_app_open">Does another printing app open instead? In Settings, open Apps, choose that app, tap Open by default, and clear its default preferences. Then plug the printer in again.</string>
     <string name="printers_what_phone_sees">What the phone sees</string>
     <string name="printers_no_usb_device">No USB device</string>
     <string name="printers_printer">Printer, %1$s</string>

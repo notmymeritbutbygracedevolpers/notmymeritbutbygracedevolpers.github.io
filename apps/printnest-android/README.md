@@ -57,7 +57,7 @@ You need JDK 21 and the Android SDK (platform 37.1).
 ./gradlew assembleRelease                                 # small, optimised build
 ```
 
-GitHub Actions does the same on every push, then runs the app on Android 8, 14 and 16 against virtual printers. One of them is a virtual Epson L3150 on the USB port. See `.github/workflows/printnest-apk.yml` in the root of this repository.
+GitHub Actions does the same on every push, then runs the app on Android 8, 11, 13, 14 and 16 against virtual printers. One of them is a virtual Epson L3150 on the USB port. See `.github/workflows/printnest-apk.yml` in the root of this repository.
 
 ### Sign with your own key
 

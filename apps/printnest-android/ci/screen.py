@@ -42,17 +42,21 @@ def size():
 
 def free_area():
     """Top and bottom of what belongs to the app. A tap on the bar with the clock or on the one with Back goes to Android."""
-    windows, height = adb("shell", "dumpsys", "window"), size()[1]
+    windows, (width, height) = adb("shell", "dumpsys", "window"), size()
     dp = int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
-    clock = re.search(r"type=(?:ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[\d+,(\d+)\]", windows)
-    keys = re.search(r"type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[0,([1-9]\d+)\]\[\d+,\d+\]", windows)
+    # Android also lists these bars for other positions of the phone, so only those that fit the screen count.
+    clock = re.search(rf"type=(?:ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[{width},([1-9]\d+)\]", windows)
+    keys = re.search(rf"type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[0,([1-9]\d+)\]\[{width},{height}\]", windows)
     return int(clock[1]) if clock else round(24 * dp), int(keys[1]) if keys else round(height - 48 * dp)
 
 
-def scroll(down=True):
+def scroll(pixels):
+    """Moves the page up by about so many pixels, or down when the number is negative. Slowly, so that it does not run on."""
     width, height = size()
-    low, high = height * 68 // 100, height * 30 // 100
-    adb("shell", "input", "swipe", str(width // 2), str(low if down else high), str(width // 2), str(high if down else low), "600")
+    half = max(-height * 19 // 100, min(height * 19 // 100, pixels // 2))
+    if abs(half) < 40:
+        half = 40 if half >= 0 else -40
+    adb("shell", "input", "swipe", str(width // 2), str(height // 2 + half), str(width // 2), str(height // 2 - half), "1200")
     time.sleep(0.5)
 
 
@@ -77,7 +81,7 @@ def wait(text, seconds=60, exact=True):
     fail(text)
 
 
-def reach(text, seconds=60, exact=True):
+def reach(text, seconds=90, exact=True):
     """Where [text] can be tapped. Scrolls like a person does: out from under the bars, further down, and back up from the end."""
     start = time.time()
     down, before = True, None
@@ -93,19 +97,20 @@ def reach(text, seconds=60, exact=True):
         if free:
             return free[-1] if text in TABS else free[0]
         if found:
-            down = found[0][1] >= bottom
-        elif time.time() < start + 6:
+            scroll(found[0][1] - (top + bottom) // 2)
+            continue
+        if time.time() < start + 6:
             time.sleep(1)
             continue
-        elif shown == before:
+        if shown == before:
             # Nothing has moved, so this is the end of the page.
             down = not down
         before = shown
-        scroll(down)
+        scroll(size()[1] if down else -size()[1])
     fail(text)
 
 
-def tap(text, seconds=60, exact=True):
+def tap(text, seconds=90, exact=True):
     x, y = reach(text, seconds, exact)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.5)
