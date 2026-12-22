@@ -201,9 +201,11 @@ class PipelineTest {
         val photo = Support.file("photo-0.jpg").readBytes()
         fun pdf(objects: String) = "%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n${objects}trailer<</Root 1 0 R>>\n%%EOF".toByteArray()
         val bad = LinkedHashMap<String, ByteArray>()
-        for (percent in listOf(1, 20, 50, 80, 97)) bad["Half $percent.pdf"] = whole.copyOf(whole.size * percent / 100)
-        val text = String(whole, Charsets.ISO_8859_1)
-        bad["No table.pdf"] = whole.copyOf(text.lastIndexOf("\nxref") + 1)
+        // Behind the pages there is only the table that says where they are.
+        val table = String(whole, Charsets.ISO_8859_1).lastIndexOf("\nxref") + 1
+        for (percent in listOf(1, 20, 50, 80, 99)) bad["Half $percent.pdf"] = whole.copyOf(table * percent / 100)
+        bad["No table.pdf"] = whole.copyOf(table)
+        bad["Cut table.pdf"] = whole.copyOf((table + whole.size) / 2)
         bad["Junk behind.pdf"] = whole + "<html>".repeat(1000).toByteArray()
         bad["No pages.pdf"] = pdf("")
         bad["Odd pages.pdf"] = pdf("2 0 obj 5 endobj\n")
@@ -219,7 +221,7 @@ class PipelineTest {
             if (result is ImportResult.Failed) assertTrue("$name: ${result.error}", name in result.error.message) else assertTrue("$name: $result", result is ImportResult.Ready)
             if (name.startsWith("Half")) assertTrue("$name would print with holes: $result", result is ImportResult.Failed)
             // All pages of these are there, only the end is damaged.
-            if (name == "No table.pdf" || name == "Junk behind.pdf") assertEquals("$name: $result", 10, (result as? ImportResult.Ready)?.document?.pageCount)
+            if ("table" in name || name == "Junk behind.pdf") assertEquals("$name: $result", 10, (result as? ImportResult.Ready)?.document?.pageCount)
             val next = importer.import(listOf(Support.asset("ten.pdf")))
             assertTrue("a good file after $name: $next", next is ImportResult.Ready)
         }
@@ -431,9 +433,11 @@ class PipelineTest {
         launch {
             withTimeout(60_000) { Support.hooks.jobs().watch(id).first { it?.state == JobState.SENDING && it.sheetsDone > 0 } }
             delay(300)
+            assertTrue("the phone could fall asleep in the middle of a job", Support.keptAwake())
             Support.hooks.manager().cancel(id)
         }
         val job = withTimeout(90_000) { Support.hooks.jobs().watch(id).first { it != null && it.state.finished } }
         assertEquals(JobState.CANCELLED, job?.state)
+        withTimeout(10_000) { while (Support.keptAwake()) delay(200) }
     }
 }

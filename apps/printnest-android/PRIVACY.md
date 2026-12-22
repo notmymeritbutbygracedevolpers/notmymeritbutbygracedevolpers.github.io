@@ -34,6 +34,8 @@ PrintNest does not ask for access to your storage. You pick files and photos in 
 
 A USB printer needs your permission as well. Android asks for it when you plug the printer in.
 
+While a job is on its way, PrintNest keeps the phone awake, so that a page does not stop in the middle when the screen goes dark. Android allows this without a question.
+
 ## Secure printers
 
 The first time you use a printer with secure IPP, PrintNest remembers its certificate. If a different certificate appears later, nothing is sent and PrintNest tells you.

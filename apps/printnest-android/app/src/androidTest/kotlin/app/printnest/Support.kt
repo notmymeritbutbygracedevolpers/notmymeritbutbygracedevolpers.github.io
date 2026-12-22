@@ -3,6 +3,7 @@ package app.printnest
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.ParcelFileDescriptor
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -39,6 +40,13 @@ object Support {
         val file = File(File(context.cacheDir, "shared").apply { mkdirs() }, name)
         InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
         return file
+    }
+
+    /** True while a job keeps the phone from falling asleep. */
+    fun keptAwake(): Boolean {
+        val answer = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("dumpsys power")
+        val text = ParcelFileDescriptor.AutoCloseInputStream(answer).bufferedReader().use { it.readText() }
+        return Regex("PARTIAL_WAKE_LOCK\\s+'PrintNest:printing'").containsMatchIn(text)
     }
 
     /** A file with these contents, handed over like one from another app. */

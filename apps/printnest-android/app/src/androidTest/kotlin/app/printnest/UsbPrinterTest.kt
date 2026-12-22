@@ -1,5 +1,7 @@
 package app.printnest
 
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbManager
 import android.os.SystemClock
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -194,6 +196,30 @@ class UsbPrinterTest {
         assertEquals(JobState.CANCELLED, job(id, 30) { it.state.finished }.state)
         Support.expect(job(start("ten.pdf", printer, PrintSettings(pageRange = "5")), 120) { it.state.finished }, JobState.SENT)
         println("RAN: ${printer("save usb-cancel")}")
+    }
+
+    /** Many people have a second printing app, and that one can still hold the printer. Then PrintNest takes over, or says what to do. */
+    @Test
+    fun step7b_anotherAppHoldsThePrinter() {
+        val printer = ready()
+        val manager = Support.context.getSystemService(UsbManager::class.java)
+        val device = manager.deviceList.values.first { it.vendorId == 0x04B8 }
+        val part = (0 until device.interfaceCount).map { device.getInterface(it) }.first { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }
+        val other = checkNotNull(manager.openDevice(device))
+        check(other.claimInterface(part, true))
+        val id = start("photo.jpg", printer)
+        val first = job(id, 120) { it.state.finished }
+        println("RAN: another app holds the printer, the job is ${first.state} ${first.errorTitle}")
+        other.releaseInterface(part)
+        other.close()
+        if (first.state == JobState.FAILED) {
+            assertEquals("Another app has the printer", first.errorTitle)
+            runBlocking { Support.hooks.manager().again(id).join() }
+            Support.expect(job(id, 120) { it.state.finished && it.state != JobState.FAILED }, JobState.SENT)
+        } else {
+            Support.expect(first, JobState.SENT)
+        }
+        println("RAN: ${printer("save usb-shared")}")
     }
 
     private fun printed(seconds: Long = 120) {

@@ -104,6 +104,8 @@ class PrintEngine @Inject constructor(
 
     /** Runs the job to its end. Always leaves it in a finished state, also when the coroutine is cancelled. */
     suspend fun run(job: PrintJob) {
+        val awake = Awake(context)
+        awake.renew()
         try {
             shielded({ PrintException(PrintError.Unexpected(it.message.orEmpty()), it) }) {
                 if (!jobs.move(job.id, JobState.PREPARING)) return
@@ -111,7 +113,7 @@ class PrintEngine @Inject constructor(
                 val live = gateway.reachable(printer.endpoint)
                 try {
                     val ready = gateway.refresh(printer.copy(endpoint = live))
-                    print(job, ready)
+                    print(job, ready, awake)
                 } finally {
                     gateway.release(printer.endpoint)
                 }
@@ -126,11 +128,12 @@ class PrintEngine @Inject constructor(
         } catch (_: OutOfMemoryError) {
             jobs.move(job.id, JobState.FAILED, PrintError.NotEnoughMemory)
         } finally {
+            awake.close()
             _progress.update { it - job.id }
         }
     }
 
-    private suspend fun print(job: PrintJob, printer: Printer) {
+    private suspend fun print(job: PrintJob, printer: Printer, awake: Awake) {
         val settings = SupportedOptions.forPrinter(printer, job.settings.paper).constrain(job.settings)
         val plan = when (val p = CapabilityResolver.resolve(printer.capabilities, printer.endpoint, settings)) {
             is OutputPlan.NotSupported -> throw PrintException(p.error)
@@ -146,8 +149,16 @@ class PrintEngine @Inject constructor(
             coroutineScope {
                 val progress = MutableStateFlow(0)
                 val total = sides.size * settings.copies
-                val watcher = launch { progress.collect { jobs.setProgress(job.id, min(it, total), total) } }
-                val work = Work(job, printer, settings, plan, pages, sides, selected, source, progress) { part -> _progress.update { it + (job.id to part.coerceIn(0f, 1f)) } }
+                val watcher = launch {
+                    progress.collect {
+                        awake.renew()
+                        jobs.setProgress(job.id, min(it, total), total)
+                    }
+                }
+                val work = Work(job, printer, settings, plan, pages, sides, selected, source, progress) { part ->
+                    awake.renew()
+                    _progress.update { it + (job.id to part.coerceIn(0f, 1f)) }
+                }
                 if (printer.endpoint.isIpp) throughIpp(work) else direct(work)
                 watcher.cancel()
                 jobs.setProgress(job.id, total, total)

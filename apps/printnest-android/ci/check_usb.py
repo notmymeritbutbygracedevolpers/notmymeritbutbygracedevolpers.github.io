@@ -76,6 +76,8 @@ after = job("usb-cancel", 2, cancelled=True)
 if after:
     check(len(after[0].pages) < 10, f"usb-cancel: the cancelled job ends after {len(after[0].pages)} pages, in the proper way")
     same_pages("usb-cancel, the next job", after, 4, 1)
+shared = job("usb-shared", 1)
+check(bool(shared) and len(shared[0].pages) == 1, "usb-shared: one whole photo, although another app was holding the printer")
 for name, what in (("usb-test-page", "the test page"), ("usb-release", "the test page of the finished APK")):
     found = job(name, 1)
     if found:

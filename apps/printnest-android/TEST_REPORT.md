@@ -54,6 +54,7 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | Cable pulled out in the middle of a job: explained, and "Try again" prints all pages | PASS | PASS |
 | Plugged in again after "Always open PrintNest": ready in 2.4 seconds without a question | PASS | PASS |
 | A cancelled job ends properly, and the next one is clean | PASS | PASS |
+| Another app is holding the printer: PrintNest takes it over and prints | PASS | PASS |
 | Help page, test page | PASS | PASS |
 | Photo page with four photos: a margin of 5 mm measures 5.01 mm on the paper | PASS | PASS |
 | **Release APK:** plug in, allow, print the test page | PASS | PASS |
@@ -118,6 +119,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Half a download, or an odd answer of a printer, could close the app, because libraries report such things with errors that nobody had announced. Found by random damage and by reading the code | Every call into a library, a driver or another app goes through one shield, which turns these errors into messages | `damagedFilesNeverEndTheApp`, `ShieldTest` |
 | Messages about damaged files named the private copy instead of the file | They use the name that the user knows | `damagedFilesNeverEndTheApp` |
 | The keyboard covered the lower fields and the button of a form | The page moves up | `nothingHidesBehindTheKeyboard` |
+| On a real phone the processor sleeps soon after the screen goes dark, and a job could have stopped in the middle of a page. Emulators never sleep, so no test showed it. Found by reading the code | A lock keeps the phone awake for the time of a job | `runningJobCanBeCancelled` checks the lock |
 | PrintNest was offered for shared words and links, but did nothing with them | Words become a page, links open as a web page | `sharedWordsBecomeAPage`, `aSharedLinkOpensAsAWebPage` |
 | The newest file of a connected folder was added to the left of the visible part of Recent files | The row goes back to its start | `FilesTest` |
 | On a phone, the button of the empty photo page was cut off | A start screen of its own | `release_check.py` |

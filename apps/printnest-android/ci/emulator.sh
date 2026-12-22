@@ -14,6 +14,9 @@ adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure show_first_crash_dialog 0
 # The emulator has a keyboard of its own, which would keep the one on the screen away.
 adb shell settings put secure show_ime_with_hard_keyboard 1
+# Android reads that setting only when something about the screen changes.
+adb shell wm density 400; sleep 1; adb shell wm density reset
+adb shell am force-stop com.google.android.apps.nexuslauncher
 # Android 8 plays a small phone, so that things that only fit on large screens are found.
 if [ "$API" = 26 ]; then
   adb shell wm size 720x1280

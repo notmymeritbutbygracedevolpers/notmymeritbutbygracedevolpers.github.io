@@ -137,6 +137,12 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         "Connect the cable and switch the printer on. On some phones OTG has to be switched on in Settings first.",
     )
 
+    data object UsbInUse : PrintError(
+        "Another app has the printer",
+        "A USB printer listens to one app at a time.",
+        "Close the other printing app. If that does not help, pull the cable out, plug it in again and choose PrintNest.",
+    )
+
     data class PermissionMissing(val what: String) : PrintError(
         "Permission needed",
         "PrintNest needs access to $what for this printer.",

@@ -171,7 +171,7 @@ class UsbPrinters(private val context: Context) {
         val connection = usb.openDevice(device) ?: throw PrintException(PrintError.UsbUnplugged)
         if (!connection.claimInterface(target, true)) {
             connection.close()
-            throw IOException("Another app is using the USB printer")
+            throw PrintException(PrintError.UsbInUse)
         }
         // Printers with a single way of talking do not like to be told which one to use.
         if (printerInterfaces(device).count { it.id == target.id } > 1) connection.setInterface(target)
@@ -233,7 +233,9 @@ class UsbPrinters(private val context: Context) {
             return if (read == 1) answer[0].toInt() and 0xFF else null
         }
 
+        /** A plain zero comes from printers that do not fill in this answer. It says nothing, so it is no reason to alarm anybody. */
         internal fun alertsOf(status: Int): List<PrinterAlert> = when {
+            status == 0 -> emptyList()
             status and STATUS_PAPER_EMPTY != 0 -> listOf(PrinterAlert.PAPER_OUT)
             status and STATUS_NOT_ERROR == 0 -> listOf(PrinterAlert.OTHER)
             else -> emptyList()
