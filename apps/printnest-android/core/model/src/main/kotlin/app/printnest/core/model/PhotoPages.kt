@@ -349,7 +349,6 @@ object PhotoLayout {
     }
 
     private const val PHOTO_AREA_MM2 = 10_000f
-    private const val MOSAIC_GAIN = 1.06f
 }
 
 /** A line that shows why a photo snapped into place. */
