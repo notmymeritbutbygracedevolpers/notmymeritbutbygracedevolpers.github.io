@@ -267,7 +267,7 @@ class DiscoveryManager @Inject constructor(@ApplicationContext private val conte
 
     /** Everything found on all connections, with repeats for one printer joined together. */
     fun printers(bluetooth: Boolean): Flow<List<DiscoveredPrinter>> {
-        val none = flowOf(emptyList())
+        val none: Flow<List<DiscoveredPrinter>> = flowOf(emptyList())
         return combine(
             MdnsDiscoverer(context).printers(),
             UsbDiscoverer(context, usb).printers(),
