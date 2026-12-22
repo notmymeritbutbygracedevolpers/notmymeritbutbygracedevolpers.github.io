@@ -161,7 +161,7 @@ internal fun PageCanvas(
         }
         view.carried?.let { (id, finger) -> carried(shown, id, finger, view, bitmaps, page) }
         val place = selected?.let { shown.placeOf(it) }?.takeIf { it.page == page }
-        if (place != null && view.carried == null) {
+        if (selected != null && place != null && view.carried == null) {
             frame(place, sheet, view, colors.primary, handles = shown.byHand || shown.words(selected) != null)
             val label = "${(place.width / POINTS_PER_MM).roundToInt()} \u00d7 ${(place.height / POINTS_PER_MM).roundToInt()} mm"
             val text = measurer.measure(label, TextStyle(color = colors.onPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold))
@@ -303,12 +303,12 @@ private fun PhotoProject.isLoose(id: Long): Boolean = byHand || words(id) != nul
 private fun holdAt(project: PhotoProject, page: Int, selected: Long?, view: PageView, at: Offset, grip: Float, reach: Float): Hold? {
     val sheet = project.sheet
     val place = selected?.takeIf { project.isLoose(it) }?.let { project.placeOf(it) }?.takeIf { it.page == page }
-    if (place != null) {
+    if (selected != null && place != null) {
         if ((handleOfTurn(place, sheet, view, reach) - at).getDistance() < grip) return Hold.Turn(selected, place)
         CORNERS.map { (x, y) -> Triple(x, y, (handleOfCorner(place, sheet, view, x, y) - at).getDistance()) }.minBy { it.third }.takeIf { it.third < grip }?.let { return Hold.Corner(selected, place, it.first, it.second) }
     }
     val on = view.toPaper(sheet, at)
-    if (place != null && place.contains(on.x, on.y)) return Hold.Thing(selected, place)
+    if (selected != null && place != null && place.contains(on.x, on.y)) return Hold.Thing(selected, place)
     val id = project.at(page, on.x, on.y, SLACK_PT) ?: return null
     return project.placeOf(id)?.let { Hold.Thing(id, it) }
 }

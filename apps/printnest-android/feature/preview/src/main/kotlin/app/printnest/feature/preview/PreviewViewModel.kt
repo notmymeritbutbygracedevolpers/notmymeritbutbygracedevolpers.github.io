@@ -120,7 +120,8 @@ class PreviewViewModel @Inject constructor(
             _state.update { it.copy(loading = false, error = e.error) }
             return
         }
-        _state.update { it.copy(loading = false, document = document, printers = printers.list(), photoCount = withContext(Dispatchers.IO) { documents.photos(id).size }) }
+        val photos = withContext(Dispatchers.IO) { documents.photos(id).size }
+        _state.update { it.copy(loading = false, document = document, photoCount = photos) }
         use(active.printer.first())
     }
 

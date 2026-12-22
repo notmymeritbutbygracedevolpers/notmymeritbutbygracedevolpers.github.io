@@ -9,11 +9,11 @@ import android.provider.DocumentsContract.Document
 import androidx.activity.result.contract.ActivityResultContract
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.coroutines.coroutineContext
 
 /** A folder that the user has connected. */
 data class WatchedFolder(val uri: Uri, val name: String)
@@ -50,7 +50,7 @@ class WatchedFolders @Inject constructor(@ApplicationContext private val context
         val open = ArrayDeque(listOf(DocumentsContract.getTreeDocumentId(folder.uri) to 0))
         var visited = 0
         while (open.isNotEmpty() && visited < MAX_FOLDERS && found.size < MAX_FILES) {
-            coroutineContext.ensureActive()
+            currentCoroutineContext().ensureActive()
             val (id, depth) = open.removeFirst()
             visited++
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder.uri, id)

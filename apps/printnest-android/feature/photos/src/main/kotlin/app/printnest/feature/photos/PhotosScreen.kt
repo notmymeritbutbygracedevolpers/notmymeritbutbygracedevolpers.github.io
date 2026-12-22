@@ -112,8 +112,18 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
     }
     FullScreen(full)
     var leaving by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (state.project.isEmpty) onBack() else leaving = true }
-    BackHandler { if (full) full = false else if (state.selected != null) viewModel.select(null) else leave() }
+    val leave: () -> Unit = {
+        if (state.project.isEmpty) onBack() else {
+            leaving = true
+        }
+    }
+    BackHandler {
+        when {
+            full -> full = false
+            state.selected != null -> viewModel.select(null)
+            else -> leave()
+        }
+    }
 
     val editWords: (Long) -> Unit = { id ->
         words = state.project.words(id)

@@ -115,7 +115,7 @@ class UsbPrinters(private val context: Context) {
         val target = printerInterfaces(device).firstOrNull() ?: return null
         val id = visit(device) { connection ->
             // Asking works without taking over the printer. A few devices only answer to their owner.
-            askIdentity(connection, target) ?: if (device.deviceName !in jobs && connection.claimInterface(target, true)) askIdentity(connection, target).also { connection.releaseInterface(target) } else null
+            askIdentity(connection, target) ?: if (!jobs.containsKey(device.deviceName) && connection.claimInterface(target, true)) askIdentity(connection, target).also { connection.releaseInterface(target) } else null
         }
         return id?.also { identities[device.deviceName] = it }
     }

@@ -194,10 +194,12 @@ private fun AddFolder(onDismiss: () -> Unit, onFolder: (Uri) -> Unit) {
         uri?.let(onFolder)
         onDismiss()
     }
-    fun ask(start: Uri) = try {
-        tree.launch(start)
-    } catch (_: ActivityNotFoundException) {
-        missing = true
+    fun ask(start: Uri) {
+        try {
+            tree.launch(start)
+        } catch (_: ActivityNotFoundException) {
+            missing = true
+        }
     }
     AlertDialog(
         onDismiss, title = { Text(stringResource(R.string.home_add_folder)) },
