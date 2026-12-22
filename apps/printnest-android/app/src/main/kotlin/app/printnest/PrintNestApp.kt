@@ -1,0 +1,18 @@
+package app.printnest
+
+import android.app.Application
+import app.printnest.print.service.PrintJobManager
+import app.printnest.render.PdfOutput
+import dagger.hilt.android.HiltAndroidApp
+import javax.inject.Inject
+
+@HiltAndroidApp
+class PrintNestApp : Application() {
+    @Inject lateinit var jobs: PrintJobManager
+
+    override fun onCreate() {
+        super.onCreate()
+        PdfOutput.init(this)
+        jobs.recover()
+    }
+}

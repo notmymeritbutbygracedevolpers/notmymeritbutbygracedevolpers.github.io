@@ -30,7 +30,7 @@ data class DirectPeer(val name: String, val address: String, val isPrinter: Bool
 @SuppressLint("MissingPermission")
 class WifiDirect(private val context: Context) {
     private val manager: WifiP2pManager? = context.getSystemService(WifiP2pManager::class.java)
-    private val channel: WifiP2pManager.Channel? by lazy { manager?.initialize(context, Looper.getMainLooper(), null) }
+    private val link: WifiP2pManager.Channel? by lazy { manager?.initialize(context, Looper.getMainLooper(), null) }
 
     val isAvailable: Boolean
         get() = manager != null && context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)
@@ -40,7 +40,7 @@ class WifiDirect(private val context: Context) {
     /** Nearby Wi-Fi Direct devices, printers first. */
     fun peers(): Flow<List<DirectPeer>> = callbackFlow {
         val p2p = manager
-        val ch = channel
+        val ch = link
         if (p2p == null || ch == null || !hasPermission()) {
             trySend(emptyList())
             close()
@@ -65,7 +65,7 @@ class WifiDirect(private val context: Context) {
     /** Connects and returns the printer's address. Android may ask the user to confirm on the printer. */
     suspend fun connect(address: String): String {
         val p2p = manager ?: throw PrintException(PrintError.PermissionMissing("Wi-Fi Direct"))
-        val ch = channel ?: throw PrintException(PrintError.PermissionMissing("Wi-Fi Direct"))
+        val ch = link ?: throw PrintException(PrintError.PermissionMissing("Wi-Fi Direct"))
         if (!hasPermission()) throw PrintException(PrintError.PermissionMissing("nearby Wi-Fi devices"))
         current(p2p, ch)?.let { return it }
         val config = WifiP2pConfig().apply {
@@ -99,7 +99,7 @@ class WifiDirect(private val context: Context) {
     }
 
     fun disconnect() {
-        val ch = channel ?: return
+        val ch = link ?: return
         manager?.cancelConnect(ch, null)
         manager?.removeGroup(ch, null)
     }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tools_join_files">Join files</string>
+    <string name="tools_pdfs_photos_documents_into_one">PDFs, photos and documents into one PDF</string>
+    <string name="tools_keep_some_pages">Keep some pages</string>
+    <string name="tools_split_out_or_reorder_pages">Split out or reorder pages</string>
+    <string name="tools_turn_pages">Turn pages</string>
+    <string name="tools_fix_sideways_scans">Fix sideways scans</string>
+    <string name="tools_watermark">Watermark</string>
+    <string name="tools_words_across_every_page">Words across every page</string>
+    <string name="tools_page_numbers">Page numbers</string>
+    <string name="tools_1_10_at_bottom">1 / 10 at the bottom</string>
+    <string name="tools_make_smaller">Make it smaller</string>
+    <string name="tools_email_upload_limits">For email and upload limits</string>
+    <string name="tools_remove_password">Remove password</string>
+    <string name="tools_when_know_password">When you know the password</string>
+    <string name="tools_pdf_tools">PDF tools</string>
+    <string name="tools_original_files_never_changed_every">Your original files are never changed. Every tool makes a new PDF, on this phone.</string>
+    <string name="tools_working">Working on it</string>
+    <string name="tools_choose_files_order_want_them">Choose the files in the order you want them. They can be of different kinds.</string>
+    <string name="tools_choose_files">Choose files</string>
+    <string name="tools_choose_file">Choose a file</string>
+    <string name="tools_pages">%1$d pages</string>
+    <string name="tools_locked_enter_its_password">%1$s is locked. Enter its password.</string>
+    <string name="tools_password">Password</string>
+    <string name="tools_unlock">Unlock</string>
+    <string name="tools_pages_keep_order">Pages to keep, in this order</string>
+    <string name="tools_example_3_1_2">For example 3,1-2</string>
+    <string name="tools_make_new_pdf">Make new PDF</string>
+    <string name="tools_right">Right</string>
+    <string name="tools_upside_down">Upside down</string>
+    <string name="tools_left">Left</string>
+    <string name="tools_turn_all_pages">Turn all pages</string>
+    <string name="tools_words">Words</string>
+    <string name="tools_draft">DRAFT</string>
+    <string name="tools_copy">COPY</string>
+    <string name="tools_confidential">CONFIDENTIAL</string>
+    <string name="tools_add_watermark">Add watermark</string>
+    <string name="tools_add_page_numbers">Add page numbers</string>
+    <string name="tools_smallest">Smallest</string>
+    <string name="tools_balanced">Balanced</string>
+    <string name="tools_sharper">Sharper</string>
+    <string name="tools_pages_become_pictures_so_text">Pages become pictures, so text can no longer be selected. Files that are mostly text may not get smaller.</string>
+</resources>

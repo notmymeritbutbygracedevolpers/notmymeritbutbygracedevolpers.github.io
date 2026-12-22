@@ -133,7 +133,7 @@ fun SwitchLine(title: String, checked: Boolean, onChange: (Boolean) -> Unit, mod
 /** Pill chips for one choice out of several. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> Pills(options: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String, modifier: Modifier = Modifier, enabled: (T) -> Boolean = { true }) {
+fun <T> Pills(options: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String, modifier: Modifier = Modifier, enabled: (T) -> Boolean = { true }) {
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (option in options) Pill(label(option), option == selected, enabled(option)) { onSelect(option) }
     }
@@ -144,7 +144,7 @@ fun Pill(text: String, selected: Boolean, enabled: Boolean = true, @DrawableRes 
     val container by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, label = "pill")
     val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Row(
-        Modifier.clip(CircleShape).background(container).selectable(selected, enabled, Role.RadioButton, onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp).alpha(if (enabled) 1f else DISABLED),
+        Modifier.clip(CircleShape).background(container).selectable(selected, enabled, Role.RadioButton, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp).alpha(if (enabled) 1f else DISABLED),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (icon != null) Glyph(icon, size = 20.dp, tint = content)

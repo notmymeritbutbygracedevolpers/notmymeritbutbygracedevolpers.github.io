@@ -16,6 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "PrintNest"
 
+include(":app")
 include(":core:model")
 include(":print:ipp")
 include(":print:raster")
@@ -29,3 +30,12 @@ include(":print:transport")
 include(":print:discovery")
 include(":render")
 include(":print:service")
+include(":feature:home")
+include(":feature:preview")
+include(":feature:printers")
+include(":feature:scan")
+include(":feature:web")
+include(":feature:templates")
+include(":feature:history")
+include(":feature:tools")
+include(":feature:settings")

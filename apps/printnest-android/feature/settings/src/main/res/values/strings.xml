@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_settings">Settings</string>
+    <string name="settings_look">Look</string>
+    <string name="settings_light_or_dark">Light or dark</string>
+    <string name="settings_colours">Colours</string>
+    <string name="settings_print_from_other_apps">Print from other apps</string>
+    <string name="settings_switch_printnest_once_printers_appear">Switch PrintNest on once, and your printers appear in the Print menu of Chrome, Gmail, Gallery and other apps.</string>
+    <string name="settings_1_tap_button_below_2">1. Tap the button below.\n2. Choose PrintNest.\n3. Turn the switch on.</string>
+    <string name="settings_open_print_settings">Open print settings</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_copies_opened_files">Copies of opened files: %1$s</string>
+    <string name="settings_they_private_app_removed_after">They are private to this app and are removed after 7 days.</string>
+    <string name="settings_clear_now">Clear now</string>
+    <string name="settings_help_about">Help and about</string>
+    <string name="settings_user_guide">User guide</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_open_source_licences">Open-source licences</string>
+    <string name="settings_printnest_free_without_ads_accounts">PrintNest %1$s. Free, without ads, accounts or tracking.</string>
+    <string name="settings_add_printer">Add your printer</string>
+    <string name="settings_open_printers_tap_add_wi">Open Printers and tap Add. Wi-Fi and USB printers appear by themselves. For a Bluetooth receipt printer, pair it in the phone settings first. If nothing appears, use Search every address or type the address yourself.</string>
+    <string name="settings_print_photo_or_file">Print a photo or file</string>
+    <string name="settings_tap_photos_or_files_first">Tap Photos or Files on the first screen. Check the preview, choose copies, paper and colour, then tap Print. The preview shows exactly what will be printed.</string>
+    <string name="settings_print_from_chrome_gmail_or">Print from Chrome, Gmail or Gallery</string>
+    <string name="settings_open_settings_printnest_tap_open">Open Settings in PrintNest, tap Open print settings and switch PrintNest on. After that, choose Print in any app and pick your printer.</string>
+    <string name="settings_two_sided_without_two_sided">Two-sided without a two-sided printer</string>
+    <string name="settings_under_more_options_choose_odd">Under More options choose Odd only and print. Turn the stack over, put it back in the tray, choose Even only and print again.</string>
+    <string name="settings_sent_or_printed">Sent or Printed?</string>
+    <string name="settings_printed_means_printer_confirmed_sent">Printed means that the printer confirmed it. Sent means that everything was handed over, but this kind of connection cannot confirm that paper came out.</string>
+    <string name="settings_my_printer_not_supported">My printer is not supported</string>
+    <string name="settings_some_low_cost_printers_only">Some low-cost printers only accept their maker’s private language. Use Android print dialog in the preview menu together with the maker’s own print service, or save the page as PDF.</string>
+    <string name="settings_word_excel_powerpoint">Word, Excel and PowerPoint</string>
+    <string name="settings_docx_xlsx_pptx_open_directly">DOCX, XLSX and PPTX open directly. Text, tables, pictures and basic styles are kept, but charts, SmartArt and unusual fonts can differ. For an exact copy, print from your Office app and choose PrintNest there.</string>
+    <string name="settings_files_stay">Your files stay with you</string>
+    <string name="settings_printnest_has_no_server_no">PrintNest has no server, no account, no ads and no tracking. Files are prepared on this phone and sent only to the printer you choose.</string>
+    <string name="settings_what_uses_network">What uses the network</string>
+    <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, web pages that you open yourself, and Google Play services when you use the smart scanner. Nothing else.</string>
+    <string name="settings_permissions">Permissions</string>
+    <string name="settings_nearby_devices_asked_when_look">Nearby devices is asked for when you look for Bluetooth or Wi-Fi Direct printers. Contacts is asked for only when you print a contact list. Notifications show printing progress. You can refuse any of them and keep using the rest.</string>
+    <string name="settings_copies">Copies</string>
+    <string name="settings_opened_files_copied_private_storage">Opened files are copied to private storage and removed after 7 days, or at once with Clear now in Settings.</string>
+</resources>

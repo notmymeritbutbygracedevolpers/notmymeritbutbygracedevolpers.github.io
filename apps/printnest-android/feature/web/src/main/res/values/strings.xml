@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="web_print_web_page">Print a web page</string>
+    <string name="web_previous_page">Previous page</string>
+    <string name="web_load_again">Load again</string>
+    <string name="web_print_page">Print this page</string>
+    <string name="web_type_address_or_search">Type an address or search</string>
+    <string name="web_go">Go</string>
+    <string name="web_page_not_encrypted_do_not">This page is not encrypted. Do not type passwords or personal details here.</string>
+    <string name="web_any_page_paper">Any page, on paper</string>
+    <string name="web_recipes_tickets_notes_open_page">Recipes, tickets, notes. Open the page, then tap Print this page to check the result first.</string>
+    <string name="web_page_did_not_load">The page did not load</string>
+    <string name="web_try_again">Try again</string>
+    <string name="web_making_pages">Making pages</string>
+</resources>

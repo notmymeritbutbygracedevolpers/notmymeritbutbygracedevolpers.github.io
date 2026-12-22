@@ -7,7 +7,7 @@ plugins {
     alias(libs.plugins.hilt) apply false
 }
 
-val detektCli: Configuration by configurations.creating
+val detektCli = configurations.create("detektCli")
 
 dependencies {
     detektCli(libs.detekt.cli)

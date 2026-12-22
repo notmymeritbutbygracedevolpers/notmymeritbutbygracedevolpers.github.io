@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="history_print_queue">Print queue</string>
+    <string name="history_clear_finished">Clear finished</string>
+    <string name="history_nothing_printed_yet">Nothing printed yet</string>
+    <string name="history_jobs_show_up_here_while">Your jobs show up here while they print, and stay for reprints afterwards.</string>
+    <string name="history_print_something">Print something</string>
+    <string name="history_finished">Finished</string>
+    <string name="history_everything_was_handed_over_connection">Everything was handed over. This connection cannot confirm that paper came out.</string>
+    <string name="history_cancel">Cancel</string>
+    <string name="history_try_again">Try again</string>
+    <string name="history_print_again">Print again</string>
+    <string name="history_delete">Delete</string>
+</resources>
