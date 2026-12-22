@@ -44,6 +44,8 @@ if API >= 29:
     tap("Ward-report.pdf")
     wait("Copies")
     tap("Print")
+    time.sleep(3)
+    tap_if_there("Allow")
     wait("Print queue", 60)
     wait("Ward-report.pdf")
     end = time.time() + 120

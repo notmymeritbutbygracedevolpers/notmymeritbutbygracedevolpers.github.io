@@ -150,7 +150,7 @@ jobs:
         run: python3 ci/check_output.py captures spool emulator-results/received
       - name: Pictures of the screens
         if: always()
-        run: python3 ci/pictures.py emulator-results ${{ matrix.api == 34 && ' ' || 'failed android- release epson' }}
+        run: python3 ci/pictures.py emulator-results ${{ matrix.api == 36 && 'failed android- release epson' || ' ' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

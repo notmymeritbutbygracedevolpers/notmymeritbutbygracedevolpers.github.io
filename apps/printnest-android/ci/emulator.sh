@@ -12,6 +12,11 @@ adb logcat -c
 # Crashes and hangs of the app itself are still found in the log at the end.
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure show_first_crash_dialog 0
+# Android 8 plays a small phone, so that things that only fit on large screens are found.
+if [ "$API" = 26 ]; then
+  adb shell wm size 720x1280
+  adb shell wm density 320
+fi
 adb shell input keyevent KEYCODE_HOME
 sleep 8
 adb logcat -v time > "$OUT/logcat.txt" &
@@ -76,7 +81,11 @@ adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
 # The finished, optimised APK: used through the screen only, because test code cannot reach into it.
 adb uninstall "$APP.test" > /dev/null; adb uninstall "$APP" > /dev/null
-adb shell wm size reset; adb shell wm density reset; adb shell settings put system user_rotation 0
+if [ "$API" = 34 ]; then
+  adb shell wm size reset
+  adb shell wm density reset
+  adb shell settings put system user_rotation 0
+fi
 timeout 900 python3 ci/release_check.py apks/app-release.apk "$OUT/shots" "$API" || { echo "FAILED: release APK"; FAILED=1; }
 grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
 grep -E "crash wasn.t handled by all associated webviews|>>> $APP <<<" "$OUT/logcat.txt" && { echo "FAILED: native crash in the log"; FAILED=1; }
