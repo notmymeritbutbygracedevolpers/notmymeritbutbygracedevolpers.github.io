@@ -14,8 +14,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -133,7 +138,8 @@ fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, version: String
     }
 }
 
-private class Topic(val title: String, val text: String)
+/** [file] is the full text of a licence among the assets. */
+private class Topic(val title: String, val text: String, val file: String? = null)
 
 @Composable
 fun TextPageScreen(page: String, onBack: () -> Unit) {
@@ -149,9 +155,21 @@ fun TextPageScreen(page: String, onBack: () -> Unit) {
                 Panel {
                     Text(t.title, style = MaterialTheme.typography.titleLarge)
                     Text(t.text, style = MaterialTheme.typography.bodyLarge)
+                    if (t.file != null) FullText(t.file)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FullText(file: String) {
+    val context = LocalContext.current
+    var open by rememberSaveable(file) { mutableStateOf(false) }
+    TextButton({ open = !open }) { Text(if (open) stringResource(R.string.settings_hide_full_text) else stringResource(R.string.settings_read_full_text)) }
+    if (open) {
+        val text by produceState("") { value = withContext(Dispatchers.IO) { context.assets.open("licences/$file").bufferedReader().use { it.readText() } } }
+        Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -176,8 +194,8 @@ private fun privacy() = listOf(
 
 @Composable
 private fun licences() = listOf(
-    Topic("Apache License 2.0", "AndroidX and Jetpack Compose, Kotlin and kotlinx.coroutines, Dagger Hilt, PdfBox-Android (Tom Roush, Apache PDFBox), ZXing core, Material Symbols (Google)."),
-    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors."),
+    Topic("Apache License 2.0", "AndroidX and Jetpack Compose, Kotlin and kotlinx.coroutines, Dagger Hilt, PdfBox-Android (Tom Roush, Apache PDFBox), ZXing core, Material Symbols (Google).", "apache-2.0.txt"),
+    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors.", "ofl-1.1.txt"),
     Topic("ML Kit Terms of Service", "The smart scanner is provided by Google Play services through the ML Kit document scanner library."),
-    Topic("Bouncy Castle Licence", "Bouncy Castle, used by PdfBox-Android for locked PDF files. Copyright 2000-2024 The Legion of the Bouncy Castle Inc."),
+    Topic("Bouncy Castle Licence", "Bouncy Castle, used by PdfBox-Android for locked PDF files. Copyright 2000-2021 The Legion of the Bouncy Castle Inc.", "bouncy-castle.txt"),
 )

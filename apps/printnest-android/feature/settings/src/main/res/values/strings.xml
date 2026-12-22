@@ -17,6 +17,8 @@
     <string name="settings_privacy">Privacy</string>
     <string name="settings_open_source_licences">Open-source licences</string>
     <string name="settings_printnest_free_without_ads_accounts">PrintNest %1$s. Free, without ads, accounts or tracking.</string>
+    <string name="settings_hide_full_text">Hide the full text</string>
+    <string name="settings_read_full_text">Read the full text</string>
     <string name="settings_add_printer">Add your printer</string>
     <string name="settings_open_printers_tap_add_wi">Open Printers and tap Add. Wi-Fi and USB printers appear by themselves. For a Bluetooth receipt printer, pair it in the phone settings first. If nothing appears, use Search every address or type the address yourself.</string>
     <string name="settings_print_photo_or_file">Print a photo or file</string>
@@ -34,7 +36,7 @@
     <string name="settings_files_stay">Your files stay with you</string>
     <string name="settings_printnest_has_no_server_no">PrintNest has no server, no account, no ads and no tracking. Files are prepared on this phone and sent only to the printer you choose.</string>
     <string name="settings_what_uses_network">What uses the network</string>
-    <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, web pages that you open yourself, and Google Play services when you use the smart scanner. Nothing else.</string>
+    <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, web pages that you open yourself (words you type are searched on DuckDuckGo), and Google Play services when you use the smart scanner. Nothing else.</string>
     <string name="settings_permissions">Permissions</string>
     <string name="settings_nearby_devices_asked_when_look">Nearby devices is asked for when you look for Bluetooth or Wi-Fi Direct printers. Contacts is asked for only when you print a contact list. Notifications show printing progress. You can refuse any of them and keep using the rest.</string>
     <string name="settings_copies">Copies</string>

@@ -23,8 +23,8 @@ run() { # name, class, extra arguments
 }
 
 # PROBE START
-if [ "$API" -ge 36 ]; then
-  for plan in 0 1 2 3 4 5 6 7 8 9 0 8; do
+if [ "$API" -ge 34 ]; then
+  for plan in X; do
     adb shell am instrument -w -e plan $plan -e class app.printnest.WebProbe "$APP.test/androidx.test.runner.AndroidJUnitRunner" > /dev/null; adb shell am force-stop "$APP"
   done
   grep "I/WebProbe" "$OUT/logcat.txt" | cut -c1-200

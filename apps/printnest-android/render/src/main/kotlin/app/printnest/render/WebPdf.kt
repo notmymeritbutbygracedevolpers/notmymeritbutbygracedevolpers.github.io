@@ -1,6 +1,9 @@
 package app.printnest.render
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.pdf.PdfDocument
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
@@ -25,7 +28,6 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /** Page setup for turning web content into a PDF. Lengths are in millimetres. */
@@ -67,22 +69,25 @@ object WebPdf {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     if (request.url.scheme in BLOCKED) WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))) else null
             }
-            val widthPx = contentWidthPx(setup)
+            val widthPx = contentWidthPx(web, setup)
             layout(web, widthPx, widthPx)
             // A file is used because very large pages do not fit in a data address.
             web.loadDataWithBaseURL("about:blank", document.html, "text/html", "utf-8", null)
             withTimeout(LOAD_TIMEOUT_MS) { loaded.await() }
             delay(SETTLE_MS)
-            write(web, setup, out)
+            write(web, setup, out, patienceMs(document.html.length))
         } finally {
             web.destroy()
         }
     }
 
+    /** How long the print engine may take. Long documents get more time, but nobody should stare at a stuck one. */
+    private fun patienceMs(characters: Int): Long = (PRINT_PATIENCE_MS + characters / 20).coerceAtMost(PRINT_PATIENCE_MAX_MS)
+
     /** Saves the page a WebView is showing. Call on the main thread. */
-    suspend fun write(web: WebView, setup: WebPageSetup, out: File) {
+    suspend fun write(web: WebView, setup: WebPageSetup, out: File, patienceMs: Long = PRINT_PATIENCE_MS * 2) {
         val done = try {
-            withTimeoutOrNull(PRINT_TIMEOUT_MS) { throughPrintEngine(web, setup, out) } ?: false
+            withTimeoutOrNull(patienceMs) { throughPrintEngine(web, setup, out) } ?: false
         } catch (_: LinkageError) {
             // This phone hides the callback classes. The drawing fallback below does the job instead.
             false
@@ -118,26 +123,30 @@ object WebPdf {
 
     private fun drawPages(web: WebView, setup: WebPageSetup, out: File) {
         val density = web.resources.displayMetrics.density
-        val widthPx = if (web.width > 0) web.width else contentWidthPx(setup)
+        val widthPx = if (web.width > 0) web.width else contentWidthPx(web, setup)
         val totalPx = (web.contentHeight * density).roundToInt().coerceAtLeast(1)
         if (web.width == 0 || web.parent == null) layout(web, widthPx, totalPx)
         val pageW = pt(setup.widthMm)
         val pageH = pt(setup.heightMm)
         val scale = (pageW - pt(setup.leftMm) - pt(setup.rightMm)) / widthPx
-        val sliceH = pageH - pt(setup.topMm) - pt(setup.bottomMm)
-        val count = ceil(totalPx * scale / sliceH).toInt().coerceIn(1, MAX_PAGES)
+        val slicePx = (pageH - pt(setup.topMm) - pt(setup.bottomMm)) / scale
         val document = PdfDocument()
         try {
-            for (i in 0 until count) {
-                val page = document.startPage(PdfDocument.PageInfo.Builder(pageW.roundToInt(), pageH.roundToInt(), i + 1).create())
+            var top = 0f
+            var number = 1
+            while (number == 1 || (top < totalPx && number <= MAX_PAGES)) {
+                val bottom = if (top + slicePx >= totalPx) top + slicePx else cleanEnd(web, widthPx, top, top + slicePx)
+                val page = document.startPage(PdfDocument.PageInfo.Builder(pageW.roundToInt(), pageH.roundToInt(), number).create())
                 page.canvas.apply {
                     translate(pt(setup.leftMm), pt(setup.topMm))
-                    clipRect(0f, 0f, widthPx * scale, sliceH)
-                    translate(0f, -i * sliceH)
                     scale(scale, scale)
+                    clipRect(0f, 0f, widthPx.toFloat(), bottom - top)
+                    translate(0f, -top)
                     web.draw(this)
                 }
                 document.finishPage(page)
+                top = bottom
+                number++
             }
             out.outputStream().use { document.writeTo(it) }
         } catch (e: IOException) {
@@ -147,12 +156,43 @@ object WebPdf {
         }
     }
 
+    /** Moves the end of a page up to the emptiest line nearby, so that text and pictures are not cut in two. */
+    private fun cleanEnd(web: WebView, widthPx: Int, top: Float, bottom: Float): Float {
+        val window = (bottom - top) * BREAK_WINDOW
+        val scale = PROBE_WIDTH.toFloat() / widthPx
+        val rows = (window * scale).toInt().coerceAtLeast(1)
+        val bitmap = Bitmap.createBitmap(PROBE_WIDTH, rows, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.WHITE)
+        Canvas(bitmap).apply {
+            scale(scale, scale)
+            translate(0f, window - bottom)
+            web.draw(this)
+        }
+        val line = IntArray(PROBE_WIDTH)
+        var best = rows - 1
+        var fewest = Int.MAX_VALUE
+        for (y in rows - 1 downTo 0) {
+            bitmap.getPixels(line, 0, PROBE_WIDTH, 0, y, PROBE_WIDTH, 1)
+            val changes = (1 until PROBE_WIDTH).count { line[it] != line[it - 1] }
+            if (changes < fewest) {
+                fewest = changes
+                best = y
+            }
+            if (changes == 0) break
+        }
+        bitmap.recycle()
+        return bottom - window + (best + 0.5f) / scale
+    }
+
     private fun layout(web: WebView, width: Int, height: Int) {
         web.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
         web.layout(0, 0, width, height)
     }
 
-    private fun contentWidthPx(setup: WebPageSetup): Int = ((setup.widthMm - setup.leftMm - setup.rightMm) / 25.4f * 160).roundToInt().coerceAtLeast(200)
+    /** The printable width in screen pixels. The web counts 96 of its own pixels to the inch, whatever the screen has. */
+    private fun contentWidthPx(web: WebView, setup: WebPageSetup): Int =
+        ((setup.widthMm - setup.leftMm - setup.rightMm) / 25.4f * 96 * web.resources.displayMetrics.density).roundToInt().coerceAtLeast(200)
+
     private fun mils(mm: Float): Int = (mm / 25.4f * 1000).roundToInt()
     private fun pt(mm: Float): Float = mm / 25.4f * 72
 
@@ -160,7 +200,10 @@ object WebPdf {
     private const val WRITE_MODE = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
     private const val PDF_DPI = 300
     private const val LOAD_TIMEOUT_MS = 60_000L
-    private const val PRINT_TIMEOUT_MS = 90_000L
+    private const val PRINT_PATIENCE_MS = 12_000L
+    private const val PRINT_PATIENCE_MAX_MS = 90_000L
+    private const val BREAK_WINDOW = 0.25f
+    private const val PROBE_WIDTH = 400
     private const val SETTLE_MS = 250L
     private const val MIN_PDF_BYTES = 200L
     private const val MAX_PAGES = 500
