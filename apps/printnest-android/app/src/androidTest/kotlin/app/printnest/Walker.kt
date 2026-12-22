@@ -1,0 +1,75 @@
+package app.printnest
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.util.regex.Pattern
+
+/** Finds things on the screen and presses them. [prefix] is the start of the name of every picture that is kept. */
+class Walker(private val app: ComposeTestRule, private val prefix: String) {
+    val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
+    fun shows(text: String): Boolean = app.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    fun names(description: String): Boolean = app.onAllNodes(hasContentDescription(description, substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    fun wait(text: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { shows(text) }
+    fun waitForName(description: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { names(description) }
+
+    fun shot(name: String) {
+        app.waitForIdle()
+        Thread.sleep(700)
+        Support.screenshot("$prefix-$name")
+    }
+
+    fun button(text: String): SemanticsNodeInteraction = app.onAllNodes(hasText(text) and hasClickAction()).onFirst()
+
+    /** The action is called directly, because the floating bar can cover the middle of a tile. */
+    fun tap(text: String) {
+        wait(text)
+        button(text).performSemanticsAction(SemanticsActions.OnClick)
+        app.waitForIdle()
+    }
+
+    /** Presses a button that has a picture instead of words. */
+    fun press(description: String) {
+        waitForName(description)
+        app.onAllNodes(hasContentDescription(description, substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        app.waitForIdle()
+    }
+
+    fun start() {
+        app.waitForIdle()
+        if (shows("Start")) {
+            shot("00-welcome")
+            tap("Start")
+        }
+        wait("PrintNest")
+    }
+
+    /** Something in a window that belongs to Android or another app. */
+    fun outside(pattern: String, seconds: Long = 20): UiObject2? = device.wait(Until.findObject(By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))), seconds * 1000)
+
+    /** Android's question can take a while to appear, and covers the app until it is answered. */
+    fun allowNotifications(done: () -> Boolean) {
+        val end = System.currentTimeMillis() + 60_000
+        while (!done() && System.currentTimeMillis() < end) outside("allow", 2)?.click()
+    }
+
+    /** Runs [steps] and keeps a picture of what a person would have seen when one of them goes wrong. */
+    fun follow(name: String, steps: () -> Unit) = try {
+        steps()
+    } catch (e: Throwable) {
+        Support.screenshot("$prefix-failed-$name")
+        throw e
+    }
+}

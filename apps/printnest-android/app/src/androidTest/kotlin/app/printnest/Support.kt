@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrintJob
@@ -30,12 +31,18 @@ object Support {
     val hooks: TestHooks by lazy { EntryPointAccessors.fromApplication(context.applicationContext, TestHooks::class.java) }
     private val output: File get() = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
 
-    /** Copies a test file to where the app itself would receive it, and returns its content address. */
-    fun asset(name: String): Uri {
+    /** Copies a test file to where the app itself would receive it. */
+    fun file(name: String): File {
         val file = File(File(context.cacheDir, "shared").apply { mkdirs() }, name)
         InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
-        return FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+        return file
     }
+
+    private fun address(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    fun asset(name: String): Uri = address(file(name))
+
+    /** Hands files to the open app the way another app's share menu does. */
+    fun share(activity: MainActivity, vararg files: File) = activity.runOnUiThread { ViewModelProvider(activity)[AppViewModel::class.java].shared.value = files.map(::address) }
 
     suspend fun open(vararg names: String): PreparedDocument = when (val result = hooks.importer().import(names.map(::asset))) {
         is ImportResult.Ready -> result.document

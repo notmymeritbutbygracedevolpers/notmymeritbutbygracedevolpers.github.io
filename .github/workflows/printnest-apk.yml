@@ -22,7 +22,7 @@ defaults:
 jobs:
   # LAB BEGIN
   lab:
-    if: contains(github.event.head_commit.message, '[usb-lab]')
+    if: contains(github.event.head_commit.message, '-lab]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -39,7 +39,7 @@ jobs:
   # LAB END
 
   build:
-    if: ${{ !contains(github.event.head_commit.message, '[usb-lab]') }}
+    if: ${{ !contains(github.event.head_commit.message, '[only-lab]') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -139,13 +139,14 @@ jobs:
         run: |
           mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \; && ls -l apks
           sudo apt-get update -qq && sudo apt-get install -y -qq cups-ipp-utils > /dev/null
-          pip install --quiet pillow
+          pip install --quiet pymupdf pillow numpy
+          python3 ci/fixtures.py > /dev/null
           mkdir -p spool/all spool/pwg spool/urf
           common="-k -r off -2 -s 240,240 -M PrintNest"
           nohup ippeveprinter $common -d spool/all -p 8631 -m "Virtual MFP" -f application/pdf,image/jpeg,image/pwg-raster "Office Jet" > ipp-all.log 2>&1 &
           nohup ippeveprinter $common -d spool/pwg -p 8632 -m "Virtual PWG" -f image/pwg-raster "PWG only" > ipp-pwg.log 2>&1 &
           nohup ippeveprinter $common -d spool/urf -p 8633 -m "Virtual URF" -f image/urf "URF only" > ipp-urf.log 2>&1 &
-          nohup python3 ci/capture.py captures > capture.log 2>&1 &
+          sudo nohup python3 ci/capture.py captures > capture.log 2>&1 &
           sleep 3; cat ipp-*.log capture.log; ss -ltn | grep -E "863|910|9515"
       - name: Hardware acceleration
         run: |
@@ -166,6 +167,9 @@ jobs:
       - name: Check what the printers received
         if: always()
         run: python3 ci/check_output.py captures spool emulator-results/received
+      - name: Pictures of the screens
+        if: always()
+        run: python3 ci/pictures.py emulator-results ${{ matrix.api == 34 && ' ' || 'failed android- release epson' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

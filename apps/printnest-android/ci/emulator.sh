@@ -22,6 +22,16 @@ once() { # name, class, extra arguments
   grep -q "^OK (" "$OUT/$name.txt"
 }
 
+# Files that the tests look for in Android's own lists.
+adb shell mkdir -p /sdcard/Download /sdcard/Documents
+adb push app/src/androidTest/assets/ten.pdf /sdcard/Download/Ward-report.pdf
+adb push app/src/androidTest/assets/ten.pdf /sdcard/Documents/Timetable.pdf
+if [ "$API" -ge 29 ]; then
+  adb shell content call --uri content://media --method scan_volume --arg external_primary
+else
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Ward-report.pdf
+fi
+
 play_restarts() { grep -c "Killing .*:$APP/.*depends on provider com.google.android.gms/" "$OUT/logcat.txt"; }
 
 run() {
@@ -39,6 +49,9 @@ run() {
 run share ShareTest
 adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
+run photos PhotoPageTest -e look light
+run files FilesTest -e look light
+run update UpdateTest
 run pipeline PipelineTest
 run system-print SystemPrintTest
 run scanner ScannerTest
@@ -55,6 +68,7 @@ if [ "$API" = 34 ]; then
   adb shell wm density 320
   adb shell settings put system user_rotation 1
   run screens-tablet ScreensTest -e look tablet
+  run photos-tablet PhotoPageTest -e look tablet
 fi
 adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"

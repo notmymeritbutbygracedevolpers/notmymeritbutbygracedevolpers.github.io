@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.printnest.core.model.ColorMode
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.Duplex
@@ -331,6 +332,27 @@ class PipelineTest {
         }
         val lpd = Support.printer("LPD", PrinterEndpoint(ConnectionType.LPD, HOST, 9515, "lp"), DirectCapabilities.of(PageLanguage.PCL, "LPD", color = true, hostBased = null))
         Support.expect(Support.print(document, lpd, PrintSettings(pageRange = "1")), JobState.SENT)
+    }
+
+    /**
+     * The printer that version 1.0.21 refused with "This printer needs its own driver": an Epson L3150 that the network
+     * knows only as "port 9100". It has to be recognised, and get its own language.
+     */
+    @Test
+    fun printsOnAnEpsonL3150ByItsAddress() = runBlocking {
+        val endpoint = PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9107)
+        val capabilities = Support.hooks.gateway().probe(endpoint).capabilities
+        assertEquals("EPSON L3150 Series", capabilities.makeAndModel)
+        assertEquals(PageLanguage.ESCPR, capabilities.language)
+        assertTrue("colour", capabilities.color)
+        val printer = Support.printer("Epson L3150", endpoint)
+        val text = Support.print(Support.open("ten.pdf"), printer, PrintSettings(pageRange = "1-3"))
+        Support.expect(text, JobState.SENT)
+        assertTrue(text.format, text.format.startsWith("Epson"))
+        val small = checkNotNull(capabilities.papers.firstOrNull { it.widthMm in 101f..102f && it.heightMm in 152f..153f }) { "4 x 6 paper is missing" }
+        val photo = PrintSettings(paper = small, borderless = true, mediaType = "photographic-glossy", quality = Quality.HIGH)
+        Support.expect(Support.print(Support.open("photo.jpg"), printer, photo), JobState.SENT)
+        Support.expect(Support.print(Support.open("photo.jpg"), printer, PrintSettings(color = ColorMode.MONO)), JobState.SENT)
     }
 
     @Test
