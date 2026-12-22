@@ -1,0 +1,40 @@
+name: Build PrintNest (Android)
+
+on:
+  push:
+    branches: [printnest-android]
+    paths:
+      - 'apps/printnest-android/**'
+      - '.github/workflows/printnest-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Latest stable versions
+        run: |
+          python3 - <<'PY'
+          import urllib.request,re,xml.etree.ElementTree as E
+          G='https://dl.google.com/dl/android/maven2/'; C='https://repo1.maven.org/maven2/'; P='https://plugins.gradle.org/m2/'
+          L=[(G,'com.android.application:com.android.application.gradle.plugin'),(G,'androidx.compose:compose-bom'),(G,'androidx.compose.material3:material3'),
+          (G,'androidx.activity:activity-compose'),(G,'androidx.core:core-ktx'),(G,'androidx.lifecycle:lifecycle-runtime-compose'),(G,'androidx.navigation:navigation-compose'),
+          (G,'androidx.room:room-runtime'),(G,'androidx.datastore:datastore-preferences'),(G,'androidx.hilt:hilt-navigation-compose'),(G,'androidx.hilt:hilt-lifecycle-viewmodel-compose'),(G,'androidx.core:core-splashscreen'),
+          (G,'androidx.webkit:webkit'),(G,'androidx.exifinterface:exifinterface'),(G,'androidx.test:runner'),(G,'androidx.test.ext:junit'),(G,'androidx.test.uiautomator:uiautomator'),(G,'androidx.test:core'),
+          (G,'com.google.android.gms:play-services-mlkit-document-scanner'),(C,'org.jetbrains.kotlin:kotlin-gradle-plugin'),(C,'com.google.devtools.ksp:symbol-processing-api'),
+          (C,'com.google.dagger:hilt-android'),(C,'org.jetbrains.kotlinx:kotlinx-coroutines-core'),(C,'org.jetbrains.kotlinx:kotlinx-serialization-json'),
+          (C,'com.tom-roush:pdfbox-android'),(C,'com.google.zxing:core'),(C,'junit:junit'),(C,'io.gitlab.arturbosch.detekt:detekt-gradle-plugin'),(C,'dev.detekt:detekt-gradle-plugin'),(C,'org.robolectric:robolectric')]
+          for r,a in L:
+              g,n=a.split(':')
+              try:
+                  x=E.fromstring(urllib.request.urlopen(r+g.replace('.','/')+'/'+n+'/maven-metadata.xml').read())
+                  v=[e.text for e in x.iter('version')]
+                  s=[t for t in v if not re.search(r'alpha|beta|rc|-M\d|dev|SNAPSHOT|eap',t,re.I)]
+                  print('VER',a,s[-4:], 'newest-any',v[-1])
+              except Exception as e: print('VER',a,'ERR',e)
+          PY
+          curl -s https://services.gradle.org/versions/current | head -c 400; echo
+          ls $ANDROID_HOME/platforms $ANDROID_HOME/build-tools; ls -l /dev/kvm; apt-cache policy cups-ipp-utils ghostscript 2>/dev/null | head; java -version
