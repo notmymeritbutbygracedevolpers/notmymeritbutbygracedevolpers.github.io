@@ -87,6 +87,17 @@ internal fun SettingsPanel(state: PreviewState, viewModel: PreviewViewModel, onA
             near.forEach { p -> Pill(p.label, p.id == s.paper.id) { viewModel.change { it.copy(paper = p) } } }
             Pill(stringResource(R.string.preview_more_sizes), false, icon = Ui.drawable.ic_straighten) { papers = true }
         }
+        if (o.mediaTypes.isNotEmpty()) {
+            Heading(stringResource(R.string.preview_paper_type))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (listOf<String?>(null) + o.mediaTypes.take(12)).forEach { m -> Pill(if (m == null) stringResource(R.string.preview_automatic) else paperType(m), m == s.mediaType) { viewModel.change { it.copy(mediaType = m) } } }
+            }
+        }
+        if (o.qualities.size > 1) {
+            Heading(stringResource(R.string.preview_quality))
+            Pills(o.qualities, s.quality, { v -> viewModel.change { it.copy(quality = v) } }, { when (it) { Quality.DRAFT -> stringResource(R.string.preview_draft); Quality.NORMAL -> stringResource(R.string.preview_normal); Quality.HIGH -> stringResource(R.string.preview_best) } })
+        }
+        if (o.borderless.enabled) SwitchLine(stringResource(R.string.preview_borderless), s.borderless, { v -> viewModel.change { it.copy(borderless = v) } }, subtitle = stringResource(R.string.preview_print_edge_paper))
         Heading(stringResource(R.string.preview_colour))
         Pills(ColorMode.entries, s.color, { v -> viewModel.change { it.copy(color = v) } }, { if (it == ColorMode.COLOR) stringResource(R.string.preview_colour) else stringResource(R.string.preview_black_white) }, enabled = { it == ColorMode.MONO || o.color.enabled })
         Reason(o.color.enabled, o.color.reason)
@@ -121,6 +132,19 @@ internal fun SettingsPanel(state: PreviewState, viewModel: PreviewViewModel, onA
 
     if (choosing) PrinterSheet(state, viewModel, { choosing = false }, onAddPrinter, onSave, onSystem)
     if (papers) PaperSheet(state, viewModel) { papers = false }
+}
+
+/** Everyday names for the paper types that printers report. */
+@Composable
+private fun paperType(keyword: String): String = when (keyword) {
+    "stationery" -> stringResource(R.string.preview_plain_paper)
+    "photographic-glossy" -> stringResource(R.string.preview_glossy_photo_paper)
+    "photographic-semi-gloss", "photographic-satin" -> stringResource(R.string.preview_semi_gloss_photo_paper)
+    "photographic-high-gloss" -> stringResource(R.string.preview_ultra_glossy_photo_paper)
+    "photographic-matte" -> stringResource(R.string.preview_matte_paper)
+    "photographic" -> stringResource(R.string.preview_photo_paper)
+    "envelope" -> stringResource(R.string.preview_envelope)
+    else -> IppMapping.readable(keyword)
 }
 
 @Composable
@@ -160,10 +184,10 @@ private fun MoreOptions(state: PreviewState, viewModel: PreviewViewModel) {
     val o = state.options
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Panel {
-            SwitchLine(stringResource(R.string.preview_borderless), s.borderless, { v -> viewModel.change { it.copy(borderless = v) } }, subtitle = if (o.borderless.enabled) stringResource(R.string.preview_print_edge_paper) else o.borderless.reason, enabled = o.borderless.enabled)
+            if (!o.borderless.enabled) SwitchLine(stringResource(R.string.preview_borderless), false, {}, subtitle = o.borderless.reason, enabled = false)
             if (!s.borderless) {
                 Text(stringResource(R.string.preview_margins_mm, s.margins.leftMm.roundToInt()))
-                Slider(s.margins.leftMm.coerceIn(0f, 30f), { v -> viewModel.change { it.copy(margins = Margins.all(v.roundToInt().toFloat())) } }, valueRange = 0f..30f, steps = 29)
+                Slider(s.margins.leftMm.coerceIn(o.edgeMm, 30f), { v -> viewModel.change { it.copy(margins = Margins.all(v.roundToInt().toFloat())) } }, valueRange = o.edgeMm..30f)
             }
             SwitchLine(stringResource(R.string.preview_lines_around_pages), s.pageBorders, { v -> viewModel.change { it.copy(pageBorders = v) } })
             SwitchLine(
@@ -178,16 +202,10 @@ private fun MoreOptions(state: PreviewState, viewModel: PreviewViewModel) {
             Pills(PageFilter.entries, s.pageFilter, { v -> viewModel.change { it.copy(pageFilter = v) } }, { when (it) { PageFilter.ALL -> stringResource(R.string.preview_all); PageFilter.ODD -> stringResource(R.string.preview_odd_only); PageFilter.EVEN -> stringResource(R.string.preview_even_only) } })
             SwitchLine(stringResource(R.string.preview_last_page_first), s.reverseOrder, { v -> viewModel.change { it.copy(reverseOrder = v) } })
         }
-        Panel {
-            Heading(stringResource(R.string.preview_quality))
-            Pills(Quality.entries, s.quality, { v -> viewModel.change { it.copy(quality = v) } }, { when (it) { Quality.DRAFT -> stringResource(R.string.preview_draft); Quality.NORMAL -> stringResource(R.string.preview_normal); Quality.HIGH -> stringResource(R.string.preview_best) } }, enabled = { it in o.qualities })
-            if (o.trays.isNotEmpty()) {
+        if (o.trays.isNotEmpty()) {
+            Panel {
                 Heading(stringResource(R.string.preview_paper_tray))
                 Pills(listOf<String?>(null) + o.trays, s.tray, { v -> viewModel.change { it.copy(tray = v) } }, { if (it == null) stringResource(R.string.preview_automatic) else IppMapping.readable(it) })
-            }
-            if (o.mediaTypes.isNotEmpty()) {
-                Heading(stringResource(R.string.preview_paper_type))
-                Pills(listOf<String?>(null) + o.mediaTypes.take(12), s.mediaType, { v -> viewModel.change { it.copy(mediaType = v) } }, { if (it == null) stringResource(R.string.preview_automatic) else IppMapping.readable(it) })
             }
         }
         if (o.dither.enabled) {

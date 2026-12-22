@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -48,9 +49,13 @@ class PrintJobManager @Inject constructor(
     /** Folders that unfinished jobs still read from. */
     suspend fun neededDocuments(): Set<String> = jobs.unfinished().mapNotNull { File(it.documentPath).parentFile?.name }.toSet()
 
-    suspend fun submit(title: String, printer: Printer, document: File, pageCount: Int, settings: PrintSettings): Long {
+    /** How far each running job is, from 0 to 1. */
+    val progress: StateFlow<Map<Long, Float>> get() = engine.progress
+
+    /** [remember] holds the settings that the next document starts with. They differ from [settings] for pages with a page setup of their own. */
+    suspend fun submit(title: String, printer: Printer, document: File, pageCount: Int, settings: PrintSettings, remember: PrintSettings = settings): Long {
         val id = jobs.enqueue(title, printer, document.path, pageCount, settings)
-        printers.rememberSettings(printer.id, settings)
+        printers.rememberSettings(printer.id, remember)
         start(id, printer.id)
         return id
     }

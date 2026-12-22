@@ -2,22 +2,21 @@ package app.printnest.print.service
 
 import android.content.Context
 import app.printnest.core.data.PrinterRepository
-import app.printnest.core.model.CapabilitySource
 import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.DiscoveredPrinter
 import app.printnest.core.model.LanguageGuess
 import app.printnest.core.model.LanguageDetector
 import app.printnest.core.model.LinkFactory
 import app.printnest.core.model.PageLanguage
-import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.Printer
+import app.printnest.core.model.PrinterAlert
 import app.printnest.core.model.PrinterCapabilities
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.model.PrinterState
 import app.printnest.core.model.PrinterStatus
-import app.printnest.core.model.Quality
 import app.printnest.print.discovery.DiscoveryManager
 import app.printnest.print.ipp.IppClient
 import app.printnest.print.ipp.IppMapping
@@ -94,36 +93,57 @@ class PrinterGateway @Inject constructor(
         ConnectionType.RAW_9100, ConnectionType.LPD -> {
             TcpLinkFactory(endpoint.host, endpoint.port).open().close()
             val known = NetworkIdentifier.identify(SnmpClient(endpoint.host))
-            val guess = known?.language ?: LanguageGuess.Unknown
-            assumed(
-                (guess as? LanguageGuess.Known)?.language ?: hint?.language, known?.makeAndModel?.ifBlank { null } ?: hint?.makeAndModel.orEmpty(),
-                known?.color ?: hint?.color ?: false, (guess as? LanguageGuess.HostBased)?.name ?: hint?.hostBasedLanguage,
-            )
+            val model = known?.makeAndModel?.ifBlank { null } ?: hint?.makeAndModel.orEmpty()
+            val guess = known?.language?.takeIf { it != LanguageGuess.Unknown } ?: LanguageDetector.identify(emptyList(), model)
+            val language = (guess as? LanguageGuess.Known)?.language ?: hint?.language
+            DirectCapabilities.of(language, model, known?.color ?: hint?.color, if (language == null) (guess as? LanguageGuess.HostBased)?.name ?: hint?.hostBasedLanguage else null)
         }
         ConnectionType.USB -> {
-            val id = discovery.usb.find(endpoint)?.let { discovery.usb.deviceId(it) }
-            val guess = id?.let { LanguageDetector.fromCommandSets(it.commandSets) } ?: LanguageGuess.Unknown
-            val name = id?.makeAndModel ?: hint?.name.orEmpty()
-            assumed((guess as? LanguageGuess.Known)?.language ?: LanguageDetector.guessThermalFromName(name), name, false, (guess as? LanguageGuess.HostBased)?.name)
+            val found = discovery.usb.find(endpoint)?.let { discovery.cable.describe(it) } ?: throw PrintException(PrintError.UsbUnplugged)
+            DirectCapabilities.of(found.language, found.makeAndModel, found.color, found.hostBasedLanguage)
         }
-        else -> assumed(hint?.language ?: PageLanguage.ESC_POS, hint?.name.orEmpty(), false, null)
+        else -> DirectCapabilities.of(hint?.language ?: PageLanguage.ESC_POS, hint?.name.orEmpty(), color = false)
     }
 
     suspend fun status(printer: Printer): PrinterStatus = try {
         guarded(printer.endpoint.displayAddress) {
             when {
-                printer.endpoint.isIpp -> IppMapping.status(client(printer, links(printer)).getPrinterAttributes(STATUS_ATTRIBUTES))
-                printer.endpoint.type == ConnectionType.RAW_9100 || printer.endpoint.type == ConnectionType.LPD -> {
-                    TcpLinkFactory(printer.endpoint.host, printer.endpoint.port).open().close()
-                    NetworkIdentifier.identify(SnmpClient(printer.endpoint.host))?.let { it.status.copy(supplies = it.supplies) } ?: PrinterStatus(PrinterState.UNKNOWN)
-                }
-                printer.endpoint.type == ConnectionType.USB ->
-                    PrinterStatus(if (discovery.usb.find(printer.endpoint) != null) PrinterState.READY else PrinterState.OFFLINE)
+                printer.endpoint.type == ConnectionType.USB || printer.endpoint.type == ConnectionType.USB_IPP -> cableStatus(printer)
+                printer.endpoint.isIpp -> askStatus(printer)
+                printer.endpoint.type == ConnectionType.RAW_9100 || printer.endpoint.type == ConnectionType.LPD ->
+                    // The print port is only knocked at when the printer does not answer questions, so a running job is left alone.
+                    NetworkIdentifier.identify(SnmpClient(printer.endpoint.host))?.let { it.status.copy(supplies = it.supplies) } ?: run {
+                        TcpLinkFactory(printer.endpoint.host, printer.endpoint.port).open().close()
+                        PrinterStatus(PrinterState.UNKNOWN)
+                    }
                 else -> PrinterStatus(PrinterState.UNKNOWN)
             }
         }
     } catch (e: PrintException) {
         PrinterStatus(PrinterState.OFFLINE, message = e.error.message)
+    }
+
+    private fun askStatus(printer: Printer): PrinterStatus = IppMapping.status(client(printer, links(printer)).getPrinterAttributes(STATUS_ATTRIBUTES))
+
+    private fun cableStatus(printer: Printer): PrinterStatus {
+        val device = discovery.usb.find(printer.endpoint) ?: return PrinterStatus(PrinterState.OFFLINE, message = PrintError.UsbUnplugged.nextStep)
+        if (!discovery.usb.hasPermission(device)) return PrinterStatus(PrinterState.UNKNOWN)
+        if (printer.endpoint.isIpp) return askStatus(printer)
+        return PrinterStatus(PrinterState.READY, discovery.usb.alerts(device))
+    }
+
+    /** What stops a printer in the middle of a job. Asks without touching the line that the job runs on. */
+    suspend fun alerts(printer: Printer): List<PrinterAlert> = try {
+        guarded(printer.endpoint.displayAddress) {
+            when (printer.endpoint.type) {
+                ConnectionType.USB -> discovery.usb.find(printer.endpoint)?.let { discovery.usb.alerts(it) }.orEmpty()
+                ConnectionType.RAW_9100, ConnectionType.LPD -> NetworkIdentifier.identify(SnmpClient(printer.endpoint.host))?.status?.alerts.orEmpty()
+                else -> emptyList()
+            }
+        }
+    } catch (_: PrintException) {
+        // A printer that cannot answer right now has nothing to add.
+        emptyList()
     }
 
     fun client(printer: Printer, links: LinkFactory): IppClient = IppSessions.client(printer.endpoint, links)
@@ -155,20 +175,5 @@ class PrinterGateway @Inject constructor(
         private const val IPP_PORT = 631
         private const val RAW_PORT = 9100
         private val STATUS_ATTRIBUTES = listOf("printer-state", "printer-state-reasons", "printer-state-message", "marker-names", "marker-levels", "marker-colors")
-
-        /** Sensible values for printers that cannot describe themselves. The language must still be known before anything is sent. */
-        fun assumed(language: PageLanguage?, model: String, color: Boolean, hostBased: String?): PrinterCapabilities {
-            val thermal = language == PageLanguage.ESC_POS || language == PageLanguage.TSPL || language == PageLanguage.ZPL
-            return PrinterCapabilities(
-                source = CapabilitySource.ASSUMED, makeAndModel = model,
-                papers = when (language) { PageLanguage.ESC_POS -> Papers.rolls; PageLanguage.TSPL, PageLanguage.ZPL -> Papers.labels; else -> COMMON_PAPERS },
-                color = color && !thermal, duplex = false, maxCopies = 99, resolutionsDpi = if (thermal) listOf(203) else listOf(300, 600),
-                qualities = if (thermal) listOf(Quality.NORMAL) else listOf(Quality.NORMAL, Quality.HIGH), language = language,
-                headDots = if (thermal) DEFAULT_HEAD else 0, hostBasedLanguage = hostBased,
-            )
-        }
-
-        private const val DEFAULT_HEAD = 384
-        private val COMMON_PAPERS = listOf(Papers.A4, Papers.LETTER, Papers.LEGAL, Papers.A5, Papers.EXECUTIVE, Papers.B5_JIS, Papers.ENV_DL, Papers.ENV_10)
     }
 }

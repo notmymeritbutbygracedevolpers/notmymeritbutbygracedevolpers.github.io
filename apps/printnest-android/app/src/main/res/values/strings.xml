@@ -7,6 +7,6 @@
     <string name="app_printers">Printers</string>
     <string name="app_queue">Queue</string>
     <string name="app_print_anything_from_phone">Print anything from your phone</string>
-    <string name="app_photos_files_web_pages_scans">Photos, files, web pages and scans, on Wi-Fi, Bluetooth and USB printers. Free, with no ads and no account. Your files stay on this phone.</string>
+    <string name="app_photos_files_web_pages_scans">Photos, files, web pages and scans, over a USB cable, Wi-Fi or Bluetooth. Free, with no ads and no account. Your files stay on this phone.</string>
     <string name="app_start">Start</string>
 </resources>

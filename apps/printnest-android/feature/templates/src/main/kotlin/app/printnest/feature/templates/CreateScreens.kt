@@ -36,7 +36,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -91,7 +90,6 @@ import app.printnest.core.ui.R as Ui
 private fun nameOf(maker: Maker): String = when (maker) {
     Maker.PASSPORT -> stringResource(R.string.templates_passport_photos)
     Maker.ID_CARD -> stringResource(R.string.templates_id_card_copy)
-    Maker.COLLAGE -> stringResource(R.string.templates_collage)
     Maker.CARDS -> stringResource(R.string.templates_business_cards)
     Maker.CALENDAR -> stringResource(R.string.templates_calendar)
     Maker.LABELS -> stringResource(R.string.templates_labels_codes)
@@ -104,7 +102,6 @@ private fun nameOf(maker: Maker): String = when (maker) {
 private fun iconOf(maker: Maker): Int = when (maker) {
     Maker.PASSPORT -> Ui.drawable.ic_id_card
     Maker.ID_CARD -> Ui.drawable.ic_badge
-    Maker.COLLAGE -> Ui.drawable.ic_dashboard
     Maker.CARDS -> Ui.drawable.ic_contacts
     Maker.CALENDAR -> Ui.drawable.ic_calendar_month
     Maker.LABELS -> Ui.drawable.ic_qr_code_2
@@ -118,7 +115,6 @@ private fun iconOf(maker: Maker): Int = when (maker) {
 private fun blurbOf(maker: Maker): String = when (maker) {
     Maker.PASSPORT -> stringResource(R.string.templates_exact_sizes_cut_lines)
     Maker.ID_CARD -> stringResource(R.string.templates_both_sides_one_page)
-    Maker.COLLAGE -> stringResource(R.string.templates_1_9_photos_per_sheet)
     Maker.CARDS -> stringResource(R.string.templates_four_designs_ten_per_page)
     Maker.CALENDAR -> stringResource(R.string.templates_any_month_photo)
     Maker.LABELS -> stringResource(R.string.templates_text_qr_codes_barcodes)
@@ -129,7 +125,7 @@ private fun blurbOf(maker: Maker): String = when (maker) {
 }
 
 @Composable
-fun CreateScreen(padding: PaddingValues, onOpen: (String) -> Unit) {
+fun CreateScreen(padding: PaddingValues, onPhotos: () -> Unit, onOpen: (String) -> Unit) {
     LazyVerticalGrid(
         GridCells.Adaptive(156.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -143,7 +139,10 @@ fun CreateScreen(padding: PaddingValues, onOpen: (String) -> Unit) {
                 Illustration(Art.CREATE, Modifier.size(150.dp, 106.dp))
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { TileGrid(Maker.entries.map { TileSpec(iconOf(it), nameOf(it), blurbOf(it)) { onOpen(it.id) } }) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            val photos = TileSpec(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.templates_photo_page), stringResource(R.string.templates_many_photos_none_cropped), onPhotos)
+            TileGrid(listOf(photos) + Maker.entries.map { TileSpec(iconOf(it), nameOf(it), blurbOf(it)) { onOpen(it.id) } })
+        }
     }
 }
 
@@ -184,7 +183,6 @@ fun MakerScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: MakerV
 private fun hintFor(maker: Maker): String = when (maker) {
     Maker.PASSPORT -> stringResource(R.string.templates_choose_clear_photo_plain_background)
     Maker.ID_CARD -> stringResource(R.string.templates_choose_front_then_back)
-    Maker.COLLAGE -> stringResource(R.string.templates_choose_photos_begin)
     Maker.CARDS -> stringResource(R.string.templates_type_name_see_card)
     Maker.LABELS -> stringResource(R.string.templates_type_one_label_each_line)
     Maker.BANNER -> stringResource(R.string.templates_type_few_words)
@@ -195,7 +193,7 @@ private fun hintFor(maker: Maker): String = when (maker) {
 private fun Form(s: MakerState, vm: MakerViewModel) {
     when (s.maker) {
         Maker.PASSPORT -> {
-            Pictures(s, vm, single = true)
+            Pictures(s, vm)
             Panel {
                 Heading(stringResource(R.string.templates_photo_size))
                 Pills(PassportSize.ALL, s.passport, { v -> vm.change { it.copy(passport = v) } }, { it.label })
@@ -206,29 +204,17 @@ private fun Form(s: MakerState, vm: MakerViewModel) {
             Note(stringResource(R.string.templates_print_at_actual_size_rules))
         }
         Maker.ID_CARD -> {
-            Pictures(s, vm, single = false)
+            Pictures(s, vm)
             Panel {
                 SwitchLine(stringResource(R.string.templates_make_1_5_times_larger), s.enlarge, { v -> vm.change { it.copy(enlarge = v) } }, subtitle = stringResource(R.string.templates_real_size_85_6_x))
                 PaperPills(s, vm, listOf(Papers.A4, Papers.LETTER, Papers.A5))
-            }
-        }
-        Maker.COLLAGE -> {
-            Pictures(s, vm, single = false)
-            Panel {
-                Heading(stringResource(R.string.templates_photos_each_sheet))
-                Pills(listOf(1, 2, 4, 6, 9), s.perSheet, { v -> vm.change { it.copy(perSheet = v) } }, { it.toString() })
-                Text(stringResource(R.string.templates_space_between_mm, s.gapMm.roundToInt()))
-                Slider(s.gapMm, { v -> vm.change { it.copy(gapMm = v) } }, valueRange = 0f..15f)
-                SwitchLine(stringResource(R.string.templates_fill_each_space), s.fill, { v -> vm.change { it.copy(fill = v) } }, subtitle = stringResource(R.string.templates_off_shows_whole_photo_white))
-                SwitchLine(stringResource(R.string.templates_round_corners), s.rounded, { v -> vm.change { it.copy(rounded = v) } }, enabled = s.fill)
-                PaperPills(s, vm, listOf(Papers.A4, Papers.LETTER, Papers.PHOTO_4X6, Papers.PHOTO_5X7, Papers.A5))
             }
         }
         Maker.CARDS -> CardForm(s, vm)
         Maker.CALENDAR -> CalendarForm(s, vm)
         Maker.LABELS -> LabelForm(s, vm)
         Maker.POSTCARD -> {
-            Pictures(s, vm, single = true)
+            Pictures(s, vm)
             Panel {
                 Heading(stringResource(R.string.templates_design))
                 Pills(PostcardDesign.entries, s.postcard, { v -> vm.change { it.copy(postcard = v) } }, { it.label })
@@ -297,8 +283,7 @@ private fun Colours(s: MakerState, vm: MakerViewModel) {
 }
 
 @Composable
-private fun Pictures(s: MakerState, vm: MakerViewModel, single: Boolean) {
-    val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(36)) { vm.addPictures(it) }
+private fun Pictures(s: MakerState, vm: MakerViewModel) {
     val one = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let { vm.addPictures(listOf(it)) } }
     val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
     val room = s.maker != Maker.ID_CARD || s.pictures.size < 2
@@ -316,8 +301,8 @@ private fun Pictures(s: MakerState, vm: MakerViewModel, single: Boolean) {
                 }
             }
         }
-        val label = when { s.pictures.isEmpty() && s.maker == Maker.ID_CARD -> stringResource(R.string.templates_choose_front); s.maker == Maker.ID_CARD -> stringResource(R.string.templates_choose_back); single && s.pictures.isNotEmpty() -> stringResource(R.string.templates_change_photo); single -> stringResource(R.string.templates_choose_photo); else -> stringResource(R.string.templates_add_photos) }
-        if (room) BigButton(label, { if (single || s.maker == Maker.ID_CARD) one.launch(request) else many.launch(request) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add_a_photo, tonal = s.pictures.isNotEmpty())
+        val label = when { s.pictures.isEmpty() && s.maker == Maker.ID_CARD -> stringResource(R.string.templates_choose_front); s.maker == Maker.ID_CARD -> stringResource(R.string.templates_choose_back); s.pictures.isNotEmpty() -> stringResource(R.string.templates_change_photo); else -> stringResource(R.string.templates_choose_photo) }
+        if (room) BigButton(label, { one.launch(request) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add_a_photo, tonal = s.pictures.isNotEmpty())
     }
 }
 
@@ -345,7 +330,7 @@ private fun CardForm(s: MakerState, vm: MakerViewModel) {
 @Composable
 private fun CalendarForm(s: MakerState, vm: MakerViewModel) {
     val locale = LocalConfiguration.current.locales[0]
-    Pictures(s, vm, single = true)
+    Pictures(s, vm)
     Panel {
         Heading(stringResource(R.string.templates_first_month))
         Row(verticalAlignment = Alignment.CenterVertically) {

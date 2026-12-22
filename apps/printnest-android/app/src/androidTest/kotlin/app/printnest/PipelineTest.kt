@@ -8,6 +8,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.Duplex
 import app.printnest.core.model.JobState
 import app.printnest.core.model.LayoutEngine
@@ -19,7 +20,6 @@ import app.printnest.core.model.PrinterState
 import app.printnest.core.model.Quality
 import app.printnest.print.raster.PageRaster
 import app.printnest.print.raster.forEachRow
-import app.printnest.print.service.PrinterGateway
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
 import app.printnest.render.ImageTools
@@ -325,26 +325,26 @@ class PipelineTest {
         val document = Support.open("ten.pdf")
         for ((language, port) in listOf(PageLanguage.PCL to 9101, PageLanguage.POSTSCRIPT to 9102, PageLanguage.ESC_POS to 9103, PageLanguage.TSPL to 9104)) {
             val endpoint = PrinterEndpoint(ConnectionType.RAW_9100, HOST, port)
-            val printer = Support.printer(language.label, endpoint, PrinterGateway.assumed(language, language.label, color = false, hostBased = null))
+            val printer = Support.printer(language.label, endpoint, DirectCapabilities.of(language, language.label, color = false, hostBased = null))
             val job = Support.print(document, printer, PrintSettings(pageRange = "1-2"))
             Support.expect(job, JobState.SENT)
         }
-        val lpd = Support.printer("LPD", PrinterEndpoint(ConnectionType.LPD, HOST, 9515, "lp"), PrinterGateway.assumed(PageLanguage.PCL, "LPD", color = true, hostBased = null))
+        val lpd = Support.printer("LPD", PrinterEndpoint(ConnectionType.LPD, HOST, 9515, "lp"), DirectCapabilities.of(PageLanguage.PCL, "LPD", color = true, hostBased = null))
         Support.expect(Support.print(document, lpd, PrintSettings(pageRange = "1")), JobState.SENT)
     }
 
     @Test
     fun failuresAreExplained() = runBlocking {
-        val nobody = Support.printer("Nobody", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9999), PrinterGateway.assumed(PageLanguage.PCL, "x", color = false, hostBased = null))
+        val nobody = Support.printer("Nobody", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9999), DirectCapabilities.of(PageLanguage.PCL, "x", color = false, hostBased = null))
         val refused = Support.print(Support.open("photo.jpg"), nobody)
         Support.expect(refused, JobState.FAILED)
         assertTrue(refused.errorNextStep.isNotBlank())
-        val private = Support.printer("Private", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9101), PrinterGateway.assumed(null, "x", color = false, hostBased = "ZJS"))
+        val private = Support.printer("Private", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9101), DirectCapabilities.of(null, "x", color = false, hostBased = "ZJS"))
         val blocked = Support.print(Support.open("photo.jpg"), private)
         Support.expect(blocked, JobState.FAILED)
         assertTrue("nothing may be sent to a printer with a private language", blocked.errorMessage.contains("ZJS"))
         // Port 9105 takes the first part of a job and then drops the line, like a printer that is switched off.
-        val dying = Support.printer("Dying", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9105), PrinterGateway.assumed(PageLanguage.PCL, "x", color = true, hostBased = null))
+        val dying = Support.printer("Dying", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9105), DirectCapabilities.of(PageLanguage.PCL, "x", color = true, hostBased = null))
         val lost = Support.print(Support.open("ten.pdf"), dying, PrintSettings(quality = Quality.HIGH))
         Support.expect(lost, JobState.FAILED)
         assertTrue(lost.errorTitle, lost.errorTitle == "Connection lost" && lost.errorNextStep.isNotBlank())

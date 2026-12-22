@@ -6,6 +6,7 @@
     <string name="history_jobs_show_up_here_while">Your jobs show up here while they print, and stay for reprints afterwards.</string>
     <string name="history_print_something">Print something</string>
     <string name="history_finished">Finished</string>
+    <string name="history_handed_printer">%1$d%% handed to the printer</string>
     <string name="history_everything_was_handed_over_connection">Everything was handed over. This connection cannot confirm that paper came out.</string>
     <string name="history_cancel">Cancel</string>
     <string name="history_try_again">Try again</string>

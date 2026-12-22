@@ -1,5 +1,6 @@
 package app.printnest.core.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
@@ -36,6 +37,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,6 +45,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,6 +53,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -59,7 +63,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.printnest.core.model.PrintError
+import kotlin.math.roundToInt
 
 @Composable
 fun Glyph(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = androidx.compose.material3.LocalContentColor.current, label: String? = null) {
@@ -207,6 +215,48 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, label: String,
         FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > range.first) { Text("\u2212", style = MaterialTheme.typography.titleLarge) }
         Text(value.toString(), Modifier.widthIn(min = 48.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
         FilledTonalIconButton(onClick = { onChange(value + 1) }, enabled = value < range.last) { Glyph(R.drawable.ic_add, label = stringResource(R.string.ui_more_of, label)) }
+    }
+}
+
+/** A slider with buttons for single steps, because a finger is too wide for one millimetre. */
+@Composable
+fun Dial(title: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit, modifier: Modifier = Modifier, step: Float = 1f, enabled: Boolean = true) {
+    Column(modifier.fillMaxWidth().alpha(if (enabled) 1f else DISABLED)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ onChange((value - step).coerceIn(range)) }, enabled = enabled && value > range.start) { Glyph(R.drawable.ic_remove, label = stringResource(R.string.ui_less_of, title)) }
+            Slider(value.coerceIn(range), { onChange((it / step).roundToInt() * step) }, Modifier.weight(1f), enabled = enabled, valueRange = range)
+            IconButton({ onChange((value + step).coerceIn(range)) }, enabled = enabled && value < range.endInclusive) { Glyph(R.drawable.ic_add, label = stringResource(R.string.ui_more_of, title)) }
+        }
+    }
+}
+
+/** An icon with its name below it, for rows of tools. */
+@Composable
+fun ToolButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, selected: Boolean = false) {
+    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Column(
+        modifier.clip(MaterialTheme.shapes.medium).background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent).clickable(enabled, role = Role.Button, onClick = onClick)
+            .widthIn(min = 68.dp).heightIn(min = 60.dp).padding(horizontal = 8.dp, vertical = 8.dp).alpha(if (enabled) 1f else DISABLED),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Glyph(icon, tint = content)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = content, maxLines = 1)
+    }
+}
+
+/** Hides the clock and the buttons of the phone while [on] is true. A swipe from the edge brings them back for a moment. */
+@Composable
+fun FullScreen(on: Boolean) {
+    val view = LocalView.current
+    val window = LocalActivity.current?.window ?: return
+    DisposableEffect(on) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        if (on) {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { if (on) bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 

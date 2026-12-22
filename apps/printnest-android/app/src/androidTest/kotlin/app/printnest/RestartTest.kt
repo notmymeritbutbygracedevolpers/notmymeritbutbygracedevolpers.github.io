@@ -2,11 +2,11 @@ package app.printnest
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.model.Quality
-import app.printnest.print.service.PrinterGateway
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 class RestartTest {
     @Test
     fun startsAJobThatNeverEnds() = runBlocking<Unit> {
-        val slow = Support.printer("Slow", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9106), PrinterGateway.assumed(PageLanguage.PCL, "Slow", color = true, hostBased = null))
+        val slow = Support.printer("Slow", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9106), DirectCapabilities.of(PageLanguage.PCL, "Slow", color = true, hostBased = null))
         val document = Support.open("hundred.pdf")
         val id = Support.hooks.manager().submit(TITLE, slow, Support.hooks.documents().pdf(document.id), document.pageCount, PrintSettings(quality = Quality.HIGH))
         withTimeout(60_000) { Support.hooks.jobs().watch(id).first { it?.state?.name == "SENDING" } }

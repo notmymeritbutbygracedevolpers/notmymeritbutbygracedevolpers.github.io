@@ -69,6 +69,18 @@ object ImageTools {
         }
     }
 
+    /** Width divided by height of a photo the way it is seen. Reads only the first bytes. */
+    fun ratio(file: File): Float {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        file.inputStream().use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw PrintException(PrintError.CorruptFile(file.name))
+        val sideways = when (file.inputStream().use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }) {
+            ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE -> true
+            else -> false
+        }
+        return if (sideways) bounds.outHeight / bounds.outWidth.toFloat() else bounds.outWidth / bounds.outHeight.toFloat()
+    }
+
     fun sampleSize(width: Int, height: Int, maxPixels: Int): Int {
         var sample = 1
         while ((width / sample).toLong() * (height / sample) > maxPixels) sample *= 2

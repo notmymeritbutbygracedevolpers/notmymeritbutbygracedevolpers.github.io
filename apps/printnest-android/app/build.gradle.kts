@@ -98,6 +98,7 @@ dependencies {
     implementation(project(":feature:printers"))
     implementation(project(":feature:scan"))
     implementation(project(":feature:web"))
+    implementation(project(":feature:photos"))
     implementation(project(":feature:templates"))
     implementation(project(":feature:history"))
     implementation(project(":feature:tools"))

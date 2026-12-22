@@ -1,15 +1,19 @@
 package app.printnest.feature.preview
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -31,6 +36,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
@@ -52,31 +58,39 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.printnest.core.model.POINTS_PER_MM
 import app.printnest.core.model.SheetSide
+import app.printnest.core.ui.Badge
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.ErrorView
+import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
+import app.printnest.core.ui.Line
 import app.printnest.core.ui.Note
+import app.printnest.core.ui.Panel
 import app.printnest.core.ui.TopBar
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -85,7 +99,7 @@ import app.printnest.core.ui.R as Ui
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -> Unit, viewModel: PreviewViewModel = hiltViewModel()) {
+fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -> Unit, onPhotos: () -> Unit, viewModel: PreviewViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -94,6 +108,8 @@ fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.print() }
     val fileName = state.document?.title?.substringBeforeLast('.').orEmpty().ifBlank { "document" } + ".pdf"
     val savedText = stringResource(R.string.preview_saved_as_pdf)
+    val pager = rememberPagerState { state.sides.size }
+    var full by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(state.sentJob) {
         state.sentJob?.let {
@@ -126,8 +142,19 @@ fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -
 
     val share: () -> Unit = { scope.launch { viewModel.shareIntent()?.let(context::startActivity) } }
     val saveAs: () -> Unit = { save.launch(fileName) }
+    if (full && state.sides.isNotEmpty()) {
+        FullPreview(state, viewModel, pager, ::printNow) { full = false }
+        return
+    }
     Scaffold(
-        topBar = { TopBar(state.document?.title ?: stringResource(R.string.preview_preview), onBack) { if (state.document != null) MoreMenu(saveAs, share) { viewModel.systemPrint(context) } } },
+        topBar = {
+            TopBar(state.document?.title ?: stringResource(R.string.preview_preview), onBack) {
+                if (state.document != null) {
+                    IconButton({ full = true }) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.preview_full_screen)) }
+                    MoreMenu(saveAs, share) { viewModel.systemPrint(context) }
+                }
+            }
+        },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { if (state.document != null) PrintBar(state, onAddPrinter, saveAs, ::printNow) },
         containerColor = MaterialTheme.colorScheme.background,
@@ -137,10 +164,10 @@ fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(72.dp)) }
             document == null -> state.error?.let { ErrorView(it, Modifier.padding(padding), stringResource(R.string.preview_go_back), onBack) }
             else -> BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-                val pager = rememberPagerState { state.sides.size }
                 val settings: @Composable (Modifier) -> Unit = { m ->
                     Column(m.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (document.notices.isNotEmpty()) Note(stringResource(R.string.preview_layout_may_differ_from_original) + " " + document.notices.joinToString(". ") { it.label } + ".", warning = true, icon = Ui.drawable.ic_info)
+                        if (state.photoCount > 0) EditPhotos { viewModel.passPhotos(); onPhotos() }
                         SettingsPanel(state, viewModel, onAddPrinter, saveAs) { viewModel.systemPrint(context) }
                         Spacer(Modifier.height(12.dp))
                     }
@@ -148,18 +175,26 @@ fun PreviewScreen(onBack: () -> Unit, onAddPrinter: () -> Unit, onSent: (Long) -
                 val pagesHeight = (maxHeight * 0.5f).coerceIn(220.dp, 520.dp)
                 if (maxWidth >= 720.dp) {
                     Row(Modifier.fillMaxSize()) {
-                        Pages(state, viewModel, pager, Modifier.weight(1.15f).fillMaxHeight())
+                        Pages(state, viewModel, pager, Modifier.weight(1.15f).fillMaxHeight()) { full = true }
                         settings(Modifier.weight(1f).fillMaxHeight())
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        Pages(state, viewModel, pager, Modifier.fillMaxWidth().height(pagesHeight))
+                        Pages(state, viewModel, pager, Modifier.fillMaxWidth().height(pagesHeight)) { full = true }
                         settings(Modifier.weight(1f).fillMaxWidth())
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun EditPhotos(onClick: () -> Unit) = Panel(onClick = onClick, padding = 12.dp) {
+    Line(
+        stringResource(R.string.preview_edit_photos), subtitle = stringResource(R.string.preview_crop_turn_change_colours_or), leading = { Badge(Ui.drawable.ic_auto_awesome_mosaic, MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) },
+        trailing = { Glyph(Ui.drawable.ic_chevron_right) },
+    )
 }
 
 @Composable
@@ -195,15 +230,14 @@ private fun PrintBar(state: PreviewState, onAddPrinter: () -> Unit, onSave: () -
 }
 
 @Composable
-private fun Pages(state: PreviewState, viewModel: PreviewViewModel, pager: PagerState, modifier: Modifier) {
-    var zoomed by remember { mutableStateOf<Int?>(null) }
+private fun Pages(state: PreviewState, viewModel: PreviewViewModel, pager: PagerState, modifier: Modifier, onFull: () -> Unit) {
     val scope = rememberCoroutineScope()
     Column(modifier) {
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp), key = { it }) { index ->
             val side = state.sides.getOrNull(index)
             if (side != null) {
                 Box(Modifier.fillMaxSize().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    PageImage(state, viewModel, index, side, Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.preview_zoom)) { zoomed = index }, 900)
+                    PageImage(state, viewModel, index, side, Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.preview_full_screen), onClick = onFull), 900)
                 }
             }
         }
@@ -215,7 +249,6 @@ private fun Pages(state: PreviewState, viewModel: PreviewViewModel, pager: Pager
         }
         if (state.sides.size > 1) Thumbnails(state, viewModel, pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
     }
-    zoomed?.let { index -> state.sides.getOrNull(index)?.let { ZoomDialog(state, viewModel, index, it) { zoomed = null } } }
 }
 
 @Composable
@@ -246,39 +279,87 @@ private fun PageImage(state: PreviewState, viewModel: PreviewViewModel, index: I
         val shown = image
         if (shown != null) {
             Image(shown.asImageBitmap(), stringResource(R.string.preview_page, index + 1), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            if (elevated && !state.settings.borderless && state.options.edgeMm > 0) Reach(state.options.edgeMm, side)
         } else if (elevated) {
             CircularProgressIndicator(Modifier.size(36.dp))
         }
     }
 }
 
+/** The dashed line shows how far the printer reaches. Nothing outside it is printed. */
 @Composable
-private fun ZoomDialog(state: PreviewState, viewModel: PreviewViewModel, index: Int, side: SheetSide, onDismiss: () -> Unit) {
-    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
-        var scale by remember { mutableFloatStateOf(1f) }
-        var offset by remember { mutableStateOf(Offset.Zero) }
-        val transform = rememberTransformableState { zoom, pan, _ ->
-            scale = (scale * zoom).coerceIn(1f, MAX_ZOOM)
-            offset = if (scale == 1f) Offset.Zero else offset + pan
-        }
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.inverseSurface) {
-            Box(
-                Modifier.fillMaxSize().transformable(transform).pointerInput(Unit) {
-                    detectTapGestures(onDoubleTap = {
-                        scale = if (scale > 1f) 1f else 2.5f
-                        offset = Offset.Zero
-                    })
-                },
-                contentAlignment = Alignment.Center,
-            ) {
-                val px = with(LocalDensity.current) { 1000.dp.toPx() }.toInt().coerceAtMost(2000)
-                Box(Modifier.fillMaxSize().padding(12.dp).graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y), contentAlignment = Alignment.Center) {
-                    PageImage(state, viewModel, index, side, Modifier, px, elevated = false)
-                }
-                IconButton(onDismiss, Modifier.align(Alignment.TopEnd).padding(20.dp).background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.CircleShape)) {
-                    Glyph(Ui.drawable.ic_close, label = stringResource(R.string.preview_close), tint = MaterialTheme.colorScheme.onSurface)
-                }
+private fun Reach(edgeMm: Float, side: SheetSide) {
+    val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+    Canvas(Modifier.fillMaxSize()) {
+        val inset = edgeMm * POINTS_PER_MM * size.width / side.size.width
+        drawRect(color, Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset), style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 7f))))
+    }
+}
+
+/** The pages on the whole screen. Swipe to turn a page, pinch or tap twice to look closer. */
+@Composable
+private fun FullPreview(state: PreviewState, viewModel: PreviewViewModel, pager: PagerState, onPrint: () -> Unit, onClose: () -> Unit) {
+    var zoomed by remember { mutableStateOf(false) }
+    FullScreen(true)
+    BackHandler(onBack = onClose)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Box {
+            HorizontalPager(pager, Modifier.fillMaxSize(), pageSpacing = 16.dp, userScrollEnabled = !zoomed, key = { it }) { index ->
+                state.sides.getOrNull(index)?.let { ZoomPage(state, viewModel, index, it, pager.currentPage == index) { zoomed = it } }
             }
+            Row(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp) {
+                    Text(stringResource(R.string.preview_text, min(pager.currentPage + 1, state.sides.size), state.sides.size), Modifier.padding(horizontal = 18.dp, vertical = 14.dp), style = MaterialTheme.typography.labelLarge)
+                }
+                if (state.printer != null) BigButton(stringResource(R.string.preview_print), onPrint, icon = Ui.drawable.ic_print_fill, enabled = state.canPrint && state.rangeError == null)
+            }
+            Surface(onClose, Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(12.dp).size(48.dp), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp) {
+                Box(contentAlignment = Alignment.Center) { Glyph(Ui.drawable.ic_fullscreen_exit, label = stringResource(R.string.preview_leave_full_screen)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoomPage(state: PreviewState, viewModel: PreviewViewModel, index: Int, side: SheetSide, current: Boolean, onZoomed: (Boolean) -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    fun fit() {
+        scale = 1f
+        offset = Offset.Zero
+        onZoomed(false)
+    }
+    // A page that is left goes back to its full size.
+    LaunchedEffect(current) { if (!current) { scale = 1f; offset = Offset.Zero } }
+    val px = with(LocalDensity.current) { 1000.dp.toPx() }.toInt().coerceAtMost(2000)
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            detectTapGestures(onDoubleTap = {
+                if (scale > 1f) fit() else {
+                    scale = 2.5f
+                    onZoomed(true)
+                }
+            })
+        }.pointerInput(Unit) {
+            // One finger turns the page while the whole page is shown, so only two fingers are taken then.
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val event = awaitPointerEvent()
+                    val two = event.changes.count { it.pressed } > 1
+                    if (two || scale > 1f) {
+                        scale = (scale * event.calculateZoom()).coerceIn(1f, MAX_ZOOM)
+                        offset = if (scale == 1f) Offset.Zero else offset + event.calculatePan()
+                        onZoomed(scale > 1f)
+                        event.changes.forEach { if (it.positionChanged()) it.consume() }
+                    }
+                } while (event.changes.any { it.pressed })
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.fillMaxSize().padding(12.dp).graphicsLayer(scaleX = scale, scaleY = scale, translationX = offset.x, translationY = offset.y), contentAlignment = Alignment.Center) {
+            PageImage(state, viewModel, index, side, Modifier, px)
         }
     }
 }

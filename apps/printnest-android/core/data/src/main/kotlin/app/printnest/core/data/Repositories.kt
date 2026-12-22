@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
+import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.DiscoveredPrinter
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrintError
@@ -32,7 +33,7 @@ object DataModule {
     @Provides
     @Singleton
     fun database(@ApplicationContext context: Context): PrintNestDatabase =
-        Room.databaseBuilder(context, PrintNestDatabase::class.java, "printnest.db").build()
+        Room.databaseBuilder(context, PrintNestDatabase::class.java, "printnest.db").addMigrations(PrintNestDatabase.FROM_1_TO_2).build()
 
     @Provides
     fun printers(db: PrintNestDatabase): PrinterDao = db.printers()
@@ -76,7 +77,7 @@ class PrinterRepository @Inject constructor(private val dao: PrinterDao) {
     )
 
     private fun toModel(e: PrinterEntity) = Printer(
-        e.id, e.name, e.nickname, JsonCodec.endpoint(e.endpoint), JsonCodec.capabilities(e.capabilities), e.isDefault, JsonCodec.settings(e.lastSettings), e.certificate, e.location, e.scannerUrl,
+        e.id, e.name, e.nickname, JsonCodec.endpoint(e.endpoint), DirectCapabilities.upgraded(JsonCodec.capabilities(e.capabilities)), e.isDefault, JsonCodec.settings(e.lastSettings), e.certificate, e.location, e.scannerUrl,
     )
 
     private fun toEntity(p: Printer, addedAt: Long) = PrinterEntity(
@@ -109,7 +110,7 @@ class JobRepository @Inject constructor(private val dao: JobDao) {
         val restart = next == JobState.QUEUED
         dao.save(
             job.copy(
-                state = next.name, errorTitle = error?.title.orEmpty(), errorMessage = error?.message.orEmpty(), errorNextStep = error?.nextStep.orEmpty(),
+                state = next.name, errorTitle = error?.title.orEmpty(), errorMessage = error?.message.orEmpty(), errorNextStep = error?.nextStep.orEmpty(), canRetry = error?.canRetry ?: true,
                 finishedAt = if (next.finished) System.currentTimeMillis() else 0, sheetsDone = if (restart) 0 else job.sheetsDone, format = if (restart) "" else job.format,
             ),
         )
@@ -128,7 +129,7 @@ class JobRepository @Inject constructor(private val dao: JobDao) {
 
     private fun toModel(e: JobEntity) = PrintJob(
         e.id, e.title, e.printerId, e.printerName, e.documentPath, e.pageCount, JsonCodec.settings(e.settings) ?: PrintSettings(), stateOf(e.state), e.sheetsDone, e.sheetsTotal,
-        e.errorTitle, e.errorMessage, e.errorNextStep, e.format, e.createdAt, e.finishedAt,
+        e.errorTitle, e.errorMessage, e.errorNextStep, e.canRetry, e.format, e.createdAt, e.finishedAt,
     )
 }
 
@@ -136,7 +137,7 @@ enum class ThemeMode(val label: String) { SYSTEM("Same as phone"), LIGHT("Light"
 
 enum class ThemeColor(val label: String) { INK("PrintNest inks"), OCEAN("Ocean"), GARDEN("Garden"), SUNSET("Sunset"), WALLPAPER("My wallpaper") }
 
-data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeColor = ThemeColor.INK, val welcomed: Boolean = false, val keepDays: Int = 7)
+data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeColor = ThemeColor.INK, val welcomed: Boolean = false)
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "settings")
 

@@ -7,7 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.hardware.usb.UsbManager
+import android.hardware.usb.UsbDevice
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.nsd.NsdManager
@@ -19,6 +19,7 @@ import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DiscoveredPrinter
 import app.printnest.core.model.LanguageDetector
 import app.printnest.core.model.LanguageGuess
+import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.print.net.NetworkScan
 import app.printnest.print.net.ScanEvent
@@ -75,7 +76,7 @@ object TxtRecords {
         // Some printers announce LPD with port 0, which means the service is switched off.
         if (endpoint != null && port <= 0) return null
         val commands = keys["usb_cmd"].orEmpty().split(',').filter { it.isNotBlank() }
-        val guess = LanguageDetector.fromCommandSets(commands)
+        val guess = LanguageDetector.identify(commands, model.ifBlank { name })
         return DiscoveredPrinter(
             name = name.ifBlank { model }.ifBlank { host },
             makeAndModel = model,
@@ -176,30 +177,20 @@ class MdnsDiscoverer(private val context: Context) : PrinterDiscoverer {
     }
 }
 
-class UsbDiscoverer(private val context: Context, private val usb: UsbPrinters) : PrinterDiscoverer {
-    override fun printers(): Flow<List<DiscoveredPrinter>> = callbackFlow {
-        fun current() = usb.list().map { device ->
-            val id = usb.deviceId(device)
-            val guess = id?.let { LanguageDetector.fromCommandSets(it.commandSets) }
-            val name = id?.makeAndModel?.ifBlank { null } ?: listOfNotNull(device.manufacturerName, device.productName).joinToString(" ").ifBlank { "USB printer" }
-            DiscoveredPrinter(
-                name, name, listOf(usb.endpoint(device)),
-                language = (guess as? LanguageGuess.Known)?.language, hostBasedLanguage = (guess as? LanguageGuess.HostBased)?.name,
-            )
-        }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(c: Context, intent: Intent) {
-                trySend(current())
-            }
-        }
-        val filter = IntentFilter().apply {
-            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
-            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
-        }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
-        trySend(current())
-        awaitClose { context.unregisterReceiver(receiver) }
-    }.flowOn(Dispatchers.IO)
+class UsbDiscoverer(private val usb: UsbPrinters) : PrinterDiscoverer {
+    override fun printers(): Flow<List<DiscoveredPrinter>> = usb.changes().onStart { emit(Unit) }.map { usb.list().map(::describe) }.flowOn(Dispatchers.IO)
+
+    /** Everything that a printer on the cable tells about itself. Without permission that is only its name. */
+    fun describe(device: UsbDevice): DiscoveredPrinter {
+        val id = usb.deviceId(device)
+        val name = id?.makeAndModel?.ifBlank { null } ?: usb.name(device)
+        val guess = LanguageDetector.identify(id?.commandSets.orEmpty(), name)
+        val language = (guess as? LanguageGuess.Known)?.language ?: LanguageDetector.guessThermalFromName(name).takeIf { guess == LanguageGuess.Unknown }
+        return DiscoveredPrinter(
+            name, name, usb.endpoints(device, preferClassic = language == PageLanguage.ESCPR), color = LanguageDetector.colour(id?.commandSets.orEmpty(), name),
+            language = language, hostBasedLanguage = (guess as? LanguageGuess.HostBased)?.name,
+        )
+    }
 }
 
 /** Paired devices at once, and new ones while the scan runs. Only started after the permission is given. */
@@ -263,6 +254,7 @@ class WifiDirectDiscoverer(private val direct: WifiDirect) : PrinterDiscoverer {
 @Singleton
 class DiscoveryManager @Inject constructor(@ApplicationContext private val context: Context) {
     val usb = UsbPrinters(context)
+    val cable = UsbDiscoverer(usb)
     val wifiDirect = WifiDirect(context)
 
     /** Everything found on all connections, with repeats for one printer joined together. */
@@ -270,7 +262,7 @@ class DiscoveryManager @Inject constructor(@ApplicationContext private val conte
         val none: Flow<List<DiscoveredPrinter>> = flowOf(emptyList())
         return combine(
             MdnsDiscoverer(context).printers(),
-            UsbDiscoverer(context, usb).printers(),
+            cable.printers(),
             if (bluetooth) BluetoothDiscoverer(context).printers() else none,
             if (bluetooth) WifiDirectDiscoverer(wifiDirect).printers() else none,
         ) { network, cable, radio, direct -> DiscoveredPrinter.merge(network + cable + radio + direct).filter { it.endpoints.isNotEmpty() } }

@@ -29,11 +29,9 @@ object NetworkIdentifier {
         }
         val supplies = supplies(client)
         val colourSupply = supplies.any { s -> listOf("cyan", "magenta", "yellow", "tri-color", "tri-colour").any { it in s.name.lowercase() } }
-        val language = LanguageDetector.fromCommandSets(names.flatMap { n -> listOf(n) + n.split(' ', ',').filter { it.length > 2 } })
-        return Identified(
-            deviceId?.makeAndModel?.ifBlank { null } ?: description.substringBefore(';').substringBefore(',').trim(),
-            language, if (supplies.isEmpty()) null else colourSupply, supplies, status(client, supplies),
-        )
+        val model = deviceId?.makeAndModel?.ifBlank { null } ?: description.substringBefore(';').substringBefore(',').trim()
+        val language = LanguageDetector.identify(names.flatMap { n -> listOf(n) + n.split(' ', ',').filter { it.length > 2 } }, model)
+        return Identified(model, language, if (supplies.isEmpty()) null else colourSupply, supplies, status(client, supplies))
     }
 
     fun status(client: SnmpClient, supplies: List<SupplyLevel> = emptyList()): PrinterStatus {

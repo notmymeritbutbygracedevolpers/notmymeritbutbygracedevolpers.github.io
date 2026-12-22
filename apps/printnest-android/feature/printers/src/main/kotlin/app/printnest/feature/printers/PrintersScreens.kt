@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.model.CapabilitySource
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DiscoveredPrinter
+import app.printnest.core.model.EpsonModels
 import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.Printer
 import app.printnest.core.model.PrinterState
@@ -154,7 +155,7 @@ private fun formatName(mime: String): String = when (mime.lowercase()) {
 private enum class AddTab { NEARBY, BLUETOOTH, ADDRESS }
 
 @Composable
-fun AddPrinterScreen(onBack: () -> Unit, onAdded: (String) -> Unit, viewModel: AddPrinterViewModel = hiltViewModel()) {
+fun AddPrinterScreen(onBack: () -> Unit, onAdded: (String) -> Unit, onUsb: () -> Unit, viewModel: AddPrinterViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val found by viewModel.found.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(AddTab.NEARBY) }
@@ -166,9 +167,9 @@ fun AddPrinterScreen(onBack: () -> Unit, onAdded: (String) -> Unit, viewModel: A
     }
     Scaffold(topBar = { TopBar(stringResource(R.string.printers_add_printer), onBack) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { Pills(AddTab.entries, tab, { tab = it }, { when (it) { AddTab.NEARBY -> stringResource(R.string.printers_wi_fi_usb); AddTab.BLUETOOTH -> stringResource(R.string.printers_bluetooth); AddTab.ADDRESS -> stringResource(R.string.printers_by_address) } }) }
+            item { Pills(AddTab.entries, tab, { tab = it }, { when (it) { AddTab.NEARBY -> stringResource(R.string.printers_usb_wi_fi); AddTab.BLUETOOTH -> stringResource(R.string.printers_bluetooth); AddTab.ADDRESS -> stringResource(R.string.printers_by_address) } }) }
             when (tab) {
-                AddTab.NEARBY -> nearby(found.filter { it.best.type !in RADIO }, state, viewModel)
+                AddTab.NEARBY -> nearby(found.filter { it.best.type !in RADIO }, state, viewModel, onUsb)
                 AddTab.BLUETOOTH -> item {
                     PermissionGate((BluetoothAccess.permissions + WifiDirect.permissions).distinct(), stringResource(R.string.printers_find_printers_near), stringResource(R.string.printers_android_asks_nearby_devices_permission)) {
                         LaunchedEffect(Unit) { viewModel.searchBluetooth(true) }
@@ -197,7 +198,12 @@ fun AddPrinterScreen(onBack: () -> Unit, onAdded: (String) -> Unit, viewModel: A
 
 private val RADIO = setOf(ConnectionType.BLUETOOTH, ConnectionType.BLE, ConnectionType.WIFI_DIRECT)
 
-private fun androidx.compose.foundation.lazy.LazyListScope.nearby(found: List<DiscoveredPrinter>, state: AddState, viewModel: AddPrinterViewModel) {
+private fun androidx.compose.foundation.lazy.LazyListScope.nearby(found: List<DiscoveredPrinter>, state: AddState, viewModel: AddPrinterViewModel, onUsb: () -> Unit) {
+    item {
+        Panel(onClick = onUsb, padding = 12.dp) {
+            Line(stringResource(R.string.printers_use_usb_cable), subtitle = stringResource(R.string.printers_fastest_way_works_without_wi), leading = { Badge(Ui.drawable.ic_cable, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) })
+        }
+    }
     if (found.isEmpty()) {
         item { StateView(Art.SEARCHING, stringResource(R.string.printers_looking_printers), stringResource(R.string.printers_check_printer_phone_uses_same)) }
     } else {
@@ -276,7 +282,7 @@ private fun LanguageDialog(printer: Printer, onChoose: (PageLanguage?) -> Unit, 
 }
 
 @Composable
-fun PrinterDetailsScreen(onBack: () -> Unit, onJob: () -> Unit, onScan: (String) -> Unit, viewModel: PrinterDetailsViewModel = hiltViewModel()) {
+fun PrinterDetailsScreen(onBack: () -> Unit, onJob: () -> Unit, onScan: (String) -> Unit, onUsb: () -> Unit, viewModel: PrinterDetailsViewModel = hiltViewModel()) {
     val printer by viewModel.printer.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -304,7 +310,12 @@ fun PrinterDetailsScreen(onBack: () -> Unit, onJob: () -> Unit, onScan: (String)
                     if (viewModel.canIdentify(p)) BigButton(stringResource(R.string.printers_flash_or_beep), viewModel::identify, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_notifications, tonal = true)
                 }
             }
-            if (!p.endpoint.isIpp) item { DirectOptions(p, viewModel) }
+            if (p.capabilities.language == PageLanguage.ESCPR && EpsonModels.find(p.capabilities.makeAndModel) != null) {
+                item { Note(stringResource(R.string.printers_printnest_has_built_driver_printer), icon = Ui.drawable.ic_check_circle) }
+            } else if (!p.endpoint.isIpp) {
+                item { DirectOptions(p, viewModel) }
+            }
+            if (p.endpoint.type == ConnectionType.USB || p.endpoint.type == ConnectionType.USB_IPP) item { Panel(onClick = onUsb, padding = 12.dp) { Line(stringResource(R.string.printers_help_usb_cable), leading = { Glyph(Ui.drawable.ic_cable) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) }) } }
             if (p.endpoint.host.isNotBlank()) item { Checks(state.checks, viewModel::check) }
             item { Abilities(p) }
             item {
@@ -410,7 +421,7 @@ private fun Abilities(p: Printer) {
     val c = p.capabilities
     Panel {
         Text(stringResource(R.string.printers_what_do), style = MaterialTheme.typography.titleMedium)
-        if (c.source == CapabilitySource.ASSUMED) Text(stringResource(R.string.printers_assumed_values_printer_does_not), style = MaterialTheme.typography.bodySmall)
+        if (c.source == CapabilitySource.ASSUMED && c.language != PageLanguage.ESCPR) Text(stringResource(R.string.printers_assumed_values_printer_does_not), style = MaterialTheme.typography.bodySmall)
         val rows = listOf(
             stringResource(R.string.printers_colour) to if (c.color) stringResource(R.string.printers_yes) else stringResource(R.string.printers_no), stringResource(R.string.printers_two_sided) to if (c.duplex) stringResource(R.string.printers_yes) else stringResource(R.string.printers_no),
             stringResource(R.string.printers_resolution) to c.resolutionsDpi.joinToString { "$it dpi" }, stringResource(R.string.printers_paper) to c.papers.take(12).joinToString { it.label }, stringResource(R.string.printers_accepts) to c.formats.map(::formatName).filter { it.isNotEmpty() }.ifEmpty { listOfNotNull(c.language?.label) }.joinToString(),

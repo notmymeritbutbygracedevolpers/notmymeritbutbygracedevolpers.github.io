@@ -124,6 +124,21 @@ object PdfOutput {
         return count
     }
 
+    /** One full-page picture for each of [sheets], drawn one after the other so that only one has to be in memory. */
+    fun fromPictures(sheets: List<SizePt>, out: File, picture: (Int) -> Bitmap) {
+        PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { output ->
+            sheets.forEachIndexed { index, sheet ->
+                val page = PDPage(PDRectangle(sheet.width, sheet.height))
+                output.addPage(page)
+                val bitmap = picture(index)
+                val image = JPEGFactory.createFromImage(output, bitmap, PICTURE_QUALITY)
+                bitmap.recycle()
+                PDPageContentStream(output, page).use { it.drawImage(image, 0f, 0f, sheet.width, sheet.height) }
+            }
+            output.save(out)
+        }
+    }
+
     private fun flatten(bitmap: Bitmap): Bitmap {
         if (!bitmap.hasAlpha()) return bitmap
         val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)

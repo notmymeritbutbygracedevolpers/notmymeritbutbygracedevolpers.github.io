@@ -16,6 +16,7 @@ import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.AppSettings
 import app.printnest.core.data.SettingsRepository
 import app.printnest.core.ui.PrintNestTheme
+import app.printnest.print.service.UsbCable
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -42,6 +43,8 @@ class AppViewModel @Inject constructor(private val repository: SettingsRepositor
 class MainActivity : ComponentActivity() {
     private val model: AppViewModel by viewModels()
 
+    @Inject lateinit var cable: UsbCable
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen().setKeepOnScreenCondition { model.settings.value == null }
         super.onCreate(savedInstanceState)
@@ -55,6 +58,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Android gives the permission for a USB printer together with the question that opens the app, so it is a good moment to look. */
+    override fun onResume() {
+        super.onResume()
+        cable.refresh()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         take(intent)
@@ -65,7 +74,8 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
-            else -> emptyList()
+            // Started from the launcher or by plugging in a printer. Files that wait to be opened are left alone.
+            else -> return
         }
         // Only files handed over by other apps are taken. A path into this app's own storage is refused.
         model.shared.value = uris.filter { it.scheme == "content" && packageManager.resolveContentProvider(it.authority.orEmpty(), 0)?.packageName != packageName }

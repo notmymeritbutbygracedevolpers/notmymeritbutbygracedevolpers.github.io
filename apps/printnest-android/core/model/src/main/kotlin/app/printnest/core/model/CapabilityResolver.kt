@@ -10,6 +10,7 @@ enum class OutputFormat(val label: String, val mime: String) {
     JPEG("JPEG", "image/jpeg"),
     POSTSCRIPT("PostScript", "application/postscript"),
     PCL("PCL 5", "application/vnd.hp-PCL"),
+    ESCPR("ESC/P-R", "application/octet-stream"),
     ESC_POS("ESC/POS", "application/octet-stream"),
     TSPL("TSPL", "application/octet-stream"),
     ZPL("ZPL", "application/octet-stream"),
@@ -50,6 +51,7 @@ object CapabilityResolver {
             PageLanguage.POSTSCRIPT -> OutputPlan.Send(OutputFormat.POSTSCRIPT, dpi, color)
             PageLanguage.PCL -> OutputPlan.Send(OutputFormat.PCL, dpi, color)
             PageLanguage.PDF_DIRECT -> OutputPlan.Send(OutputFormat.PDF, 0, color)
+            PageLanguage.ESCPR -> OutputPlan.Send(OutputFormat.ESCPR, EPSON_DPI, color)
             PageLanguage.ESC_POS -> OutputPlan.Send(OutputFormat.ESC_POS, THERMAL_DPI, false)
             PageLanguage.TSPL -> OutputPlan.Send(OutputFormat.TSPL, THERMAL_DPI, false)
             PageLanguage.ZPL -> OutputPlan.Send(OutputFormat.ZPL, THERMAL_DPI, false)
@@ -76,6 +78,7 @@ object CapabilityResolver {
     }
 
     const val THERMAL_DPI = 203
+    const val EPSON_DPI = 360
     private const val JPEG_MAX_DPI = 300
     private const val MIN_DPI = 100
     private const val MAX_DPI = 720
@@ -95,6 +98,8 @@ data class SupportedOptions(
     val mediaTypes: List<String>,
     val layout: OptionState,
     val dither: OptionState,
+    /** White edge in millimetres that the printer cannot reach. */
+    val edgeMm: Float = 0f,
 ) {
     companion object {
         fun forPrinter(printer: Printer?, paper: PaperSize): SupportedOptions {
@@ -119,6 +124,7 @@ data class SupportedOptions(
                 mediaTypes = caps.mediaTypes,
                 layout = on,
                 dither = OptionState(caps.language == PageLanguage.PCL && !caps.color, "Used by receipt printers and black PCL printers."),
+                edgeMm = caps.edgeMm,
             )
         }
 
@@ -159,6 +165,8 @@ data class SupportedOptions(
             color = if (color.enabled) settings.color else ColorMode.MONO,
             duplex = if (duplex.enabled) settings.duplex else Duplex.NONE,
             borderless = settings.borderless && borderless.enabled,
+            // A page that is made to fit stays inside the area the printer can reach, so nothing is cut off.
+            margins = if (settings.scaling == Scaling.FIT) settings.margins.atLeast(edgeMm) else settings.margins,
             quality = if (settings.quality in qualities) settings.quality else qualities.firstOrNull { it == Quality.NORMAL } ?: qualities.first(),
             tray = settings.tray?.takeIf { it in trays },
             mediaType = settings.mediaType?.takeIf { it in mediaTypes },

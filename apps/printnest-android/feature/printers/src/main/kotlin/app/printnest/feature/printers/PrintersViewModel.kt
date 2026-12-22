@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.PrinterRepository
 import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.DiscoveredPrinter
 import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrintError
@@ -27,6 +28,7 @@ import app.printnest.print.net.ScanEvent
 import app.printnest.print.service.DocumentActions
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrinterGateway
+import app.printnest.print.service.UsbCable
 import app.printnest.render.DocumentStore
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -76,7 +78,7 @@ data class AddState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryManager, private val gateway: PrinterGateway, private val repository: PrinterRepository) : ViewModel() {
+class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryManager, private val gateway: PrinterGateway, private val repository: PrinterRepository, private val cable: UsbCable) : ViewModel() {
     private val bluetooth = MutableStateFlow(false)
     private val scanned = MutableStateFlow<List<DiscoveredPrinter>>(emptyList())
     val found: StateFlow<List<DiscoveredPrinter>> = combine(bluetooth.flatMapLatest { discovery.printers(it) }, scanned) { a, b -> DiscoveredPrinter.merge(a + b) }
@@ -145,7 +147,7 @@ class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryMa
                 if (!printer.endpoint.isIpp && printer.endpoint.type != ConnectionType.WIFI_DIRECT && caps.language == null && caps.hostBasedLanguage == null) {
                     _state.update { it.copy(connecting = null, needsLanguage = printer) }
                 } else {
-                    _state.update { it.copy(connecting = null, added = repository.add(printer).id) }
+                    save(printer)
                 }
             } catch (e: PrintException) {
                 _state.update { it.copy(connecting = null, error = e.error) }
@@ -153,11 +155,17 @@ class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryMa
         }
     }
 
+    private suspend fun save(printer: Printer) {
+        val id = repository.add(printer).id
+        cable.refresh()
+        _state.update { it.copy(connecting = null, needsLanguage = null, added = id) }
+    }
+
     fun chooseLanguage(language: PageLanguage?) {
         val printer = _state.value.needsLanguage ?: return
         viewModelScope.launch {
-            val caps = PrinterGateway.assumed(language, printer.capabilities.makeAndModel, printer.capabilities.color, null)
-            _state.update { it.copy(needsLanguage = null, added = repository.add(printer.copy(capabilities = caps)).id) }
+            val caps = DirectCapabilities.of(language, printer.capabilities.makeAndModel, printer.capabilities.color)
+            save(printer.copy(capabilities = caps))
         }
     }
 
@@ -212,7 +220,7 @@ class PrinterDetailsViewModel @Inject constructor(
         val p = repository.byId(id) ?: return@run
         val page = actions.testPage(p)
         val paper = p.capabilities.papers.firstOrNull { it.id == "a4" } ?: p.capabilities.papers.firstOrNull() ?: PrintSettings().paper
-        val job = manager.submit(page.title, p, documents.pdf(page.id), page.pageCount, PrintSettings(paper = paper, margins = app.printnest.core.model.Margins.NONE))
+        val job = manager.submit(page.title, p, documents.pdf(page.id), page.pageCount, PrintSettings(paper = paper, margins = app.printnest.core.model.Margins.NONE), p.lastSettings ?: PrintSettings(paper = paper))
         _state.update { it.copy(testJob = job) }
     }
 
@@ -226,7 +234,7 @@ class PrinterDetailsViewModel @Inject constructor(
         repository.byId(id)?.let { gateway.refresh(it) }
     }
 
-    fun setLanguage(language: PageLanguage) = edit { PrinterGateway.assumed(language, it.makeAndModel, it.color, null).copy(headDots = it.headDots.takeIf { d -> d > 0 } ?: 384, cutsPaper = it.cutsPaper) }
+    fun setLanguage(language: PageLanguage) = edit { DirectCapabilities.of(language, it.makeAndModel, it.color).copy(headDots = it.headDots.takeIf { d -> d > 0 } ?: 384, cutsPaper = it.cutsPaper) }
     fun setHead(dots: Int) = edit { it.copy(headDots = dots) }
     fun setCutter(on: Boolean) = edit { it.copy(cutsPaper = on) }
     fun setColour(on: Boolean) = edit { it.copy(color = on) }

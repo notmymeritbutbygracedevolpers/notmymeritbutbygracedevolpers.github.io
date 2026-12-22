@@ -60,6 +60,12 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         "Fix this at the printer. The job continues by itself when the printer is ready.",
     )
 
+    data object PrinterPaused : PrintError(
+        "The printer is busy",
+        "It is not taking more data at the moment.",
+        "Check its lights, the paper and the ink. The job goes on by itself when the printer is ready.",
+    )
+
     data object PasswordNeeded : PrintError(
         "This PDF is locked",
         "The file needs a password before it can be opened.",
@@ -114,8 +120,8 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
 
     data object UsbUnplugged : PrintError(
         "USB printer not connected",
-        "The saved USB printer is not plugged in.",
-        "Connect the cable and switch the printer on.",
+        "The printer is not on the cable, or it is switched off.",
+        "Connect the cable and switch the printer on. On some phones OTG has to be switched on in Settings first.",
     )
 
     data class PermissionMissing(val what: String) : PrintError(

@@ -43,6 +43,7 @@ import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import javax.inject.Inject
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -53,6 +54,9 @@ import app.printnest.core.ui.R as Ui
 class HistoryViewModel @Inject constructor(private val repository: JobRepository, private val manager: PrintJobManager) : ViewModel() {
     /** Null while loading. */
     val jobs: StateFlow<List<PrintJob>?> = repository.jobs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** How far running jobs are, finer than sheets. */
+    val progress: StateFlow<Map<Long, Float>> = manager.progress
 
     fun cancel(id: Long) {
         manager.cancel(id)
@@ -108,7 +112,14 @@ private fun JobCard(job: PrintJob, viewModel: HistoryViewModel) {
             leading = { Badge(icon, container, content) }, trailing = { Tag(job.state.label, scheme.surfaceContainerHighest, scheme.onSurface) },
         )
         if (!job.state.finished) {
-            if (job.sheetsTotal > 0 && job.state == JobState.SENDING) LinearProgressIndicator({ job.progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+            val progress by viewModel.progress.collectAsStateWithLifecycle()
+            val part = progress[job.id] ?: job.progress.takeIf { job.sheetsTotal > 0 && job.state == JobState.SENDING }
+            if (part != null) {
+                Text(stringResource(R.string.history_handed_printer, (part * 100).roundToInt()), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                LinearProgressIndicator({ part }, Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
         }
         if (job.errorTitle.isNotBlank()) Note("${job.errorTitle}. ${job.errorMessage} ${job.errorNextStep}", warning = true, icon = Ui.drawable.ic_warning)
         if (job.state == JobState.SENT) Text(stringResource(R.string.history_everything_was_handed_over_connection), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -116,7 +127,7 @@ private fun JobCard(job: PrintJob, viewModel: HistoryViewModel) {
             if (!job.state.finished) {
                 OutlinedButton({ viewModel.cancel(job.id) }) { Text(stringResource(R.string.history_cancel)) }
             } else {
-                if (File(job.documentPath).exists()) {
+                if (job.canRetry && File(job.documentPath).exists()) {
                     if (job.state == JobState.FAILED || job.state == JobState.CANCELLED) Button({ viewModel.again(job.id) }) { Text(stringResource(R.string.history_try_again)) } else FilledTonalButton({ viewModel.again(job.id) }) { Text(stringResource(R.string.history_print_again)) }
                 }
                 TextButton({ viewModel.delete(job.id) }) { Text(stringResource(R.string.history_delete)) }

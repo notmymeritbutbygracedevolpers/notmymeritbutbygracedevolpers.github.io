@@ -9,6 +9,9 @@ enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, O
             return fromContents(head, extension, mime) ?: fromExtension(extension) ?: fromMime(mime) ?: if (looksLikeText(head)) TEXT else UNKNOWN
         }
 
+        /** For lists, where a file has not been opened yet. */
+        fun guess(name: String, mime: String?): FileKind = fromExtension(name.substringAfterLast('.', "").lowercase()) ?: fromMime(mime) ?: UNKNOWN
+
         private fun fromContents(head: ByteArray, extension: String, mime: String?): FileKind? {
             fun starts(vararg b: Int) = head.size >= b.size && b.indices.all { head[it].toInt() and 0xFF == b[it] }
             val ascii = String(head, 0, minOf(head.size, 1024), Charsets.ISO_8859_1)

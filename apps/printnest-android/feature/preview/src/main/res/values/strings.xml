@@ -2,8 +2,11 @@
 <resources>
     <string name="preview_saved_as_pdf">Saved as PDF</string>
     <string name="preview_preview">Preview</string>
+    <string name="preview_full_screen">Full screen</string>
     <string name="preview_go_back">Go back</string>
     <string name="preview_layout_may_differ_from_original">The layout may differ from the original.</string>
+    <string name="preview_edit_photos">Edit photos</string>
+    <string name="preview_crop_turn_change_colours_or">Crop, turn, change colours, or put several on one page</string>
     <string name="preview_more">More</string>
     <string name="preview_save_as_pdf">Save as PDF</string>
     <string name="preview_share">Share</string>
@@ -14,10 +17,9 @@
     <string name="preview_save_pdf">Save PDF</string>
     <string name="preview_add_printer">Add printer</string>
     <string name="preview_print">Print</string>
-    <string name="preview_zoom">Zoom in</string>
     <string name="preview_text">%1$d of %2$d</string>
     <string name="preview_page">Page %1$d</string>
-    <string name="preview_close">Close</string>
+    <string name="preview_leave_full_screen">Leave full screen</string>
     <string name="preview_choose_printer">Choose a printer</string>
     <string name="preview_also_save_as_pdf_or">You can also save as PDF or share</string>
     <string name="preview_copies">Copies</string>
@@ -25,6 +27,14 @@
     <string name="preview_pages_1_2_3_then">Pages 1, 2, 3, then 1, 2, 3 again</string>
     <string name="preview_paper">Paper</string>
     <string name="preview_more_sizes">More sizes</string>
+    <string name="preview_paper_type">Paper type</string>
+    <string name="preview_automatic">Automatic</string>
+    <string name="preview_quality">Quality</string>
+    <string name="preview_draft">Draft</string>
+    <string name="preview_normal">Normal</string>
+    <string name="preview_best">Best</string>
+    <string name="preview_borderless">Borderless</string>
+    <string name="preview_print_edge_paper">Print to the edge of the paper</string>
     <string name="preview_colour">Colour</string>
     <string name="preview_black_white">Black and white</string>
     <string name="preview_two_sided">Two-sided</string>
@@ -43,6 +53,13 @@
     <string name="preview_pages_each_sheet">Pages on each sheet</string>
     <string name="preview_fewer_options">Fewer options</string>
     <string name="preview_more_options">More options</string>
+    <string name="preview_plain_paper">Plain paper</string>
+    <string name="preview_glossy_photo_paper">Glossy photo paper</string>
+    <string name="preview_semi_gloss_photo_paper">Semi-gloss photo paper</string>
+    <string name="preview_ultra_glossy_photo_paper">Ultra glossy photo paper</string>
+    <string name="preview_matte_paper">Matte paper</string>
+    <string name="preview_photo_paper">Photo paper</string>
+    <string name="preview_envelope">Envelope</string>
     <string name="preview_pages">Pages</string>
     <string name="preview_all_or_1_3_5">All, or 1-3,5</string>
     <string name="preview_document_has_pages">This document has %1$d pages</string>
@@ -50,8 +67,6 @@
     <string name="preview_put_smaller_number_first">Put the smaller number first</string>
     <string name="preview_pages_start_at_1">Pages start at 1</string>
     <string name="preview_use_form_such_as_1">Use a form such as 1-3,5</string>
-    <string name="preview_borderless">Borderless</string>
-    <string name="preview_print_edge_paper">Print to the edge of the paper</string>
     <string name="preview_margins_mm">Margins: %1$d mm</string>
     <string name="preview_lines_around_pages">Lines around pages</string>
     <string name="preview_booklet">Booklet</string>
@@ -64,13 +79,7 @@
     <string name="preview_odd_only">Odd only</string>
     <string name="preview_even_only">Even only</string>
     <string name="preview_last_page_first">Last page first</string>
-    <string name="preview_quality">Quality</string>
-    <string name="preview_draft">Draft</string>
-    <string name="preview_normal">Normal</string>
-    <string name="preview_best">Best</string>
     <string name="preview_paper_tray">Paper tray</string>
-    <string name="preview_automatic">Automatic</string>
-    <string name="preview_paper_type">Paper type</string>
     <string name="preview_black_dots">Black dots</string>
     <string name="preview_text_2">Text</string>
     <string name="preview_photo">Photo</string>

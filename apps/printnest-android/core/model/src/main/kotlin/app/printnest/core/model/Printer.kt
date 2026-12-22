@@ -5,6 +5,7 @@ enum class PageLanguage(val label: String) {
     PCL("PCL 5"),
     POSTSCRIPT("PostScript"),
     PDF_DIRECT("PDF direct"),
+    ESCPR("Epson inkjet"),
     ESC_POS("ESC/POS receipt"),
     TSPL("TSPL label"),
     ZPL("ZPL label"),
@@ -90,6 +91,8 @@ data class PrinterCapabilities(
     /** Printable dots across, for receipt and label printers. */
     val headDots: Int = 0,
     val cutsPaper: Boolean = false,
+    /** White edge that the printer cannot reach, in millimetres. Zero when nobody knows. */
+    val edgeMm: Float = 0f,
     /** Set when the printer only accepts a private vendor language. */
     val hostBasedLanguage: String? = null,
 ) {
@@ -128,13 +131,14 @@ data class DiscoveredPrinter(
     val hostBasedLanguage: String? = null,
     val scannerUrl: String? = null,
 ) {
-    /** The endpoint that gives the best result: IPP first, raw sockets last. */
+    /** The endpoint that is tried first. */
     val best: PrinterEndpoint get() = endpoints.minBy { RANK.indexOf(it.type).let { rank -> if (rank < 0) RANK.size else rank } }
 
     companion object {
+        /** A cable comes first: somebody has just plugged it in, and it needs no network. */
         private val RANK = listOf(
-            ConnectionType.IPP, ConnectionType.IPPS, ConnectionType.USB_IPP, ConnectionType.RAW_9100,
-            ConnectionType.LPD, ConnectionType.USB, ConnectionType.BLUETOOTH, ConnectionType.BLE, ConnectionType.WIFI_DIRECT,
+            ConnectionType.USB_IPP, ConnectionType.USB, ConnectionType.IPP, ConnectionType.IPPS, ConnectionType.RAW_9100,
+            ConnectionType.LPD, ConnectionType.BLUETOOTH, ConnectionType.BLE, ConnectionType.WIFI_DIRECT,
         )
 
         /** Merges several records for the same physical printer into one entry. */

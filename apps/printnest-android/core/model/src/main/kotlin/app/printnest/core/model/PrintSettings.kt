@@ -16,6 +16,8 @@ enum class PageFilter { ALL, ODD, EVEN }
 enum class Dither { THRESHOLD, FLOYD_STEINBERG, ORDERED }
 
 data class Margins(val leftMm: Float, val topMm: Float, val rightMm: Float, val bottomMm: Float) {
+    fun atLeast(mm: Float): Margins = Margins(maxOf(leftMm, mm), maxOf(topMm, mm), maxOf(rightMm, mm), maxOf(bottomMm, mm))
+
     companion object {
         fun all(mm: Float): Margins = Margins(mm, mm, mm, mm)
         val NONE: Margins = all(0f)
@@ -53,6 +55,23 @@ data class PrintSettings(
     fun keepsOriginalLayout(): Boolean =
         pagesPerSheet == 1 && !booklet && posterGrid == 1 && scaling == Scaling.FIT && !pageBorders &&
             !reverseOrder && pageFilter == PageFilter.ALL && orientation == Orientation.AUTO
+
+    /**
+     * Settings for a page that was made for one paper size, such as a photo page or a sheet of labels. It goes on
+     * that paper as it is: one millimetre stays one millimetre. On other paper it is made to fit.
+     */
+    fun asMade(page: SizePt, papers: List<PaperSize>): PrintSettings {
+        val upright = PaperSize("", "", minOf(page.width, page.height) / POINTS_PER_MM, maxOf(page.width, page.height) / POINTS_PER_MM, "")
+        val same = papers.firstOrNull { it.sameSizeAs(upright) } ?: Papers.all.firstOrNull { it.sameSizeAs(upright) && papers.isEmpty() }
+        val plain = copy(pagesPerSheet = 1, booklet = false, posterGrid = 1, pageBorders = false, orientation = Orientation.AUTO, borderless = false)
+        return if (same == null) plain.copy(scaling = Scaling.FIT) else plain.copy(paper = same, scaling = Scaling.ACTUAL, margins = Margins.NONE)
+    }
+
+    /** What is worth keeping from a job with such a page for the next ordinary document: everything but the page setup. */
+    fun withoutPageSetup(before: PrintSettings?): PrintSettings {
+        val usual = before ?: PrintSettings()
+        return usual.copy(color = color, quality = quality)
+    }
 
     companion object {
         val PAGES_PER_SHEET: List<Int> = listOf(1, 2, 4, 6, 9, 16)

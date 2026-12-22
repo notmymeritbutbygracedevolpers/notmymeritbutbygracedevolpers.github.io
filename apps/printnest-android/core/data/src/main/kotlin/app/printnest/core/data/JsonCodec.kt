@@ -52,7 +52,7 @@ object JsonCodec {
         .put("borderless", JSONArray(c.borderlessPapers.toList())).put("color", c.color).put("duplex", c.duplex).put("copies", c.maxCopies)
         .put("dpi", JSONArray(c.resolutionsDpi)).put("qualities", JSONArray(c.qualities.map { it.name })).put("trays", JSONArray(c.trays)).put("media", JSONArray(c.mediaTypes))
         .put("ranges", c.pageRanges).put("urf", JSONArray(c.urf)).put("pwgDpi", JSONArray(c.pwgResolutions)).put("pwgTypes", JSONArray(c.pwgTypes)).put("back", c.pwgSheetBack)
-        .put("operations", JSONArray(c.operations.toList())).putOpt("language", c.language?.name).put("dots", c.headDots).put("cuts", c.cutsPaper).putOpt("private", c.hostBasedLanguage).toString()
+        .put("operations", JSONArray(c.operations.toList())).putOpt("language", c.language?.name).put("dots", c.headDots).put("cuts", c.cutsPaper).put("edge", c.edgeMm.toDouble()).putOpt("private", c.hostBasedLanguage).toString()
 
     fun capabilities(text: String?): PrinterCapabilities {
         val o = parse(text) ?: return PrinterCapabilities()
@@ -64,7 +64,7 @@ object JsonCodec {
             trays = o.strings("trays"), mediaTypes = o.strings("media"), pageRanges = o.optBoolean("ranges"), urf = o.strings("urf"), pwgResolutions = o.ints("pwgDpi"),
             pwgTypes = o.strings("pwgTypes"), pwgSheetBack = o.optString("back", "normal"), operations = o.ints("operations").toSet(),
             language = o.text("language")?.let { n -> PageLanguage.entries.firstOrNull { it.name == n } }, headDots = o.optInt("dots"), cutsPaper = o.optBoolean("cuts"),
-            hostBasedLanguage = o.text("private"),
+            edgeMm = o.optDouble("edge", 0.0).toFloat(), hostBasedLanguage = o.text("private"),
         )
     }
 

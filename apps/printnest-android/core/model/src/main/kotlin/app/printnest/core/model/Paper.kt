@@ -46,6 +46,10 @@ object Papers {
     val A6 = PaperSize("a6", "A6", 105f, 148f, "iso_a6_105x148mm")
     val B5 = PaperSize("b5", "B5", 176f, 250f, "iso_b5_176x250mm")
     val B5_JIS = PaperSize("b5jis", "B5 JIS", 182f, 257f, "jis_b5_182x257mm")
+    val B4_JIS = PaperSize("b4jis", "B4 JIS", 257f, 364f, "jis_b4_257x364mm")
+    val B6_JIS = PaperSize("b6jis", "B6 JIS", 128f, 182f, "jis_b6_128x182mm")
+    val K16 = PaperSize("16k", "16K", 195f, 270f, "om_16k_195x270mm")
+    val A3_PLUS = PaperSize("a3plus", "A3+ / Super B", 329f, 483f, "na_super-b_13x19in")
     val LETTER = PaperSize("letter", "Letter", 215.9f, 279.4f, "na_letter_8.5x11in")
     val LEGAL = PaperSize("legal", "Legal", 215.9f, 355.6f, "na_legal_8.5x14in")
     val FOOLSCAP = PaperSize("foolscap", "Foolscap / F4", 210f, 330f, "om_folio_210x330mm")
@@ -54,10 +58,13 @@ object Papers {
     val PHOTO_5X7 = PaperSize("5x7", "5 x 7 in photo", 127f, 177.8f, "na_5x7_5x7in", PaperKind.PHOTO)
     val PHOTO_8X10 = PaperSize("8x10", "8 x 10 in photo", 203.2f, 254f, "na_govt-letter_8x10in", PaperKind.PHOTO)
     val PHOTO_L = PaperSize("3.5x5", "3.5 x 5 in photo", 89f, 127f, "oe_photo-l_3.5x5in", PaperKind.PHOTO)
+    val PHOTO_5X8 = PaperSize("5x8", "5 x 8 in photo", 127f, 203.2f, "na_index-5x8_5x8in", PaperKind.PHOTO)
+    val PHOTO_WIDE = PaperSize("wide", "4 x 7 in wide photo", 101.6f, 180.6f, "custom_wide-photo_101.6x180.6mm", PaperKind.PHOTO)
     val POSTCARD = PaperSize("postcard", "Postcard", 100f, 148f, "jpn_hagaki_100x148mm", PaperKind.CARD)
     val ENV_DL = PaperSize("dl", "DL envelope", 110f, 220f, "iso_dl_110x220mm", PaperKind.ENVELOPE)
     val ENV_10 = PaperSize("env10", "No. 10 envelope", 104.8f, 241.3f, "na_number-10_4.125x9.5in", PaperKind.ENVELOPE)
     val ENV_C5 = PaperSize("c5", "C5 envelope", 162f, 229f, "iso_c5_162x229mm", PaperKind.ENVELOPE)
+    val ENV_C6 = PaperSize("c6", "C6 envelope", 114f, 162f, "iso_c6_114x162mm", PaperKind.ENVELOPE)
     val ROLL_58 = PaperSize("roll58", "58 mm receipt", 58f, 0f, "om_roll-58mm_58x0mm", PaperKind.ROLL)
     val ROLL_80 = PaperSize("roll80", "80 mm receipt", 80f, 0f, "om_roll-80mm_80x0mm", PaperKind.ROLL)
     val LABEL_4X6 = PaperSize("label4x6", "100 x 150 mm label", 100f, 150f, "om_label_100x150mm", PaperKind.LABEL)
@@ -65,7 +72,8 @@ object Papers {
 
     val sheets: List<PaperSize> = listOf(
         A4, LETTER, LEGAL, A5, A6, A3, B5, B5_JIS, FOOLSCAP, EXECUTIVE,
-        PHOTO_4X6, PHOTO_5X7, PHOTO_8X10, PHOTO_L, POSTCARD, ENV_DL, ENV_10, ENV_C5,
+        PHOTO_4X6, PHOTO_5X7, PHOTO_8X10, PHOTO_L, PHOTO_5X8, PHOTO_WIDE, POSTCARD, ENV_DL, ENV_10, ENV_C5, ENV_C6,
+        A3_PLUS, B4_JIS, B6_JIS, K16,
     )
     val rolls: List<PaperSize> = listOf(ROLL_58, ROLL_80)
     val labels: List<PaperSize> = listOf(LABEL_4X6, LABEL_50X25)

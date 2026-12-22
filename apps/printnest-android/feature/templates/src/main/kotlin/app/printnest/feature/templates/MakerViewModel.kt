@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class Maker(val id: String) {
-    PASSPORT("passport"), ID_CARD("idcard"), COLLAGE("collage"), CARDS("cards"), CALENDAR("calendar"), LABELS("labels"), POSTCARD("postcard"), PAPER("paper"), BANNER("banner"), CONTACTS("contacts"),
+    PASSPORT("passport"), ID_CARD("idcard"), CARDS("cards"), CALENDAR("calendar"), LABELS("labels"), POSTCARD("postcard"), PAPER("paper"), BANNER("banner"), CONTACTS("contacts"),
 }
 
 data class Contact(val id: Long, val row: ContactRow, val chosen: Boolean = true)
@@ -65,10 +65,6 @@ data class MakerState(
     val passport: PassportSize = PassportSize.ALL.first(),
     val border: Boolean = true,
     val enlarge: Boolean = false,
-    val perSheet: Int = 4,
-    val gapMm: Float = 4f,
-    val fill: Boolean = true,
-    val rounded: Boolean = true,
     val card: CardDetails = CardDetails(),
     val cardDesign: CardDesign = CardDesign.BAND,
     val postcard: PostcardDesign = PostcardDesign.FULL,
@@ -86,7 +82,7 @@ data class MakerState(
     /** True when there is enough to draw. */
     val complete: Boolean
         get() = when (maker) {
-            Maker.PASSPORT, Maker.ID_CARD, Maker.COLLAGE -> pictures.isNotEmpty()
+            Maker.PASSPORT, Maker.ID_CARD -> pictures.isNotEmpty()
             Maker.CARDS -> card.name.isNotBlank()
             Maker.LABELS -> entries.isNotEmpty() && badEntry == null
             Maker.BANNER -> title.isNotBlank()
@@ -101,7 +97,7 @@ data class MakerState(
 
 @HiltViewModel
 class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao) : ViewModel() {
-    private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.COLLAGE
+    private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.PASSPORT
     private val _state = MutableStateFlow(
         MakerState(maker, paper = if (maker == Maker.PASSPORT) Papers.PHOTO_4X6 else if (maker == Maker.POSTCARD) Papers.POSTCARD else Papers.defaultFor(Locale.getDefault().country), copies = if (maker == Maker.CARDS) 10 else 8),
     )
@@ -119,7 +115,7 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
                 _state.update { s ->
                     val list = when {
                         replaceAt != null && replaceAt < s.pictures.size -> s.pictures.mapIndexed { i, b -> if (i == replaceAt) loaded.first() else b }
-                        maker == Maker.COLLAGE || maker == Maker.ID_CARD -> s.pictures + loaded
+                        maker == Maker.ID_CARD -> s.pictures + loaded
                         else -> loaded.take(1)
                     }
                     s.copy(busy = false, pictures = if (maker == Maker.ID_CARD) list.take(2) else list)
@@ -174,7 +170,6 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
     private fun pages(s: MakerState): List<CanvasPage> = when (s.maker) {
         Maker.PASSPORT -> Creations.passport(s.pictures.first(), s.passport, s.copies, s.paper, s.border)
         Maker.ID_CARD -> Creations.idCard(s.pictures.first(), s.pictures.getOrNull(1), s.paper, s.enlarge)
-        Maker.COLLAGE -> Creations.collage(s.pictures, s.perSheet, s.paper, s.gapMm, s.fill, s.rounded)
         Maker.CARDS -> Creations.businessCards(s.card, s.cardDesign, s.color, s.copies, s.paper)
         Maker.CALENDAR -> Stationery.calendar(List(s.monthCount) { s.month.plusMonths(it.toLong()) }, s.pictures.firstOrNull(), s.weekStart, s.color, s.paper, Locale.getDefault())
         Maker.LABELS -> Stationery.labels(s.entries, s.layout, s.code, s.fillSheet, Papers.A4)

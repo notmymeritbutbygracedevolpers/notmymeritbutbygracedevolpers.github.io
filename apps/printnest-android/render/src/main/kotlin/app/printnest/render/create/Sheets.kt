@@ -110,28 +110,6 @@ object Creations {
     const val ID_W_MM = 85.6f
     const val ID_H_MM = 53.98f
 
-    /** [perSheet] pictures on each page: 1, 2, 4, 6 or 9. */
-    fun collage(pictures: List<Bitmap>, perSheet: Int, paper: PaperSize, gapMm: Float, fill: Boolean, rounded: Boolean): List<CanvasPage> {
-        val landscape = perSheet == 2
-        val w = if (landscape) paper.heightPt else paper.widthPt
-        val h = if (landscape) paper.widthPt else paper.heightPt
-        val (cols, rows) = when (perSheet) { 2 -> 2 to 1; 4 -> 2 to 2; 6 -> 2 to 3; 9 -> 3 to 3; else -> 1 to 1 }
-        val gap = gapMm.mm
-        val margin = maxOf(gap, 5.mm)
-        val cellW = (w - 2 * margin - gap * (cols - 1)) / cols
-        val cellH = (h - 2 * margin - gap * (rows - 1)) / rows
-        return pictures.chunked(cols * rows).map { group ->
-            CanvasPage(w, h) { canvas ->
-                group.forEachIndexed { i, bitmap ->
-                    val x = margin + i % cols * (cellW + gap)
-                    val y = margin + i / cols * (cellH + gap)
-                    val area = RectF(x, y, x + cellW, y + cellH)
-                    if (rounded && fill) picture(canvas, bitmap, area, 5.mm) else ImageTools.drawInto(canvas, bitmap, area, fill)
-                }
-            }
-        }
-    }
-
     /** A picture with round corners. */
     private fun picture(canvas: Canvas, bitmap: Bitmap, area: RectF, radius: Float) {
         val path = Path().apply { addRoundRect(area, radius, radius, Path.Direction.CW) }

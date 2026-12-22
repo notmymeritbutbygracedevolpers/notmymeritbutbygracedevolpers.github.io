@@ -142,6 +142,21 @@ class CapabilityResolverTest {
     private fun plan(caps: PrinterCapabilities, endpoint: PrinterEndpoint = ipp, settings: PrintSettings = PrintSettings()) =
         CapabilityResolver.resolve(caps, endpoint, settings)
 
+    /** Photo pages, labels and passport photos used to be shrunk into the margins. */
+    @Test fun pagesMadeInTheAppKeepTheirSize() {
+        val usual = PrintSettings(paper = Papers.LETTER, pagesPerSheet = 4, margins = Margins.DEFAULT, quality = Quality.HIGH)
+        val a4 = usual.asMade(SizePt(595f, 842f), listOf(Papers.LETTER, Papers.A4))
+        assertEquals(Papers.A4, a4.paper)
+        val side = LayoutEngine.layout(listOf(SizePt(595f, 842f)), a4).single()
+        assertEquals(1f, side.placements.single().transform.a, 0f)
+        assertEquals("sideways pages find their paper too", Papers.A4, usual.asMade(SizePt(842f, 595f), listOf(Papers.A4)).paper)
+        val other = usual.asMade(SizePt(595f, 842f), listOf(Papers.LETTER))
+        assertEquals("on other paper the page is made to fit", Scaling.FIT, other.scaling)
+        assertEquals(1, other.pagesPerSheet)
+        val next = a4.withoutPageSetup(usual)
+        assertEquals("the next document starts with the usual page setup", usual, next)
+    }
+
     @Test fun pdfWinsOverRaster() {
         val send = plan(PrinterCapabilities(formats = listOf("image/urf", "image/pwg-raster", "application/pdf"))) as OutputPlan.Send
         assertEquals(OutputFormat.PDF, send.format)
@@ -193,6 +208,80 @@ class DetectionTest {
         assertEquals(LanguageGuess.Unknown, LanguageDetector.fromCommandSets(listOf("PJL")))
         assertEquals("PCL XL alone is not PCL 5", LanguageGuess.Unknown, LanguageDetector.fromCommandSets(listOf("PCLXL")))
         assertEquals(LanguageGuess.Known(PageLanguage.PCL), LanguageDetector.fromCommandSets(listOf("PJL", "PCL")))
+    }
+
+    /** The identity string of the printer that the first version refused with "needs its own driver". */
+    private val l3150 = "MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR1;MDL:L3150 Series;CLS:PRINTER;DES:EPSON L3150 Series;CID:EpsonRGB;"
+
+    @Test fun recognisesEpsonInkjets() {
+        val id = Ieee1284DeviceId.parse(l3150)
+        assertEquals("EPSON L3150 Series", id.makeAndModel)
+        assertEquals(LanguageGuess.Known(PageLanguage.ESCPR), LanguageDetector.fromCommandSets(id.commandSets, id.makeAndModel))
+        assertEquals("the model list helps when only the old language is reported", LanguageGuess.Known(PageLanguage.ESCPR), LanguageDetector.fromCommandSets(listOf("ESCPL2"), "EPSON L3150 Series"))
+        assertEquals("other printers with the old language stay blocked", LanguageGuess.HostBased("ESCPL2"), LanguageDetector.fromCommandSets(listOf("ESCPL2", "BDC"), "EPSON Stylus C41"))
+        assertEquals("a name is enough for a printer on the list", LanguageGuess.Known(PageLanguage.ESCPR), LanguageDetector.identify(emptyList(), "EPSON L3150 Series"))
+        assertEquals(LanguageGuess.Unknown, LanguageDetector.identify(listOf("PJL"), "Brother HL-1110"))
+    }
+
+    @Test fun receiptPrintersAreKnownByWholeWords() {
+        val names = mapOf(
+            "EPSON TM-T20III" to PageLanguage.ESC_POS, "RP80" to PageLanguage.ESC_POS, "RPP02N" to PageLanguage.ESC_POS, "POS-58" to PageLanguage.ESC_POS, "XP-58IIH" to PageLanguage.ESC_POS, "XP-N160" to null,
+            "XP-420B" to PageLanguage.TSPL, "TSC TE200" to PageLanguage.TSPL, "ZDesigner ZD420" to PageLanguage.ZPL, "BlueTooth Printer" to PageLanguage.ESC_POS, "InnerPrinter" to PageLanguage.ESC_POS,
+            // None of these may ever get receipt codes.
+            "SHARP MX-M264N" to null, "EPSON XP-2100 Series" to null, "HP DeskJet 2130" to null, "Canon PIXMA TS3150" to null, "Ricoh Corp SP 210" to null,
+        )
+        for ((name, language) in names) assertEquals(name, language, LanguageDetector.guessThermalFromName(name))
+    }
+
+    @Test fun knowsWhatTheL3150CanDo() {
+        assertEquals(586, EpsonModels.count)
+        val caps = DirectCapabilities.of(PageLanguage.ESCPR, "EPSON L3150 Series", color = false)
+        assertTrue("it is a colour printer, whatever the caller thinks", caps.color)
+        assertTrue(listOf(Papers.A4, Papers.LEGAL, Papers.PHOTO_4X6, Papers.PHOTO_5X7, Papers.ENV_DL).all { it in caps.papers })
+        assertFalse(Papers.A3 in caps.papers)
+        assertEquals(setOf(Papers.PHOTO_4X6, Papers.PHOTO_L, Papers.PHOTO_WIDE, Papers.POSTCARD).map { it.pwgName }.toSet(), caps.borderlessPapers)
+        assertEquals(EpsonPaperType.entries.map { it.keyword }, caps.mediaTypes)
+        val printer = Printer("1", "L3150", endpoint = PrinterEndpoint(ConnectionType.USB), capabilities = caps)
+        assertFalse("no borderless A4", SupportedOptions.forPrinter(printer, Papers.A4).borderless.enabled)
+        assertTrue(SupportedOptions.forPrinter(printer, Papers.PHOTO_4X6).borderless.enabled)
+        val narrow = SupportedOptions.forPrinter(printer, Papers.A4).constrain(PrintSettings(margins = Margins.NONE))
+        assertEquals("a fitted page stays where the printer can reach", Margins.all(3f), narrow.margins)
+        val plan = CapabilityResolver.resolve(caps, printer.endpoint, PrintSettings())
+        assertEquals(OutputPlan.Send(OutputFormat.ESCPR, 360, color = true), plan)
+        assertEquals("only plain paper on the L3110", listOf(EpsonPaperType.PLAIN, EpsonPaperType.ENVELOPE), EpsonModels.find("L3110 Series")?.paperTypes)
+        assertTrue(EpsonModels.find("EPSON ET-M1100 Series")!!.blackOnly)
+        assertTrue(Papers.A3 in EpsonModels.find("EPSON L1455 Series")!!.papers)
+        val newer = DirectCapabilities.of(PageLanguage.ESCPR, "EPSON L9999 Series", color = null)
+        assertTrue("an unknown model gets the common sizes, without borderless", Papers.A4 in newer.papers && newer.borderlessPapers.isEmpty())
+    }
+
+    /** Printers that were saved by version 1.0.21 work after the update without adding them again. */
+    @Test fun repairsPrintersSavedByTheFirstVersion() {
+        val old = PrinterCapabilities(makeAndModel = "EPSON L3150 Series", papers = listOf(Papers.A4), color = true, resolutionsDpi = listOf(300, 600), hostBasedLanguage = "ESCPL2")
+        val new = DirectCapabilities.upgraded(old)
+        assertNull(new.hostBasedLanguage)
+        assertEquals(PageLanguage.ESCPR, new.language)
+        assertEquals(listOf(360), new.resolutionsDpi)
+        val other = old.copy(makeAndModel = "HP LaserJet 1020", hostBasedLanguage = "ZJS")
+        assertEquals("printers that really need another driver stay as they are", other, DirectCapabilities.upgraded(other))
+    }
+
+    @Test fun papersForAPaperType() {
+        assertEquals(EpsonPaperType.PREMIUM_GLOSSY, EpsonPaperType.of(null, Papers.PHOTO_4X6))
+        assertEquals(EpsonPaperType.PLAIN, EpsonPaperType.of(null, Papers.A4))
+        assertEquals(EpsonPaperType.ENVELOPE, EpsonPaperType.of(null, Papers.ENV_DL))
+        assertEquals("a choice by the user wins", EpsonPaperType.PLAIN, EpsonPaperType.of("stationery", Papers.PHOTO_4X6))
+        val l3150 = EpsonModels.find("L3150 Series")!!
+        assertEquals(Quality.NORMAL, l3150.quality(EpsonPaperType.PLAIN, Quality.DRAFT))
+        assertEquals(Quality.HIGH, l3150.quality(EpsonPaperType.GLOSSY, Quality.HIGH))
+        assertEquals("plain paper has one quality on the L3110", Quality.NORMAL, EpsonModels.find("L3110")!!.quality(EpsonPaperType.PLAIN, Quality.HIGH))
+    }
+
+    /** The cable has to win: somebody has just plugged it in. */
+    @Test fun aCableIsPreferredToTheNetwork() {
+        val usb = PrinterEndpoint(ConnectionType.USB, usbVendorId = 0x04B8, usbProductId = 0x1143)
+        val both = DiscoveredPrinter("EPSON L3150 Series", "", listOf(PrinterEndpoint(ConnectionType.RAW_9100, "192.168.1.7", 9100), usb))
+        assertEquals(usb, both.best)
     }
 
     @Test fun mergesRecordsForOnePrinter() {

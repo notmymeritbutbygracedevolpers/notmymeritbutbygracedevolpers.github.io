@@ -2,7 +2,6 @@
 <resources>
     <string name="templates_passport_photos">Passport photos</string>
     <string name="templates_id_card_copy">ID card copy</string>
-    <string name="templates_collage">Collage</string>
     <string name="templates_business_cards">Business cards</string>
     <string name="templates_calendar">Calendar</string>
     <string name="templates_labels_codes">Labels and codes</string>
@@ -12,7 +11,6 @@
     <string name="templates_contact_list">Contact list</string>
     <string name="templates_exact_sizes_cut_lines">Exact sizes, with cut lines</string>
     <string name="templates_both_sides_one_page">Both sides on one page</string>
-    <string name="templates_1_9_photos_per_sheet">1 to 9 photos per sheet</string>
     <string name="templates_four_designs_ten_per_page">Four designs, ten per page</string>
     <string name="templates_any_month_photo">Any month, with your photo</string>
     <string name="templates_text_qr_codes_barcodes">Text, QR codes and barcodes</string>
@@ -22,12 +20,13 @@
     <string name="templates_names_numbers_paper">Names and numbers on paper</string>
     <string name="templates_create">Create</string>
     <string name="templates_ready_made_pages_printed_at">Ready-made pages, printed at their true size</string>
+    <string name="templates_photo_page">Photo page</string>
+    <string name="templates_many_photos_none_cropped">Many photos, none cropped</string>
     <string name="templates_continue_print">Continue to print</string>
     <string name="templates_preview_first_page">Preview of the first page</string>
     <string name="templates_ok">OK</string>
     <string name="templates_choose_clear_photo_plain_background">Choose a clear photo with a plain background</string>
     <string name="templates_choose_front_then_back">Choose the front, then the back</string>
-    <string name="templates_choose_photos_begin">Choose your photos to begin</string>
     <string name="templates_type_name_see_card">Type a name to see your card</string>
     <string name="templates_type_one_label_each_line">Type one label on each line</string>
     <string name="templates_type_few_words">Type a few words</string>
@@ -37,11 +36,6 @@
     <string name="templates_print_at_actual_size_rules">Print at actual size. Rules for the background and head position differ between countries, so check them before you hand the photos in.</string>
     <string name="templates_make_1_5_times_larger">Make it 1.5 times larger</string>
     <string name="templates_real_size_85_6_x">Real size is 85.6 x 54 mm</string>
-    <string name="templates_photos_each_sheet">Photos on each sheet</string>
-    <string name="templates_space_between_mm">Space between: %1$d mm</string>
-    <string name="templates_fill_each_space">Fill each space</string>
-    <string name="templates_off_shows_whole_photo_white">Off shows the whole photo with white edges</string>
-    <string name="templates_round_corners">Round corners</string>
     <string name="templates_design">Design</string>
     <string name="templates_title">Title</string>
     <string name="templates_message">Message</string>
@@ -61,7 +55,6 @@
     <string name="templates_choose_back">Choose the back</string>
     <string name="templates_change_photo">Change photo</string>
     <string name="templates_choose_photo">Choose a photo</string>
-    <string name="templates_add_photos">Add photos</string>
     <string name="templates_name">Name</string>
     <string name="templates_job_or_role">Job or role</string>
     <string name="templates_organisation">Organisation</string>

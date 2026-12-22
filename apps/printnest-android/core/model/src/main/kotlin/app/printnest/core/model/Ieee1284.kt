@@ -42,12 +42,15 @@ sealed interface LanguageGuess {
 object LanguageDetector {
     private val hostBased = listOf(
         "ZJS", "ZJSTREAM", "ACL", "GDI", "SPL", "QPDL", "CAPT", "LIPSLX", "UFRII", "UFR II", "CPCA", "HBP",
-        "XQX", "HIPERC", "SLX", "DDST", "RPCS", "LAVAFLOW", "BJL", "BJRASTER", "IVEC", "ESCPL2", "ESC/P-R", "ESCPR",
+        "XQX", "HIPERC", "SLX", "DDST", "RPCS", "LAVAFLOW", "BJL", "BJRASTER", "IVEC", "ESCPL2",
         "LIDIL", "PCLM", "DW-PCL", "HPLJL", "PWG_RASTER_ONLY",
     )
 
-    /** Chooses a language from the names a printer reports. Order follows output quality. */
-    fun fromCommandSets(names: List<String>): LanguageGuess {
+    /**
+     * Chooses a language from the names a printer reports. Order follows output quality. [model] helps with Epson
+     * inkjets that only mention their older language: the list of models knows which of them take ESC/P-R.
+     */
+    fun fromCommandSets(names: List<String>, model: String = ""): LanguageGuess {
         val upper = names.map { it.uppercase().trim() }.filter { it.isNotEmpty() }
         fun any(vararg keys: String) = upper.any { name -> keys.any { name == it || name.startsWith(it) } }
         return when {
@@ -57,6 +60,7 @@ object LanguageDetector {
             any("TSPL", "TSC") -> LanguageGuess.Known(PageLanguage.TSPL)
             any("ZPL") -> LanguageGuess.Known(PageLanguage.ZPL)
             any("PDF") -> LanguageGuess.Known(PageLanguage.PDF_DIRECT)
+            any("ESCPR", "ESC/P-R") || (any("ESCPL2") && EpsonModels.find(model) != null) -> LanguageGuess.Known(PageLanguage.ESCPR)
             else -> {
                 val private = upper.firstOrNull { name -> hostBased.any { name.startsWith(it) } }
                 if (private != null) LanguageGuess.HostBased(private) else LanguageGuess.Unknown
@@ -83,15 +87,29 @@ object LanguageDetector {
         }
     }
 
-    /** Receipt and label printers rarely report a language, so their names are the next best hint. */
-    fun guessThermalFromName(name: String): PageLanguage? {
-        val n = name.uppercase()
-        return when {
-            listOf("ZEBRA", "ZD4", "ZD2", "GK420", "GX420", "ZT2").any { it in n } -> PageLanguage.ZPL
-            listOf("TSC", "TE200", "TE244", "TTP-", "XP-4", "LABEL").any { it in n } -> PageLanguage.TSPL
-            listOf("TM-", "RPP", "MTP", "PT-210", "PT210", "POS", "THERMAL", "XP-", "RP", "BLUETOOTH PRINTER", "BLUEPRINT", "MPT", "INNERPRINTER", "GOOJPRT", "RECEIPT")
-                .any { it in n } -> PageLanguage.ESC_POS
-            else -> null
-        }
+    /** Whether the names say that this is a colour printer. Null when they do not tell. */
+    fun colour(names: List<String>, model: String): Boolean? =
+        true.takeIf { names.any { it.uppercase().startsWith("PCL5C") } || listOf("COLOR", "COLOUR").any { it in model.uppercase() } }
+
+    /** The best guess from what a printer reports. Epson inkjets on the model list are known by their name alone. */
+    fun identify(commandSets: List<String>, model: String): LanguageGuess {
+        val guess = fromCommandSets(commandSets, model)
+        return if (guess == LanguageGuess.Unknown && EpsonModels.find(model) != null) LanguageGuess.Known(PageLanguage.ESCPR) else guess
     }
+
+    /**
+     * Receipt and label printers on a cable or on Bluetooth rarely report a language, so their names are the next best
+     * hint. Whole words are compared: "RP80" is a receipt printer, "Sharp" is not. Never used for network printers.
+     */
+    fun guessThermalFromName(name: String): PageLanguage? = THERMAL_NAMES.firstOrNull { it.second.containsMatchIn(name) }?.first
+
+    private val THERMAL_NAMES = listOf(
+        PageLanguage.ZPL to words("ZEBRA", "(ZD|ZT|ZP|GK|GX|GC)\\d{3}\\w*"),
+        PageLanguage.TSPL to words("TSC", "TE2\\d\\d", "TTP-?\\d+\\w*", "XP-4\\d+\\w*", "LABEL"),
+        PageLanguage.ESC_POS to words(
+            "TM-\\w+", "RPP\\w*", "RP-?\\d+\\w*", "MTP\\w*", "MPT\\w*", "PT-?2\\d0", "POS-?\\w*", "XP-?[A-Z]?(58|76|80)\\w*", "THERMAL", "RECEIPT", "BLUETOOTH ?PRINTER", "BLUEPRINT\\w*", "INNERPRINTER", "GOOJPRT",
+        ),
+    )
+
+    private fun words(vararg patterns: String) = Regex(patterns.joinToString("|", "(?<![A-Z0-9])(", ")(?![A-Z0-9])"), RegexOption.IGNORE_CASE)
 }

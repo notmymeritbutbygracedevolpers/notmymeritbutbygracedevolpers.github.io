@@ -26,7 +26,7 @@ enum class JobState(val label: String, val finished: Boolean) {
             PREPARING to setOf(SENDING, CANCELLED, FAILED),
             SENDING to setOf(PRINTING, NEEDS_ATTENTION, SENT, PRINTED, CANCELLED, FAILED),
             PRINTING to setOf(NEEDS_ATTENTION, SENT, PRINTED, CANCELLED, FAILED),
-            NEEDS_ATTENTION to setOf(PRINTING, SENT, PRINTED, CANCELLED, FAILED),
+            NEEDS_ATTENTION to setOf(SENDING, PRINTING, SENT, PRINTED, CANCELLED, FAILED),
             // A finished job can only go back to the queue, which is what Retry and Reprint do.
             SENT to setOf(QUEUED),
             PRINTED to setOf(QUEUED),
@@ -50,6 +50,8 @@ data class PrintJob(
     val errorTitle: String = "",
     val errorMessage: String = "",
     val errorNextStep: String = "",
+    /** False when trying again cannot help, for example because the file is gone. */
+    val canRetry: Boolean = true,
     val format: String = "",
     val createdAt: Long = 0,
     val finishedAt: Long = 0,

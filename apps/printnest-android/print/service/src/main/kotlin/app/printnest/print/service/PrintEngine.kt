@@ -2,11 +2,14 @@ package app.printnest.print.service
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import app.printnest.core.data.JobRepository
 import app.printnest.core.data.PrinterRepository
 import app.printnest.core.model.CapabilityResolver
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.Duplex
+import app.printnest.core.model.EpsonModels
+import app.printnest.core.model.EpsonPaperType
 import app.printnest.core.model.JobState
 import app.printnest.core.model.LayoutEngine
 import app.printnest.core.model.LinkFactory
@@ -35,6 +38,8 @@ import app.printnest.print.net.ErrorMapper
 import app.printnest.print.net.LinkRegistry
 import app.printnest.print.net.LpdClient
 import app.printnest.print.raster.BlankRaster
+import app.printnest.print.raster.EscprArea
+import app.printnest.print.raster.EscprEncoder
 import app.printnest.print.raster.PageRaster
 import app.printnest.print.raster.PclEncoder
 import app.printnest.print.raster.PostScriptEncoder
@@ -55,8 +60,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -78,11 +87,19 @@ class PrintEngine @Inject constructor(
 ) {
     private class Work(
         val job: PrintJob, val printer: Printer, val settings: PrintSettings, val plan: OutputPlan.Send, val pages: PdfPages, val sides: List<SheetSide>,
-        val selected: List<Int>, val source: File, val progress: MutableStateFlow<Int>,
+        val selected: List<Int>, val source: File, val progress: MutableStateFlow<Int>, val report: (Float) -> Unit,
     ) {
+        /** Set when the job is cancelled. The page that is on its way is then ended properly. */
+        @Volatile var stopped = false
+
         /** Copies that the app repeats itself. Zero-based side numbers, null for an empty back. */
         fun repeated(): List<Int?> = LayoutEngine.expandCopies(sides.size, settings.copies, settings.collate, settings.duplex)
     }
+
+    private val _progress = MutableStateFlow<Map<Long, Float>>(emptyMap())
+
+    /** How much of each running job has been handed to the printer, from 0 to 1. Finer than the count of sheets. */
+    val progress: StateFlow<Map<Long, Float>> = _progress.asStateFlow()
 
     /** Runs the job to its end. Always leaves it in a finished state, also when the coroutine is cancelled. */
     suspend fun run(job: PrintJob) {
@@ -109,6 +126,8 @@ class PrintEngine @Inject constructor(
             jobs.move(job.id, JobState.FAILED, PrintError.Unexpected(e.message.orEmpty()))
         } catch (e: IllegalArgumentException) {
             jobs.move(job.id, JobState.FAILED, PrintError.Unexpected(e.message.orEmpty()))
+        } finally {
+            _progress.update { it - job.id }
         }
     }
 
@@ -129,7 +148,7 @@ class PrintEngine @Inject constructor(
                 val progress = MutableStateFlow(0)
                 val total = sides.size * settings.copies
                 val watcher = launch { progress.collect { jobs.setProgress(job.id, min(it, total), total) } }
-                val work = Work(job, printer, settings, plan, pages, sides, selected, source, progress)
+                val work = Work(job, printer, settings, plan, pages, sides, selected, source, progress) { part -> _progress.update { it + (job.id to part.coerceIn(0f, 1f)) } }
                 if (printer.endpoint.isIpp) throughIpp(work) else direct(work)
                 watcher.cancel()
                 jobs.setProgress(job.id, total, total)
@@ -139,8 +158,11 @@ class PrintEngine @Inject constructor(
         }
     }
 
-    /** Runs blocking work that ends at once when the job is cancelled, because its connections are closed. */
-    private suspend fun <T> sending(registry: LinkRegistry, address: String, block: () -> T): T = coroutineScope {
+    /**
+     * Runs blocking work that ends soon when the job is cancelled. [stop] asks it to come to an orderly end first.
+     * Then its connections are closed, whatever it is doing.
+     */
+    private suspend fun <T> sending(registry: LinkRegistry, address: String, stop: () -> Unit = {}, block: () -> T): T = coroutineScope {
         val work = async(Dispatchers.IO) {
             try {
                 Result.success(block())
@@ -153,6 +175,8 @@ class PrintEngine @Inject constructor(
         try {
             work.await().getOrThrow()
         } catch (e: CancellationException) {
+            stop()
+            withContext(NonCancellable) { withTimeoutOrNull(ORDERLY_END_MS) { work.join() } }
             registry.close()
             throw e
         }
@@ -312,49 +336,104 @@ class PrintEngine @Inject constructor(
 
     // ---- Direct connections ----
 
-    private suspend fun direct(w: Work) {
+    private suspend fun direct(w: Work) = coroutineScope {
         val registry = LinkRegistry()
         val address = w.printer.endpoint.displayAddress
         val links = registry.track(gateway.links(w.printer))
         val lpd = w.printer.endpoint.type == ConnectionType.LPD
+        val line = Line()
         jobs.move(w.job.id, JobState.SENDING)
-        sending(registry, address) {
+        val watcher = launch { watch(w, line) }
+        sending(registry, address, stop = { w.stopped = true }) {
             if (lpd) {
                 val spool = File.createTempFile("lpd", ".prn", context.cacheDir)
                 try {
                     BufferedOutputStream(spool.outputStream(), BUFFER).use { encode(w, it) }
+                    if (w.stopped) throw JobStopped()
                     LpdClient(links, w.printer.endpoint.path).print(w.job.title, spool)
                 } finally {
                     spool.delete()
                 }
             } else {
-                send(links, w)
+                send(links, w, line)
             }
         }
+        watcher.cancel()
         jobs.move(w.job.id, JobState.SENT)
     }
 
-    private fun send(links: LinkFactory, w: Work) {
+    private fun send(links: LinkFactory, w: Work, line: Line) {
         links.open().use { link ->
-            val out = BufferedOutputStream(link.output, BUFFER)
+            val out = BufferedOutputStream(line.over(link.output), BUFFER)
             encode(w, out)
             out.flush()
-            link.finish()
+            line.busy { link.finish() }
         }
+    }
+
+    /** Knows since when the printer has not taken any data. */
+    private class Line {
+        @Volatile private var since = 0L
+        val stuckMs: Long get() = since.let { if (it == 0L) 0 else SystemClock.elapsedRealtime() - it }
+
+        inline fun busy(action: () -> Unit) {
+            since = SystemClock.elapsedRealtime()
+            try {
+                action()
+            } finally {
+                since = 0
+            }
+        }
+
+        fun over(out: OutputStream): OutputStream = object : OutputStream() {
+            override fun write(b: Int) = busy { out.write(b) }
+            override fun write(b: ByteArray, off: Int, len: Int) = busy { out.write(b, off, len) }
+            override fun flush() = busy { out.flush() }
+        }
+    }
+
+    /** Says so when the printer stops taking data, which mostly means an empty paper tray, and takes it back when it goes on. */
+    private suspend fun watch(w: Work, line: Line) {
+        var told = false
+        while (true) {
+            delay(WATCH_MS)
+            val stuck = line.stuckMs
+            if (stuck < STUCK_MS) {
+                if (told) jobs.move(w.job.id, JobState.SENDING)
+                told = false
+                continue
+            }
+            val alert = gateway.alerts(w.printer).firstOrNull { it.blocking }
+            if (alert == null && stuck < LONG_MS) continue
+            jobs.move(w.job.id, JobState.NEEDS_ATTENTION, if (alert != null) PrintError.PrinterNeedsAttention(alert) else PrintError.PrinterPaused)
+            told = true
+        }
+    }
+
+    /** Ends the drawing of a page when the job is cancelled. It is only thrown between two commands. */
+    private class JobStopped : IOException("The job was cancelled")
+
+    /** Sends the pages, then the end of the job. A cancelled job gets its proper end too, so the printer lets go of the page and understands the next job. */
+    private inline fun whole(finish: () -> Unit, pages: () -> Unit) {
+        try {
+            pages()
+        } catch (_: JobStopped) {
+            // The user has cancelled. What follows is the orderly end.
+        }
+        finish()
     }
 
     private fun encode(w: Work, out: OutputStream) {
         val s = w.settings
         when (w.plan.format) {
+            OutputFormat.ESCPR -> epson(w, out)
             OutputFormat.PCL -> PclEncoder(out, w.job.title, s.paper, s.duplex, w.plan.dpi, s.dither, s.threshold).run {
                 start()
-                sheets(w, w.repeated()) { writePage(it) }
-                finish()
+                whole({ finish() }) { sheets(w, w.repeated()) { writePage(it) } }
             }
             OutputFormat.POSTSCRIPT -> PostScriptEncoder(out, w.job.title, s.paper, s.duplex, w.repeated().size).run {
                 start()
-                sheets(w, w.repeated()) { writePage(it) }
-                finish()
+                whole({ finish() }) { sheets(w, w.repeated()) { writePage(it) } }
             }
             OutputFormat.ESC_POS -> receipts(w, out)
             OutputFormat.TSPL, OutputFormat.ZPL -> labels(w, out)
@@ -371,20 +450,44 @@ class PrintEngine @Inject constructor(
         }
     }
 
-    /** Hands every side to [write] as pixels, one after the other. */
-    private fun sheets(w: Work, sequence: List<Int?>, write: (PageRaster) -> Unit) {
-        val paper = w.settings.paper
-        val width = (paper.widthMm / MM_PER_INCH * w.plan.dpi).roundToInt()
-        val height = (paper.heightMm / MM_PER_INCH * w.plan.dpi).roundToInt()
-        for (index in sequence) {
+    private fun epson(w: Work, out: OutputStream) {
+        val s = w.settings
+        val model = EpsonModels.find(w.printer.capabilities.makeAndModel) ?: EpsonModels.general
+        val type = EpsonPaperType.of(s.mediaType, s.paper)
+        val area = EscprArea.of(s.paper, s.borderless)
+        val sequence = w.repeated()
+        EscprEncoder(out, area, type, model.quality(type, s.quality), w.plan.color, sequence.size).run {
+            start()
+            whole({ finish() }) { sheets(w, sequence, area.canvasWidth, area.canvasHeight) { writePage(it) } }
+        }
+    }
+
+    /** Hands every side to [write] as pixels, one after the other. The size is that of the paper unless a printer counts it differently. */
+    private fun sheets(
+        w: Work, sequence: List<Int?>, width: Int = (w.settings.paper.widthMm / MM_PER_INCH * w.plan.dpi).roundToInt(),
+        height: Int = (w.settings.paper.heightMm / MM_PER_INCH * w.plan.dpi).roundToInt(), write: (PageRaster) -> Unit,
+    ) {
+        sequence.forEachIndexed { at, index ->
             if (index == null) {
                 write(BlankRaster(width, height, w.plan.dpi, if (w.plan.color) 3 else 1))
             } else {
                 val raster = SheetRaster(w.pages, w.sides[index], width, height, w.plan.dpi, w.plan.color)
-                write(raster)
-                raster.release()
+                try {
+                    write(Followed(raster, w) { part -> w.report((at + part) / sequence.size) })
+                } finally {
+                    raster.release()
+                }
                 w.progress.value++
             }
+        }
+    }
+
+    /** Reports how far a page is, and stops between two bands when the job is cancelled. */
+    private class Followed(private val source: PageRaster, private val work: Work, private val report: (Float) -> Unit) : PageRaster by source {
+        override fun read(y: Int, rows: Int, buffer: ByteArray) {
+            if (work.stopped) throw JobStopped()
+            report(y / source.height.toFloat())
+            source.read(y, rows, buffer)
         }
     }
 
@@ -393,6 +496,8 @@ class PrintEngine @Inject constructor(
         val encoder = EscPosEncoder(out, w.settings.dither, w.settings.threshold, w.printer.capabilities.cutsPaper)
         encoder.start()
         for (index in LayoutEngine.expandCopies(w.sides.size, w.settings.copies, w.settings.collate, Duplex.NONE)) {
+            // A receipt that has begun is short, so it is finished. The next one is not started.
+            if (w.stopped) return
             val side = w.sides[index ?: continue]
             val height = (side.size.height * dots / side.size.width).roundToInt().coerceAtLeast(1)
             val raster = SheetRaster(w.pages, side, dots, height, CapabilityResolver.THERMAL_DPI, color = false, turnLandscape = false)
@@ -408,6 +513,7 @@ class PrintEngine @Inject constructor(
         val width = min((paper.widthMm * DOTS_PER_MM).roundToInt(), maxOf(head, DEFAULT_LABEL_DOTS))
         val height = (paper.heightMm * DOTS_PER_MM).roundToInt()
         for (side in w.sides) {
+            if (w.stopped) return
             val raster = SheetRaster(w.pages, side, width, height, CapabilityResolver.THERMAL_DPI, color = false)
             if (w.printer.capabilities.language == PageLanguage.ZPL) {
                 ZplEncoder(out, w.settings.dither, w.settings.threshold).writePage(raster, w.settings.copies)
@@ -423,6 +529,10 @@ class PrintEngine @Inject constructor(
         const val BUFFER = 32 * 1024
         const val JPEG_QUALITY = 92
         const val POLL_MS = 2_000L
+        const val ORDERLY_END_MS = 5_000L
+        const val WATCH_MS = 1_500L
+        const val STUCK_MS = 6_000L
+        const val LONG_MS = 60_000L
         const val MAX_MISSES = 8
         const val SAME_PT = 6f
         const val MM_PER_INCH = 25.4f

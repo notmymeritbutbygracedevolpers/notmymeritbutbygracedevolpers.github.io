@@ -29,6 +29,7 @@ dependencies {
     api(project(":convert:office"))
     api(project(":print:raster"))
     implementation(libs.androidx.core)
+    implementation(libs.androidx.activity)
     implementation(libs.androidx.exif)
     implementation(libs.coroutines.android)
     implementation(libs.pdfbox)

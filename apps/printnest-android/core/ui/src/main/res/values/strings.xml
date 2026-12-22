@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ui_back">Back</string>
+    <string name="ui_less_of">Less: %1$s</string>
     <string name="ui_more_of">More: %1$s</string>
     <string name="ui_permission_blocked">%1$s Android will not ask again, so please switch it on in the app settings.</string>
     <string name="ui_permission_denied">%1$s You can still use everything else without it.</string>

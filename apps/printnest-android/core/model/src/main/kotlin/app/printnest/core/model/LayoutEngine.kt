@@ -28,7 +28,16 @@ data class Affine(val a: Float, val b: Float, val c: Float, val d: Float, val tx
 
     companion object {
         fun scale(s: Float): Affine = Affine(s, 0f, 0f, s, 0f, 0f)
+        fun scale(x: Float, y: Float): Affine = Affine(x, 0f, 0f, y, 0f, 0f)
         fun translate(x: Float, y: Float): Affine = Affine(1f, 0f, 0f, 1f, x, y)
+
+        /** Clockwise, because y points down. */
+        fun rotate(degrees: Float): Affine {
+            val a = Math.toRadians(degrees.toDouble())
+            val c = kotlin.math.cos(a).toFloat()
+            val s = kotlin.math.sin(a).toFloat()
+            return Affine(c, s, -s, c, 0f, 0f)
+        }
     }
 }
 

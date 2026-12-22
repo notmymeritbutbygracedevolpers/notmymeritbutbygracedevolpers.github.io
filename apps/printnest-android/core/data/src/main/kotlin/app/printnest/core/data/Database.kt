@@ -11,6 +11,8 @@ import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "printers")
@@ -43,6 +45,7 @@ data class JobEntity(
     @ColumnInfo(name = "error_title") val errorTitle: String = "",
     @ColumnInfo(name = "error_message") val errorMessage: String = "",
     @ColumnInfo(name = "error_next_step") val errorNextStep: String = "",
+    @ColumnInfo(name = "can_retry", defaultValue = "1") val canRetry: Boolean = true,
     val format: String = "",
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "finished_at") val finishedAt: Long = 0,
@@ -129,7 +132,7 @@ interface JobDao {
 
 @Dao
 interface RecentDao {
-    @Query("SELECT * FROM recents ORDER BY opened_at DESC LIMIT 12")
+    @Query("SELECT * FROM recents ORDER BY opened_at DESC LIMIT 100")
     fun latest(): Flow<List<RecentEntity>>
 
     @Upsert
@@ -142,9 +145,16 @@ interface RecentDao {
     suspend fun clear()
 }
 
-@Database(entities = [PrinterEntity::class, JobEntity::class, RecentEntity::class], version = 1, exportSchema = true)
+@Database(entities = [PrinterEntity::class, JobEntity::class, RecentEntity::class], version = 2, exportSchema = true)
 abstract class PrintNestDatabase : RoomDatabase() {
     abstract fun printers(): PrinterDao
     abstract fun jobs(): JobDao
     abstract fun recents(): RecentDao
+
+    companion object {
+        /** Version 1.0.21 and older. Printers, jobs and recent files stay as they are. */
+        val FROM_1_TO_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) = db.execSQL("ALTER TABLE jobs ADD COLUMN can_retry INTEGER NOT NULL DEFAULT 1")
+        }
+    }
 }

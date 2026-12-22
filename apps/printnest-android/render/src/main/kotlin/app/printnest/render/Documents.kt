@@ -1,6 +1,8 @@
 package app.printnest.render
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
 import app.printnest.convert.office.CsvConverter
@@ -53,6 +55,9 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
 
     fun pdf(id: String): File = File(folder(id), "document.pdf")
 
+    /** The photos that a document was made from, in their order. Empty for every other kind of document. */
+    fun photos(id: String): List<File> = if (load(id)?.kind == DocumentKind.PHOTO) folder(id).listFiles { f -> f.name.startsWith(SOURCE) }.orEmpty().sortedBy { it.name.removePrefix(SOURCE).toIntOrNull() ?: 0 } else emptyList()
+
     fun newFolder(): File = folder(UUID.randomUUID().toString()).apply { mkdirs() }
 
     /** Runs [write] to create the PDF, checks that it opens, and records it. */
@@ -92,15 +97,54 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
         null
     }
 
-    /** Removes copies older than [days] days that no unfinished job needs. */
-    fun clean(keep: Set<String>, days: Int = 7) {
-        val limit = System.currentTimeMillis() - days * 86_400_000L
-        root.listFiles().orEmpty().filter { it.name !in keep && it.lastModified() < limit }.forEach { it.deleteRecursively() }
+    /** Removes old copies that no unfinished job needs: those of last month, and the oldest ones when they take up too much room. */
+    fun clean(keep: Set<String>) {
+        val limit = System.currentTimeMillis() - KEEP_DAYS * 86_400_000L
+        var room = KEEP_BYTES
+        for (folder in root.listFiles().orEmpty().sortedByDescending { it.lastModified() }) {
+            room -= folder.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+            if (folder.name !in keep && (folder.lastModified() < limit || room < 0)) folder.deleteRecursively()
+        }
+    }
+
+    /** A small picture of the first page. It is made once and kept next to the document. */
+    suspend fun thumb(id: String): Bitmap? = withContext(Dispatchers.IO) {
+        val file = File(folder(id), "thumb.jpg")
+        if (file.exists()) return@withContext BitmapFactory.decodeFile(file.path)
+        val source = pdf(id)
+        if (!source.exists()) return@withContext null
+        try {
+            PdfPages.open(source).use { pages -> SheetRenderer.preview(pages, PdfOutput.wholePage(0, pages.sizes[0]), THUMB_PX, PreviewLook.Color) }.also { ImageTools.saveJpeg(it, file, 80) }
+        } catch (_: IOException) {
+            // The list shows an icon instead.
+            null
+        } catch (_: PrintException) {
+            null
+        }
     }
 
     fun sizeBytes(): Long = root.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     fun clearAll(keep: Set<String>) = root.listFiles().orEmpty().filter { it.name !in keep }.forEach { it.deleteRecursively() }
+
+    companion object {
+        private const val KEEP_DAYS = 30
+        private const val KEEP_BYTES = 700L * 1024 * 1024
+        private const val THUMB_PX = 260
+        internal const val SOURCE = "source-"
+    }
+}
+
+/** Photos on their way from a picker or another app to the photo page. They are handed over once. */
+@Singleton
+class PhotoInbox @Inject constructor() {
+    private var waiting: List<Uri> = emptyList()
+
+    @Synchronized fun put(photos: List<Uri>) {
+        waiting = photos
+    }
+
+    @Synchronized fun take(): List<Uri> = waiting.also { waiting = emptyList() }
 }
 
 sealed interface ImportResult {
@@ -119,6 +163,9 @@ sealed interface ImportResult {
 class DocumentImporter @Inject constructor(@ApplicationContext private val context: Context, private val store: DocumentStore) {
 
     private class Copied(val file: File, val name: String, val mime: String?, val kind: FileKind)
+
+    /** True when all of them are photos, so they can go on photo pages together. */
+    fun arePhotos(uris: List<Uri>): Boolean = uris.isNotEmpty() && uris.all { context.contentResolver.getType(it)?.startsWith("image/") == true }
 
     suspend fun import(uris: List<Uri>): ImportResult {
         val folder = withContext(Dispatchers.IO) { store.newFolder() }
@@ -154,7 +201,7 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
 
     suspend fun unlock(locked: ImportResult.Locked, password: String): ImportResult = try {
         val folder = store.folder(locked.folderId)
-        val source = File(folder, "source-0")
+        val source = File(folder, "${DocumentStore.SOURCE}0")
         ImportResult.Ready(store.create(locked.title, DocumentKind.PDF, folder = folder) { PdfOutput.unlock(source, password, it) })
     } catch (e: PrintException) {
         ImportResult.Failed(e.error)
@@ -207,7 +254,7 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
     }
 
     private fun copy(uri: Uri, folder: File, index: Int): Copied {
-        val file = File(folder, "source-$index")
+        val file = File(folder, "${DocumentStore.SOURCE}$index")
         val input = context.contentResolver.openInputStream(uri) ?: throw PrintException(PrintError.FileGone)
         input.use { from -> file.outputStream().use { from.copyTo(it) } }
         val head = ByteArray(8192)
