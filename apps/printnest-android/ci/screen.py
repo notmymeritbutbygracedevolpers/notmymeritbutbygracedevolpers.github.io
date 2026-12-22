@@ -44,10 +44,10 @@ def free_area():
     """Top and bottom of what belongs to the app. A tap on the bar with the clock or on the one with Back goes to Android."""
     windows, (width, height) = adb("shell", "dumpsys", "window"), size()
     dp = int(re.findall(r"density: (\d+)", adb("shell", "wm", "density"))[-1]) / 160
-    # Android also lists these bars for other positions of the phone, so only those that fit the screen count.
-    clock = re.search(rf"type=(?:ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[{width},([1-9]\d+)\]", windows)
-    keys = re.search(rf"type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[0,([1-9]\d+)\]\[{width},{height}\]", windows)
-    return int(clock[1]) if clock else round(24 * dp), int(keys[1]) if keys else round(height - 48 * dp)
+    # Android lists these bars for other positions of the phone too, and with the size that they have when they are pulled down.
+    clock = [int(h) for h in re.findall(rf"type=(?:ITYPE_STATUS_BAR|statusBars) frame=\[0,0\]\[{width},(\d+)\]", windows) if 0 < int(h) < height // 8]
+    keys = [int(h) for h in re.findall(rf"type=(?:ITYPE_NAVIGATION_BAR|navigationBars) frame=\[0,(\d+)\]\[{width},{height}\]", windows) if height * 7 // 8 < int(h) < height]
+    return max(clock, default=round(24 * dp)), min(keys, default=round(height - 48 * dp))
 
 
 def scroll(pixels):
@@ -63,6 +63,7 @@ def scroll(pixels):
 def fail(text):
     picture("failed")
     print("on the screen:", [t for t, _, _ in screen()])
+    print("size", size(), "between", free_area())
     raise SystemExit(f"RELEASE CHECK FAILED: '{text}' did not appear")
 
 
@@ -93,9 +94,12 @@ def reach(text, seconds=90, exact=True):
         if min(tabs) > 0 and text not in TABS:
             bottom = min(tabs) - 60
         found = places(shown, text, exact)
+        if found and text in TABS:
+            # Tabs never scroll. The lowest is the tab, a higher one is a title with the same word.
+            return max(found, key=lambda place: place[1])
         free = [(x, y) for x, y in found if top + 8 < y < bottom]
         if free:
-            return free[-1] if text in TABS else free[0]
+            return free[0]
         if found:
             scroll(found[0][1] - (top + bottom) // 2)
             continue

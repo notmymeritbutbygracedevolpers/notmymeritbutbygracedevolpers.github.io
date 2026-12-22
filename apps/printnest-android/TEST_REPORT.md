@@ -8,7 +8,7 @@ Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested 
 | Printing over USB did nothing | The same missing language. Besides, the app did not register for USB printers, so Android never offered it, a block was given up after 10 seconds and sent again, colour was switched off for every USB printer, and nothing explained the OTG switch of the phone | New USB transport, a follower that saves and selects a printer when it is plugged in, and a help page that shows what the phone sees | `UsbPrinterTest`, 9 steps |
 | The collage left wide gaps, or cut the photos | It only knew equal boxes | Photo pages that keep every photo whole | `wholePhotosStandNextToEachOther`, `mixedPhotosFillThePageLikeAMosaic` |
 
-The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) of the newest commit. All Android versions have to pass every check marked PASS, or the run is red. When the branch is merged into `main`, the same workflow repeats all checks and then publishes the release. The version and commit of a release are on its page.
+The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) of the newest commit. All Android versions have to pass every check marked PASS, or the run is red. When the branch is merged into `main`, the same workflow repeats the checks on Android 8, 14 and 16 and then publishes the release. The version and commit of a release are on its page.
 
 ## Build
 
@@ -52,7 +52,7 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | Borderless photo on 4 x 6 paper in best quality, with the right colours | PASS | PASS | PASS | PASS |
 | No paper for half a minute in the middle of a job: the app says "Out of paper", goes on by itself, and the pages have no gap | PASS | PASS | PASS | PASS |
 | Cable pulled out in the middle of a job: explained, and "Try again" prints all pages | PASS | PASS | PASS | PASS |
-| Plugged in again after "Always open PrintNest": ready in about 2.5 seconds without a question | PASS | PASS | PASS | PASS |
+| Plugged in again after "Always open PrintNest": ready without a question, mostly in 2.5 seconds, once in 8.5 | PASS | PASS | PASS | PASS |
 | A cancelled job ends properly, and the next one is clean | PASS | PASS | PASS | PASS |
 | Another app is holding the printer: PrintNest takes it over and prints | PASS | PASS | PASS | PASS |
 | Help page, test page | PASS | PASS | PASS | PASS |

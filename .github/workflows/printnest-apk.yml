@@ -109,7 +109,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 30, 33, 34, 36]
+        # On main, where the same code has already passed all of them, three versions are enough.
+        api: ${{ fromJSON(github.ref == 'refs/heads/main' && '[26, 34, 36]' || '[26, 30, 33, 34, 36]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -171,7 +172,7 @@ jobs:
       fail-fast: false
       matrix:
         # The emulator of Android 10 does not hand the USB port on.
-        api: [30, 33, 34, 36]
+        api: ${{ fromJSON(github.ref == 'refs/heads/main' && '[34, 36]' || '[30, 33, 34, 36]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
