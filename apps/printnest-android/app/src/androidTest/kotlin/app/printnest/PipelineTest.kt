@@ -242,7 +242,12 @@ class PipelineTest {
         val blocked = Support.print(Support.open("photo.jpg"), private)
         Support.expect(blocked, JobState.FAILED)
         assertTrue("nothing may be sent to a printer with a private language", blocked.errorMessage.contains("ZJS"))
-        for (p in listOf(nobody, private)) Support.hooks.printers().remove(p.id)
+        // Port 9105 takes the first part of a job and then drops the line, like a printer that is switched off.
+        val dying = Support.printer("Dying", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9105), PrinterGateway.assumed(PageLanguage.PCL, "x", color = true, hostBased = null))
+        val lost = Support.print(Support.open("ten.pdf"), dying, PrintSettings(quality = Quality.HIGH))
+        Support.expect(lost, JobState.FAILED)
+        assertTrue(lost.errorTitle, lost.errorTitle == "Connection lost" && lost.errorNextStep.isNotBlank())
+        for (p in listOf(nobody, private, dying)) Support.hooks.printers().remove(p.id)
     }
 
     @Test

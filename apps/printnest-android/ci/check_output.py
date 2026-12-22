@@ -118,6 +118,7 @@ for path in apple:
     check(ink(page) > 0.1 and page.mode == "RGB", "Apple Raster decodes to a colour photo")
     page.resize((620, 877)).save(f"{pictures}/urf.png")
 check(any(open(f, "rb").read(5) == b"%PDF-" for f in files), "PDF arrived")
+check(any("another" in os.path.basename(f).lower() for f in files), "the job from Android's own Print dialog arrived")
 
 for kind in ("pcl", "ps", "escpos", "tspl", "lpd"):
     found = sorted(glob.glob(f"{captures}/{kind}-*.prn"))

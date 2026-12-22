@@ -1,5 +1,5 @@
 """Pretends to be raw port 9100 printers and an LPD printer, and keeps what they receive in the folder given as argument."""
-import os, socketserver, sys, threading
+import os, socket, socketserver, struct, sys, threading, time
 
 FOLDER = sys.argv[1]
 os.makedirs(FOLDER, exist_ok=True)
@@ -26,6 +26,26 @@ def raw(kind):
     return Handler
 
 
+class SwitchedOff(socketserver.BaseRequestHandler):
+    """Takes the start of a job, then drops the line without a goodbye."""
+    def handle(self):
+        taken = 0
+        while taken < 50000:
+            part = self.request.recv(8192)
+            if not part:
+                return
+            taken += len(part)
+        self.request.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        self.request.close()
+
+
+class Slow(socketserver.BaseRequestHandler):
+    """Reads so slowly that a job never ends."""
+    def handle(self):
+        while self.request.recv(512):
+            time.sleep(1)
+
+
 class Lpd(socketserver.StreamRequestHandler):
     def handle(self):
         ok = lambda: (self.wfile.write(b"\0"), self.wfile.flush())
@@ -50,7 +70,7 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads = True
 
 
-servers = [Server(("0.0.0.0", p), raw(k)) for p, k in ((9101, "pcl"), (9102, "ps"), (9103, "escpos"), (9104, "tspl"))] + [Server(("0.0.0.0", 9515), Lpd)]
+servers = [Server(("0.0.0.0", p), raw(k)) for p, k in ((9101, "pcl"), (9102, "ps"), (9103, "escpos"), (9104, "tspl"))] + [Server(("0.0.0.0", 9515), Lpd), Server(("0.0.0.0", 9105), SwitchedOff), Server(("0.0.0.0", 9106), Slow)]
 threads = [threading.Thread(target=s.serve_forever) for s in servers]
 [t.start() for t in threads]
 print("capturing", flush=True)

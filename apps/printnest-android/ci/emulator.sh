@@ -8,6 +8,12 @@ FAILED=0
 
 adb install -r apks/app-debug.apk && adb install -r apks/app-debug-androidTest.apk || exit 1
 adb logcat -c
+# The emulator's own launcher sometimes hangs. Its message would cover the app, so such messages stay off.
+# Crashes and hangs of the app itself are still found in the log at the end.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure show_first_crash_dialog 0
+adb shell input keyevent KEYCODE_HOME
+sleep 8
 adb logcat -v time > "$OUT/logcat.txt" &
 
 run() { # name, class, extra arguments
@@ -16,10 +22,22 @@ run() { # name, class, extra arguments
   grep -q "^OK (" "$OUT/$name.txt" || { echo "FAILED: $name"; FAILED=1; }
 }
 
+# PROBE START
+if [ "$API" -ge 34 ]; then
+  for plan in A B C D E F A C D; do
+    adb shell am instrument -w -e plan $plan -e class app.printnest.WebProbe "$APP.test/androidx.test.runner.AndroidJUnitRunner" > /dev/null; adb shell am force-stop "$APP"
+  done
+  grep "WebProbe" "$OUT/logcat.txt" | cut -c1-200
+fi
+# PROBE END
 run share ShareTest
 adb shell pm clear "$APP"
 run screens-light ScreensTest -e look light
 run pipeline PipelineTest
+run system-print SystemPrintTest
+run killed "RestartTest#startsAJobThatNeverEnds"
+adb shell am force-stop "$APP"
+run restarted "RestartTest#theInterruptedJobIsExplained"
 if [ "$API" = 34 ]; then
   adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
   adb shell cmd uimode night yes
@@ -33,9 +51,10 @@ if [ "$API" = 34 ]; then
 fi
 adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
-grep -E "FATAL EXCEPTION|ANR in" "$OUT/logcat.txt" && { echo "FAILED: crash in the log"; FAILED=1; }
+grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
+grep "ANR in $APP" "$OUT/logcat.txt" && { echo "FAILED: the app stopped answering"; FAILED=1; }
 if [ "$FAILED" = 1 ]; then
   echo "---- log of the app"
-  grep -E "AndroidRuntime|TestRunner|WebView|chromium|cr_|PrintNest|printnest|ActivityManager.*(ANR|died|Killing)|Choreographer|JavaBinder|System.err" "$OUT/logcat.txt" | grep -v "InputDispatcher\|WindowManager" | tail -n 250 | cut -c1-260
+  grep -E "AndroidRuntime|TestRunner|WebView|chromium|cr_|ActivityManager.*(ANR|died|Killing).*printnest|PrintSpooler|PrintManager|Choreographer|JavaBinder|System.err" "$OUT/logcat.txt" | grep -v "InputDispatcher\|WindowManager" | tail -n 250 | cut -c1-260
 fi
 exit $FAILED
