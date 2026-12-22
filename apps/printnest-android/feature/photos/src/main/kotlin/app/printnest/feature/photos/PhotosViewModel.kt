@@ -263,7 +263,7 @@ class PhotosViewModel @Inject constructor(
         const val MAX_STEPS = 80
         const val SAME_STEP_MS = 1_500L
         const val SAVE_AFTER_MS = 600L
-        const val SCREEN_BUDGET = 24_000_000
+        const val SCREEN_BUDGET = 16_000_000
         const val LEAST_PIXELS = 200_000
         const val LARGE_PIXELS = 3_000_000
     }

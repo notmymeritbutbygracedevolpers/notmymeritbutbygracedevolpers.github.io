@@ -71,6 +71,7 @@ import app.printnest.core.model.PhotoSetup
 import app.printnest.core.model.Place
 import app.printnest.core.model.SizePt
 import app.printnest.core.ui.Dial
+import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
@@ -92,28 +93,44 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
     var ratio by remember { mutableStateOf(0f) }
     val sharp by produceState<Bitmap?>(null, photo.source) { value = large() }
     val bitmap = sharp ?: small
-    BackHandler(onBack = onCancel)
+    var full by rememberSaveable { mutableStateOf(false) }
+    FullScreen(full)
+    BackHandler { if (full) full = false else onCancel() }
 
     /** Keeps the frame in the chosen shape after the photo was turned or another shape was picked. */
     fun framed(e: PhotoEdit, shape: Float): PhotoEdit = if (shape == 0f) e else e.copy(crop = CropBox().shapedTo(if (shape < 0) e.frame(file) else shape, e.frame(file)))
 
+    val picture: @Composable (Modifier) -> Unit = { modifier ->
+        Box(modifier, contentAlignment = Alignment.Center) {
+            if (bitmap == null) {
+                CircularProgressIndicator()
+            } else if (part == Part.CROP || part == Part.STRAIGHTEN) {
+                CropFrame(edit, file, bitmap, ratio) { edit = edit.copy(crop = it) }
+            } else {
+                Result(edit, file, bitmap)
+            }
+        }
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        if (full) {
+            Box {
+                picture(Modifier.fillMaxSize())
+                Row(Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Round(Ui.drawable.ic_check, stringResource(R.string.photos_done), selected = true) { onDone(edit) }
+                    Round(Ui.drawable.ic_fullscreen_exit, stringResource(R.string.photos_leave_full_screen)) { full = false }
+                }
+            }
+            return@Surface
+        }
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onCancel) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.photos_cancel)) }
                 Text(stringResource(R.string.photos_edit_photo), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 TextButton({ edit = PhotoEdit(); ratio = 0f }, enabled = edit != PhotoEdit()) { Text(stringResource(R.string.photos_reset)) }
+                IconButton({ full = true }) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.photos_full_screen)) }
                 Button({ onDone(edit) }) { Text(stringResource(R.string.photos_done)) }
             }
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                if (bitmap == null) {
-                    CircularProgressIndicator()
-                } else if (part == Part.CROP || part == Part.STRAIGHTEN) {
-                    CropFrame(edit, file, bitmap, ratio) { edit = edit.copy(crop = it) }
-                } else {
-                    Result(edit, file, bitmap)
-                }
-            }
+            picture(Modifier.fillMaxWidth().weight(1f))
             Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 12.dp) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

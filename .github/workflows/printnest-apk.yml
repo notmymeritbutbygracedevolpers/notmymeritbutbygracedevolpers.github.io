@@ -195,6 +195,35 @@ jobs:
             apps/printnest-android/usb-captures
             apps/printnest-android/*.log
 
+  # Only when a commit message asks for it with [deliver]: puts the tested APK, the source and the pictures of the screens on a
+  # branch of their own, so that they can be downloaded and tried before anything is merged. The branch never has more than one commit.
+  deliver:
+    needs: [build, emulator, usb]
+    if: github.ref == 'refs/heads/printnest-android' && contains(github.event.head_commit.message, '[deliver]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: apps/printnest-android/downloaded
+      - name: Put the files on the branch printnest-builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install --quiet pillow
+          OUT=$RUNNER_TEMP/builds
+          mkdir -p "$OUT/screenshots"
+          cp "$(find downloaded/apks -name app-release.apk)" "$OUT/printnest.apk"
+          git -C ../.. archive --format=zip --prefix=printnest-android/ -o "$OUT/printnest-source.zip" HEAD:apps/printnest-android
+          python3 ci/screenshots.py downloaded "$OUT/screenshots"
+          cd "$OUT"
+          sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
+          printf '# PrintNest test build\n\nVersion 1.0.%s, built from commit %s. All automatic tests passed.\n\n[Download printnest.apk](https://github.com/%s/raw/printnest-builds/printnest.apk) and open it on your phone.\n' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$GITHUB_REPOSITORY" > README.md
+          git init -q -b printnest-builds
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "PrintNest 1.0.$GITHUB_RUN_NUMBER"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" printnest-builds
+
   # Published when the owner merges into main, and only if everything above passed.
   release:
     needs: [build, emulator, usb]
@@ -216,11 +245,11 @@ jobs:
           cd ../../out
           sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
           TAG=printnest-android
-          NOTES="Prints, scans and prepares documents over Wi-Fi, Bluetooth, USB and Wi-Fi Direct. Free, without ads, accounts or tracking.
+          NOTES="Prints over a USB cable (OTG), Wi-Fi and Bluetooth, with a built-in driver for Epson inkjets. Photo pages, scanning and PDF tools. Free, without ads, accounts or tracking.
 
           **Install:** open this page on your phone, download printnest.apk and open it. Android 8.0 or newer.
 
-          Version 1.0.${{ github.run_number }}, built from commit ${GITHUB_SHA::7}. Tested on emulators with virtual printers, not yet on real printers. What was tested: [TEST_REPORT.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/apps/printnest-android/TEST_REPORT.md)."
+          Version 1.0.${{ github.run_number }}, built from commit ${GITHUB_SHA::7}. Tested on emulators with virtual printers, one of them an Epson L3150 on the USB port, not yet on real printers. What was tested: [TEST_REPORT.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/apps/printnest-android/TEST_REPORT.md)."
           NOTES=$(echo "$NOTES" | sed 's/^ *//')
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release edit "$TAG" --notes "$NOTES"

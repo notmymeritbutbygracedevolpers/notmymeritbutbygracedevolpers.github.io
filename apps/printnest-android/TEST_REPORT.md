@@ -1,6 +1,12 @@
 # PrintNest test report
 
-Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer.**
+Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer by the developer.** The owner of an Epson L3150 tried version 1.0.21 on the real printer, and it failed. This is what was wrong:
+
+| What the owner saw | Cause | Fix | Test that would have caught it |
+|---|---|---|---|
+| "This printer needs its own driver. It only accepts a private language (ESCPL2)" | Epson's inkjet language ESC/P-R was missing, and the printer was on the list of printers that cannot work | A driver for ESC/P-R and a list of 586 Epson models. Printers saved by the old version are repaired by themselves | `printsOnAnEpsonL3150ByItsAddress` |
+| Printing over USB did nothing | The same missing language. Besides, the app did not register for USB printers, so Android never offered it, a block was given up after 10 seconds and sent again, colour was switched off for every USB printer, and nothing explained the OTG switch of the phone | New USB transport, a follower that saves and selects a printer when it is plugged in, and a help page that shows what the phone sees | `UsbPrinterTest`, 9 steps |
+| The collage left wide gaps, or cut the photos | It only knew equal boxes | Photo pages that keep every photo whole | `wholePhotosStandNextToEachOther`, `mixedPhotosFillThePageLikeAMosaic` |
 
 The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) of the newest commit. All three Android versions have to pass every check marked PASS, or the run is red. When the branch is merged into `main`, the same workflow repeats all checks and then publishes the release. The version and commit of a release are on its page.
 
@@ -9,8 +15,8 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 89 tests | RAN: PASS |
-| `lintDebug` | RAN: PASS. 0 errors, 96 warnings, which were not worked through |
+| `test testDebugUnitTest`: 131 tests | RAN: PASS |
+| `lintDebug` | RAN: PASS. 0 errors, 104 warnings, which were not worked through |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
 | `zipalign -c -P 16`: aligned for 16 KB memory pages | RAN: PASS |
@@ -21,15 +27,38 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 
 | Check | Result |
 |---|---|
-| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states: 29 tests | RAN: PASS |
+| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages: 60 tests | RAN: PASS |
+| Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
+| USB transport against a pretend port: long waits, short writes, unplugging, cancelling, answers: 6 tests | RAN: PASS |
 | IPP messages byte by byte, damaged answers, chunked upload: 13 tests | RAN: PASS |
-| PWG Raster, Apple Raster, PCL 5, PostScript, decoded again by the project's own decoders and compared: 11 tests | RAN: PASS |
+| PWG Raster, Apple Raster, PCL 5, PostScript and ESC/P-R, decoded again by the project's own decoders and compared: 16 tests | RAN: PASS |
 | ESC/POS, TSPL and ZPL, decoded again: 4 tests | RAN: PASS |
 | LPD, SNMP, address search, connection check, changed certificate refused: 10 tests | RAN: PASS |
 | Word, Excel, PowerPoint, CSV, Markdown: 10 tests | RAN: PASS |
 | Network scanner client, damaged answers: 3 tests | RAN: PASS |
 | Discovery records, page edge finder, file types: 9 tests | RAN: PASS |
 | Decoding PostScript with Ghostscript and PCL with GhostPCL | NOT RUN (running the downloaded programs was not permitted in the build session) |
+
+## Printing over the USB port, on Android 14 and 16
+
+`ci/usb_printer.py` is a USB printer made of software. Linux takes it for a real device ("Seiko Epson Corp. EPSON L3150 Series"), and the emulator hands it on to Android. Everything between the app and the cable is the real thing: Android's USB system, its permission question, and the transfers. Only the printer behind it is made of software. What it receives is decoded by a second program and compared with the file.
+
+| Step | Android 14 | Android 16 |
+|---|---|---|
+| A printer that is plugged in for the first time is on the first screen, and ready about 3 seconds after "Allow and connect" | PASS | PASS |
+| Nothing at all is sent to it before the user prints | PASS | PASS |
+| PDF with 10 pages, printed from the preview: all pages arrive and look like the file | PASS | PASS |
+| Borderless photo on 4 x 6 paper in best quality, with the right colours | PASS | PASS |
+| No paper for half a minute in the middle of a job: the app says "Out of paper", goes on by itself, and the pages have no gap | PASS | PASS |
+| Cable pulled out in the middle of a job: explained, and "Try again" prints all pages | PASS | PASS |
+| Plugged in again after "Always open PrintNest": ready in 2.4 seconds without a question | PASS | PASS |
+| A cancelled job ends properly, and the next one is clean | PASS | PASS |
+| Help page, test page | PASS | PASS |
+| Photo page with four photos: a margin of 5 mm measures 5.01 mm on the paper | PASS | PASS |
+| **Release APK:** plug in, allow, print the test page | PASS | PASS |
+| Android 8 to 13 | NOT RUN (not tried on older emulators) | |
+
+All rows marked PASS were run (`RAN`). The emulator images do not declare a USB port, so the test adds that one line to the phone's list of features.
 
 ## On Android 8.0, 14 and 16 (emulator with 2 GB memory, virtual printers)
 
@@ -38,6 +67,12 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | Share a file before the first start, share while another screen is open, own private files refused | PASS | PASS | PASS |
 | Every main screen opens. Word file from preview to "Printed" | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | PASS | NOT RUN |
+| Epson L3150 that the network knows only as "port 9100": recognised, 3 pages of text, borderless photo and black and white | PASS | PASS | PASS |
+| Four photos from the share menu: arrangements, spaces, dragging, crop, filter, full screen, preview | PASS | PASS | PASS |
+| Whole, turned, mirrored and cropped photos end up on the page that way. A photo page survives a restart of the screen | PASS | PASS | PASS |
+| PDF button, newest download in Android's list, preview | NOT RUN (the list of Android 8 only knows files that a browser downloaded) | PASS | PASS |
+| Connected folder: its newest file is in Files and on Home, and opens | PASS | PASS | PASS |
+| Update from version 1.0.21: printers, queue and recent files survive | PASS | PASS | PASS |
 | Word, Excel, PowerPoint, text, CSV, mixed photos and PDF open with the right number of pages | PASS | PASS | PASS |
 | Word margins are right, and the file opens in under 11 seconds | PASS | PASS | PASS |
 | Locked, damaged and wrong-password PDF give a clear message, and good files still open afterwards | PASS | PASS | PASS |
@@ -53,7 +88,7 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | 100-page PDF and 50-megapixel photo without running out of memory | PASS | PASS | PASS |
 | PCL, PostScript, ESC/POS and TSPL to port 9100, PCL over LPD, decoded on the other side | PASS | PASS | PASS |
 | Printing from another app through Android's Print dialog | PASS | PASS | PASS |
-| Release APK: start, make a calendar, add a printer by address, print a test page | PASS | PASS | PASS |
+| Release APK: start, make a calendar, open the photo page, add a printer by address, print a test page, and print a download (from Android 10) | PASS | PASS | PASS |
 
 All rows marked PASS or FAIL were run (`RAN`).
 
@@ -67,7 +102,8 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Job cancelled while sending | RAN: PASS |
 | App killed while sending: the job is explained at the next start and not repeated | RAN: PASS |
 | Certificate changed | RAN: PASS (unit test) |
-| Wi-Fi lost on a phone, USB unplugged, paper out on a real printer, permission denied on screen | NOT RUN (needs hardware or a person) |
+| USB cable pulled out, no paper, job cancelled over USB | RAN: PASS (virtual printer, see above) |
+| Wi-Fi lost on a phone, the same faults on a real printer, permission denied on screen | NOT RUN (needs hardware or a person) |
 
 ## Bugs found by these tests, and what was done
 
@@ -81,13 +117,16 @@ All rows marked PASS or FAIL were run (`RAN`).
 | The pages that the app draws itself cut lines in two, and later left thin slivers of the next line, because WebView scales differently when it draws into a PDF | Each page is drawn once into a picture, and that picture is cut in a gap | `pagesAreDrawnWhenThePrintEngineIsSilent` |
 | When Android ends WebView's drawing process, it ends the whole app unless the app answers. Found by reading the code | The converter tries once more, the browser screen explains and offers Try again | `aDyingWebProcessDoesNotEndTheApp` |
 | ML Kit's library contained an uploader for usage figures, against the rule of no tracking | Its entry is removed from the manifest, and CI checks every release APK for it | `usageLoggingHasNowhereToGo` |
+| While a job waited for paper, the question "is there paper?" had to wait for the job. Found by reading the code | The status has a lock of its own | `step4_anEmptyPaperTrayIsWaitedFor` |
+| Pages made in the app, such as passport photos, were shrunk a little to fit into the margins of the last document | They keep their own size now | `step9_aPhotoPageIsPrintedInItsTrueSize` |
 | Nothing on screen explained a smart scanner that is slow, missing or broken | Progress line and hints | `smartScannerOpensOrExplains` |
 | A file shared before the first start was lost, because the welcome screen came back over it | The welcome waits | `aFileSharedBeforeTheWelcomeOpens` |
 | A file shared while another screen was open waited until Home was opened | The app goes to Home first | `aFileSharedWhileAnotherScreenIsOpenReplacesIt` |
 
 ## Not verified
 
-- Wi-Fi, Bluetooth, Bluetooth LE, USB and Wi-Fi Direct on real devices: **not verified on hardware**
+- Wi-Fi, Bluetooth, Bluetooth LE, USB and Wi-Fi Direct on real devices: **not verified on hardware**. That includes the new Epson driver: its data is the same as that of Epson's own driver, but no real printer has printed it yet
+- The OTG switches of different phone brands. The help page names them from the makers' own descriptions
 - Automatic discovery on a real network, because the emulator has no access to one
 - Scanning a page with the smart scanner: on the emulators Google Play services did not start it. Network scanners were only tested against recorded and made-up answers
 - TalkBack and 200% font size with a person
@@ -98,8 +137,8 @@ On a fresh emulator Google Play services restarts itself once, and Android then 
 
 ### How you can check it, in five minutes
 
-1. Install the APK, tap **Add a printer** and wait 10 seconds. Your printer should appear.
-2. Open its page and tap **Print test page**. The ruler on the page should measure exactly.
+1. Install the APK over the old version. Switch OTG on in the phone's Settings if it has that switch, and plug the printer in. It should be on the first screen within seconds.
+2. Tap **Allow and connect**, then **Details** and **Print test page**. The ruler on the page should measure exactly.
 3. Print a photo and a Word file.
 4. In Chrome, choose Share, Print, and pick your printer.
 5. If something fails, open the printer's page, tap **Run check** and then **Share technical details**.
@@ -108,6 +147,7 @@ On a fresh emulator Google Play services restarts itself once, and Android then 
 
 | Brand and model | Connection | Result |
 |---|---|---|
+| Epson L3150 | USB cable, port 9100 | version 1.0.21 FAILED (tried by the owner). This version: untested |
 | any Wi-Fi inkjet or laser | IPP | untested |
 | any network laser | Port 9100, LPD | untested |
 | any USB printer | USB, IPP over USB | untested |

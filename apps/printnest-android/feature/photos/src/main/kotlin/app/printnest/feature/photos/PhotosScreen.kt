@@ -234,7 +234,7 @@ private fun Empty(onPick: () -> Unit) = Surface(Modifier.padding(24.dp), shape =
 }
 
 @Composable
-private fun Round(icon: Int, label: String, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
+internal fun Round(icon: Int, label: String, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
     val back = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
     Surface(onClick, Modifier.size(48.dp), enabled = enabled, shape = CircleShape, color = back, shadowElevation = 4.dp) {
         Box(contentAlignment = Alignment.Center) { Glyph(icon, label = label, tint = (if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface).copy(alpha = if (enabled) 1f else 0.4f)) }

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="photos_done">Done</string>
+    <string name="photos_leave_full_screen">Leave full screen</string>
     <string name="photos_cancel">Cancel</string>
     <string name="photos_edit_photo">Edit photo</string>
     <string name="photos_reset">Reset</string>
-    <string name="photos_done">Done</string>
+    <string name="photos_full_screen">Full screen</string>
     <string name="photos_straighten">Straighten: %1$d°</string>
     <string name="photos_crop">Crop</string>
     <string name="photos_straighten_2">Straighten</string>
@@ -26,8 +28,6 @@
     <string name="photos_photo_page">Photo page</string>
     <string name="photos_page_1_photo">Page %1$d of %2$d, 1 photo</string>
     <string name="photos_page_photos">Page %1$d of %2$d, %3$d photos</string>
-    <string name="photos_leave_full_screen">Leave full screen</string>
-    <string name="photos_full_screen">Full screen</string>
     <string name="photos_hide_boundaries">Hide boundaries</string>
     <string name="photos_show_boundaries">Show boundaries</string>
     <string name="photos_show_whole_page">Show the whole page</string>
