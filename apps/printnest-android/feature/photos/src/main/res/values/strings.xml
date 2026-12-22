@@ -44,6 +44,7 @@
     <string name="photos_put_photos_page">Put photos on a page</string>
     <string name="photos_they_stand_next_each_other">They stand next to each other without being cut. You can also move them yourself.</string>
     <string name="photos_choose_photos">Choose photos</string>
+    <string name="photos_start_empty_page">Start with an empty page</string>
     <string name="photos_page_before">Page before</string>
     <string name="photos_page">Page %1$d of %2$d</string>
     <string name="photos_next_page">Next page</string>

@@ -4,12 +4,15 @@ import android.os.Build
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.regex.Pattern
 
-/** Picking files through Android's own screens. emulator.sh has put Ward-report.pdf into Downloads and Timetable.pdf into Documents. */
+/** Picking files through Android's own screens. emulator.sh has put Ward-report.pdf into Downloads, Timetable.pdf into Documents and two photos into Pictures. */
 @RunWith(AndroidJUnit4::class)
 class FilesTest {
     @get:Rule
@@ -31,6 +34,8 @@ class FilesTest {
     /** The user connects a folder once. After that its newest files are in the app, on Home too. */
     @Test
     fun aConnectedFolderShowsItsNewestFiles() = walk.follow("folder") {
+        // The file has just arrived, so it comes first.
+        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand("touch /sdcard/Documents/Timetable.pdf").close()
         walk.start()
         walk.tap("Files")
         walk.wait("Newest in your folders")
@@ -50,5 +55,27 @@ class FilesTest {
         walk.shot("34-home-files")
         walk.tap("Timetable.pdf")
         walk.wait("Copies", 60)
+    }
+
+    /** Android's own photo picker. Older versions of Android show their file list instead. */
+    @Test
+    fun severalPhotosComeFromAndroidsPicker() = walk.follow("picker") {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        walk.start()
+        walk.tap("Create")
+        walk.tap("Photo page")
+        walk.wait("Choose photos")
+        walk.shot("35-photo-page-empty")
+        walk.tap("Choose photos")
+        val first = walk.device.wait(Until.hasObject(By.desc(PHOTO)), 40_000)
+        Support.screenshot("36-android-photos")
+        check(first == true) { "Android shows no photos" }
+        walk.device.findObjects(By.desc(PHOTO)).take(2).forEach { it.click() }
+        checkNotNull(walk.outside("(add|done|select).*", 20)) { "no button to take the photos" }.click()
+        walk.waitForName("Page 1 of 1, 2 photos", 60)
+    }
+
+    private companion object {
+        val PHOTO: Pattern = Pattern.compile("photo.* taken.*", Pattern.CASE_INSENSITIVE)
     }
 }

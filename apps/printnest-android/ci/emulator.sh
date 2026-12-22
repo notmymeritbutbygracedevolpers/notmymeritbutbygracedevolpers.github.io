@@ -23,7 +23,9 @@ once() { # name, class, extra arguments
 }
 
 # Files that the tests look for in Android's own lists.
-adb shell mkdir -p /sdcard/Download /sdcard/Documents
+adb shell mkdir -p /sdcard/Download /sdcard/Documents /sdcard/Pictures
+adb push app/src/androidTest/assets/photo-0.jpg /sdcard/Pictures/
+adb push app/src/androidTest/assets/photo-1.jpg /sdcard/Pictures/
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Download/Ward-report.pdf
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Documents/Timetable.pdf
 if [ "$API" -ge 29 ]; then

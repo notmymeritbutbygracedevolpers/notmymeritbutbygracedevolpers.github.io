@@ -110,7 +110,10 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
         EditScreen(editing, state.project.shapes[editing.source] ?: 1f, bitmaps[editing.source], { viewModel.large(editing.source) }, { viewModel.edited(editing.id, it) }, { viewModel.open(null) })
         return
     }
-    FullScreen(full)
+    // Nothing is on the page yet. The tools would only be in the way of the one button that matters.
+    var blank by rememberSaveable { mutableStateOf(false) }
+    val fresh = state.project.isEmpty && !state.loading && !blank
+    FullScreen(full && !fresh)
     var leaving by rememberSaveable { mutableStateOf(false) }
     val leave: () -> Unit = {
         if (state.project.isEmpty) onBack() else {
@@ -139,7 +142,6 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
         val text = if (count == 1) stringResource(R.string.photos_page_1_photo, state.page + 1, state.pages) else stringResource(R.string.photos_page_photos, state.page + 1, state.pages, count)
         Box(m.background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
             PageCanvas(state.project, state.page, bitmaps, state.selected, state.edgeMm, lines, view, actions, text, Modifier.fillMaxSize())
-            if (state.project.isEmpty && !state.loading) Empty(pick)
             if (state.loading) CircularProgressIndicator()
             Column(Modifier.align(Alignment.TopEnd).then(if (full) Modifier.systemBarsPadding() else Modifier).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Round(if (full) Ui.drawable.ic_fullscreen_exit else Ui.drawable.ic_fullscreen, if (full) stringResource(R.string.photos_leave_full_screen) else stringResource(R.string.photos_full_screen)) { full = !full; view.fit() }
@@ -157,7 +159,7 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
         }
     }
 
-    if (full) {
+    if (full && !fresh) {
         canvas(Modifier.fillMaxSize())
     } else {
         Scaffold(
@@ -168,13 +170,13 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
                 }
             },
             bottomBar = {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+                if (!fresh) Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
                     BigButton(stringResource(R.string.photos_continue_print), { viewModel.finish(title) }, Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), enabled = !state.project.isEmpty && state.making == null && !state.loading, icon = Ui.drawable.ic_print_fill)
                 }
             },
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
-            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            if (fresh) Fresh(Modifier.fillMaxSize().padding(padding), pick) { blank = true } else BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 val panel: @Composable (Modifier) -> Unit = { m ->
                     Column(m.background(MaterialTheme.colorScheme.background)) {
                         if (state.selected != null) {
@@ -229,8 +231,11 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
 }
 
 @Composable
-private fun Empty(onPick: () -> Unit) = Surface(Modifier.padding(24.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp) {
-    StateView(Art.CREATE, stringResource(R.string.photos_put_photos_page), stringResource(R.string.photos_they_stand_next_each_other), action = stringResource(R.string.photos_choose_photos), onAction = onPick)
+private fun Fresh(modifier: Modifier, onPick: () -> Unit, onBlank: () -> Unit) = Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+    StateView(
+        Art.CREATE, stringResource(R.string.photos_put_photos_page), stringResource(R.string.photos_they_stand_next_each_other),
+        action = stringResource(R.string.photos_choose_photos), onAction = onPick, second = stringResource(R.string.photos_start_empty_page), onSecond = onBlank,
+    )
 }
 
 @Composable
