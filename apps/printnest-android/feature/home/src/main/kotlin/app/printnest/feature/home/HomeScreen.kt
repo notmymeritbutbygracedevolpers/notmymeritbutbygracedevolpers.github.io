@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
@@ -281,8 +282,12 @@ private fun ActiveJob(jobs: List<PrintJob>, onClick: () -> Unit) {
 @Composable
 private fun RecentStrip(recent: List<RecentEntity>, found: List<FoundFile>, viewModel: HomeViewModel, onOpen: (String) -> Unit) {
     val cards = (recent.map { it.openedAt to it } + found.map { it.modified to it }).sortedByDescending { it.first }.take(MAX_CARDS).map { it.second }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(cards, key = { if (it is RecentEntity) it.documentId else (it as FoundFile).uri.toString() }) { card ->
+    fun keyOf(card: Any): String = if (card is RecentEntity) card.documentId else (card as FoundFile).uri.toString()
+    // The list keeps its place when something is added at the front. A file that has just arrived would then wait out of sight.
+    val row = rememberLazyListState()
+    LaunchedEffect(cards.firstOrNull()?.let(::keyOf)) { row.scrollToItem(0) }
+    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(cards, key = ::keyOf) { card ->
             when (card) {
                 is RecentEntity -> FileCard(card.title, lookOf(card.kind), viewModel.pictureOf(card)) { onOpen(card.documentId) }
                 is FoundFile -> FileCard(card.name, lookOf(card.kind), pictureOf(card)) { viewModel.open(listOf(card.uri)) }
