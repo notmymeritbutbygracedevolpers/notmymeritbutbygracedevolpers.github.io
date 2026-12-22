@@ -16,10 +16,24 @@ adb shell input keyevent KEYCODE_HOME
 sleep 8
 adb logcat -v time > "$OUT/logcat.txt" &
 
-run() { # name, class, extra arguments
+once() { # name, class, extra arguments
   local name=$1 class=$2; shift 2
   timeout 1500 adb shell am instrument -w "$@" -e class "app.printnest.$class" "$APP.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/$name.txt"
-  grep -q "^OK (" "$OUT/$name.txt" || { echo "FAILED: $name"; FAILED=1; }
+  grep -q "^OK (" "$OUT/$name.txt"
+}
+
+play_restarts() { grep -c "Killing .*:$APP/.*depends on provider com.google.android.gms/" "$OUT/logcat.txt"; }
+
+run() {
+  local before; before=$(play_restarts)
+  once "$@" && return
+  # On a fresh emulator Google Play services restarts itself, and Android then ends every app that is using it.
+  # Only when the log says exactly that, the test gets a second chance.
+  if [ "$(play_restarts)" -gt "$before" ]; then
+    echo "REPEATED: $1, because Google Play services restarted"
+    once "$@" && return
+  fi
+  echo "FAILED: $1"; FAILED=1
 }
 
 run share ShareTest

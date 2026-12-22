@@ -1,6 +1,8 @@
 # PrintNest test report
 
-Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. Nothing here was tested with a real printer. Every result comes from GitHub Actions run @RUN@ (commit @SHA@, 22 December 2026) unless a line says otherwise.
+Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer.**
+
+The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) that published the release. That workflow publishes only after every check marked PASS has passed, on all three Android versions. The version and commit are on the release page.
 
 ## Build
 
@@ -42,6 +44,7 @@ Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. Nothing here was tested wi
 | Passport photo, card, label and ID card sizes in the PDF | PASS | PASS | PASS |
 | A web page gets exactly the chosen margins | PASS | PASS | PASS |
 | When WebView cannot print, the app draws the pages itself, with right margins and no line cut in two | PASS | PASS | PASS |
+| Android ends WebView's drawing process while a Word file is being opened: the file still opens, and the app keeps running | PASS | PASS | PASS |
 | Tapping Smart scanner always gives an answer: the scanner, or a hint with the other way to scan | PASS | PASS | PASS |
 | Page drawn in bands equals the page drawn at once | PASS | PASS | PASS |
 | PDF tools keep pages, order and rotation | PASS | PASS | PASS |
@@ -75,6 +78,8 @@ All rows marked PASS or FAIL were run (`RAN`).
 | WebView 133, delivered with Android 16, never answers when the side margins add up to about 2 inches or more, so Word files waited 90 seconds | The app adds margins itself, and waits 12 seconds at most before drawing the page on its own | `wordMarginsAreKeptWithoutWaiting` |
 | That fix made slides spill onto a second page through rounding | A hair more room, and the exact slide size afterwards | `openOfficeFiles` |
 | WebViews on Android 8 and 14 add 1 cm of margin when a page does not name one, found while checking the fix above | The margin is set to zero before printing | `wordMarginsAreKeptWithoutWaiting`, `webPagesGetTheChosenMargins` |
+| The pages that the app draws itself cut lines in two, and later left thin slivers of the next line, because WebView scales differently when it draws into a PDF | Each page is drawn once into a picture, and that picture is cut in a gap | `pagesAreDrawnWhenThePrintEngineIsSilent` |
+| When Android ends WebView's drawing process, it ends the whole app unless the app answers. Found by reading the code | The converter tries once more, the browser screen explains and offers Try again | `aDyingWebProcessDoesNotEndTheApp` |
 | ML Kit's library contained an uploader for usage figures, against the rule of no tracking | Its entry is removed from the manifest, and CI checks every release APK for it | `usageLoggingHasNowhereToGo` |
 | Nothing on screen explained a smart scanner that is slow, missing or broken | Progress line and hints | `smartScannerOpensOrExplains` |
 | A file shared before the first start was lost, because the welcome screen came back over it | The welcome waits | `aFileSharedBeforeTheWelcomeOpens` |
@@ -86,6 +91,10 @@ All rows marked PASS or FAIL were run (`RAN`).
 - Automatic discovery on a real network, because the emulator has no access to one
 - Scanning a page with the smart scanner: on the emulators Google Play services did not start it. Network scanners were only tested against recorded and made-up answers
 - TalkBack and 200% font size with a person
+
+## About the test bench
+
+On a fresh emulator Google Play services restarts itself once, and Android then ends every app that is using it at that moment. This happened to PrintNest in one run on Android 14. The log named the cause: "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". WebView asks that provider for fonts, so no app with a WebView can prevent it. A test is repeated once if, and only if, the log contains that line.
 
 ### How you can check it, in five minutes
 

@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.pdf.PdfDocument
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.print.PdfPrintBridge
@@ -167,66 +166,59 @@ object WebPdf {
         web.evaluateJavascript(script) { if (continuation.isActive) continuation.resume(Unit) }
     }
 
-    private fun drawPages(web: WebView, setup: WebPageSetup, out: File) {
+    /** Draws every page once into a sharp picture and ends it in a gap between two lines. */
+    private suspend fun drawPages(web: WebView, setup: WebPageSetup, out: File) {
         val density = web.resources.displayMetrics.density
         val widthPx = if (web.width > 0) web.width else contentWidthPx(web, setup)
         val totalPx = (web.contentHeight * density).roundToInt().coerceAtLeast(1)
         if (web.width == 0 || web.parent == null) layout(web, widthPx, totalPx)
-        val pageW = pt(setup.widthMm)
-        val pageH = pt(setup.heightMm)
-        val scale = (pageW - pt(setup.leftMm) - pt(setup.rightMm)) / widthPx
-        val slicePx = (pageH - pt(setup.topMm) - pt(setup.bottomMm)) / scale
-        val document = PdfDocument()
+        // Whole steps only. WebView rounds other sizes, and then the pages would not join.
+        val zoom = if (widthPx < SHARP_WIDTH) 2 else 1
+        val area = SizePt(pt(setup.widthMm - setup.leftMm - setup.rightMm), pt(setup.heightMm - setup.topMm - setup.bottomMm))
+        val points = area.width / (widthPx * zoom)
+        val slice = (area.height / points).toInt()
+        val picture = Bitmap.createBitmap(widthPx * zoom, slice, Bitmap.Config.ARGB_8888)
         try {
-            var top = 0f
-            var number = 1
-            while (number == 1 || (top < totalPx && number <= MAX_PAGES)) {
-                val bottom = if (top + slicePx >= totalPx) top + slicePx else cleanEnd(web, widthPx, top, top + slicePx)
-                val page = document.startPage(PdfDocument.PageInfo.Builder(pageW.roundToInt(), pageH.roundToInt(), number).create())
-                page.canvas.apply {
-                    translate(pt(setup.leftMm), pt(setup.topMm))
-                    scale(scale, scale)
-                    clipRect(0f, 0f, widthPx.toFloat(), bottom - top)
-                    translate(0f, -top)
-                    web.draw(this)
+            PdfOutput.PictureBook(SizePt(pt(setup.widthMm), pt(setup.heightMm)), pt(setup.leftMm), pt(setup.topMm), points).use { book ->
+                var top = 0
+                var number = 1
+                while (number == 1 || (top < totalPx * zoom && number <= MAX_PAGES)) {
+                    picture.eraseColor(Color.WHITE)
+                    Canvas(picture).apply {
+                        translate(0f, -top.toFloat())
+                        scale(zoom.toFloat(), zoom.toFloat())
+                        web.draw(this)
+                    }
+                    val last = top + slice >= totalPx * zoom
+                    withContext(Dispatchers.Default) {
+                        val rows = if (last) slice else cleanEnd(picture)
+                        book.add(picture, rows)
+                        top += rows
+                    }
+                    number++
                 }
-                document.finishPage(page)
-                top = bottom
-                number++
+                withContext(Dispatchers.IO) { book.save(out) }
             }
-            out.outputStream().use { document.writeTo(it) }
         } catch (e: IOException) {
             throw PrintException(PrintError.Unexpected("The page could not be saved."), e)
         } finally {
-            document.close()
+            picture.recycle()
         }
     }
 
-    /** Moves the end of a page up into the emptiest gap nearby, so that text and pictures are not cut in two. */
-    private fun cleanEnd(web: WebView, widthPx: Int, top: Float, bottom: Float): Float {
-        val window = (bottom - top) * BREAK_WINDOW
-        val scale = PROBE_WIDTH.toFloat() / widthPx
-        val rows = (window * scale).toInt().coerceAtLeast(1)
-        val bitmap = Bitmap.createBitmap(PROBE_WIDTH, rows, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.WHITE)
-        Canvas(bitmap).apply {
-            scale(scale, scale)
-            translate(0f, window - bottom)
-            web.draw(this)
+    /** The number of rows to keep, so that the page ends in the emptiest gap near its foot and nothing is cut in two. */
+    private fun cleanEnd(picture: Bitmap): Int {
+        val first = (picture.height * (1 - BREAK_WINDOW)).toInt()
+        val line = IntArray(picture.width)
+        val changes = IntArray(picture.height - first) { y ->
+            picture.getPixels(line, 0, picture.width, 0, first + y, picture.width, 1)
+            (1 until picture.width).count { line[it] != line[it - 1] }
         }
-        val line = IntArray(PROBE_WIDTH)
-        val changes = IntArray(rows) { y ->
-            bitmap.getPixels(line, 0, PROBE_WIDTH, 0, y, PROBE_WIDTH, 1)
-            (1 until PROBE_WIDTH).count { line[it] != line[it - 1] }
-        }
-        bitmap.recycle()
-        // The small picture hides thin strokes, so the rows next to a row count as well.
-        val busy = IntArray(rows) { y -> maxOf(changes[(y - 1).coerceAtLeast(0)], changes[y], changes[(y + 1).coerceAtMost(rows - 1)]) }
-        val fewest = busy.min()
-        val end = busy.indexOfLast { it == fewest }
+        val fewest = changes.min()
+        val end = changes.indexOfLast { it == fewest }
         var start = end
-        while (start > 0 && end - start < GAP_ROWS && busy[start - 1] == fewest) start--
-        return bottom - window + ((start + end) / 2 + 0.5f) / scale
+        while (start > 0 && end - start < GAP_ROWS && changes[start - 1] == fewest) start--
+        return first + (start + end) / 2 + 1
     }
 
     private fun layout(web: WebView, width: Int, height: Int) {
@@ -251,8 +243,8 @@ object WebPdf {
     private const val PRINT_PATIENCE_MS = 12_000L
     private const val PRINT_PATIENCE_MAX_MS = 90_000L
     private const val BREAK_WINDOW = 0.25f
-    private const val PROBE_WIDTH = 800
-    private const val GAP_ROWS = 12
+    private const val SHARP_WIDTH = 1500
+    private const val GAP_ROWS = 40
     private const val SETTLE_MS = 250L
     private const val MIN_PDF_BYTES = 200L
     private const val MAX_PAGES = 500

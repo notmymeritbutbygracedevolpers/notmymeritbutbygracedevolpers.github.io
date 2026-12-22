@@ -27,6 +27,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.util.Matrix
+import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -181,6 +182,26 @@ object PdfOutput {
         if (!framed.renameTo(file)) throw IOException("The page could not be saved.")
     }
 
+    /** Collects page pictures of the same width. One dot of a picture is [points] wide on paper. Only one picture has to be in memory. */
+    class PictureBook(private val sheet: SizePt, private val left: Float, private val top: Float, private val points: Float) : Closeable {
+        private val document = PDDocument()
+
+        /** Adds a page with the first [rows] rows of [picture]. */
+        fun add(picture: Bitmap, rows: Int) {
+            val part = Bitmap.createBitmap(picture, 0, 0, picture.width, rows)
+            val page = PDPage(PDRectangle(sheet.width, sheet.height))
+            document.addPage(page)
+            val image = JPEGFactory.createFromImage(document, part, PICTURE_QUALITY)
+            if (part !== picture) part.recycle()
+            val height = rows * points
+            PDPageContentStream(document, page).use { it.drawImage(image, left, sheet.height - top - height, picture.width * points, height) }
+        }
+
+        fun save(out: File) = document.save(out)
+
+        override fun close() = document.close()
+    }
+
     /** Saves a copy without its password. The original file is not changed. */
     fun unlock(source: File, password: String, out: File) {
         try {
@@ -280,6 +301,7 @@ object PdfOutput {
         }
     }
 
+    private const val PICTURE_QUALITY = 0.95f
     private const val MAX_HEAP = 32L * 1024 * 1024
     private const val MIN_PAGE = 36f
     private const val MAX_PAGE = 14_000f

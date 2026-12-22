@@ -10,7 +10,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 concurrency:
   group: printnest-apk
@@ -25,14 +24,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # TEMPORARY: why did the app end in an earlier run?
-      - name: Earlier log
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 51051300763 -n emulator-34 -D /tmp/old || true
-          L=$(find /tmp/old -name logcat.txt)
-          sed -n "36800,37260p" "$L" | grep -E "ActivityManager|Zygote|DEBUG|libc|AndroidRuntime|ActivityThread|lowmemory|chromium|GmsC|SIG|Signal|Watchdog|TestRunner|printnest" | cut -c1-260 | head -150 || true
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

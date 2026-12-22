@@ -60,6 +60,15 @@ object Support {
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { save(it, name) }
     }
 
+    /** The height of the lowest thing on a page, in millimetres. A line that was cut in two leaves a very thin one. */
+    fun lowestLine(document: PreparedDocument, page: Int = 0): Float = PdfPages.open(hooks.documents().pdf(document.id)).use { pages ->
+        val bitmap = SheetRenderer.preview(pages, PdfOutput.wholePage(page, pages.sizes[page]), 2000, PreviewLook.Color)
+        fun inked(y: Int) = (0 until bitmap.width).any { (bitmap.getPixel(it, y) and 0xFF00) < 0xB000 }
+        val end = (bitmap.height - 1 downTo 0).first(::inked)
+        val start = (end downTo 0).firstOrNull { !inked(it) } ?: 0
+        (end - start) * 25.4f / 72 * pages.sizes[page].width / bitmap.width
+    }
+
     fun pageSize(document: PreparedDocument) = PdfPages.open(hooks.documents().pdf(document.id)).use { it.sizes[0] }
 
     /** The white space to the left of everything on a page, and above it, in millimetres. */

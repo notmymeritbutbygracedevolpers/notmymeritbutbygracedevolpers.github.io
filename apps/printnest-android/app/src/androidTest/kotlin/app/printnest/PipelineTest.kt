@@ -160,6 +160,10 @@ class PipelineTest {
         // A line that was cut in two would start right at the margin of the next page.
         val next = Support.whiteSpace(document, 1).second
         assertTrue("the second page starts at $next mm", next > 12.3f)
+        for (page in 0..1) {
+            val line = Support.lowestLine(document, page)
+            assertTrue("the last line of page ${page + 1} is $line mm high", line > 2f)
+        }
     }
 
     @Test
