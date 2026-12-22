@@ -1,0 +1,19 @@
+name: PrintNest log reader (temporary)
+on:
+  push:
+    branches: [printnest-debug]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 51051300763 -R "$GITHUB_REPOSITORY" -n emulator-34 -D /tmp/old
+          L=$(find /tmp/old -name logcat.txt)
+          grep -nE "\b5071\b" "$L" | grep -E "Killing|has died|exited|depends|Sending signal|am_kill|INSTRUMENT|Crash" | cut -c1-330 | head -20
+          echo ---- others; grep -nE "depends on provider|in dying proc" "$L" | cut -c1-330 | head -20
+          echo ---- gms; grep -nE "\b(1481|1435)\b" "$L" | grep -iE "restart|update|module|chimera|killing|exit" | cut -c1-260 | tail -15
