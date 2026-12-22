@@ -116,4 +116,10 @@ dependencies {
     androidTestImplementation(libs.test.rules)
     androidTestImplementation(libs.test.ext)
     androidTestImplementation(libs.uiautomator)
+    androidTestImplementation(libs.espresso)
+    androidTestImplementation(libs.hilt.android)
+    androidTestImplementation(libs.coroutines.android)
+    androidTestImplementation(project(":print:raster"))
+    androidTestImplementation(libs.androidx.lifecycle.viewmodel)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

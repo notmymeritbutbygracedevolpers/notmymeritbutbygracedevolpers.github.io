@@ -1,0 +1,254 @@
+package app.printnest
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.Duplex
+import app.printnest.core.model.JobState
+import app.printnest.core.model.LayoutEngine
+import app.printnest.core.model.PageLanguage
+import app.printnest.core.model.Papers
+import app.printnest.core.model.PrintSettings
+import app.printnest.core.model.PrinterEndpoint
+import app.printnest.core.model.PrinterState
+import app.printnest.core.model.Quality
+import app.printnest.print.raster.PageRaster
+import app.printnest.print.raster.forEachRow
+import app.printnest.print.service.PrinterGateway
+import app.printnest.render.CanvasPdf
+import app.printnest.render.ImageTools
+import app.printnest.render.ImportResult
+import app.printnest.render.PdfOutput
+import app.printnest.render.PdfPages
+import app.printnest.render.PreviewLook
+import app.printnest.render.ScanFilter
+import app.printnest.render.SheetRaster
+import app.printnest.render.SheetRenderer
+import app.printnest.render.create.CodeKind
+import app.printnest.render.create.Creations
+import app.printnest.render.create.LabelLayout
+import app.printnest.render.create.PassportSize
+import app.printnest.render.create.Stationery
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import kotlin.math.abs
+
+/** Files in, pages out, on a real Android system with virtual printers. */
+@RunWith(AndroidJUnit4::class)
+class PipelineTest {
+    private val everything = PrinterEndpoint(ConnectionType.IPP, HOST, 8631, "ipp/print")
+    private val pwgOnly = PrinterEndpoint(ConnectionType.IPP, HOST, 8632, "ipp/print")
+    private val urfOnly = PrinterEndpoint(ConnectionType.IPP, HOST, 8633, "ipp/print")
+
+    // ---- Opening files ----
+
+    @Test
+    fun openOfficeFiles() = runBlocking {
+        val docx = Support.open("sample.docx")
+        assertEquals(2, docx.pageCount)
+        assertTrue(Support.ink(docx, saveAs = "file-docx") > 0.01f)
+        val pptx = Support.open("sample.pptx")
+        assertEquals(3, pptx.pageCount)
+        assertTrue(Support.ink(pptx, 2, "file-pptx") > 0.2f)
+        val xlsx = Support.open("sample.xlsx")
+        assertEquals(2, xlsx.pageCount)
+        assertTrue(Support.ink(xlsx, saveAs = "file-xlsx") > 0.01f)
+    }
+
+    @Test
+    fun openTextAndMixedFiles() = runBlocking {
+        val text = Support.open("notes.txt")
+        assertTrue(text.pageCount >= 2)
+        assertTrue(Support.ink(text, saveAs = "file-txt") > 0.01f)
+        val csv = Support.open("table.csv")
+        assertTrue(Support.ink(csv, saveAs = "file-csv") > 0.005f)
+        val mixed = Support.open("photo.jpg", "ten.pdf", "notes.txt")
+        assertEquals(1 + 10 + text.pageCount, mixed.pageCount)
+    }
+
+    @Test
+    fun lockedAndDamagedPdf() = runBlocking {
+        val importer = Support.hooks.importer()
+        val locked = importer.import(listOf(Support.asset("locked.pdf")))
+        assertTrue("$locked", locked is ImportResult.Locked)
+        val wrong = importer.unlock(locked as ImportResult.Locked, "nope")
+        assertTrue("$wrong", wrong is ImportResult.Failed)
+        val opened = importer.unlock(locked, "secret")
+        assertTrue("$opened", opened is ImportResult.Ready)
+        assertTrue(importer.import(listOf(Support.asset("broken.pdf"))) is ImportResult.Failed)
+    }
+
+    @Test
+    fun hugePhotoOpens() = runBlocking {
+        val photo = Support.open("photo50mp.jpg")
+        assertEquals(1, photo.pageCount)
+        assertTrue(Support.ink(photo) > 0.5f)
+    }
+
+    // ---- Rendering ----
+
+    @Test
+    fun bandsMatchTheWholePage() = runBlocking {
+        val document = Support.open("ten.pdf")
+        PdfPages.open(Support.hooks.documents().pdf(document.id)).use { pages ->
+            val side = LayoutEngine.layout(pages.sizes, PrintSettings(pagesPerSheet = 2)).first()
+            assertTrue(side.isLandscape)
+            val inBands = pixels(SheetRaster(pages, side, 827, 1169, 100, color = false))
+            // The same page drawn at once and turned by hand has to give the same picture.
+            val whole = SheetRenderer.preview(pages, side, 1169, PreviewLook.Grey)
+            var different = 0
+            for (y in 0 until 1169 step 3) for (x in 0 until 827 step 3) {
+                val expected = Color.red(whole.getPixel(y.coerceAtMost(whole.width - 1), (whole.height - 1 - x).coerceIn(0, whole.height - 1)))
+                if (abs(expected - (inBands[y * 827 + x].toInt() and 0xFF)) > 90) different++
+            }
+            assertTrue("$different points differ", different < 1200)
+        }
+    }
+
+    private fun pixels(raster: PageRaster): ByteArray {
+        val out = ByteArray(raster.width * raster.height)
+        raster.forEachRow { y, row -> row.copyInto(out, y * raster.width) }
+        return out
+    }
+
+    @Test
+    fun toolsKeepPagesRight() = runBlocking {
+        val store = Support.hooks.documents()
+        val source = store.pdf(Support.open("ten.pdf").id)
+        val out = File(Support.context.cacheDir, "tool.pdf")
+        fun pages() = PdfPages.open(out).use { it.count to it.sizes.first() }
+        PdfOutput.extract(source, listOf(4, 0, 2), 90, out)
+        assertEquals(3, pages().first)
+        assertTrue("turned", pages().second.width > pages().second.height)
+        PdfOutput.watermark(source, "DRAFT", out)
+        assertEquals(10, pages().first)
+        PdfOutput.pageNumbers(source, out)
+        assertEquals(10, pages().first)
+        PdfOutput.merge(listOf(source, source), out)
+        assertEquals(20, pages().first)
+        PdfOutput.compress(source, 90, out)
+        assertEquals(10, pages().first)
+        val sides = PdfPages.open(source).use { LayoutEngine.layout(it.sizes, PrintSettings(pagesPerSheet = 4, pageBorders = true)) }
+        PdfOutput.compose(source, sides, out)
+        assertEquals(3, pages().first)
+    }
+
+    /** Printed sizes have to be right to within one millimetre. */
+    @Test
+    fun templatesHaveTrueSizes() {
+        val photo = Bitmap.createBitmap(350, 450, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+        val file = File(Support.context.cacheDir, "passport.pdf")
+        CanvasPdf.write(Creations.passport(photo, PassportSize.ALL.first(), 1, Papers.A4, border = false), file)
+        val (w, h) = blackBox(file)
+        assertEquals(35f, w, 1f)
+        assertEquals(45f, h, 1f)
+        CanvasPdf.write(Creations.idCard(photo, null, Papers.A4, enlarge = false), file)
+        val (cw, ch) = blackBox(file)
+        assertEquals(85.6f, cw, 1f)
+        assertEquals(53.98f, ch, 1f)
+        assertTrue(Stationery.labels(listOf("PrintNest"), LabelLayout.ALL.first(), CodeKind.QR, true, Papers.A4).size == 1)
+        assertFalse(Stationery.canEncode("abc", CodeKind.EAN_13))
+    }
+
+    /** Width and height in millimetres of everything dark on the first page. */
+    private fun blackBox(file: File): Pair<Float, Float> = PdfPages.open(file).use { pages ->
+        val size = pages.sizes.first()
+        val b = SheetRenderer.preview(pages, PdfOutput.wholePage(0, size), 2100, PreviewLook.Color)
+        val dark = { x: Int, y: Int -> Color.red(b.getPixel(x, y)) < 90 }
+        val xs = (0 until b.width).filter { x -> (0 until b.height step 5).any { y -> dark(x, y) } }
+        val ys = (0 until b.height).filter { y -> (0 until b.width step 5).any { x -> dark(x, y) } }
+        val mm = size.width / 72f * 25.4f / b.width
+        (xs.last() - xs.first()) * mm to (ys.last() - ys.first()) * mm
+    }
+
+    @Test
+    fun photographedPageIsStraightened() {
+        val photo = ImageTools.decode(Support.context, Support.asset("page-photo.jpg"), ImageTools.SCREEN_PIXELS)
+        val quad = ImageTools.findPage(photo)
+        assertNotNull("edges not found", quad)
+        val flat = ImageTools.straighten(photo, checkNotNull(quad))
+        val clean = ImageTools.filter(flat, ScanFilter.ENHANCED)
+        Support.save(clean, "scan-enhanced")
+        assertTrue("the paper should be white after cleaning", Color.red(clean.getPixel(clean.width / 2, clean.height / 30)) > 235)
+    }
+
+    // ---- Printing ----
+
+    @Test
+    fun printsPdfToAnIppPrinter() = runBlocking {
+        val printer = Support.printer("Office Jet", everything)
+        assertTrue(printer.capabilities.papers.isNotEmpty())
+        assertEquals(PrinterState.READY, Support.hooks.gateway().status(printer).state)
+        val job = Support.print(Support.open("ten.pdf"), printer, PrintSettings(pageRange = "2-4"))
+        Support.expect(job, JobState.PRINTED)
+        assertTrue(job.format.startsWith("PDF"))
+    }
+
+    @Test
+    fun printsRasterWhenPdfIsNotAccepted() = runBlocking {
+        val pwg = Support.print(Support.open("ten.pdf"), Support.printer("PWG only", pwgOnly), PrintSettings(pageRange = "1-3", copies = 2, duplex = Duplex.LONG_EDGE))
+        Support.expect(pwg, JobState.PRINTED, JobState.SENT)
+        assertTrue(pwg.format, pwg.format.startsWith("PWG"))
+        val urf = Support.print(Support.open("photo.jpg"), Support.printer("URF only", urfOnly), PrintSettings())
+        Support.expect(urf, JobState.PRINTED, JobState.SENT)
+        assertTrue(urf.format, urf.format.startsWith("Apple"))
+    }
+
+    @Test
+    fun printsAHundredPagesAndAHugePhoto() = runBlocking {
+        val printer = Support.printer("PWG only", pwgOnly)
+        Support.expect(Support.print(Support.open("hundred.pdf"), printer, PrintSettings(quality = Quality.NORMAL), 900), JobState.PRINTED, JobState.SENT)
+        Support.expect(Support.print(Support.open("photo50mp.jpg"), printer, PrintSettings(quality = Quality.HIGH), 300), JobState.PRINTED, JobState.SENT)
+    }
+
+    @Test
+    fun sendsPrinterLanguagesToPort9100() = runBlocking {
+        val document = Support.open("ten.pdf")
+        for ((language, port) in listOf(PageLanguage.PCL to 9101, PageLanguage.POSTSCRIPT to 9102, PageLanguage.ESC_POS to 9103, PageLanguage.TSPL to 9104)) {
+            val endpoint = PrinterEndpoint(ConnectionType.RAW_9100, HOST, port)
+            val printer = Support.printer(language.label, endpoint, PrinterGateway.assumed(language, language.label, color = false, hostBased = null))
+            val job = Support.print(document, printer, PrintSettings(pageRange = "1-2"))
+            Support.expect(job, JobState.SENT)
+        }
+        val lpd = Support.printer("LPD", PrinterEndpoint(ConnectionType.LPD, HOST, 9515, "lp"), PrinterGateway.assumed(PageLanguage.PCL, "LPD", color = true, hostBased = null))
+        Support.expect(Support.print(document, lpd, PrintSettings(pageRange = "1")), JobState.SENT)
+    }
+
+    @Test
+    fun failuresAreExplained() = runBlocking {
+        val nobody = Support.printer("Nobody", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9999), PrinterGateway.assumed(PageLanguage.PCL, "x", color = false, hostBased = null))
+        val refused = Support.print(Support.open("photo.jpg"), nobody)
+        Support.expect(refused, JobState.FAILED)
+        assertTrue(refused.errorNextStep.isNotBlank())
+        val private = Support.printer("Private", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9101), PrinterGateway.assumed(null, "x", color = false, hostBased = "ZJS"))
+        val blocked = Support.print(Support.open("photo.jpg"), private)
+        Support.expect(blocked, JobState.FAILED)
+        assertTrue("nothing may be sent to a printer with a private language", blocked.errorMessage.contains("ZJS"))
+        for (p in listOf(nobody, private)) Support.hooks.printers().remove(p.id)
+    }
+
+    @Test
+    fun runningJobCanBeCancelled() = runBlocking {
+        val printer = Support.printer("PWG only", pwgOnly)
+        val document = Support.open("hundred.pdf")
+        val id = Support.hooks.manager().submit("Cancel me", printer, Support.hooks.documents().pdf(document.id), document.pageCount, PrintSettings(quality = Quality.HIGH))
+        launch {
+            withTimeout(60_000) { Support.hooks.jobs().watch(id).first { it?.state == JobState.SENDING && it.sheetsDone > 0 } }
+            delay(300)
+            Support.hooks.manager().cancel(id)
+        }
+        val job = withTimeout(90_000) { Support.hooks.jobs().watch(id).first { it != null && it.state.finished } }
+        assertEquals(JobState.CANCELLED, job?.state)
+    }
+}

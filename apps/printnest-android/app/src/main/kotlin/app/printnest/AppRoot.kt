@@ -168,7 +168,7 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("printers") { PrintersScreen(padding, { nav.navigate("add") }, { nav.navigate("printer/$it") }) }
         composable("queue") { HistoryScreen(padding, { nav.tab("home") }) }
         composable("preview/{id}", id) { PreviewScreen(back, { nav.navigate("add") }, { nav.popBackStack("home", false); nav.tab("queue") }) }
-        composable("add") { AddPrinterScreen(back) { back() } }
+        composable("add") { AddPrinterScreen(back, onAdded = { back() }) }
         composable("printer/{id}", id) { PrinterDetailsScreen(back, { nav.popBackStack("home", false); nav.tab("queue") }, { nav.navigate("scan?scanner=${Uri.encode(it)}") }) }
         composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview) }
         composable("web") { WebScreen(back, preview) }

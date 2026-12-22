@@ -1,0 +1,139 @@
+"""Decodes everything the virtual printers received and checks it. Usage: check_output.py CAPTURES SPOOL PICTURES"""
+import glob, os, re, struct, sys
+from PIL import Image
+
+captures, spool, pictures = sys.argv[1:4]
+os.makedirs(pictures, exist_ok=True)
+problems = []
+
+
+def check(ok, text):
+    print(("ok    " if ok else "WRONG ") + text)
+    if not ok:
+        problems.append(text)
+
+
+def rows(data, at, width, height, channels):
+    out = bytearray()
+    while len(out) < width * height * channels:
+        repeat = data[at] + 1
+        at += 1
+        row = bytearray()
+        while len(row) < width * channels:
+            code = data[at]
+            at += 1
+            if code < 128:
+                row += data[at:at + channels] * (code + 1)
+                at += channels
+            else:
+                n = (257 - code) * channels
+                row += data[at:at + n]
+                at += n
+        assert len(row) == width * channels, "row too long"
+        out += row * repeat
+    assert len(out) == width * height * channels, "page too long"
+    return bytes(out), at
+
+
+def image(pixels, width, height, channels):
+    return Image.frombytes("RGB" if channels == 3 else "L", (width, height), pixels)
+
+
+def pwg(path):
+    data = open(path, "rb").read()
+    assert data[:4] == b"RaS2"
+    at, pages = 4, []
+    while at < len(data):
+        head = data[at:at + 1796]
+        width, height = struct.unpack(">II", head[372:380])
+        channels = struct.unpack(">I", head[388:392])[0] // 8
+        pixels, at = rows(data, at + 1796, width, height, channels)
+        pages.append((image(pixels, width, height, channels), struct.unpack(">I", head[276:280])[0]))
+    return pages
+
+
+def urf(path):
+    data = open(path, "rb").read()
+    assert data[:8] == b"UNIRAST\0"
+    count = struct.unpack(">I", data[8:12])[0]
+    at, pages = 12, []
+    while at < len(data):
+        head = data[at:at + 32]
+        width, height, dpi = struct.unpack(">III", head[12:24])
+        channels = head[0] // 8
+        pixels, at = rows(data, at + 32, width, height, channels)
+        pages.append((image(pixels, width, height, channels), dpi))
+    assert count == len(pages)
+    return pages
+
+
+def ink(img):
+    small = img.convert("L").resize((200, 280))
+    return sum(1 for v in small.getdata() if v < 200) / 56000
+
+
+def escpos(data):
+    at, lines, width = 0, bytearray(), 0
+    while at < len(data):
+        if data[at:at + 2] == b"\x1b@":
+            at += 2
+        elif data[at:at + 2] == b"\x1bd":
+            at += 3
+        elif data[at:at + 2] == b"\x1dV":
+            at += 4
+        elif data[at:at + 4] == b"\x1dv0\0":
+            width, height = struct.unpack("<HH", data[at + 4:at + 8])
+            lines += data[at + 8:at + 8 + width * height]
+            at += 8 + width * height
+        else:
+            raise ValueError(f"unexpected byte {data[at]:#x} at {at}")
+    return Image.frombytes("1", (width * 8, len(lines) // width), bytes(b ^ 255 for b in lines))
+
+
+files = sorted(glob.glob(f"{spool}/*/*"))
+print("spool:", [(f, os.path.getsize(f)) for f in files])
+rasters = [f for f in files if open(f, "rb").read(4) == b"RaS2"]
+hundred = short = 0
+for path in rasters:
+    try:
+        pages = pwg(path)
+    except (AssertionError, IndexError) as e:
+        print("incomplete raster (expected for the cancelled job):", os.path.basename(path), e)
+        continue
+    print(os.path.basename(path), len(pages), "pages", pages[0][0].size, pages[0][1], "dpi")
+    if len(pages) == 100:
+        hundred += 1
+    if len(pages) == 8:
+        short += 1
+        # Three pages two-sided, twice: the fourth side of each set is blank.
+        check(ink(pages[3][0]) == 0 and ink(pages[7][0]) == 0 and ink(pages[0][0]) > 0.01, "two copies of three pages have a blank back in the right place")
+        check(abs(pages[0][0].size[0] / pages[0][1] * 25.4 - 210) < 1 or abs(pages[0][0].size[0] / pages[0][1] * 25.4 - 215.9) < 1, "page width is right")
+    pages[0][0].resize((620, 877)).save(f"{pictures}/pwg-{len(pages)}.png")
+check(short == 1, "the short two-sided job arrived complete")
+check(hundred == 1, "the 100-page job arrived complete")
+apple = [f for f in files if open(f, "rb").read(7) == b"UNIRAST"]
+check(len(apple) >= 1, "Apple Raster arrived")
+for path in apple:
+    page = urf(path)[0][0]
+    check(ink(page) > 0.1 and page.mode == "RGB", "Apple Raster decodes to a colour photo")
+    page.resize((620, 877)).save(f"{pictures}/urf.png")
+check(any(open(f, "rb").read(5) == b"%PDF-" for f in files), "PDF arrived")
+
+for kind in ("pcl", "ps", "escpos", "tspl", "lpd"):
+    found = sorted(glob.glob(f"{captures}/{kind}-*.prn"))
+    check(len(found) >= 1, f"{kind} data arrived")
+    for path in found:
+        data = open(path, "rb").read()
+        if kind in ("pcl", "lpd"):
+            check(data.startswith(b"\x1b%-12345X@PJL") and data.endswith(b"\x1b%-12345X"), f"{kind} job is framed correctly")
+            check(data.count(b"\x1b*rC\x0c") == (2 if kind == "pcl" else 1), f"{kind} has the right number of pages")
+        elif kind == "ps":
+            check(data.count(b"\nshowpage\n") == 2 and data.rstrip().endswith(b"\x1b%-12345X"), "PostScript has two pages")
+        elif kind == "escpos":
+            receipt = escpos(data)
+            check(receipt.size[0] == 384, "receipt is 384 dots wide")
+            receipt.save(f"{pictures}/receipt.png")
+        elif kind == "tspl":
+            check(len(re.findall(rb"BITMAP 0,0,", data)) == 2, "two labels arrived")
+print("PROBLEMS:", problems or "none")
+sys.exit(1 if problems else 0)

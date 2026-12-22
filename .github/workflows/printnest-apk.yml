@@ -2,7 +2,7 @@ name: Build PrintNest (Android)
 
 on:
   push:
-    branches: [printnest-android]
+    branches: [main, printnest-android]
     paths:
       - 'apps/printnest-android/**'
       - '.github/workflows/printnest-apk.yml'
@@ -31,8 +31,120 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: false
-      - name: Compile every module
+
+      # Optional release key (repository secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD and KEY_ALIAS).
+      # Without it the APK is signed with the shared test key, which installs and updates fine on phones.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Signing with the release key"
+          else
+            echo "Signing with the shared test key"
+          fi
+
+      - name: Test files for the emulator
+        run: |
+          pip install --quiet pymupdf pillow numpy
+          python3 ci/fixtures.py
+
+      - name: Build, unit tests, lint, detekt
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'viisemprep' }}
         run: |
           chmod +x gradlew
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          ./gradlew assembleDebug --continue --console=plain
+          ./gradlew assembleDebug assembleDebugAndroidTest test testDebugUnitTest lintDebug detekt assembleRelease --continue --console=plain
+
+      - name: Check the release APK
+        run: |
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | grep -v "^WARNING"
+          "$TOOLS/zipalign" -c -P 16 -v 4 "$APK" | tail -1
+          "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|application-label:"
+          "$TOOLS/aapt2" dump permissions "$APK"
+          ls -l "$APK"
+          echo "Native libraries:"; unzip -l "$APK" | grep "\.so$" || echo none
+
+      - name: Results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          tests = failures = 0
+          for f in glob.glob('**/build/test-results/**/*.xml', recursive=True):
+              head = open(f, encoding='utf-8').read(2000)
+              m = re.search(r'tests="(\d+)" skipped="\d+" failures="(\d+)" errors="(\d+)"', head)
+              if m: tests += int(m[1]); failures += int(m[2]) + int(m[3])
+          print(f'UNIT TESTS: {tests} run, {failures} failed')
+          PY
+          grep -hE "(error|warning):|errors?, [0-9]+ warn" app/build/reports/lint-results-debug.txt | sort | uniq -c | sort -rn | head -60 || true
+          head -80 build/reports/detekt.txt || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apks
+          path: |
+            apps/printnest-android/app/build/outputs/apk/debug/app-debug.apk
+            apps/printnest-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            apps/printnest-android/app/build/outputs/apk/release/app-release.apk
+
+  emulator:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 34, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apps/printnest-android/downloaded
+      - name: Virtual printers
+        run: |
+          mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \; && ls -l apks
+          sudo apt-get update -qq && sudo apt-get install -y -qq cups-ipp-utils > /dev/null
+          pip install --quiet pillow
+          mkdir -p spool/all spool/pwg spool/urf
+          common="-k -r off -2 -s 240,240 -M PrintNest"
+          nohup ippeveprinter $common -d spool/all -p 8631 -m "Virtual MFP" -f application/pdf,image/jpeg,image/pwg-raster "Office Jet" > ipp-all.log 2>&1 &
+          nohup ippeveprinter $common -d spool/pwg -p 8632 -m "Virtual PWG" -f image/pwg-raster "PWG only" > ipp-pwg.log 2>&1 &
+          nohup ippeveprinter $common -d spool/urf -p 8633 -m "Virtual URF" -f image/urf "URF only" > ipp-urf.log 2>&1 &
+          nohup python3 ci/capture.py captures > capture.log 2>&1 &
+          sleep 3; cat ipp-*.log capture.log; ss -ltn | grep -E "863|910|9515"
+      - name: Hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Tests on Android API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: apps/printnest-android
+          script: bash ci/emulator.sh ${{ matrix.api }}
+      - name: Check what the printers received
+        if: always()
+        run: python3 ci/check_output.py captures spool emulator-results/received
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-${{ matrix.api }}
+          path: |
+            apps/printnest-android/emulator-results
+            apps/printnest-android/*.log

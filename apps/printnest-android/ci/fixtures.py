@@ -1,0 +1,62 @@
+"""Creates the files that the emulator tests open. Run from the project folder: python3 ci/fixtures.py"""
+import io, os, shutil
+import pymupdf
+from PIL import Image, ImageDraw, ImageFilter
+
+OUT = "app/src/androidTest/assets"
+os.makedirs(OUT, exist_ok=True)
+for name in ("sample.docx", "sample.xlsx", "sample.pptx"):
+    shutil.copy(f"convert/office/src/test/resources/{name}", OUT)
+
+
+def pdf(path, pages, **options):
+    doc = pymupdf.open()
+    for n in range(1, pages + 1):
+        page = doc.new_page(width=595, height=842)
+        page.insert_text((60, 90), f"Page {n} of {pages}", fontsize=30)
+        page.draw_rect((60, 120, 535, 125), fill=(0, 0.68, 0.94), color=None)
+        for line in range(30):
+            page.insert_text((60, 160 + line * 20), f"Line {line + 1}: the quick brown fox jumps over the lazy dog 0123456789", fontsize=11)
+        page.draw_circle((480, 760), 30 + n % 20, fill=(0.92, 0, 0.55), color=None)
+    doc.save(path, **options)
+
+
+pdf(f"{OUT}/ten.pdf", 10)
+pdf(f"{OUT}/hundred.pdf", 100)
+pdf(f"{OUT}/locked.pdf", 2, encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="secret")
+data = open(f"{OUT}/ten.pdf", "rb").read()
+open(f"{OUT}/broken.pdf", "wb").write(data[:600])
+open(f"{OUT}/notes.txt", "w", encoding="utf-8").write("வணக்கம் நமஸ்தே नमस्ते നമസ്കാരം Hello\n" + "\n".join(f"Line {i}: some plain text that is long enough to wrap when the page is narrow, which it is." for i in range(90)))
+open(f"{OUT}/table.csv", "w", encoding="utf-8").write("Name,Ward,Note\n" + "\n".join(f'"Person {i}",{i % 7},"Says ""hello"""' for i in range(40)))
+
+
+def photo(w, h):
+    img = Image.new("RGB", (w, h), (120, 190, 235))
+    d = ImageDraw.Draw(img)
+    d.ellipse((w * 0.65, h * 0.12, w * 0.82, h * 0.12 + w * 0.17), fill=(255, 212, 0))
+    d.polygon([(0, h), (w * 0.35, h * 0.4), (w * 0.7, h)], fill=(0, 120, 170))
+    d.polygon([(w * 0.3, h), (w * 0.68, h * 0.55), (w, h)], fill=(200, 30, 110))
+    return img
+
+
+photo(1600, 1200).save(f"{OUT}/photo.jpg", quality=90)
+photo(8160, 6120).save(f"{OUT}/photo50mp.jpg", quality=80)
+
+# A sheet of paper photographed at an angle on a dark table, with a shadow.
+paper = Image.new("RGB", (1000, 1400), (244, 240, 230))
+d = ImageDraw.Draw(paper)
+for i in range(38):
+    d.rectangle((90, 120 + i * 32, 90 + (820 if i % 5 else 520), 132 + i * 32), fill=(50, 50, 60))
+corners = [(260, 180), (1180, 240), (1290, 1480), (150, 1390)]
+source = [(0, 0), (1000, 0), (1000, 1400), (0, 1400)]
+import numpy as np
+rows = []
+for (x, y), (u, v) in zip(corners, source):
+    rows += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+coefficients = np.linalg.solve(np.array(rows, float), np.array([c for p in source for c in p], float))
+table = Image.new("RGB", (1440, 1680), (70, 52, 40))
+mask = paper.convert("L").point(lambda _: 255).transform(table.size, Image.PERSPECTIVE, tuple(coefficients), Image.BICUBIC)
+table.paste(paper.transform(table.size, Image.PERSPECTIVE, tuple(coefficients), Image.BICUBIC), (0, 0), mask)
+shade = Image.linear_gradient("L").resize(table.size).point(lambda v: 150 + v * 105 // 255)
+Image.composite(table, Image.new("RGB", table.size), shade).filter(ImageFilter.GaussianBlur(1)).save(f"{OUT}/page-photo.jpg", quality=88)
+print(sorted((f, os.path.getsize(f"{OUT}/{f}")) for f in os.listdir(OUT)))

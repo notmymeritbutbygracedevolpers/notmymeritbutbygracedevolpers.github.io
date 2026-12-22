@@ -1,0 +1,73 @@
+package app.printnest
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import app.printnest.core.model.JobState
+import app.printnest.core.model.PrintJob
+import app.printnest.core.model.PrintSettings
+import app.printnest.core.model.Printer
+import app.printnest.core.model.PrinterCapabilities
+import app.printnest.core.model.PrinterEndpoint
+import app.printnest.render.ImportResult
+import app.printnest.render.PdfOutput
+import app.printnest.render.PdfPages
+import app.printnest.render.PreparedDocument
+import app.printnest.render.PreviewLook
+import app.printnest.render.SheetRenderer
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
+import java.io.File
+
+/** The computer that runs the emulator, where the virtual printers live. */
+const val HOST = "10.0.2.2"
+
+object Support {
+    val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+    val hooks: TestHooks by lazy { EntryPointAccessors.fromApplication(context.applicationContext, TestHooks::class.java) }
+    private val output: File get() = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+
+    /** Copies a test file to where the app itself would receive it, and returns its content address. */
+    fun asset(name: String): Uri {
+        val file = File(File(context.cacheDir, "shared").apply { mkdirs() }, name)
+        InstrumentationRegistry.getInstrumentation().context.assets.open(name).use { input -> file.outputStream().use { input.copyTo(it) } }
+        return FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+    }
+
+    suspend fun open(vararg names: String): PreparedDocument = when (val result = hooks.importer().import(names.map(::asset))) {
+        is ImportResult.Ready -> result.document
+        else -> error("${names.toList()} did not open: $result")
+    }
+
+    suspend fun printer(name: String, endpoint: PrinterEndpoint, capabilities: PrinterCapabilities? = null): Printer {
+        val probed = capabilities ?: hooks.gateway().probe(endpoint).capabilities
+        return hooks.printers().add(Printer("", name, endpoint = endpoint, capabilities = probed))
+    }
+
+    suspend fun print(document: PreparedDocument, printer: Printer, settings: PrintSettings = PrintSettings(), seconds: Long = 150): PrintJob {
+        val id = hooks.manager().submit(document.title, printer, hooks.documents().pdf(document.id), document.pageCount, settings)
+        return withTimeout(seconds * 1000) { hooks.jobs().watch(id).first { it != null && it.state.finished } }.let(::checkNotNull)
+    }
+
+    fun expect(job: PrintJob, vararg states: JobState) = check(job.state in states) { "${job.title}: ${job.state} ${job.errorTitle} ${job.errorMessage}" }
+
+    fun save(bitmap: Bitmap, name: String) = File(output, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    fun screenshot(name: String) {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { save(it, name) }
+    }
+
+    /** Draws a page and returns the share of pixels that are not white. */
+    fun ink(document: PreparedDocument, page: Int = 0, saveAs: String? = null): Float {
+        PdfPages.open(hooks.documents().pdf(document.id)).use { pages ->
+            val bitmap = SheetRenderer.preview(pages, PdfOutput.wholePage(page, pages.sizes[page]), 700, PreviewLook.Color)
+            saveAs?.let { save(bitmap, it) }
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            return pixels.count { it and 0xFFFFFF != 0xFFFFFF } / pixels.size.toFloat()
+        }
+    }
+}
