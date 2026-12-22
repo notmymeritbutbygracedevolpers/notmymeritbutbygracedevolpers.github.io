@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RestartTest {
     @Test
-    fun startsAJobThatNeverEnds() = runBlocking {
+    fun startsAJobThatNeverEnds() = runBlocking<Unit> {
         val slow = Support.printer("Slow", PrinterEndpoint(ConnectionType.RAW_9100, HOST, 9106), PrinterGateway.assumed(PageLanguage.PCL, "Slow", color = true, hostBased = null))
         val document = Support.open("hundred.pdf")
         val id = Support.hooks.manager().submit(TITLE, slow, Support.hooks.documents().pdf(document.id), document.pageCount, PrintSettings(quality = Quality.HIGH))
@@ -27,7 +27,7 @@ class RestartTest {
     }
 
     @Test
-    fun theInterruptedJobIsExplained() = runBlocking {
+    fun theInterruptedJobIsExplained() = runBlocking<Unit> {
         val job = withTimeout(30_000) { Support.hooks.jobs().jobs.first { list -> list.any { it.title == TITLE && it.state.finished } } }.first { it.title == TITLE }
         assertTrue("${job.state} ${job.errorTitle}", job.state.name == "FAILED" && job.errorNextStep.isNotBlank())
     }
