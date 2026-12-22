@@ -123,7 +123,7 @@ fun PrintersScreen(padding: PaddingValues, onAdd: () -> Unit, onOpen: (String) -
             else -> items(list, key = { it.id }) { p ->
                 Panel(onClick = { onOpen(p.id) }) {
                     Line(
-                        p.displayName, subtitle = p.capabilities.makeAndModel.ifBlank { p.endpoint.type.label },
+                        p.displayName, subtitle = p.details,
                         leading = { Badge(iconFor(p.endpoint.type), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) },
                         trailing = { IconButton({ viewModel.setDefault(p.id) }) { Glyph(if (p.isDefault) Ui.drawable.ic_star_fill else Ui.drawable.ic_star, label = if (p.isDefault) stringResource(R.string.printers_default_printer) else stringResource(R.string.printers_make_default, p.displayName), tint = if (p.isDefault) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline) } },
                     )
@@ -344,7 +344,7 @@ private fun Overview(p: Printer, state: DetailState) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(p.displayName, style = MaterialTheme.typography.headlineSmall, color = extras.onHero)
-                if (p.capabilities.makeAndModel.isNotBlank()) Text(p.capabilities.makeAndModel, color = extras.onHero.copy(alpha = 0.85f))
+                Text(p.details, color = extras.onHero.copy(alpha = 0.85f))
                 Text(p.endpoint.displayAddress, color = extras.onHero.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                 StatusLabel(state.status)
             }

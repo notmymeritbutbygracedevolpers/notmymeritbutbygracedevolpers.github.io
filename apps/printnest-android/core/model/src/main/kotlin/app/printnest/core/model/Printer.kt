@@ -116,6 +116,9 @@ data class Printer(
     val scannerUrl: String? = null,
 ) {
     val displayName: String get() = nickname.ifBlank { name.ifBlank { endpoint.displayAddress } }
+
+    /** The line below the name: the model, unless that is the name already, and the connection. */
+    val details: String get() = listOf(capabilities.makeAndModel.takeIf { !it.equals(displayName, ignoreCase = true) }.orEmpty(), endpoint.type.label).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
 }
 
 /** A printer seen on the network or a cable but not saved yet. */

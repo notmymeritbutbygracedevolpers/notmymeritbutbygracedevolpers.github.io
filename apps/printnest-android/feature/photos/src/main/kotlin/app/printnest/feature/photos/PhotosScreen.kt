@@ -265,13 +265,16 @@ private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.
 private fun LayoutSection(state: PhotosState, vm: PhotosViewModel) {
     val s = state.project.setup
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Choice(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.photos_side_by_side), stringResource(R.string.photos_whole_photos_no_gaps), s.arrange == Arrange.ROWS) { vm.change { it.with(s.copy(arrange = Arrange.ROWS)) } }
+        Choice(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.photos_side_by_side), stringResource(R.string.photos_whole_photos_nothing_cut), s.arrange == Arrange.ROWS) { vm.change { it.with(s.copy(arrange = Arrange.ROWS, variant = 0)) } }
         Choice(Ui.drawable.ic_open_with, stringResource(R.string.photos_by_hand), stringResource(R.string.photos_drag_size_turn), s.arrange == Arrange.FREE) { vm.change { it.byHand() } }
         Choice(Ui.drawable.ic_grid_view, stringResource(R.string.photos_equal_boxes), stringResource(R.string.photos_tidy_grid), s.arrange == Arrange.GRID) { vm.change { it.with(s.copy(arrange = Arrange.GRID)) } }
         Choice(Ui.drawable.ic_aspect_ratio, stringResource(R.string.photos_exact_size), stringResource(R.string.photos_10_x_15_cm_passport), s.arrange == Arrange.SIZE) { vm.change { it.with(s.copy(arrange = Arrange.SIZE)) } }
     }
     when (s.arrange) {
         Arrange.ROWS, Arrange.GRID -> {
+            if (s.arrange == Arrange.ROWS && state.project.photos.size > 1) {
+                BigButton(stringResource(R.string.photos_another_arrangement), { vm.change { it.with(it.setup.copy(variant = it.setup.variant + 1)) } }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_replay, tonal = true)
+            }
             Heading(stringResource(R.string.photos_photos_each_page))
             val auto = stringResource(R.string.photos_automatic, PhotoLayout.usualCount(s.paper))
             Pills(COUNTS, s.perPage, { n -> vm.change { it.with(s.copy(perPage = n)) } }, { if (it == 0) auto else it.toString() })

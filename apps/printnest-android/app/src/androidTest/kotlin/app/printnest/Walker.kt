@@ -22,6 +22,8 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
 
     fun shows(text: String): Boolean = app.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     fun names(description: String): Boolean = app.onAllNodes(hasContentDescription(description, substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    fun says(part: String): Boolean = app.onAllNodesWithText(part, substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+    fun waitFor(part: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { says(part) }
     fun wait(text: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { shows(text) }
     fun waitForName(description: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { names(description) }
 

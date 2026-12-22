@@ -7,6 +7,8 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.printnest.core.model.JobState
+import app.printnest.core.model.PaperSize
+import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintJob
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
@@ -22,6 +24,7 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import java.io.File
+import java.util.Locale
 
 /** The computer that runs the emulator, where the virtual printers live. */
 const val HOST = "10.0.2.2"
@@ -40,6 +43,9 @@ object Support {
 
     private fun address(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     fun asset(name: String): Uri = address(file(name))
+
+    /** The paper that a photo page starts with when no printer has been used yet. */
+    val photoPaper: PaperSize get() = Papers.defaultFor(Locale.getDefault().country)
 
     /** Hands files to the open app the way another app's share menu does. */
     fun share(activity: MainActivity, vararg files: File) = activity.runOnUiThread { ViewModelProvider(activity)[AppViewModel::class.java].shared.value = files.map(::address) }

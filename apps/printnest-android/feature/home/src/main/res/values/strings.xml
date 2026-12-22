@@ -40,9 +40,9 @@
     <string name="home_print_any_site">Print any site</string>
     <string name="home_pdf_tools">PDF tools</string>
     <string name="home_join_split_stamp">Join, split, stamp</string>
-    <string name="home_what_do_want_print">What do you want to print?</string>
     <string name="home_recent_files">Recent files</string>
     <string name="home_see_all">See all</string>
+    <string name="home_what_do_want_print">What do you want to print?</string>
     <string name="home_make_something">Make something</string>
     <string name="home_settings">Settings</string>
     <string name="home_hello">Hello</string>
@@ -54,8 +54,8 @@
     <string name="home_allow_connect">Allow and connect</string>
     <string name="home_set_up">Set up</string>
     <string name="home_add_printer">Add a printer</string>
-    <string name="home_use_usb_cable">Use a USB cable</string>
-    <string name="home_printer_details">Printer details</string>
+    <string name="home_usb_cable">USB cable</string>
+    <string name="home_details">Details</string>
     <string name="home_checking">Checking</string>
     <string name="home_ready_usb_cable">Ready on the USB cable</string>
     <string name="home_photo_page">Photo page</string>

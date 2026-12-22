@@ -46,13 +46,54 @@ class PhotoPagesTest {
         }
     }
 
+    private fun used(a: PhotoArrangement) = a.places.sumOf { (it.width * it.height).toDouble() } / (a.sheet.width * a.sheet.height)
+
+    /** With rows alone, two upright and two wide photos of different shapes left a third of the paper white. */
+    @Test fun mixedPhotosFillThePageLikeAMosaic() {
+        val a = check(listOf(0.75f, 4 / 3f, 0.75f, 16 / 9f), PhotoSetup())
+        assertTrue("used ${"%.2f".format(used(a))}", used(a) > 0.85)
+        val random = Random(9)
+        val average = List(60) { used(check(List(random.nextInt(3, 7)) { listOf(0.75f, 4 / 3f, 9 / 16f, 16 / 9f, 1f).random(random) }, PhotoSetup())) }.average()
+        println("average use of the page: ${"%.3f".format(average)}")
+        assertTrue("average $average", average > 0.76)
+    }
+
+    /** Photos must not jump around while a finger is on the slider for the spaces. */
+    @Test fun photosKeepTheirPlacesWhileTheSpacesChange() {
+        val ratios = listOf(0.75f, 4 / 3f, 0.75f, 16 / 9f, 1f)
+        fun order(a: PhotoArrangement) = a.places.indices.flatMap { i -> a.places.indices.map { j -> a.places[i].let { p -> a.places[j].let { o -> Pair(o.left >= p.right - 1, o.top >= p.bottom - 1) } } } }
+        val first = order(check(ratios, PhotoSetup(landscape = false, gapMm = 0f, marginMm = 0f)))
+        for (gap in 1..12) for (margin in listOf(0, 5, 12)) assertEquals("space $gap, margin $margin", first, order(check(ratios, PhotoSetup(landscape = false, gapMm = gap.toFloat(), marginMm = margin.toFloat()))))
+    }
+
+    /** The user can ask for another arrangement. Each one looks different, and the photos stay whole in all of them. */
+    @Test fun otherArrangementsAreOffered() {
+        val ratios = listOf(0.75f, 0.75f, 4 / 3f, 4 / 3f)
+        val all = (0..3).map { check(ratios, PhotoSetup(variant = it)) }
+        assertEquals("the paper does not turn", 1, all.map { it.sheet }.distinct().size)
+        assertEquals(4, all.map { a -> a.places.map { (it.width / 20).toInt() } }.distinct().size)
+        assertTrue("the second one covers the most paper", all.all { used(it) <= used(all[1]) + 0.001 } && used(all[1]) > 0.8)
+        check(ratios, PhotoSetup(variant = 1000))
+        check(listOf(1.5f), PhotoSetup(variant = 3))
+        assertTrue("two photos can stand beside or above each other", (0..1).map { v -> check(listOf(1f, 1.1f), PhotoSetup(variant = v, landscape = false)).places.let { it[1].left > it[0].right } }.toSet().size == 2)
+    }
+
+    @Test fun theMosaicIsFoundQuickly() {
+        PhotoLayout.arrange(List(12) { 1f + it / 20f }, PhotoSetup(perPage = 12))
+        val start = System.nanoTime()
+        repeat(10) { n -> PhotoLayout.arrange(List(12) { 0.6f + (it * 7 + n) % 12 / 9f }, PhotoSetup(perPage = 12)) }
+        val ms = (System.nanoTime() - start) / 10_000_000
+        println("twelve photos take $ms ms")
+        assertTrue("$ms ms", ms < 400)
+    }
+
     @Test fun everyMixOfPhotosFits() {
         val random = Random(4)
         repeat(300) {
             val ratios = List(random.nextInt(1, 26)) { listOf(0.56f, 0.67f, 0.75f, 1f, 1.33f, 1.5f, 1.78f, 0.3f, 3f).random(random) }
             val setup = PhotoSetup(
                 paper = listOf(Papers.A4, Papers.PHOTO_4X6, Papers.LEGAL, Papers.PHOTO_L).random(random), landscape = listOf(null, true, false).random(random), marginMm = random.nextInt(0, 16).toFloat(),
-                gapMm = random.nextInt(0, 11).toFloat(), perPage = listOf(0, 0, 1, 2, 3, 6, 9).random(random), arrange = listOf(Arrange.ROWS, Arrange.GRID).random(random), turnToFit = random.nextBoolean(),
+                gapMm = random.nextInt(0, 11).toFloat(), perPage = listOf(0, 0, 1, 2, 3, 6, 9).random(random), arrange = listOf(Arrange.ROWS, Arrange.GRID).random(random), variant = random.nextInt(0, 9), turnToFit = random.nextBoolean(),
             )
             check(ratios, setup)
         }

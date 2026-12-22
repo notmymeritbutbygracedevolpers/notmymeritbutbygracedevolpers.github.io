@@ -174,6 +174,8 @@ data class PhotoSetup(
     val arrange: Arrange = Arrange.ROWS,
     /** 0 picks a number that suits the paper. */
     val perPage: Int = 0,
+    /** Which of the possible arrangements is used for [Arrange.ROWS]. 0 is the best one. */
+    val variant: Int = 0,
     /** Equal boxes: fill them by cutting off the edges of the photos. Off shows whole photos. */
     val fillBoxes: Boolean = false,
     /** Turn photos by a quarter where that makes them larger. */
@@ -206,8 +208,9 @@ object PhotoLayout {
 
     fun arrange(ratios: List<Float>, setup: PhotoSetup): PhotoArrangement {
         val shapes = setup.landscape?.let { listOf(it) } ?: listOf(false, true)
-        // Upright paper wins unless sideways paper is clearly better.
-        return shapes.map { onSheet(ratios, setup, setup.sheet(it)) }.reduce { best, next -> if (score(next, ratios) > score(best, ratios) * 1.05f) next else best }
+        // Upright paper wins unless sideways paper is clearly better. The paper stays as it is when the user asks for other arrangements.
+        val best = shapes.map { onSheet(ratios, setup.copy(variant = 0), setup.sheet(it)) }.reduce { best, next -> if (score(next, ratios) > score(best, ratios) * 1.05f) next else best }
+        return if (setup.variant == 0) best else onSheet(ratios, setup, best.sheet)
     }
 
     private fun onSheet(ratios: List<Float>, setup: PhotoSetup, sheet: SizePt): PhotoArrangement = when {
@@ -226,7 +229,7 @@ object PhotoLayout {
             val fit = p.width / p.height / if (i in a.turned) 1 / ratios[i] else ratios[i]
             p.width * p.height * min(fit, 1 / fit)
         }
-        return areas.sum() / a.pageCount * (areas.min() / areas.average().toFloat()).pow(0.35f)
+        return areas.sum() / a.pageCount * (areas.min() / areas.average().toFloat()).pow(0.25f)
     }
 
     /** About 100 square centimetres for each photo: six on A4, two on a 4 x 6 card. */
@@ -250,7 +253,7 @@ object PhotoLayout {
             val part = ratios.subList(places.size, places.size + count)
             // A last page with fewer photos keeps to the size of the pages before it.
             val fewer = page > 0 && count < sizes[0]
-            val boxes = if (setup.arrange == Arrange.GRID) grid(part, sizes[0], area, gap, setup.fillBoxes) else rows(part, area, gap, if (fewer) tallest else Float.MAX_VALUE)
+            val boxes = if (setup.arrange == Arrange.GRID) grid(part, sizes[0], area, gap, setup.fillBoxes) else sideBySide(part, area, gap, sheet, setup.variant, if (fewer) tallest else Float.MAX_VALUE)
             if (page == 0) tallest = boxes.maxOf { max(it.height, it.width) }
             boxes.forEach { places += Place(page, (it.left + it.right) / 2, (it.top + it.bottom) / 2, it.width, it.height) }
         }
@@ -258,85 +261,31 @@ object PhotoLayout {
     }
 
     /**
-     * Whole photos side by side. The photos of a row have the same height and fill the width together, so there is
-     * nothing between them but the gap, and nothing is cut off. Columns are tried as well.
+     * Whole photos next to each other, in one of the arrangements that suit their shapes. [longest] keeps the photos of a
+     * last page from getting larger than those before it.
      */
-    private fun rows(ratios: List<Float>, area: RectPt, gap: Float, longest: Float): List<RectPt> {
-        var best: List<RectPt> = emptyList()
-        var most = -1f
-        for (order in orders(ratios)) for (upright in listOf(true, false)) {
-            val shapes = order.map { if (upright) ratios[it] else 1 / ratios[it] }
-            val width = if (upright) area.width else area.height
-            val height = if (upright) area.height else area.width
-            for (count in 1..ratios.size) {
-                val boxes = stack(shapes, breaks(shapes, count), width, height, gap, longest)
-                val areas = boxes.map { it.width * it.height }
-                val value = areas.sum() * (areas.min() / areas.average().toFloat()).pow(0.35f)
-                // The next best idea has to be clearly better, so photos keep their order and stand in rows where possible.
-                if (value > most * 1.03f) {
-                    most = value
-                    val placed = if (upright) boxes else boxes.map { RectPt(it.top, it.left, it.bottom, it.right) }
-                    best = ratios.indices.map { placed[order.indexOf(it)] }
-                }
-            }
-        }
-        return best.map { RectPt(it.left + area.left, it.top + area.top, it.right + area.left, it.bottom + area.top) }
+    private fun sideBySide(ratios: List<Float>, area: RectPt, gap: Float, sheet: SizePt, variant: Int, longest: Float): List<RectPt> {
+        val plans = plans(ratios, sheet)
+        fun boxes(room: RectPt) = plans.getOrNull(variant % plans.size.coerceAtLeast(1))?.let { PhotoPlans.boxes(it, ratios, room, gap) } ?: grid(ratios, ratios.size, room, gap, fill = false)
+        val full = boxes(area)
+        val shrink = longest / full.maxOf { max(it.width, it.height) }
+        if (shrink >= 1f) return full
+        val x = area.width * (1 - shrink) / 2
+        val y = area.height * (1 - shrink) / 2
+        return boxes(RectPt(area.left + x, area.top + y, area.right - x, area.bottom - y))
     }
 
-    /** The order of the user first, then wide photos together, and wide ones mixed with narrow ones. */
-    private fun orders(ratios: List<Float>): List<List<Int>> {
-        val sorted = ratios.indices.sortedBy { ratios[it] }
-        val mixed = sorted.indices.map { i -> if (i % 2 == 0) sorted[i / 2] else sorted[sorted.size - 1 - i / 2] }
-        return listOf(ratios.indices.toList(), sorted, mixed).distinct()
+    /** The usual margin and space decide about the arrangements, so photos keep their places while the user changes the real ones. */
+    private fun plans(ratios: List<Float>, sheet: SizePt): List<Cut> = synchronized(known) {
+        known.getOrPut(ratios to sheet) {
+            val usual = PhotoSetup()
+            val margin = usual.marginMm * POINTS_PER_MM
+            PhotoPlans.of(ratios, RectPt(margin, margin, sheet.width - margin, sheet.height - margin), usual.gapMm * POINTS_PER_MM)
+        }
     }
 
-    /** Cuts the photos into [count] lines whose widths are as even as possible, in their order. Returns where each line ends. */
-    private fun breaks(shapes: List<Float>, count: Int): List<Int> {
-        val n = shapes.size
-        val sums = shapes.runningFold(0f) { a, b -> a + b }
-        val target = sums[n] / count
-        val cost = Array(count + 1) { FloatArray(n + 1) { Float.MAX_VALUE } }
-        val from = Array(count + 1) { IntArray(n + 1) }
-        cost[0][0] = 0f
-        for (line in 1..count) for (end in line..n) for (start in line - 1 until end) {
-            if (cost[line - 1][start] == Float.MAX_VALUE) continue
-            val off = sums[end] - sums[start] - target
-            val c = cost[line - 1][start] + off * off
-            if (c < cost[line][end]) {
-                cost[line][end] = c
-                from[line][end] = start
-            }
-        }
-        val ends = ArrayDeque<Int>()
-        var end = n
-        for (line in count downTo 1) {
-            ends.addFirst(end)
-            end = from[line][end]
-        }
-        return ends
-    }
-
-    private fun stack(shapes: List<Float>, ends: List<Int>, width: Float, height: Float, gap: Float, longest: Float): List<RectPt> {
-        var first = 0
-        val lines = ends.map { end -> (first until end).also { first = end } }
-        val natural = lines.map { line ->
-            val sum = line.sumOf { shapes[it].toDouble() }.toFloat()
-            val limit = longest / max(1f, line.maxOf { shapes[it] })
-            min(limit, (width - gap * (line.count() - 1)).coerceAtLeast(1f) / sum)
-        }
-        val room = (height - gap * (lines.size - 1)).coerceAtLeast(1f)
-        val shrink = min(1f, room / natural.sum())
-        var y = (height - natural.sum() * shrink - gap * (lines.size - 1)).coerceAtLeast(0f) / 2
-        return lines.flatMapIndexed { i, line ->
-            val h = natural[i] * shrink
-            var x = (width - line.sumOf { (shapes[it] * h).toDouble() }.toFloat() - gap * (line.count() - 1)) / 2
-            val top = y
-            y += h + gap
-            line.map { index ->
-                val w = shapes[index] * h
-                RectPt(x, top, x + w, top + h).also { x += w + gap }
-            }
-        }
+    private val known = object : LinkedHashMap<Pair<List<Float>, SizePt>, List<Cut>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: Map.Entry<Pair<List<Float>, SizePt>, List<Cut>>): Boolean = size > 60
     }
 
     /** Equal boxes. A photo fills its box or stands whole in the middle of it. */
@@ -400,6 +349,7 @@ object PhotoLayout {
     }
 
     private const val PHOTO_AREA_MM2 = 10_000f
+    private const val MOSAIC_GAIN = 1.06f
 }
 
 /** A line that shows why a photo snapped into place. */

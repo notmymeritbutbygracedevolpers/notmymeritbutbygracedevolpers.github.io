@@ -121,8 +121,7 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
         wide("top") { Header(links.settings) }
         wide("hero") { Hero(loaded, printer, status, cable, links, viewModel::allowCable) }
         if (active.isNotEmpty()) wide("active") { ActiveJob(active, links.queue) }
-        wide("print-title") { SectionTitle(stringResource(R.string.home_what_do_want_print)) }
-        wide("tiles") { TileGrid(tiles) }
+        // What was used or has arrived last comes first, because that is what most people print.
         if (recent.isNotEmpty() || near.found.isNotEmpty()) {
             wide("recent-title") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -132,6 +131,8 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
             }
             wide("recent") { RecentStrip(recent, near.found, viewModel, links.document) }
         }
+        wide("print-title") { SectionTitle(stringResource(R.string.home_what_do_want_print)) }
+        wide("tiles") { TileGrid(tiles) }
         wide("make-title") { SectionTitle(stringResource(R.string.home_make_something)) }
         wide("make") { Makers(links) { writing = true } }
     }
@@ -171,8 +172,8 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(extras.hero)
             .halftone(lerp(extras.hero, Inks.Cyan, 0.55f)).halftone(lerp(extras.hero, Inks.Magenta, 0.7f), fromRight = false, strength = 0.55f),
     ) {
-        Column(Modifier.padding(22.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     val title = when (cable) {
                         is CableState.NeedsPermission -> cable.name
@@ -189,9 +190,8 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
                         else -> if (printer != null) StatusTag(status, cable is CableState.Ready) else if (loaded) Text(stringResource(R.string.home_usb_cable_wi_fi_bluetooth), color = soft, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                Illustration(if (loaded && printer == null && !plugged) Art.SEARCHING else Art.PRINTING, Modifier.widthIn(max = 230.dp).weight(1f, fill = false).semantics { })
+                Illustration(if (loaded && printer == null && !plugged) Art.SEARCHING else Art.PRINTING, Modifier.widthIn(max = 230.dp).weight(0.62f, fill = false).semantics { })
             }
-            Spacer(Modifier.height(14.dp))
             HeroButtons(loaded, printer, cable, links, onAllow)
         }
     }
@@ -211,11 +211,11 @@ private fun HeroButtons(loaded: Boolean, printer: Printer?, cable: CableState, l
             cable is CableState.NotUnderstood -> Button(links.addPrinter, tall, colors = yellow) { Text(stringResource(R.string.home_set_up), style = style) }
             printer == null -> {
                 Button(links.addPrinter, tall, enabled = loaded, colors = yellow) { Text(stringResource(R.string.home_add_printer), style = style) }
-                OutlinedButton(links.usb, tall, colors = quiet) { Text(stringResource(R.string.home_use_usb_cable), style = style) }
+                OutlinedButton(links.usb, tall, colors = quiet) { Text(stringResource(R.string.home_usb_cable), style = style) }
             }
             else -> {
-                Button({ links.printer(printer.id) }, tall, colors = yellow) { Text(stringResource(R.string.home_printer_details), style = style) }
-                if (cable is CableState.Empty) OutlinedButton(links.usb, tall, colors = quiet) { Text(stringResource(R.string.home_use_usb_cable), style = style) }
+                Button({ links.printer(printer.id) }, tall, colors = yellow) { Text(stringResource(R.string.home_details), style = style) }
+                if (cable is CableState.Empty) OutlinedButton(links.usb, tall, colors = quiet) { Text(stringResource(R.string.home_usb_cable), style = style) }
             }
         }
     }
@@ -293,9 +293,9 @@ private fun RecentStrip(recent: List<RecentEntity>, found: List<FoundFile>, view
 
 @Composable
 private fun FileCard(title: String, icon: Int, picture: Bitmap?, onClick: () -> Unit) = Column(
-    Modifier.width(124.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).clickable(role = Role.Button, onClick = onClick).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+    Modifier.width(112.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).clickable(role = Role.Button, onClick = onClick).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Thumb(icon, picture, Modifier.fillMaxWidth().height(112.dp))
+    Thumb(icon, picture, Modifier.fillMaxWidth().height(96.dp))
     Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
 }
 

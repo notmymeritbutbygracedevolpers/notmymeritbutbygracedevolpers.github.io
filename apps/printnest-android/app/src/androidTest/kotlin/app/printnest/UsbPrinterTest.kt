@@ -129,7 +129,7 @@ class UsbPrinterTest {
         printer("pause")
         val waiting = job(id, 60) { it.state == JobState.NEEDS_ATTENTION }
         walk.tap("Queue")
-        walk.wait(waiting.errorTitle)
+        walk.waitFor(waiting.errorTitle)
         walk.shot("07-no-paper")
         println("RAN: the app says ${waiting.errorTitle}")
         assertEquals("Out of paper", waiting.errorTitle)
@@ -151,7 +151,7 @@ class UsbPrinterTest {
         println("RAN: ${failed.errorTitle}. ${failed.errorMessage} ${failed.errorNextStep}")
         waitForCable(10) { it is CableState.Empty }
         walk.tap("Queue")
-        walk.wait(failed.errorTitle)
+        walk.waitFor(failed.errorTitle)
         walk.shot("08-unplugged")
         println("RAN: ${printer("save usb-cut")}")
         // Now Android itself offers PrintNest for this printer. The box makes it remember.

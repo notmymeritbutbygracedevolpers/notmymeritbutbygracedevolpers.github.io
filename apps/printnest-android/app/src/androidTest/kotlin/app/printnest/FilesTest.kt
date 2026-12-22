@@ -1,8 +1,10 @@
 package app.printnest
 
+import android.os.Build
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,8 +16,10 @@ class FilesTest {
     val app = createAndroidComposeRule<MainActivity>()
     private val walk by lazy { Walker(app, InstrumentationRegistry.getArguments().getString("look") ?: "phone") }
 
+    /** Before Android 10 the list only knows files that a browser has downloaded, and the emulator has none of them. */
     @Test
     fun aDownloadIsTwoTapsAway() = walk.follow("download") {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
         walk.start()
         walk.tap("PDF")
         val file = checkNotNull(walk.outside("Ward-report(\\.pdf)?", 40)) { "Android's list does not show the download" }

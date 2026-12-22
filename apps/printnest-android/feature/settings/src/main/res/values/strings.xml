@@ -10,7 +10,7 @@
     <string name="settings_open_print_settings">Open print settings</string>
     <string name="settings_storage">Storage</string>
     <string name="settings_copies_opened_files">Copies of opened files: %1$s</string>
-    <string name="settings_they_private_app_removed_after">They are private to this app and are removed after 7 days.</string>
+    <string name="settings_they_private_app_so_recent">They are private to this app, so that recent files open at once. They are removed after 30 days, or earlier when they take up more than 700 MB.</string>
     <string name="settings_clear_now">Clear now</string>
     <string name="settings_help_about">Help and about</string>
     <string name="settings_user_guide">User guide</string>
@@ -19,10 +19,16 @@
     <string name="settings_printnest_free_without_ads_accounts">PrintNest %1$s. Free, without ads, accounts or tracking.</string>
     <string name="settings_hide_full_text">Hide the full text</string>
     <string name="settings_read_full_text">Read the full text</string>
+    <string name="settings_print_over_usb_cable">Print over a USB cable</string>
+    <string name="settings_switch_otg_if_phone_has">Switch OTG on if your phone has such a switch in Settings. Put the OTG adapter into the phone, the printer cable into the adapter, and switch the printer on. It appears on the first screen within seconds. Tap Allow and connect, tick the box to always open PrintNest, and next time it connects by itself. No Wi-Fi is needed.</string>
     <string name="settings_add_printer">Add your printer</string>
-    <string name="settings_open_printers_tap_add_wi">Open Printers and tap Add. Wi-Fi and USB printers appear by themselves. For a Bluetooth receipt printer, pair it in the phone settings first. If nothing appears, use Search every address or type the address yourself.</string>
+    <string name="settings_usb_printers_add_themselves_wi">USB printers add themselves. For Wi-Fi, open Printers and tap Add. For a Bluetooth receipt printer, pair it in the phone settings first. If nothing appears, use Search every address or type the address yourself.</string>
     <string name="settings_print_photo_or_file">Print a photo or file</string>
-    <string name="settings_tap_photos_or_files_first">Tap Photos or Files on the first screen. Check the preview, choose copies, paper and colour, then tap Print. The preview shows exactly what will be printed.</string>
+    <string name="settings_pdf_opens_downloads_newest_first">PDF opens your downloads with the newest first. Photos opens your pictures. Everything you opened before stays under Recent files. Check the preview, choose copies, paper and paper type, then tap Print. The preview shows exactly what will be printed.</string>
+    <string name="settings_files_from_whatsapp">Files from WhatsApp</string>
+    <string name="settings_open_files_tap_add_folder">Open Files, tap Add a folder and choose WhatsApp documents. From then on the newest files that people send you are listed in PrintNest. It sees only the folders that you add.</string>
+    <string name="settings_several_photos_one_page">Several photos on one page</string>
+    <string name="settings_choose_two_or_more_photos">Choose two or more photos. They stand next to each other and nothing is cut off. Another arrangement shows other ways to place them. Under Spaces you change the gaps and the margin. By hand lets you drag, size and turn each photo. Tap a photo twice to crop it.</string>
     <string name="settings_print_from_chrome_gmail_or">Print from Chrome, Gmail or Gallery</string>
     <string name="settings_open_settings_printnest_tap_open">Open Settings in PrintNest, tap Open print settings and switch PrintNest on. After that, choose Print in any app and pick your printer.</string>
     <string name="settings_two_sided_without_two_sided">Two-sided without a two-sided printer</string>
@@ -36,9 +42,9 @@
     <string name="settings_files_stay">Your files stay with you</string>
     <string name="settings_printnest_has_no_server_no">PrintNest has no server, no account, no ads and no tracking. Files are prepared on this phone and sent only to the printer you choose.</string>
     <string name="settings_what_uses_network">What uses the network</string>
-    <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, web pages that you open yourself (words you type are searched on DuckDuckGo), and Google Play services when you use the smart scanner, which belongs to Google. Take a photo works without it. Nothing else.</string>
+    <string name="settings_finding_using_printers_scanners_network">Finding and using your printers and scanners on the network, web pages that you open yourself (words you type are searched on DuckDuckGo), and Google Play services when you use the smart scanner, which belongs to Google. Take a photo works without it. Nothing else.</string>
     <string name="settings_permissions">Permissions</string>
-    <string name="settings_nearby_devices_asked_when_look">Nearby devices is asked for when you look for Bluetooth or Wi-Fi Direct printers. Contacts is asked for only when you print a contact list. Notifications show printing progress. You can refuse any of them and keep using the rest.</string>
+    <string name="settings_nearby_devices_asked_when_look">Nearby devices is asked for when you look for Bluetooth or Wi-Fi Direct printers. Contacts is asked for only when you print a contact list. Notifications show printing progress. You can refuse any of them and keep using the rest. PrintNest does not ask for access to all your files: it sees only what you pick and the folders you add.</string>
     <string name="settings_copies">Copies</string>
-    <string name="settings_opened_files_copied_private_storage">Opened files are copied to private storage and removed after 7 days, or at once with Clear now in Settings.</string>
+    <string name="settings_opened_files_copied_private_storage">Opened files are copied to private storage and removed after 30 days, earlier when they take up more than 700 MB, or at once with Clear now in Settings.</string>
 </resources>

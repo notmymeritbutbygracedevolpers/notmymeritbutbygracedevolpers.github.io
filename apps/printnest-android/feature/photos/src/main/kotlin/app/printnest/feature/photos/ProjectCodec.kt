@@ -19,7 +19,7 @@ import org.json.JSONObject
 internal object ProjectCodec {
     fun write(p: PhotoProject): String {
         val s = p.setup
-        val setup = JSONObject().put("paper", s.paper.id).putOpt("sideways", s.landscape).put("margin", s.marginMm).put("gap", s.gapMm).put("arrange", s.arrange.name).put("perPage", s.perPage)
+        val setup = JSONObject().put("paper", s.paper.id).putOpt("sideways", s.landscape).put("margin", s.marginMm).put("gap", s.gapMm).put("arrange", s.arrange.name).put("perPage", s.perPage).put("variant", s.variant)
             .put("fill", s.fillBoxes).put("turn", s.turnToFit).put("w", s.sizeMm.first).put("h", s.sizeMm.second).put("cut", s.cutLines).put("corner", s.cornerMm)
             .put("border", s.borderMm).put("borderColor", s.borderColor).put("background", s.background)
         val photos = JSONArray(p.photos.map { JSONObject().put("id", it.id).put("source", it.source).put("edit", edit(it.edit)).putOpt("place", it.place?.let(::place)) })
@@ -36,7 +36,7 @@ internal object ProjectCodec {
         PhotoProject(
             PhotoSetup(
                 Papers.byId(s.getString("paper")) ?: Papers.A4, if (s.has("sideways")) s.getBoolean("sideways") else null, s.float("margin"), s.float("gap"), Arrange.valueOf(s.getString("arrange")), s.getInt("perPage"),
-                s.getBoolean("fill"), s.getBoolean("turn"), s.float("w") to s.float("h"), s.getBoolean("cut"), s.float("corner"), s.float("border"), s.getInt("borderColor"), s.getInt("background"),
+                s.optInt("variant"), s.getBoolean("fill"), s.getBoolean("turn"), s.float("w") to s.float("h"), s.getBoolean("cut"), s.float("corner"), s.float("border"), s.getInt("borderColor"), s.getInt("background"),
             ),
             o.getJSONArray("photos").objects().map { PagePhoto(it.getLong("id"), it.getInt("source"), edit(it.getJSONObject("edit")), it.optJSONObject("place")?.let(::place)) },
             o.getJSONArray("words").objects().map { PageWords(it.getLong("id"), it.getString("text"), it.getInt("color"), it.getBoolean("bold"), place(it.getJSONObject("place"))) },

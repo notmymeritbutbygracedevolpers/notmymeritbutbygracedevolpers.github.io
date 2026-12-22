@@ -124,7 +124,7 @@ fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, version: String
             SectionTitle(stringResource(R.string.settings_storage))
             Panel {
                 Text(stringResource(R.string.settings_copies_opened_files, android.text.format.Formatter.formatShortFileSize(context, bytes)))
-                Text(stringResource(R.string.settings_they_private_app_removed_after), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.settings_they_private_app_so_recent), style = MaterialTheme.typography.bodyMedium)
                 BigButton(stringResource(R.string.settings_clear_now), viewModel::clear, tonal = true, icon = Ui.drawable.ic_delete, enabled = bytes > 0)
             }
             SectionTitle(stringResource(R.string.settings_help_about))
@@ -175,8 +175,11 @@ private fun FullText(file: String) {
 
 @Composable
 private fun guide() = listOf(
-    Topic(stringResource(R.string.settings_add_printer), stringResource(R.string.settings_open_printers_tap_add_wi)),
-    Topic(stringResource(R.string.settings_print_photo_or_file), stringResource(R.string.settings_tap_photos_or_files_first)),
+    Topic(stringResource(R.string.settings_print_over_usb_cable), stringResource(R.string.settings_switch_otg_if_phone_has)),
+    Topic(stringResource(R.string.settings_add_printer), stringResource(R.string.settings_usb_printers_add_themselves_wi)),
+    Topic(stringResource(R.string.settings_print_photo_or_file), stringResource(R.string.settings_pdf_opens_downloads_newest_first)),
+    Topic(stringResource(R.string.settings_files_from_whatsapp), stringResource(R.string.settings_open_files_tap_add_folder)),
+    Topic(stringResource(R.string.settings_several_photos_one_page), stringResource(R.string.settings_choose_two_or_more_photos)),
     Topic(stringResource(R.string.settings_print_from_chrome_gmail_or), stringResource(R.string.settings_open_settings_printnest_tap_open)),
     Topic(stringResource(R.string.settings_two_sided_without_two_sided), stringResource(R.string.settings_under_more_options_choose_odd)),
     Topic(stringResource(R.string.settings_sent_or_printed), stringResource(R.string.settings_printed_means_printer_confirmed_sent)),
@@ -187,7 +190,7 @@ private fun guide() = listOf(
 @Composable
 private fun privacy() = listOf(
     Topic(stringResource(R.string.settings_files_stay), stringResource(R.string.settings_printnest_has_no_server_no)),
-    Topic(stringResource(R.string.settings_what_uses_network), stringResource(R.string.settings_finding_using_printers_scanners_web)),
+    Topic(stringResource(R.string.settings_what_uses_network), stringResource(R.string.settings_finding_using_printers_scanners_network)),
     Topic(stringResource(R.string.settings_permissions), stringResource(R.string.settings_nearby_devices_asked_when_look)),
     Topic(stringResource(R.string.settings_copies), stringResource(R.string.settings_opened_files_copied_private_storage)),
 )

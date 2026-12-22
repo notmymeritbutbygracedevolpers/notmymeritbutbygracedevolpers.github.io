@@ -348,7 +348,7 @@ class PipelineTest {
         val printer = Support.printer("Epson L3150", endpoint)
         val text = Support.print(Support.open("ten.pdf"), printer, PrintSettings(pageRange = "1-3"))
         Support.expect(text, JobState.SENT)
-        assertTrue(text.format, text.format.startsWith("Epson"))
+        assertEquals("ESC/P-R, 360 dpi", text.format)
         val small = checkNotNull(capabilities.papers.firstOrNull { it.widthMm in 101f..102f && it.heightMm in 152f..153f }) { "4 x 6 paper is missing" }
         val photo = PrintSettings(paper = small, borderless = true, mediaType = "photographic-glossy", quality = Quality.HIGH)
         Support.expect(Support.print(Support.open("photo.jpg"), printer, photo), JobState.SENT)

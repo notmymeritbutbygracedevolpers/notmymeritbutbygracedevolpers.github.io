@@ -52,13 +52,14 @@
     <string name="photos_style">Style</string>
     <string name="photos_add">Add</string>
     <string name="photos_side_by_side">Side by side</string>
-    <string name="photos_whole_photos_no_gaps">Whole photos, no gaps</string>
+    <string name="photos_whole_photos_nothing_cut">Whole photos, nothing cut</string>
     <string name="photos_by_hand">By hand</string>
     <string name="photos_drag_size_turn">Drag, size and turn</string>
     <string name="photos_equal_boxes">Equal boxes</string>
     <string name="photos_tidy_grid">A tidy grid</string>
     <string name="photos_exact_size">Exact size</string>
     <string name="photos_10_x_15_cm_passport">10 x 15 cm, passport</string>
+    <string name="photos_another_arrangement">Another arrangement</string>
     <string name="photos_photos_each_page">Photos on each page</string>
     <string name="photos_automatic">Automatic (%1$d)</string>
     <string name="photos_fill_each_box">Fill each box</string>

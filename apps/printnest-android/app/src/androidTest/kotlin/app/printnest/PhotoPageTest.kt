@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -45,6 +46,13 @@ class PhotoPageTest {
 
     private fun paper(): SemanticsNodeInteraction = app.onAllNodes(hasContentDescription("Page 1 of", substring = true)).onFirst()
 
+    /** A point of upright A4 or Letter paper, which stands in the middle of the canvas. 0 is the left or upper edge, 1 the other one. */
+    private fun TouchInjectionScope.on(x: Float, y: Float): Offset {
+        val shape = Support.photoPaper.let { it.widthMm / it.heightMm }
+        val tall = minOf(height - 88f, (width - 88f) / shape)
+        return Offset(width / 2f + (x - 0.5f) * tall * shape, height / 2f + (y - 0.5f) * tall)
+    }
+
     @Test
     fun photosAreArrangedByHandAndPrinted() = walk.follow("photos") {
         walk.start()
@@ -52,6 +60,9 @@ class PhotoPageTest {
         walk.waitForName("Page 1 of 1, 4 photos", 60)
         Thread.sleep(1_500)
         walk.shot("20-photos")
+        walk.tap("Another arrangement")
+        walk.shot("20-photos-other")
+        walk.tap("Side by side")
         walk.tap("Spaces")
         repeat(5) { walk.press("More: Space between photos") }
         walk.shot("21-photos-spaces")
@@ -59,13 +70,15 @@ class PhotoPageTest {
         walk.tap("By hand")
         // Drags the photo in the top left corner to the middle of the page.
         paper().performTouchInput {
-            down(Offset(width * 0.36f, height * 0.25f))
-            repeat(12) { moveBy(Offset(width * 0.012f, height * 0.02f), 30) }
+            val from = on(0.25f, 0.3f)
+            val step = (on(0.5f, 0.5f) - from) / 12f
+            down(from)
+            repeat(12) { moveBy(step, 30) }
         }
         walk.shot("22-photos-dragging")
         paper().performTouchInput { up() }
         app.onAllNodes(hasContentDescription("Undo")).onFirst().assertIsEnabled()
-        paper().performTouchInput { click(Offset(width * 0.5f, height * 0.5f)) }
+        paper().performTouchInput { click(on(0.5f, 0.5f)) }
         walk.wait("Crop and colour")
         walk.shot("23-photo-tools")
         crop()
@@ -97,7 +110,7 @@ class PhotoPageTest {
         walk.start()
         Support.share(app.activity, Support.file("photo-0.jpg"), Support.file("photo-1.jpg"))
         walk.waitForName("Page 1 of 1, 2 photos", 60)
-        paper().performTouchInput { doubleClick(Offset(width * 0.5f, height * 0.4f)) }
+        paper().performTouchInput { doubleClick(on(0.5f, 0.4f)) }
         walk.wait("Edit photo")
         app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }
         walk.waitForName("Page 1 of 1, 2 photos")
@@ -145,13 +158,13 @@ class PhotoPageTest {
     /** The complaint that started this page: photos were cut off, or stood far apart. */
     @Test
     fun wholePhotosStandNextToEachOther() {
-        val project = project(PhotoSetup(marginMm = 5f, gapMm = 2f))
+        val project = project(PhotoSetup(marginMm = 5f, gapMm = 2f, landscape = false))
         val page = printed(project, "photos-side-by-side")
         for (i in files.indices) assertEquals("corners of photo $i", listOf(0, 1, 2, 3), corners(page, project, i))
         val places = project.page(0).photos.map { it.place }
         assertEquals(4, places.size)
         val covered = places.sumOf { (it.width * it.height).toDouble() } / (project.sheet.width * project.sheet.height)
-        assertTrue("only $covered of the paper is used", covered > 0.7)
+        assertTrue("only $covered of the paper is used", covered > 0.8)
     }
 
     @Test

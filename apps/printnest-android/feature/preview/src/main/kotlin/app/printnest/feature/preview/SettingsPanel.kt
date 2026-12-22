@@ -66,7 +66,7 @@ internal fun SettingsPanel(state: PreviewState, viewModel: PreviewViewModel, onA
 
     Panel(onClick = { choosing = true }, padding = 12.dp) {
         Line(
-            state.printer?.displayName ?: stringResource(R.string.preview_choose_printer), subtitle = state.printer?.capabilities?.makeAndModel?.ifBlank { state.printer.endpoint.type.label } ?: stringResource(R.string.preview_also_save_as_pdf_or),
+            state.printer?.displayName ?: stringResource(R.string.preview_choose_printer), subtitle = state.printer?.details ?: stringResource(R.string.preview_also_save_as_pdf_or),
             leading = { Badge(Ui.drawable.ic_print, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) },
         )
     }

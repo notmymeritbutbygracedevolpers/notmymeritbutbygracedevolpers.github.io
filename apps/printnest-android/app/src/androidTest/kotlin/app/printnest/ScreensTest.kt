@@ -84,7 +84,7 @@ class ScreensTest {
 
     /** No printer is plugged into the emulator, so the page explains what to do. */
     private fun cable() {
-        walk.tap("Use a USB cable")
+        walk.tap("USB cable")
         walk.wait("What the phone sees")
         walk.wait("No USB device")
         walk.shot("19-usb")
