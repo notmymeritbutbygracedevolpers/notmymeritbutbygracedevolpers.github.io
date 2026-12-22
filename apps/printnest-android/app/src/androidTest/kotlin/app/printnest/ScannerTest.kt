@@ -27,7 +27,7 @@ class ScannerTest {
     val compose = createEmptyComposeRule()
 
     private fun tap(text: String) {
-        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         compose.onAllNodes(hasText(text) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
     }
 
@@ -35,14 +35,15 @@ class ScannerTest {
     fun smartScannerOpensOrExplains() {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitForIdle()
-            if (compose.onAllNodesWithText("Start").fetchSemanticsNodes().isNotEmpty()) tap("Start")
+            // The first picture appears when the settings are read. Asking earlier finds no screen at all.
+            compose.waitUntil(30_000) { listOf("Start", "Scan").any { compose.onAllNodesWithText(it).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() } }
+            if (compose.onAllNodesWithText("Start").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) tap("Start")
             tap("Scan")
             tap("Smart scanner")
             // Either Google's scanner comes to the front, or PrintNest says what is going on.
             val answered = (1..25).any {
                 Thread.sleep(1_000)
-                device.currentPackageName != Support.context.packageName || compose.onAllNodesWithText("works just as well", substring = true).fetchSemanticsNodes().isNotEmpty()
+                device.currentPackageName != Support.context.packageName || compose.onAllNodesWithText("works just as well", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
             }
             Support.screenshot("smart-scanner")
             if (device.currentPackageName != Support.context.packageName) device.pressBack()

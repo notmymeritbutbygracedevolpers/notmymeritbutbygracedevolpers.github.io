@@ -29,7 +29,7 @@ class ShareTest {
         if (action == Intent.ACTION_SEND) putExtra(Intent.EXTRA_STREAM, uri).setType("application/octet-stream") else setDataAndType(uri, "application/pdf")
     }
 
-    private fun wait(text: String, seconds: Long = 90) = compose.waitUntil(seconds * 1000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
+    private fun wait(text: String, seconds: Long = 90) = compose.waitUntil(seconds * 1000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
 
     @Test
     fun aFileSharedBeforeTheWelcomeOpens() {
@@ -58,7 +58,7 @@ class ShareTest {
         val own = Support.asset("ten.pdf")
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, own)).use {
             wait("Start")
-            check(compose.onAllNodes(hasText("Print") and hasClickAction()).fetchSemanticsNodes().isEmpty())
+            check(compose.onAllNodes(hasText("Print") and hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false).isEmpty())
         }
     }
 }

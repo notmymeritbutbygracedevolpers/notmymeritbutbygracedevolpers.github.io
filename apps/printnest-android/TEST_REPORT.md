@@ -2,7 +2,7 @@
 
 Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer.**
 
-The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) that published the release. That workflow publishes only after every check marked PASS has passed, on all three Android versions. The version and commit are on the release page.
+The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) of the newest commit. All three Android versions have to pass every check marked PASS, or the run is red. When the branch is merged into `main`, the same workflow repeats all checks and then publishes the release. The version and commit of a release are on its page.
 
 ## Build
 

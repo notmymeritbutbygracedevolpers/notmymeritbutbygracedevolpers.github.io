@@ -30,7 +30,7 @@ class ScreensTest {
 
     private val prefix = androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("look") ?: "phone"
 
-    private fun wait(text: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { app.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+    private fun wait(text: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { app.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
     private fun shot(name: String) {
         app.waitForIdle()
         Thread.sleep(700)
@@ -57,7 +57,7 @@ class ScreensTest {
 
     private fun walk() {
         app.waitForIdle()
-        if (app.onAllNodesWithText("Start").fetchSemanticsNodes().isNotEmpty()) {
+        if (app.onAllNodesWithText("Start").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) {
             shot("00-welcome")
             tap("Start")
         }
@@ -142,9 +142,9 @@ class ScreensTest {
         app.onAllNodesWithText("More options").onFirst().performScrollTo().performClick()
         shot("15-preview-options")
         app.onAllNodes(hasText("Print") and hasClickAction()).onFirst().performClick()
-        allowNotifications()
-        wait("Print queue", 60)
-        app.waitUntil(90_000) { app.onAllNodesWithText("Printed").fetchSemanticsNodes().isNotEmpty() }
+        allowNotifications { app.onAllNodesWithText("Print queue").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        wait("Print queue")
+        app.waitUntil(90_000) { app.onAllNodesWithText("Printed").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
         shot("16-queue-done")
         tap("Home")
         shot("17-home-recent")
@@ -156,8 +156,11 @@ class ScreensTest {
         model.shared.value = listOf(uri)
     }
 
-    private fun allowNotifications() {
+    /** Android's question can take a while to appear, and covers the app until it is answered. */
+    private fun allowNotifications(done: () -> Boolean) {
         val device = androidx.test.uiautomator.UiDevice.getInstance(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation())
-        device.wait(androidx.test.uiautomator.Until.findObject(androidx.test.uiautomator.By.text(java.util.regex.Pattern.compile("allow", java.util.regex.Pattern.CASE_INSENSITIVE))), 4_000)?.click()
+        val allow = androidx.test.uiautomator.By.text(java.util.regex.Pattern.compile("allow", java.util.regex.Pattern.CASE_INSENSITIVE))
+        val end = System.currentTimeMillis() + 60_000
+        while (!done() && System.currentTimeMillis() < end) device.wait(androidx.test.uiautomator.Until.findObject(allow), 2_000)?.click()
     }
 }

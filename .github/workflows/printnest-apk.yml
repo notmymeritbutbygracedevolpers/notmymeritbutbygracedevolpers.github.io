@@ -155,9 +155,10 @@ jobs:
             apps/printnest-android/emulator-results
             apps/printnest-android/*.log
 
-  # Only a build that passed everything above is published.
+  # Published when the owner merges into main, and only if everything above passed.
   release:
     needs: [build, emulator]
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
