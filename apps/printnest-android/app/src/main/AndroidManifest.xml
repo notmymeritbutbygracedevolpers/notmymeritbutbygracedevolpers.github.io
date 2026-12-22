@@ -99,9 +99,11 @@
             <meta-data android:name="android.printservice" android:resource="@xml/print_service" />
         </service>
 
-        <!-- The library of the smart scanner brings Google's usage logging along. Without this entry it finds no way to send anything. -->
+        <!-- The library of the smart scanner brings Google's usage logging along. Without this entry it finds no way to send anything.
+             Lint does not see the class from here, because only :feature:scan uses that library. -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:ignore="MissingClass"
             tools:node="remove" />
 
         <provider
