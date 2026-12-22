@@ -26,9 +26,7 @@ class DocxConverter private constructor(private val pkg: OoxmlPackage) {
             twipsToMm((margin?.intAttr(side) ?: DEFAULT_MARGIN).coerceAtLeast(MIN_MARGIN))
         }
         val margins = PageMargins(top, right, bottom, left)
-        val sides = listOf(top, right, bottom, left).joinToString(" ") { fmt(it.toDouble()) + "mm" }
-        val css = "@page{size:${fmt(widthMm.toDouble())}mm ${fmt(heightMm.toDouble())}mm;margin:$sides}" +
-            "body{margin:0;font-family:${fontStack(styles.defaults.font)};font-size:${styles.defaults.sizePt ?: 11.0}pt;line-height:1.2;color:#000}" +
+        val css = "body{margin:0;font-family:${fontStack(styles.defaults.font)};font-size:${styles.defaults.sizePt ?: 11.0}pt;line-height:1.2;color:#000}" +
             "p{margin:0;min-height:1em;overflow-wrap:break-word}table{border-collapse:collapse;max-width:100%}td{vertical-align:top;padding:0 5.4pt}" +
             "tr{break-inside:avoid}img{max-width:100%}.li{display:flex}.li>span:first-child{flex:none}.pb{break-before:page}"
         return HtmlDocument(page(css, html), widthMm, heightMm, notices, margins)

@@ -60,6 +60,16 @@ object Support {
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { save(it, name) }
     }
 
+    /** The white space to the left of everything on a page, and above it, in millimetres. */
+    fun whiteSpace(document: PreparedDocument, page: Int = 0): Pair<Float, Float> = PdfPages.open(hooks.documents().pdf(document.id)).use { pages ->
+        val bitmap = SheetRenderer.preview(pages, PdfOutput.wholePage(page, pages.sizes[page]), 1400, PreviewLook.Color)
+        val mm = 25.4f / 72 * pages.sizes[page].width / bitmap.width
+        fun dark(x: Int, y: Int) = (bitmap.getPixel(x, y) and 0xFF00) < 0xB000
+        val left = (0 until bitmap.width).first { x -> (0 until bitmap.height).any { dark(x, it) } }
+        val top = (0 until bitmap.height).first { y -> (0 until bitmap.width).any { dark(it, y) } }
+        left * mm to top * mm
+    }
+
     /** Draws a page and returns the share of pixels that are not white. */
     fun ink(document: PreparedDocument, page: Int = 0, saveAs: String? = null): Float {
         PdfPages.open(hooks.documents().pdf(document.id)).use { pages ->

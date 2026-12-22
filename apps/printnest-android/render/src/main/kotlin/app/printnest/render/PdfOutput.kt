@@ -30,6 +30,7 @@ import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
 import java.io.IOException
 import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /** Everything that writes PDF files. Text and lines from the source stay sharp because pages are embedded, not redrawn. */
 object PdfOutput {
@@ -155,6 +156,29 @@ object PdfOutput {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) throw PrintException(PrintError.CorruptFile(source.name), e)
             source.copyTo(out, overwrite = true)
         }
+    }
+
+    /**
+     * Puts the pages of [file] on larger sheets with this much white space around them, in points.
+     * Pages that do not have the size [width] by [height] brought their own page setup, and stay as they are.
+     */
+    fun addMargins(file: File, left: Float, top: Float, right: Float, bottom: Float, width: Float, height: Float) {
+        if (left + top + right + bottom < 1f) return
+        val framed = File(file.path + ".framed")
+        load(file).use { document ->
+            for (page in document.pages) {
+                val box = page.mediaBox
+                if (abs(box.width - width) > 3 || abs(box.height - height) > 3) continue
+                PDPageContentStream(document, page, PDPageContentStream.AppendMode.PREPEND, true).use { it.transform(Matrix.getTranslateInstance(left, bottom)) }
+                for (link in page.annotations) {
+                    link.rectangle?.let { link.rectangle = PDRectangle(it.lowerLeftX + left, it.lowerLeftY + bottom, it.width, it.height) }
+                }
+                page.mediaBox = PDRectangle(box.width + left + right, box.height + top + bottom)
+                page.cropBox = page.mediaBox
+            }
+            document.save(framed)
+        }
+        if (!framed.renameTo(file)) throw IOException("The page could not be saved.")
     }
 
     /** Saves a copy without its password. The original file is not changed. */

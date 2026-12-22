@@ -92,7 +92,7 @@ object CsvConverter {
         }
         body.append("</table>")
         val size = if (columns > 14) 6 else if (columns > 9) 7.5 else 9
-        val css = "@page{size:${if (landscape) "297mm 210mm" else "210mm 297mm"};margin:12mm}body{margin:0;font:${size}pt $FONT_FALLBACK;color:#000}" +
+        val css = "body{margin:0;font:${size}pt $FONT_FALLBACK;color:#000}" +
             "table{border-collapse:collapse;width:100%}td,th{border:.5pt solid #999;padding:2pt 4pt;text-align:left;vertical-align:top;overflow-wrap:anywhere}" +
             "th{background:#eee}tr{break-inside:avoid}"
         val notices = if (all.size > rows.size) setOf(LayoutNotice.TRUNCATED) else emptySet()
@@ -105,7 +105,7 @@ object CsvConverter {
 /** A small Markdown reader: headings, lists, quotes, code, tables, rules, bold, italic and links. */
 object MarkdownConverter {
     fun convert(text: String): HtmlDocument {
-        val css = "@page{size:210mm 297mm;margin:18mm}body{margin:0;font:11pt/1.45 $FONT_FALLBACK;color:#000}h1{font-size:22pt}h2{font-size:17pt}h3{font-size:14pt}" +
+        val css = "body{margin:0;font:11pt/1.45 $FONT_FALLBACK;color:#000}h1{font-size:22pt}h2{font-size:17pt}h3{font-size:14pt}" +
             "h1,h2,h3,h4{margin:14pt 0 6pt;line-height:1.2;break-after:avoid}p,ul,ol{margin:0 0 8pt}pre{background:#f3f3f3;padding:6pt;white-space:pre-wrap;font:9pt monospace}" +
             "code{font-family:monospace;background:#f3f3f3}blockquote{margin:0 0 8pt;padding-left:10pt;border-left:3pt solid #bbb}table{border-collapse:collapse;margin-bottom:8pt}td,th{border:.5pt solid #999;padding:3pt 6pt}"
         return HtmlDocument(DocxConverter.page(css, body(text)), 210f, 297f, emptySet(), PageMargins.all(18f))

@@ -31,7 +31,7 @@ class PptxConverter private constructor(private val pkg: OoxmlPackage) {
             count++
         }
         if (count == 0) throw OfficeFormatException("The presentation has no visible slides")
-        val css = "@page{size:${fmt(w)}pt ${fmt(h)}pt;margin:0}*{box-sizing:border-box}body{margin:0;font-family:$FONT_FALLBACK}" +
+        val css = "*{box-sizing:border-box}body{margin:0;font-family:$FONT_FALLBACK}" +
             ".s{position:relative;overflow:hidden;break-after:page;break-inside:avoid;background:#fff}.s:last-child{break-after:auto}" +
             ".b{position:absolute;display:flex;flex-direction:column}.b p{margin:0;overflow-wrap:break-word}.l{display:flex}.l>span:first-child{flex:none}" +
             "table{border-collapse:collapse}td{border:.75pt solid #bbb;padding:3pt 6pt;vertical-align:top}"

@@ -65,6 +65,20 @@ class PipelineTest {
         assertTrue(Support.ink(xlsx, saveAs = "file-xlsx") > 0.01f)
     }
 
+    /** WebView 133 on Android 16 never answered when it was asked for the margins of a Word file, so every one took 90 seconds. */
+    @Test
+    fun wordMarginsAreKeptWithoutWaiting() = runBlocking<Unit> {
+        Support.open("sample.csv")
+        val start = android.os.SystemClock.elapsedRealtime()
+        val document = Support.open("sample.docx")
+        val seconds = (android.os.SystemClock.elapsedRealtime() - start) / 1000
+        assertTrue("took $seconds seconds", seconds < 11)
+        val (left, top) = Support.whiteSpace(document)
+        assertEquals("left margin", 31.75f, left, 1.5f)
+        assertTrue("top margin $top", top in 25f..36f)
+        assertEquals(2, document.pageCount)
+    }
+
     @Test
     fun openTextAndMixedFiles() = runBlocking {
         val text = Support.open("notes.txt")

@@ -34,8 +34,7 @@ class XlsxConverter private constructor(private val pkg: OoxmlPackage) {
             table(sheet, usable, date1904, html)
         }
         if (sheets.isEmpty()) html.append("<p>This workbook has no visible cells.</p>")
-        val css = "@page{size:${if (landscape) "297mm 210mm" else "210mm 297mm"};margin:10mm}" +
-            "body{margin:0;font-family:$FONT_FALLBACK;color:#000}h2{font-size:12pt;margin:0 0 6pt}" +
+        val css = "body{margin:0;font-family:$FONT_FALLBACK;color:#000}h2{font-size:12pt;margin:0 0 6pt}" +
             "table{border-collapse:collapse;table-layout:fixed}td{padding:1pt 2pt;overflow:hidden;vertical-align:bottom;white-space:nowrap}tr{break-inside:avoid}"
         return HtmlDocument(DocxConverter.page(css, html), if (landscape) 297f else 210f, if (landscape) 210f else 297f, notices, PageMargins.all(10f))
     }

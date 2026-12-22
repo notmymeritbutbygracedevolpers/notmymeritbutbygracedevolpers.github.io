@@ -96,16 +96,21 @@ object WebPdf {
         if (out.length() < MIN_PDF_BYTES) throw PrintException(PrintError.Unexpected("The page could not be turned into a PDF."))
     }
 
+    /**
+     * The engine only gets the area inside the margins, and the margins are added to its PDF afterwards.
+     * WebView 133, which Android 16 came with, never answers when it is asked for wide margins itself.
+     */
     private suspend fun throughPrintEngine(web: WebView, setup: WebPageSetup, out: File): Boolean {
         val adapter = web.createPrintDocumentAdapter("PrintNest")
+        val area = PrintAttributes.MediaSize("page", "page", mils(setup.widthMm - setup.leftMm - setup.rightMm), mils(setup.heightMm - setup.topMm - setup.bottomMm))
         val attributes = PrintAttributes.Builder()
-            .setMediaSize(PrintAttributes.MediaSize("page", "page", mils(setup.widthMm), mils(setup.heightMm)))
+            .setMediaSize(area)
             .setResolution(PrintAttributes.Resolution("pdf", "pdf", PDF_DPI, PDF_DPI))
-            .setMinMargins(PrintAttributes.Margins(mils(setup.leftMm), mils(setup.topMm), mils(setup.rightMm), mils(setup.bottomMm)))
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
             .build()
         val signal = CancellationSignal()
-        return ParcelFileDescriptor.open(out, WRITE_MODE).use { descriptor ->
+        val written = ParcelFileDescriptor.open(out, WRITE_MODE).use { descriptor ->
             suspendCancellableCoroutine { continuation ->
                 continuation.invokeOnCancellation { signal.cancel() }
                 PdfPrintBridge.write(adapter, attributes, descriptor, signal, object : PdfPrintBridge.Result {
@@ -119,6 +124,10 @@ object WebPdf {
                 })
             }
         }
+        if (written && out.length() >= MIN_PDF_BYTES) {
+            withContext(Dispatchers.IO) { PdfOutput.addMargins(out, pt(setup.leftMm), pt(setup.topMm), pt(setup.rightMm), pt(setup.bottomMm), area.widthMils * MIL_PT, area.heightMils * MIL_PT) }
+        }
+        return written
     }
 
     private fun drawPages(web: WebView, setup: WebPageSetup, out: File) {
@@ -199,6 +208,7 @@ object WebPdf {
     private val BLOCKED = setOf("http", "https", "file", "content", "ftp")
     private const val WRITE_MODE = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE
     private const val PDF_DPI = 300
+    private const val MIL_PT = 0.072f
     private const val LOAD_TIMEOUT_MS = 60_000L
     private const val PRINT_PATIENCE_MS = 12_000L
     private const val PRINT_PATIENCE_MAX_MS = 90_000L
