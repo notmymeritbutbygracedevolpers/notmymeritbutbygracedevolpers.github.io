@@ -131,10 +131,14 @@ def reach(text, seconds=150, exact=True):
     fail(text)
 
 
-def tap(text, seconds=150, exact=True):
+def tap(text, seconds=150, exact=True, press=0):
+    """[press] is for how many milliseconds the finger stays down. The usual tap of the tool is shorter than any person's."""
     x, y = reach(text, seconds, exact)
     print(f"tap {text} at {x},{y}", flush=True)
-    adb("shell", "input", "tap", str(x), str(y))
+    if press:
+        adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(press))
+    else:
+        adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.5)
 
 

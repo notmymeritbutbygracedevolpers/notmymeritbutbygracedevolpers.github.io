@@ -39,9 +39,9 @@ print("ok    the test page was printed")
 if API >= 29:
     tap("Home")
     tap("PDF")
-    # Android's own list swallows a tap now and then while it is still filling itself.
-    for _ in range(4):
-        tap("Ward-report.pdf")
+    # Android's own list swallows a tap while it is still filling itself, and on Android 11 any tap that is too short.
+    for press in (0, 120, 200, 120):
+        tap("Ward-report.pdf", press=press)
         if seen("Copies", 15):
             break
     wait("Copies")
