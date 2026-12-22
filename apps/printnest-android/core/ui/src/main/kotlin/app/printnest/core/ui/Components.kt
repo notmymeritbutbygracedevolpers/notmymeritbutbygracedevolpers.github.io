@@ -1,0 +1,215 @@
+package app.printnest.core.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.printnest.core.model.PrintError
+
+@Composable
+fun Glyph(@DrawableRes icon: Int, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = androidx.compose.material3.LocalContentColor.current, label: String? = null) {
+    Icon(painterResource(icon), contentDescription = label, modifier = modifier.size(size), tint = tint)
+}
+
+/** An icon in a round, tinted holder. */
+@Composable
+fun Badge(@DrawableRes icon: Int, container: Color, content: Color, modifier: Modifier = Modifier, size: Dp = 48.dp) {
+    Box(modifier.size(size).clip(RoundedCornerShape(size * 0.36f)).background(container), contentAlignment = Alignment.Center) {
+        Glyph(icon, size = size * 0.52f, tint = content)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    TopAppBar(
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
+        navigationIcon = {
+            if (onBack != null) IconButton(onClick = onBack) { Glyph(R.drawable.ic_arrow_back, label = stringResource(R.string.ui_back)) }
+        },
+        actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer),
+    )
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text, modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+}
+
+/** The standard white (or night) card with large round corners. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, container: Color = MaterialTheme.colorScheme.surfaceContainer, padding: Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+    val colors = CardDefaults.cardColors(containerColor = container, contentColor = androidx.compose.material3.contentColorFor(container).takeIf { it != Color.Unspecified } ?: MaterialTheme.colorScheme.onSurface)
+    val inner: @Composable ColumnScope.() -> Unit = { Column(Modifier.padding(padding), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
+    if (onClick == null) Card(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = colors, content = inner) else Card(onClick, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = colors, content = inner)
+}
+
+/** A row with an icon, two lines of text and something at the end. */
+@Composable
+fun Line(title: String, modifier: Modifier = Modifier, subtitle: String = "", leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null) {
+    val base = if (onClick != null) modifier.clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick) else modifier
+    Row(base.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 6.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(10.dp))
+            trailing()
+        }
+    }
+}
+
+@Composable
+fun SwitchLine(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, subtitle: String = "", enabled: Boolean = true) {
+    Row(
+        modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).toggleable(checked, enabled, Role.Switch, onValueChange = onChange).heightIn(min = 56.dp).padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).alpha(if (enabled) 1f else DISABLED)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (subtitle.isNotBlank()) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+/** Pill chips for one choice out of several. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun <T> Pills(options: List<T>, selected: T, onSelect: (T) -> Unit, label: (T) -> String, modifier: Modifier = Modifier, enabled: (T) -> Boolean = { true }) {
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in options) Pill(label(option), option == selected, enabled(option)) { onSelect(option) }
+    }
+}
+
+@Composable
+fun Pill(text: String, selected: Boolean, enabled: Boolean = true, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
+    val container by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, label = "pill")
+    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.clip(CircleShape).background(container).selectable(selected, enabled, Role.RadioButton, onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 10.dp).alpha(if (enabled) 1f else DISABLED),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (icon != null) Glyph(icon, size = 20.dp, tint = content)
+        Text(text, color = content, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, label: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > range.first) { Text("\u2212", style = MaterialTheme.typography.titleLarge) }
+        Text(value.toString(), Modifier.widthIn(min = 48.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+        FilledTonalIconButton(onClick = { onChange(value + 1) }, enabled = value < range.last) { Glyph(R.drawable.ic_add, label = stringResource(R.string.ui_more_of, label)) }
+    }
+}
+
+/** Loading, empty, error and permission screens all share this shape: picture, words, one thing to do. */
+@Composable
+fun StateView(art: Art, title: String, message: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}, second: String? = null, onSecond: () -> Unit = {}) {
+    Column(modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Illustration(art, Modifier.widthIn(max = 260.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        Text(message, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.widthIn(max = 420.dp))
+        if (action != null) Button(onClick = onAction, modifier = Modifier.heightIn(min = 52.dp)) { Text(action) }
+        if (second != null) TextButton(onClick = onSecond) { Text(second) }
+    }
+}
+
+@Composable
+fun ErrorView(error: PrintError, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}, second: String? = null, onSecond: () -> Unit = {}) =
+    StateView(Art.PROBLEM, error.title, "${error.message} ${error.nextStep}", modifier, action, onAction, second, onSecond)
+
+/** A coloured note inside a page. */
+@Composable
+fun Note(text: String, modifier: Modifier = Modifier, @DrawableRes icon: Int = R.drawable.ic_info, warning: Boolean = false, action: String? = null, onAction: () -> Unit = {}) {
+    val container = if (warning) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer
+    val content = if (warning) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = container, contentColor = content) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Glyph(icon)
+            Column {
+                Text(text, style = MaterialTheme.typography.bodyMedium)
+                if (action != null) TextButton(onClick = onAction) { Text(action, color = content) }
+            }
+        }
+    }
+}
+
+@Composable
+fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, @DrawableRes icon: Int? = null, tonal: Boolean = false) {
+    val content: @Composable RowScope.() -> Unit = {
+        if (icon != null) {
+            Glyph(icon)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+    val m = modifier.heightIn(min = 56.dp)
+    if (tonal) FilledTonalButton(onClick, m, enabled, content = content) else Button(onClick, m, enabled, content = content)
+}
+
+/** A small coloured state label. */
+@Composable
+fun Tag(text: String, container: Color, content: Color, modifier: Modifier = Modifier) {
+    Text(text, modifier.clip(CircleShape).background(container).padding(horizontal = 12.dp, vertical = 5.dp), color = content, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+}
+
+private const val DISABLED = 0.42f

@@ -1,0 +1,164 @@
+package app.printnest.core.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import androidx.room.Room
+import app.printnest.core.model.DiscoveredPrinter
+import app.printnest.core.model.JobState
+import app.printnest.core.model.PrintError
+import app.printnest.core.model.PrintJob
+import app.printnest.core.model.PrintSettings
+import app.printnest.core.model.Printer
+import app.printnest.core.model.PrinterCapabilities
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DataModule {
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): PrintNestDatabase =
+        Room.databaseBuilder(context, PrintNestDatabase::class.java, "printnest.db").build()
+
+    @Provides
+    fun printers(db: PrintNestDatabase): PrinterDao = db.printers()
+
+    @Provides
+    fun jobs(db: PrintNestDatabase): JobDao = db.jobs()
+
+    @Provides
+    fun recents(db: PrintNestDatabase): RecentDao = db.recents()
+}
+
+@Singleton
+class PrinterRepository @Inject constructor(private val dao: PrinterDao) {
+    val printers: Flow<List<Printer>> = dao.all().map { list -> list.map(::toModel) }
+    val default: Flow<Printer?> = printers.map { list -> list.firstOrNull { it.isDefault } ?: list.firstOrNull() }
+
+    suspend fun list(): List<Printer> = dao.list().map(::toModel)
+    suspend fun byId(id: String): Printer? = dao.byId(id)?.let(::toModel)
+
+    /** Saves a new printer. The first one becomes the default. An endpoint that is already saved is updated instead. */
+    suspend fun add(printer: Printer): Printer {
+        val existing = list().firstOrNull { it.endpoint.key == printer.endpoint.key }
+        val id = existing?.id ?: printer.id.ifBlank { UUID.randomUUID().toString() }
+        val saved = printer.copy(
+            id = id, nickname = printer.nickname.ifBlank { existing?.nickname.orEmpty() }, isDefault = existing?.isDefault ?: (dao.defaultCount() == 0),
+            lastSettings = existing?.lastSettings ?: printer.lastSettings, pinnedCertificate = printer.pinnedCertificate ?: existing?.pinnedCertificate,
+        )
+        dao.save(toEntity(saved, dao.byId(id)?.addedAt ?: System.currentTimeMillis()))
+        return saved
+    }
+
+    suspend fun update(printer: Printer) = dao.save(toEntity(printer, dao.byId(printer.id)?.addedAt ?: System.currentTimeMillis()))
+    suspend fun remove(id: String) = dao.remove(id)
+    suspend fun setDefault(id: String) = dao.setDefault(id)
+    suspend fun rememberSettings(id: String, settings: PrintSettings) = dao.setSettings(id, JsonCodec.settings(settings.copy(pageRange = "", copies = 1)))
+    suspend fun setCertificate(id: String, fingerprint: String?) = dao.setCertificate(id, fingerprint)
+    suspend fun setCapabilities(id: String, capabilities: PrinterCapabilities) = dao.setCapabilities(id, JsonCodec.capabilities(capabilities))
+
+    fun fromDiscovery(found: DiscoveredPrinter, capabilities: PrinterCapabilities, certificate: String?): Printer = Printer(
+        id = "", name = found.name, endpoint = found.best, capabilities = capabilities, pinnedCertificate = certificate, location = found.location, scannerUrl = found.scannerUrl,
+    )
+
+    private fun toModel(e: PrinterEntity) = Printer(
+        e.id, e.name, e.nickname, JsonCodec.endpoint(e.endpoint), JsonCodec.capabilities(e.capabilities), e.isDefault, JsonCodec.settings(e.lastSettings), e.certificate, e.location, e.scannerUrl,
+    )
+
+    private fun toEntity(p: Printer, addedAt: Long) = PrinterEntity(
+        p.id, p.name, p.nickname, JsonCodec.endpoint(p.endpoint), JsonCodec.capabilities(p.capabilities), p.isDefault, p.lastSettings?.let { JsonCodec.settings(it) }, p.pinnedCertificate, p.location, p.scannerUrl, addedAt,
+    )
+}
+
+@Singleton
+class JobRepository @Inject constructor(private val dao: JobDao) {
+    val jobs: Flow<List<PrintJob>> = dao.all().map { list -> list.map(::toModel) }
+    val activeCount: Flow<Int> = jobs.map { list -> list.count { !it.state.finished } }
+
+    fun watch(id: Long): Flow<PrintJob?> = dao.watch(id).map { it?.let(::toModel) }
+    suspend fun byId(id: Long): PrintJob? = dao.byId(id)?.let(::toModel)
+    suspend fun queued(): List<PrintJob> = dao.inStates(listOf(JobState.QUEUED.name)).map(::toModel)
+    suspend fun unfinished(): List<PrintJob> = dao.inStates(JobState.entries.filter { !it.finished }.map { it.name }).map(::toModel)
+
+    suspend fun enqueue(title: String, printer: Printer, documentPath: String, pageCount: Int, settings: PrintSettings): Long = dao.insert(
+        JobEntity(
+            title = title, printerId = printer.id, printerName = printer.displayName, documentPath = documentPath, pageCount = pageCount,
+            settings = JsonCodec.settings(settings), state = JobState.QUEUED.name, createdAt = System.currentTimeMillis(),
+        ),
+    )
+
+    /** Moves a job to [next] if the state machine allows it. Returns false when it does not. */
+    suspend fun move(id: Long, next: JobState, error: PrintError? = null): Boolean {
+        val job = dao.byId(id) ?: return false
+        val now = stateOf(job.state)
+        if (now != next && !now.canMoveTo(next)) return false
+        val restart = next == JobState.QUEUED
+        dao.save(
+            job.copy(
+                state = next.name, errorTitle = error?.title.orEmpty(), errorMessage = error?.message.orEmpty(), errorNextStep = error?.nextStep.orEmpty(),
+                finishedAt = if (next.finished) System.currentTimeMillis() else 0, sheetsDone = if (restart) 0 else job.sheetsDone, format = if (restart) "" else job.format,
+            ),
+        )
+        return true
+    }
+
+    suspend fun setFormat(id: Long, format: String) {
+        dao.byId(id)?.let { dao.save(it.copy(format = format)) }
+    }
+
+    suspend fun setProgress(id: Long, done: Int, total: Int) = dao.setProgress(id, done, total)
+    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun clearFinished() = dao.clear(JobState.entries.filter { it.finished }.map { it.name })
+
+    private fun stateOf(name: String): JobState = JobState.entries.firstOrNull { it.name == name } ?: JobState.FAILED
+
+    private fun toModel(e: JobEntity) = PrintJob(
+        e.id, e.title, e.printerId, e.printerName, e.documentPath, e.pageCount, JsonCodec.settings(e.settings) ?: PrintSettings(), stateOf(e.state), e.sheetsDone, e.sheetsTotal,
+        e.errorTitle, e.errorMessage, e.errorNextStep, e.format, e.createdAt, e.finishedAt,
+    )
+}
+
+enum class ThemeMode(val label: String) { SYSTEM("Same as phone"), LIGHT("Light"), DARK("Dark") }
+
+enum class ThemeColor(val label: String) { INK("PrintNest inks"), OCEAN("Ocean"), GARDEN("Garden"), SUNSET("Sunset"), WALLPAPER("My wallpaper") }
+
+data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeColor = ThemeColor.INK, val welcomed: Boolean = false, val keepDays: Int = 7)
+
+private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+@Singleton
+class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
+    private val mode = stringPreferencesKey("theme_mode")
+    private val color = stringPreferencesKey("theme_color")
+    private val welcomed = booleanPreferencesKey("welcomed")
+
+    val settings: Flow<AppSettings> = context.store.data.map { p ->
+        AppSettings(
+            ThemeMode.entries.firstOrNull { it.name == p[mode] } ?: ThemeMode.SYSTEM,
+            ThemeColor.entries.firstOrNull { it.name == p[color] } ?: ThemeColor.INK,
+            p[welcomed] ?: false,
+        )
+    }
+
+    suspend fun setMode(value: ThemeMode) = write { it[mode] = value.name }
+    suspend fun setColor(value: ThemeColor) = write { it[color] = value.name }
+    suspend fun setWelcomed() = write { it[welcomed] = true }
+
+    private suspend fun write(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
+        context.store.edit { change(it) }
+    }
+}

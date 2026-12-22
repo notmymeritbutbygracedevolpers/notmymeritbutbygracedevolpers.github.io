@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_printing">Printing progress</string>
+    <string name="notification_starting">Getting the printer ready</string>
+    <string name="notification_more">, %1$d more waiting</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="error_no_document">The document could not be read. Try printing it again.</string>
+    <string name="error_printer_removed">This printer is no longer saved in PrintNest.</string>
+</resources>

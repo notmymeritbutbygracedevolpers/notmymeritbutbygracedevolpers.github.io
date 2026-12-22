@@ -1,0 +1,33 @@
+# Rules that suit a protocol and Compose code base. Everything else keeps detekt's defaults.
+build:
+  maxIssues: 0
+complexity:
+  CyclomaticComplexMethod: { active: false }
+  LongMethod: { active: false }
+  LongParameterList: { active: false }
+  TooManyFunctions: { active: false }
+  LargeClass: { active: false }
+  NestedBlockDepth: { active: false }
+  ComplexCondition: { active: false }
+style:
+  MagicNumber: { active: false }
+  MaxLineLength: { active: false }
+  ReturnCount: { active: false }
+  ThrowsCount: { active: false }
+  LoopWithTooManyJumpStatements: { active: false }
+  DestructuringDeclarationWithTooManyEntries: { active: false }
+  UnusedPrivateMember: { active: true }
+  ForbiddenComment: { active: true }
+naming:
+  FunctionNaming: { active: false }
+  MatchingDeclarationName: { active: false }
+  TopLevelPropertyNaming: { active: false }
+  PackageNaming: { active: false }
+  InvalidPackageDeclaration: { active: false }
+exceptions:
+  SwallowedException: { active: true, allowedExceptionNameRegex: '_|(ignore|expected).*' }
+  TooGenericExceptionCaught: { active: true }
+performance:
+  SpreadOperator: { active: false }
+potential-bugs:
+  UnsafeCallOnNullableType: { active: true, excludes: ['**/test/**', '**/androidTest/**'] }

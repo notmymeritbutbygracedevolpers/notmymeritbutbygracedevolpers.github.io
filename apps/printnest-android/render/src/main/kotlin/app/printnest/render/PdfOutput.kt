@@ -1,0 +1,259 @@
+package app.printnest.render
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import app.printnest.core.model.Affine
+import app.printnest.core.model.PrintError
+import app.printnest.core.model.PrintException
+import app.printnest.core.model.SheetSide
+import app.printnest.core.model.SizePt
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
+import com.tom_roush.pdfbox.multipdf.LayerUtility
+import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
+import com.tom_roush.pdfbox.util.Matrix
+import java.io.File
+import java.io.IOException
+import kotlin.math.roundToInt
+
+/** Everything that writes PDF files. Text and lines from the source stay sharp because pages are embedded, not redrawn. */
+object PdfOutput {
+    fun init(context: Context) = PDFBoxResourceLoader.init(context.applicationContext)
+
+    private fun load(file: File, password: String = ""): PDDocument =
+        PDDocument.load(file, password, MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(file.parentFile))
+
+    /** Lays [sides] out as a new PDF. A null side becomes an empty page. */
+    fun compose(source: File, sides: List<SheetSide?>, out: File) {
+        load(source).use { input ->
+            PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { output ->
+                val layers = LayerUtility(output)
+                val forms = HashMap<Int, PDFormXObject>()
+                val blank = sides.firstNotNullOfOrNull { it?.size } ?: return
+                for (side in sides) {
+                    val size = side?.size ?: blank
+                    val page = PDPage(PDRectangle(size.width, size.height))
+                    output.addPage(page)
+                    if (side == null) continue
+                    PDPageContentStream(output, page).use { content ->
+                        for (p in side.placements) {
+                            val form = forms.getOrPut(p.pageIndex) { layers.importPageAsForm(input, p.pageIndex) }
+                            place(content, form, input.getPage(p.pageIndex), p.transform, size.height, p.clip.left, p.clip.top, p.clip.width, p.clip.height)
+                        }
+                        content.setStrokingColor(0.3f)
+                        content.setLineWidth(0.7f)
+                        side.cellBorders.forEach { content.addRect(it.left, size.height - it.bottom, it.width, it.height) }
+                        if (side.cellBorders.isNotEmpty()) content.stroke()
+                    }
+                }
+                output.save(out)
+            }
+        }
+    }
+
+    private fun place(content: PDPageContentStream, form: PDFormXObject, page: PDPage, t: Affine, sheetHeight: Float, left: Float, top: Float, width: Float, height: Float) {
+        val box = page.cropBox
+        val sideways = page.rotation % 180 != 0
+        val shownW = if (sideways) box.height else box.width
+        val shownH = if (sideways) box.width else box.height
+        content.saveGraphicsState()
+        content.addRect(left, sheetHeight - top - height, width, height)
+        content.clip()
+        // The library squeezes a rotated page into its unrotated box, so the scale is corrected here.
+        content.transform(Matrix(t.a * shownW / box.width, 0f, 0f, t.d * shownH / box.height, t.tx, sheetHeight - t.ty - t.d * shownH))
+        content.drawForm(form)
+        content.restoreGraphicsState()
+    }
+
+    /** Pages as pictures inside a PDF. Used when a file is too unusual to be embedded. */
+    fun composeAsImages(source: File, sides: List<SheetSide?>, out: File, dpi: Int = 200) {
+        val blank = sides.firstNotNullOfOrNull { it?.size } ?: return
+        PdfPages.open(source).use { pages ->
+            PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { output ->
+                for (side in sides) {
+                    val size = side?.size ?: blank
+                    val page = PDPage(PDRectangle(size.width, size.height))
+                    output.addPage(page)
+                    if (side == null) continue
+                    val bitmap = SheetRenderer.preview(pages, side, (size.width * dpi / 72f).roundToInt(), PreviewLook.Color)
+                    val image = JPEGFactory.createFromImage(output, bitmap, 0.9f)
+                    bitmap.recycle()
+                    PDPageContentStream(output, page).use { it.drawImage(image, 0f, 0f, size.width, size.height) }
+                }
+                output.save(out)
+            }
+        }
+    }
+
+    /** One page per picture, sized to the picture at 300 dpi, so Fit and Fill work on the real shape. */
+    fun fromImages(bitmaps: Sequence<Bitmap>, out: File): Int {
+        var count = 0
+        PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { output ->
+            for (bitmap in bitmaps) {
+                val scale = 72f / 300f
+                val w = (bitmap.width * scale).coerceIn(MIN_PAGE, MAX_PAGE)
+                val h = (bitmap.height * w / bitmap.width).coerceIn(MIN_PAGE, MAX_PAGE)
+                val page = PDPage(PDRectangle(w, h))
+                output.addPage(page)
+                val opaque = flatten(bitmap)
+                val image = if (isSimple(opaque)) LosslessFactory.createFromImage(output, opaque) else JPEGFactory.createFromImage(output, opaque, 0.94f)
+                PDPageContentStream(output, page).use { it.drawImage(image, 0f, 0f, w, h) }
+                if (opaque !== bitmap) opaque.recycle()
+                bitmap.recycle()
+                count++
+            }
+            if (count > 0) output.save(out)
+        }
+        return count
+    }
+
+    private fun flatten(bitmap: Bitmap): Bitmap {
+        if (!bitmap.hasAlpha()) return bitmap
+        val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)
+        out.eraseColor(Color.WHITE)
+        Canvas(out).drawBitmap(bitmap, 0f, 0f, Paint(Paint.FILTER_BITMAP_FLAG))
+        out.setHasAlpha(false)
+        return out
+    }
+
+    /** Small screenshots and codes stay lossless so edges are clean. */
+    private fun isSimple(bitmap: Bitmap): Boolean = bitmap.width.toLong() * bitmap.height <= 700_000
+
+    // ---- Tools ----
+
+    /** Saves a copy without its password. The original file is not changed. */
+    fun unlock(source: File, password: String, out: File) {
+        try {
+            load(source, password).use {
+                it.isAllSecurityToBeRemoved = true
+                it.save(out)
+            }
+        } catch (e: InvalidPasswordException) {
+            throw PrintException(PrintError.WrongPassword, e)
+        }
+    }
+
+    fun merge(sources: List<File>, out: File) = guarded(sources.first()) {
+        val merger = PDFMergerUtility()
+        merger.destinationFileName = out.path
+        sources.forEach { merger.addSource(it) }
+        merger.mergeDocuments(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile))
+    }
+
+    /** Keeps [pages] (zero-based) in the order given, each turned by [rotate] degrees. */
+    fun extract(source: File, pages: List<Int>, rotate: Int, out: File) = guarded(source) {
+        load(source).use { input ->
+            PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { output ->
+                for (index in pages) {
+                    val page = output.importPage(input.getPage(index))
+                    page.rotation = (page.rotation + rotate).mod(360)
+                }
+                output.save(out)
+            }
+        }
+    }
+
+    /** Writes [text] diagonally across every page, behind nothing and in front of nothing: it is see-through. */
+    fun watermark(source: File, text: String, out: File) = guarded(source) {
+        val image = TextImage.draw(text, WATERMARK_PX, Color.rgb(120, 120, 130))
+        load(source).use { document ->
+            val picture = LosslessFactory.createFromImage(document, image)
+            for (page in document.pages) {
+                val box = page.cropBox
+                PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { content ->
+                    val state = PDExtendedGraphicsState()
+                    state.nonStrokingAlphaConstant = 0.22f
+                    content.setGraphicsStateParameters(state)
+                    val width = kotlin.math.hypot(box.width, box.height) * 0.7f
+                    val height = width * image.height / image.width
+                    val angle = kotlin.math.atan2(box.height, box.width).toDouble()
+                    content.transform(Matrix.getRotateInstance(angle, box.lowerLeftX + box.width / 2, box.lowerLeftY + box.height / 2))
+                    content.drawImage(picture, -width / 2, -height / 2, width, height)
+                }
+            }
+            document.save(out)
+        }
+        image.recycle()
+    }
+
+    fun pageNumbers(source: File, out: File) = guarded(source) {
+        load(source).use { document ->
+            val total = document.numberOfPages
+            document.pages.forEachIndexed { index, page ->
+                val box = page.cropBox
+                val label = "${index + 1} / $total"
+                PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { content ->
+                    val font = PDType1Font.HELVETICA
+                    val width = font.getStringWidth(label) / 1000 * NUMBER_PT
+                    content.beginText()
+                    content.setFont(font, NUMBER_PT)
+                    content.newLineAtOffset(box.lowerLeftX + (box.width - width) / 2, box.lowerLeftY + 18f)
+                    content.showText(label)
+                    content.endText()
+                }
+            }
+            document.save(out)
+        }
+    }
+
+    /** Smaller file: every page becomes a JPEG picture at [dpi]. Text can no longer be selected. */
+    fun compress(source: File, dpi: Int, out: File) {
+        val sides = PdfPages.open(source).use { pages -> pages.sizes.mapIndexed { i, size -> wholePage(i, size) } }
+        composeAsImages(source, sides, out, dpi)
+    }
+
+    fun wholePage(index: Int, size: SizePt): SheetSide = SheetSide(
+        size, listOf(app.printnest.core.model.Placement(index, Affine.scale(1f), app.printnest.core.model.RectPt(0f, 0f, size.width, size.height))),
+    )
+
+    private inline fun guarded(source: File, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: InvalidPasswordException) {
+            throw PrintException(PrintError.PasswordNeeded, e)
+        } catch (e: IOException) {
+            throw PrintException(PrintError.CorruptFile(source.name), e)
+        }
+    }
+
+    private const val MAX_HEAP = 32L * 1024 * 1024
+    private const val MIN_PAGE = 36f
+    private const val MAX_PAGE = 14_000f
+    private const val WATERMARK_PX = 1400
+    private const val NUMBER_PT = 10f
+}
+
+/** One page drawn with normal Android graphics. Units are points. */
+class CanvasPage(val widthPt: Float, val heightPt: Float, val draw: (Canvas) -> Unit)
+
+/** Writes drawn pages to a PDF. Text stays text, in every script Android can shape. */
+object CanvasPdf {
+    fun write(pages: List<CanvasPage>, out: File) {
+        val document = PdfDocument()
+        try {
+            pages.forEachIndexed { index, page ->
+                val info = PdfDocument.PageInfo.Builder(page.widthPt.roundToInt(), page.heightPt.roundToInt(), index + 1).create()
+                val target = document.startPage(info)
+                page.draw(target.canvas)
+                document.finishPage(target)
+            }
+            out.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+    }
+}
