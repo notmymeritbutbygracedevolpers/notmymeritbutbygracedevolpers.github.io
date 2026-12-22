@@ -90,31 +90,53 @@ class PipelineTest {
         assertEquals(2, document.pageCount)
     }
 
+    private suspend fun webDocument(html: String, patienceMs: Long) = Support.hooks.documents().create("Web page", DocumentKind.WEB) { out ->
+        withContext(Dispatchers.Main) {
+            WebPdf.prepare()
+            val web = WebView(Support.context)
+            web.settings.javaScriptEnabled = true
+            web.setLayerType(android.view.View.LAYER_TYPE_SOFTWARE, null)
+            val loaded = CompletableDeferred<Unit>()
+            web.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    loaded.complete(Unit)
+                }
+            }
+            val width = (186 / 25.4f * 96 * web.resources.displayMetrics.density).toInt()
+            web.measure(android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY))
+            web.layout(0, 0, width, width)
+            web.loadDataWithBaseURL("about:blank", html, "text/html", "utf-8", null)
+            loaded.await()
+            delay(800)
+            WebPdf.write(web, WebPageSetup(210f, 297f, 12f, 12f, 12f, 12f), out, patienceMs)
+            web.destroy()
+        }
+    }
+
     /** The browser screen prints the page it shows. The black bar touches every margin, so the margins can be measured. */
     @Test
     fun webPagesGetTheChosenMargins() = runBlocking<Unit> {
-        val document = Support.hooks.documents().create("Web page", DocumentKind.WEB) { out ->
-            withContext(Dispatchers.Main) {
-                WebPdf.prepare()
-                val web = WebView(Support.context)
-                web.settings.javaScriptEnabled = true
-                val loaded = CompletableDeferred<Unit>()
-                web.webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView, url: String?) {
-                        loaded.complete(Unit)
-                    }
-                }
-                web.loadDataWithBaseURL("about:blank", "<!DOCTYPE html><style>@page{margin:3cm}body{margin:0}</style><hr style='margin:0;border:0;border-top:60px solid #000'><p>Hello</p>", "text/html", "utf-8", null)
-                loaded.await()
-                delay(300)
-                WebPdf.write(web, WebPageSetup(210f, 297f, 12f, 12f, 12f, 12f), out)
-                web.destroy()
-            }
-        }
+        val document = webDocument("<!DOCTYPE html><style>@page{margin:3cm}body{margin:0}</style><hr style='margin:0;border:0;border-top:60px solid #000'><p>Hello</p>", 20_000)
         val (left, top) = Support.whiteSpace(document)
         assertEquals("left margin", 12f, left, 1.5f)
         assertEquals("top margin", 12f, top, 1.5f)
         assertEquals(1, document.pageCount)
+    }
+
+    /** A phone whose WebView cannot print. With no patience at all, the app has to draw the pages itself. */
+    @Test
+    fun pagesAreDrawnWhenThePrintEngineIsSilent() = runBlocking<Unit> {
+        val lines = (1..90).joinToString("") { "<p style='margin:0;padding:4px 0'>Paragraph $it with enough words to be seen</p>" }
+        val document = webDocument("<!DOCTYPE html><meta name=viewport content='width=device-width'><body style='margin:0;font:16px sans-serif'>$lines</body>", 0)
+        assertTrue("pages: ${document.pageCount}", document.pageCount in 2..4)
+        assertTrue(Support.ink(document, saveAs = "file-drawn-1") > 0.01f)
+        assertTrue(Support.ink(document, 1, "file-drawn-2") > 0.005f)
+        val (left, top) = Support.whiteSpace(document)
+        assertEquals("left margin", 12f, left, 1.5f)
+        assertEquals("top margin", 13f, top, 2f)
+        // A line that was cut in two would start right at the margin of the next page.
+        val next = Support.whiteSpace(document, 1).second
+        assertTrue("the second page starts at $next mm", next > 12.3f)
     }
 
     @Test
