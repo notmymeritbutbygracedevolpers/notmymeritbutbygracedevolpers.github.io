@@ -195,6 +195,7 @@ class PipelineTest {
     /** Half downloads are common. Whatever is wrong with a file, the answer names it, and the next good file still opens. */
     @Test
     fun damagedFilesNeverEndTheApp() = runBlocking {
+        val importer = Support.hooks.importer()
         val whole = Support.file("ten.pdf").readBytes()
         val word = Support.file("sample.docx").readBytes()
         val photo = Support.file("photo-0.jpg").readBytes()
