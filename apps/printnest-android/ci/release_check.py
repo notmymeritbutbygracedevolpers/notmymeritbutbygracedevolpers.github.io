@@ -1,7 +1,7 @@
 """Uses the finished release APK like a person would. Usage: release_check.py APK PICTURES API"""
 import sys, time
 import screen
-from screen import adb, back, finish, install, picture, seen, tap, tap_if_there, type_into, wait
+from screen import adb, back, enter, finger, finish, install, picture, seen, tap, tap_if_there, type_into, wait
 
 APK, screen.folder, API = sys.argv[1], sys.argv[2], int(sys.argv[3])
 install(APK)
@@ -39,10 +39,14 @@ print("ok    the test page was printed")
 if API >= 29:
     tap("Home")
     tap("PDF")
-    # Android's own list swallows a tap while it is still filling itself, and on Android 11 any tap that is too short.
-    for press in (0, 120, 200, 120):
-        tap("Ward-report.pdf", press=press)
+    # Android's own list swallows a tap while it is still filling itself. It also ignores every tap that does not come from a finger or a mouse.
+    for attempt in range(4):
+        if API < 33 and attempt == 3:
+            enter("Ward-report.pdf")
+        else:
+            tap("Ward-report.pdf", touch=finger if API < 33 else None)
         if seen("Copies", 15):
+            print(f"      it opened at attempt {attempt + 1}")
             break
     wait("Copies")
     tap("Print")

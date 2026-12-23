@@ -131,15 +131,37 @@ def reach(text, seconds=150, exact=True):
     fail(text)
 
 
-def tap(text, seconds=150, exact=True, press=0):
-    """[press] is for how many milliseconds the finger stays down. The usual tap of the tool is shorter than any person's."""
+def finger(x, y):
+    """A touch on the glass of the emulator. On Android 11 a tap of the tool `input` does not say that it comes from a finger."""
+    for down in (1, 0):
+        answer = adb("emu", "event", "mouse", str(x), str(y), "0", str(down)).strip()
+        if answer != "OK":
+            print("the emulator says:", answer, flush=True)
+        time.sleep(0.12)
+
+
+def tap(text, seconds=150, exact=True, touch=None):
+    """[touch] is what presses the place, when it must not be the tool `input`."""
     x, y = reach(text, seconds, exact)
     print(f"tap {text} at {x},{y}", flush=True)
-    if press:
-        adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), str(press))
+    if touch:
+        touch(x, y)
     else:
         adb("shell", "input", "tap", str(x), str(y))
     time.sleep(1.5)
+
+
+def enter(text):
+    """Goes to [text] with the arrows of a keyboard and presses Enter there."""
+    for step in range(24):
+        adb("shell", "input", "keyevent", "KEYCODE_TAB" if step % 6 == 5 else "KEYCODE_DPAD_DOWN")
+        place = seen(text, 5)
+        spots = [tuple(map(int, spot)) for spot in re.findall(r'focused="true"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', adb("exec-out", "cat", "/sdcard/screen.xml"))]
+        print("the keyboard is at", spots, flush=True)
+        if place and any(a <= place[0] <= c and b <= place[1] <= d and d - b < size()[1] // 2 for a, b, c, d in spots):
+            adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+            return
+    print("the keyboard never got to", text, flush=True)
 
 
 def tap_if_there(*texts):
