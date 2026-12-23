@@ -5,7 +5,7 @@ Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested 
 | What the owner saw | Cause | Fix | Test that would have caught it |
 |---|---|---|---|
 | "This printer needs its own driver. It only accepts a private language (ESCPL2)" | Epson's inkjet language ESC/P-R was missing, and the printer was on the list of printers that cannot work | A driver for ESC/P-R and a list of 586 Epson models. Printers saved by the old version are repaired by themselves | `printsOnAnEpsonL3150ByItsAddress` |
-| Printing over USB did nothing | The same missing language. Besides, the app did not register for USB printers, so Android never offered it, a block was given up after 10 seconds and sent again, colour was switched off for every USB printer, and nothing explained the OTG switch of the phone | New USB transport, a follower that saves and selects a printer when it is plugged in, and a help page that shows what the phone sees | `UsbPrinterTest`, 9 steps |
+| Printing over USB did nothing | The same missing language. Besides, the app did not register for USB printers, so Android never offered it, a block was given up after 10 seconds and sent again, colour was switched off for every USB printer, and nothing explained the OTG switch of the phone | New USB transport, a follower that saves and selects a printer when it is plugged in, and a help page that shows what the phone sees | `UsbPrinterTest`, 10 steps |
 | The collage left wide gaps, or cut the photos | It only knew equal boxes | Photo pages that keep every photo whole | `wholePhotosStandNextToEachOther`, `mixedPhotosFillThePageLikeAMosaic` |
 
 The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) of the newest commit. All Android versions have to pass every check marked PASS, or the run is red. When the branch is merged into `main`, the same workflow repeats the checks on Android 8, 14 and 16 and then publishes the release. The version and commit of a release are on its page.
@@ -16,10 +16,11 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
 | `test testDebugUnitTest`: 143 tests | RAN: PASS |
-| `lintDebug` | RAN: PASS. 0 errors, 104 warnings, which were not worked through |
+| `lintDebug` | RAN: PASS. 0 errors, 79 warnings. They were read one by one. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
 | `zipalign -c -P 16`: aligned for 16 KB memory pages | RAN: PASS |
+| Only one class in the finished APK decides about certificates: the app's own check, which knows each printer by its fingerprint. `ci/trust_check.py` | RAN: PASS |
 | Known advertising, analytics or tracking libraries among all 335 dependencies | RAN: PASS, none found |
 | Google's usage logging, which ML Kit brings along, has nowhere to send to | RAN: PASS. The code is in the APK, but its sender is removed from the manifest |
 
@@ -123,6 +124,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 | The keyboard covered the lower fields and the button of a form | The page moves up | `nothingHidesBehindTheKeyboard` |
 | On a real phone the processor sleeps soon after the screen goes dark, and a job could have stopped in the middle of a page. Emulators never sleep, so no test showed it. Found by reading the code | A lock keeps the phone awake for the time of a job | `runningJobCanBeCancelled` checks the lock |
 | PrintNest was offered for shared words and links, but did nothing with them | Words become a page, links open as a web page | `sharedWordsBecomeAPage`, `aSharedLinkOpensAsAWebPage` |
+| The PDF tools said "1 pages". Found by lint | A text of its own for one page | `ci/texts_check.py` looks for such texts in every build |
 | The newest file of a connected folder was added to the left of the visible part of Recent files | The row goes back to its start | `FilesTest` |
 | On a phone, the button of the empty photo page was cut off | A start screen of its own | `release_check.py` |
 | On Android 8, one bad PDF makes Android's PDF renderer refuse every good file until restart | Files are checked with PdfBox first | `lockedAndDamagedPdf` |
@@ -150,6 +152,11 @@ All rows marked PASS or FAIL were run (`RAN`).
 ## About the test bench
 
 On a fresh emulator Google Play services restarts itself once, and Android then ends every app that is using it at that moment. This happened to PrintNest in one run on Android 14. The log named the cause: "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". WebView asks that provider for fonts, so no app with a WebView can prevent it. A test is repeated once if, and only if, the log contains that line.
+
+Two more things that looked like faults of the app came from the test tools:
+
+- **"Detected multithreaded access to SnapshotStateObserver"**, once in many runs. The older test rule of Compose lets work that comes back from the background go on right there, and when its clock moves at that very moment, it measures the whole screen on the wrong thread. In the app itself this work always returns to the main thread. All tests use Compose's newer rule now, which does the same.
+- **Tapping a file in Android 11's own list did nothing.** The tool that taps does not say on Android 11 that its taps come from a finger, and that list ignores all others. The test touches the glass of the emulator instead. A person's finger was never affected.
 
 ### How you can check it, in five minutes
 

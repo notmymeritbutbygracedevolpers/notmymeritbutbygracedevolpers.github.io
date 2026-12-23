@@ -20,6 +20,7 @@
     <string name="tools_choose_files_order_want_them">Choose the files in the order you want them. They can be of different kinds.</string>
     <string name="tools_choose_files">Choose files</string>
     <string name="tools_choose_file">Choose a file</string>
+    <string name="tools_1_page">1 page</string>
     <string name="tools_pages">%1$d pages</string>
     <string name="tools_locked_enter_its_password">%1$s is locked. Enter its password.</string>
     <string name="tools_password">Password</string>

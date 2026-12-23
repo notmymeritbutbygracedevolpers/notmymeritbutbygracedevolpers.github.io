@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -90,7 +91,7 @@ private class Shape(val name: String, val ratio: Float)
 internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: suspend () -> Bitmap?, onDone: (PhotoEdit) -> Unit, onCancel: () -> Unit) {
     var edit by remember(photo.id) { mutableStateOf(photo.edit) }
     var part by rememberSaveable { mutableStateOf(Part.CROP) }
-    var ratio by remember { mutableStateOf(0f) }
+    var ratio by remember { mutableFloatStateOf(0f) }
     val sharp by produceState<Bitmap?>(null, photo.source) { value = large() }
     val bitmap = sharp ?: small
     var full by rememberSaveable { mutableStateOf(false) }

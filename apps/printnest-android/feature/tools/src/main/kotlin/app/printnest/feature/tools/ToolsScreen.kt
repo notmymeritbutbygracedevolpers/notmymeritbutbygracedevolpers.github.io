@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -205,7 +206,7 @@ private fun Work(tool: Tool, state: ToolsState, viewModel: ToolsViewModel) {
             BigButton(if (tool == Tool.JOIN) stringResource(R.string.tools_choose_files) else stringResource(R.string.tools_choose_file), { if (tool == Tool.JOIN) files.launch(arrayOf("*/*")) else one.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_folder_open)
         }
         else -> Panel {
-            Line(document.title, subtitle = stringResource(R.string.tools_pages, document.pageCount))
+            Line(document.title, subtitle = if (document.pageCount == 1) stringResource(R.string.tools_1_page) else stringResource(R.string.tools_pages, document.pageCount))
             Options(tool, document, viewModel)
         }
     }
@@ -231,7 +232,7 @@ private fun Options(tool: Tool, d: PreparedDocument, viewModel: ToolsViewModel) 
             BigButton(stringResource(R.string.tools_make_new_pdf), { viewModel.pick(range) }, Modifier.fillMaxWidth(), enabled = valid)
         }
         Tool.TURN -> {
-            var degrees by rememberSaveable { mutableStateOf(90) }
+            var degrees by rememberSaveable { mutableIntStateOf(90) }
             Pills(listOf(90, 180, 270), degrees, { degrees = it }, { when (it) { 90 -> stringResource(R.string.tools_right); 180 -> stringResource(R.string.tools_upside_down); else -> stringResource(R.string.tools_left) } })
             BigButton(stringResource(R.string.tools_turn_all_pages), { viewModel.turn(degrees) }, Modifier.fillMaxWidth())
         }
@@ -243,7 +244,7 @@ private fun Options(tool: Tool, d: PreparedDocument, viewModel: ToolsViewModel) 
         }
         Tool.NUMBER -> BigButton(stringResource(R.string.tools_add_page_numbers), viewModel::number, Modifier.fillMaxWidth())
         Tool.SHRINK -> {
-            var dpi by rememberSaveable { mutableStateOf(130) }
+            var dpi by rememberSaveable { mutableIntStateOf(130) }
             Pills(listOf(90, 130, 180), dpi, { dpi = it }, { when (it) { 90 -> stringResource(R.string.tools_smallest); 130 -> stringResource(R.string.tools_balanced); else -> stringResource(R.string.tools_sharper) } })
             Text(stringResource(R.string.tools_pages_become_pictures_so_text), style = MaterialTheme.typography.bodySmall)
             BigButton(stringResource(R.string.tools_make_smaller), { viewModel.shrink(dpi) }, Modifier.fillMaxWidth())

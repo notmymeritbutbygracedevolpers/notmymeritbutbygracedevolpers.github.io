@@ -57,6 +57,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS || 'viisemprep' }}
         run: |
           chmod +x gradlew
+          python3 ci/texts_check.py
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           ./gradlew assembleDebug assembleDebugAndroidTest test testDebugUnitTest lintDebug detekt assembleRelease --continue --console=plain
 
@@ -68,6 +69,7 @@ jobs:
           "$TOOLS/zipalign" -c -P 16 -v 4 "$APK" | tail -1
           "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|application-label:"
           "$TOOLS/aapt2" dump permissions "$APK"
+          python3 ci/trust_check.py "$APK"
           ls -l "$APK"
           echo "Native libraries:"; unzip -l "$APK" | grep "\.so$" || echo none
           echo "Parts of the app that Android can start:"
@@ -90,7 +92,7 @@ jobs:
           print(f'UNIT TESTS: {tests} run, {failures} failed')
           PY
           grep -hE "errors?, [0-9]+ warn" app/build/reports/lint-results-debug.txt || true
-          grep -hE ": (Error|Warning|Hint|Information): " app/build/reports/lint-results-debug.txt | sed -E 's#^/.*/apps/printnest-android/##' | cut -c1-330 | sort | uniq | head -150 || true
+          grep -hE ": (Error|Warning|Hint|Information): " app/build/reports/lint-results-debug.txt | sed -E 's#^/.*/apps/printnest-android/##' | cut -c1-330 | sort | uniq -c | head -150 || true
           head -80 build/reports/detekt.txt || true
 
       - uses: actions/upload-artifact@v4
