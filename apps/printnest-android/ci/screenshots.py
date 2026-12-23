@@ -11,7 +11,7 @@ WANTED = {
 }
 for name, picture in WANTED.items():
     # The newest Android version that has this picture. Those of Android 14 have the most.
-    found = sorted(glob.glob(f"{results}/*/**/{picture}.png", recursive=True), key=lambda f: ("-34" not in f, f))
+    found = sorted(glob.glob(f"{results}/*/**/{picture}.png", recursive=True), key=lambda f: ("-34" not in os.path.dirname(f), f))
     if not found:
         print("missing:", picture)
         continue
