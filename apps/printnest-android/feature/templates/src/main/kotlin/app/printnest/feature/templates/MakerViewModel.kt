@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
+import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.PaperSize
 import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintError
@@ -100,7 +101,7 @@ data class MakerState(
 class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao) : ViewModel() {
     private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.PASSPORT
     private val _state = MutableStateFlow(
-        MakerState(maker, paper = if (maker == Maker.PASSPORT) Papers.PHOTO_4X6 else if (maker == Maker.POSTCARD) Papers.POSTCARD else Papers.defaultFor(Locale.getDefault().country), copies = if (maker == Maker.CARDS) 10 else 8),
+        MakerState(maker, paper = if (maker == Maker.PASSPORT) Papers.PHOTO_4X6 else if (maker == Maker.POSTCARD) Papers.POSTCARD else UsualPaper.here(), copies = if (maker == Maker.CARDS) 10 else 8),
     )
     val state: StateFlow<MakerState> = _state.asStateFlow()
 

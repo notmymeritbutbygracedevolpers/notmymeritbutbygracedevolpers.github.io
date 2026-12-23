@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DirectCapabilities
@@ -39,6 +40,8 @@ import app.printnest.render.create.LabelLayout
 import app.printnest.render.create.PassportSize
 import app.printnest.render.create.Stationery
 import java.io.File
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -303,6 +306,19 @@ class PipelineTest {
         assertEquals(53.98f, ch, 1f)
         assertTrue(Stationery.labels(listOf("PrintNest"), LabelLayout.ALL.first(), CodeKind.QR, true, Papers.A4).size == 1)
         assertFalse(Stationery.canEncode("abc", CodeKind.EAN_13))
+    }
+
+    /** Many phones in India are set to "English (United States)". Their owners have A4 in the tray. */
+    @Test
+    fun theClockDecidesAboutThePaper() {
+        for (india in listOf("Asia/Kolkata", "Asia/Calcutta")) assertEquals(Papers.A4, UsualPaper.here(india, Locale.US))
+        assertEquals(Papers.LETTER, UsualPaper.here("America/New_York", Locale.UK))
+        // These clocks belong to no country, so the language has to do.
+        for (nowhere in listOf("Etc/UTC", "GMT", "GMT+05:30")) {
+            assertEquals(Papers.LETTER, UsualPaper.here(nowhere, Locale.US))
+            assertEquals(Papers.A4, UsualPaper.here(nowhere, Locale.UK))
+        }
+        if (TimeZone.getDefault().id.startsWith("Asia/")) assertEquals(Papers.A4, UsualPaper.here())
     }
 
     /** Width and height in millimetres of everything dark on the first page. */

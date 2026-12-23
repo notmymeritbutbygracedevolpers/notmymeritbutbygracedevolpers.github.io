@@ -52,7 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
-import app.printnest.core.model.Papers
+import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.ui.Art
@@ -67,7 +67,6 @@ import app.printnest.render.WebPageSetup
 import app.printnest.render.WebPdf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.net.URLEncoder
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -99,7 +98,7 @@ class WebViewModel @Inject constructor(private val documents: DocumentStore, pri
         if (_state.value.busy) return
         _state.value = WebState(busy = true)
         val title = web.title?.ifBlank { null } ?: web.url ?: "Web page"
-        val paper = Papers.defaultFor(Locale.getDefault().country)
+        val paper = UsualPaper.here()
         work = viewModelScope.launch {
             try {
                 val document = documents.create(title, DocumentKind.WEB) { out ->

@@ -76,6 +76,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Whole, turned, mirrored and cropped photos end up on the page that way. A photo page survives a restart of the screen | PASS | PASS | PASS | PASS | PASS |
 | PDF button, newest download in Android's list, preview | NOT RUN (the list of Android 8 only knows files that a browser downloaded) | PASS | PASS | PASS | PASS |
 | Connected folder: its newest file is in Files and on Home, and opens | PASS | PASS | PASS | PASS | PASS |
+| The first paper size follows the country of the phone's clock, not its language. Android 8.0 and 14 run all tests with the clock of India and American English, so with A4 | PASS | PASS | PASS | PASS | PASS |
 | Update from version 1.0.21: printers, queue and recent files survive | PASS | PASS | PASS | PASS | PASS |
 | The published version 1.0.21 with a saved Epson L3150 and its failed job: this version is installed over it, and **Try again** prints the same job | PASS | PASS | PASS | PASS | PASS |
 | While the keyboard is open, every field and button can still be reached above it | PASS | PASS | PASS | PASS | PASS |
@@ -124,6 +125,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 | The keyboard covered the lower fields and the button of a form | The page moves up | `nothingHidesBehindTheKeyboard` |
 | On a real phone the processor sleeps soon after the screen goes dark, and a job could have stopped in the middle of a page. Emulators never sleep, so no test showed it. Found by reading the code | A lock keeps the phone awake for the time of a job | `runningJobCanBeCancelled` checks the lock |
 | PrintNest was offered for shared words and links, but did nothing with them | Words become a page, links open as a web page | `sharedWordsBecomeAPage`, `aSharedLinkOpensAsAWebPage` |
+| A phone in India that is set to "English (United States)" started with Letter paper instead of A4. Found by reading the code | The country comes from the phone's clock. The language only counts when the clock belongs to no country | `theClockDecidesAboutThePaper` |
 | The PDF tools said "1 pages". Found by lint | A text of its own for one page | `ci/texts_check.py` looks for such texts in every build |
 | The newest file of a connected folder was added to the left of the visible part of Recent files | The row goes back to its start | `FilesTest` |
 | On a phone, the button of the empty photo page was cut off | A start screen of its own | `release_check.py` |

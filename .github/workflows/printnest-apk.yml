@@ -149,7 +149,8 @@ jobs:
           profile: pixel_5
           ram-size: 2048M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # Two of the phones are in India and speak American English, as many do there.
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ contains(fromJSON('[26, 34]'), matrix.api) && '-timezone Asia/Kolkata' || ' ' }}
           working-directory: apps/printnest-android
           script: bash ci/emulator.sh ${{ matrix.api }} ${{ contains(github.event.head_commit.message, '[script]') && 'script' || 'all' }}
       - name: Check what the printers received

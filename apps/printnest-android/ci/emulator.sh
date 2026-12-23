@@ -25,6 +25,7 @@ if [ "$API" = 26 ]; then
 fi
 adb shell input keyevent KEYCODE_HOME
 sleep 8
+echo "The clock of this phone is in $(adb shell getprop persist.sys.timezone), its language is $(adb shell getprop ro.product.locale) $(adb shell getprop persist.sys.locale)"
 adb logcat -v time > "$OUT/logcat.txt" &
 
 once() { # name, class, extra arguments

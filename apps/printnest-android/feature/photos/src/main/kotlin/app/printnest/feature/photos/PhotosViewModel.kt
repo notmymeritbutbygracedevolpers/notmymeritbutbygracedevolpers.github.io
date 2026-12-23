@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
+import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.PaperSize
 import app.printnest.core.model.Papers
 import app.printnest.core.model.PhotoEdit
@@ -27,7 +28,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -89,7 +89,7 @@ class PhotosViewModel @Inject constructor(
         viewModelScope.launch {
             val printer = active.printer.first()
             val papers = printer?.capabilities?.papers?.ifEmpty { null } ?: Papers.sheets
-            val usual = printer?.lastSettings?.paper?.takeIf { p -> papers.any { it.sameSizeAs(p) } } ?: Papers.defaultFor(Locale.getDefault().country)
+            val usual = printer?.lastSettings?.paper?.takeIf { p -> papers.any { it.sameSizeAs(p) } } ?: UsualPaper.here()
             val before = withContext(Dispatchers.IO) { saved() }
             val project = before ?: PhotoProject().let { it.copy(setup = it.setup.copy(paper = usual.takeIf { p -> !p.isRoll } ?: Papers.A4)) }
             _state.update { it.copy(project = project, papers = papers.filter { p -> !p.isRoll }, edgeMm = printer?.capabilities?.edgeMm ?: 0f, printerName = printer?.displayName.orEmpty()) }

@@ -9,6 +9,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.PrinterRepository
+import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.LayoutEngine
 import app.printnest.core.model.PageLanguage
@@ -34,7 +35,6 @@ import app.printnest.render.PreviewLook
 import app.printnest.render.SheetRenderer
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
-import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,7 +134,7 @@ class PreviewViewModel @Inject constructor(
 
     /** Brings back the settings last used with a printer. Pages that were made for one paper size keep that size. */
     private fun use(printer: Printer?) {
-        val usual = printer?.lastSettings ?: PrintSettings(paper = Papers.defaultFor(Locale.getDefault().country))
+        val usual = printer?.lastSettings ?: PrintSettings(paper = UsualPaper.here())
         val base = if (madeHere) pages?.sizes?.firstOrNull()?.let { usual.asMade(it, printer?.capabilities?.papers.orEmpty()) } ?: usual else usual
         _state.update { it.copy(printer = printer) }
         apply(base.copy(copies = _state.value.settings.copies, pageRange = _state.value.settings.pageRange))
