@@ -1,7 +1,8 @@
 """A USB printer made of software. Linux takes it for a real one, and the emulator hands it on to Android.
 
 Usage (as root, with the kernel module vhci_hcd): usb_printer.py FOLDER
-It says about itself what an Epson L3150 says. It has a scanner next to the printer, answers questions about its
+It describes itself field by field like a real Epson L3150, as an owner has published it (forums.freebsd.org, thread
+"Epson L3150 Printer Scanner"): a scanner, the printer and "EPSON Utility" on one cable. It answers questions about its
 identity and its paper, and keeps what it is sent. Port 9200 takes one command on each connection:
   plug / unplug     pull the cable out and put it in again
   pause / resume    stop taking data because the paper is out, and go on
@@ -13,8 +14,8 @@ import os, socket, struct, sys, threading, time
 VENDOR, PRODUCT = 0x04B8, 0x1143
 IDENTITY = ("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR1;MDL:L3150 Series;CLS:PRINTER;DES:EPSON L3150 Series;CID:EpsonRGB;"
             "FID:FXN,DPN,WFA,ETN,AFN,DAN,WRA;RID:01;DDS:022500;ELG:1230;SN:TEST00000001;URF:CP1,PQ4-5,OB9,OFU0,RS360,SRGB24,W8,DM3,IS1-7-6,V1.4;")
-STRINGS = {1: "EPSON", 2: "EPSON L3150 Series", 3: "TEST00000001"}
-BULK = 512
+STRINGS = {1: "EPSON", 2: "L3150 Series", 3: "TEST00000001", 4: "USB2.0 MFP(Hi-Speed)", 5: "EPSON Scanner", 6: "USB2.0 Printer", 8: "EPSON Utility"}
+BULK, INTERRUPT = 2, 3
 STALL, GONE = -32, -104
 VHCI = "/sys/devices/platform/vhci_hcd.0"
 
@@ -23,15 +24,20 @@ def descriptor(kind, body):
     return bytes([len(body) + 2, kind]) + body
 
 
-def endpoint(address):
-    return descriptor(5, struct.pack("<BBHB", address, 2, BULK, 0))
+def interface(number, kind, subclass, protocol, name, *ways):
+    """[ways] are the address, type, largest packet and interval of each endpoint."""
+    ends = b"".join(descriptor(5, struct.pack("<BBHB", *way)) for way in ways)
+    return descriptor(4, bytes([number, 0, len(ways), kind, subclass, protocol, name])) + ends
 
 
 DEVICE = descriptor(1, struct.pack("<HBBBBHHHBBBB", 0x0200, 0, 0, 0, 64, VENDOR, PRODUCT, 0x0100, 1, 2, 3, 1))
-PARTS = (descriptor(4, bytes([0, 0, 2, 0xFF, 0xFF, 0xFF, 0])) + endpoint(0x81) + endpoint(0x02)
-         + descriptor(4, bytes([1, 0, 2, 7, 1, 2, 0])) + endpoint(0x83) + endpoint(0x04))
-CONFIG = descriptor(2, struct.pack("<HBBBBB", 9 + len(PARTS), 2, 1, 0, 0xC0, 1)) + PARTS
-PRINT_OUT, PRINT_IN = 4, 3
+PARTS = [
+    interface(0, 0xFF, 0xFF, 0xFF, 5, (0x01, BULK, 512, 0), (0x82, BULK, 512, 0), (0x83, INTERRUPT, 8, 11)),
+    interface(1, 7, 1, 2, 6, (0x04, BULK, 512, 0), (0x85, BULK, 512, 0)),
+    interface(2, 0xFF, 0xAA, 0x01, 8, (0x07, BULK, 512, 0), (0x88, BULK, 512, 0)),
+]
+CONFIG = descriptor(2, struct.pack("<HBBBBB", 9 + sum(map(len, PARTS)), len(PARTS), 1, 4, 0xC0, 1)) + b"".join(PARTS)
+PRINT_OUT = 4
 
 
 class Printer:

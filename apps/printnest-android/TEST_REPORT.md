@@ -43,7 +43,7 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 
 ## Printing over the USB port, on Android 11, 13, 14 and 16
 
-`ci/usb_printer.py` is a USB printer made of software. Linux takes it for a real device ("Seiko Epson Corp. EPSON L3150 Series"), and the emulator hands it on to Android. Everything between the app and the cable is the real thing: Android's USB system, its permission question, and the transfers. Only the printer behind it is made of software. What it receives is decoded by a second program and compared with the file.
+`ci/usb_printer.py` is a USB printer made of software. It describes itself field by field like a real Epson L3150: a scanner, the printer and "EPSON Utility" on one cable. The description comes from [an owner who published it](https://forums.freebsd.org/goto/post?id=526615). Linux takes it for a real device, and the emulator hands it on to Android. Everything between the app and the cable is the real thing: Android's USB system, its permission question, and the transfers. Only the printer behind it is made of software. What it receives is decoded by a second program and compared with the file.
 
 | Step | 11 | 13 | 14 | 16 |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 
 ## Not verified
 
-- Wi-Fi, Bluetooth, Bluetooth LE, USB and Wi-Fi Direct on real devices: **not verified on hardware**. That includes the new Epson driver: its data is the same as that of Epson's own driver, but no real printer has printed it yet
+- Wi-Fi, Bluetooth, Bluetooth LE, USB and Wi-Fi Direct on real devices: **not verified on hardware**. That includes the new Epson driver: no real printer has printed its data yet. The data is the same as that of Epson's own Linux driver, and the owner above prints with that driver on a real L3150 over USB
 - The OTG switches of different phone brands. The help page names them from the makers' own descriptions
 - Automatic discovery on a real network, because the emulator has no access to one
 - Scanning a page with the smart scanner: on the emulators Google Play services did not start it. Network scanners were only tested against recorded and made-up answers
