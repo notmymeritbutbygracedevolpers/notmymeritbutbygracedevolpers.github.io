@@ -121,7 +121,7 @@ class CoverStore @Inject constructor(@ApplicationContext private val context: Co
         )
     }
 
-    private fun styles(b: Bag?): Map<CoverField, CoverStyle> = CoverField.entries.mapNotNull { f -> b?.bag(f.key)?.let { f to style(it) } }.toMap()
+    private fun styles(b: Bag?): Map<CoverField, CoverStyle> = CoverField.entries.mapNotNull { f -> b?.inner(f.key)?.let { f to style(it) } }.toMap()
     private fun style(b: Bag) = CoverStyle(b.num("left", 50f), b.num("top", 50f), b.num("size", 16f), b.flag("bold"), b.num("angle"), b.int("color", CoverStyle.GREEN), b.flag("border"), b.choice("align", CoverAlign.CENTER), b.num("line", 1.4f))
 
     private companion object {

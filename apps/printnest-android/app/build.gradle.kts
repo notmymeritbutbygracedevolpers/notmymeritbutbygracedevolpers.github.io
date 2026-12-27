@@ -93,6 +93,7 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":render"))
     implementation(project(":print:service"))
+    implementation(project(":core:parts"))
     implementation(project(":feature:home"))
     implementation(project(":feature:preview"))
     implementation(project(":feature:printers"))

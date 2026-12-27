@@ -194,7 +194,10 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
     private class Copied(val file: File, val name: String, val mime: String?, val kind: FileKind)
 
     /** True when all of them are photos, so they can go on photo pages together. */
-    fun arePhotos(uris: List<Uri>): Boolean = uris.isNotEmpty() && uris.all { context.contentResolver.getType(it)?.startsWith("image/") == true }
+    fun arePhotos(uris: List<Uri>): Boolean = uris.isNotEmpty() && uris.all { uri ->
+        // Files that the app reads by itself have no type, only a name.
+        context.contentResolver.getType(uri)?.startsWith("image/") ?: (uri.scheme == "file" && FileKind.guess(uri.lastPathSegment.orEmpty(), "") == FileKind.IMAGE)
+    }
 
     suspend fun import(uris: List<Uri>): ImportResult {
         val folder = withContext(Dispatchers.IO) { store.newFolder() }

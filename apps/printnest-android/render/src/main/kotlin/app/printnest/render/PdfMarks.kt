@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
+import app.printnest.core.design.Bag
 import app.printnest.core.design.Face
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
@@ -39,6 +40,19 @@ data class PageMark(val id: Long, val page: Int, val kind: MarkKind, val points:
     val top: Float get() = points.filterIndexed { i, _ -> i % 2 == 1 }.min()
     val bottom: Float get() = points.filterIndexed { i, _ -> i % 2 == 1 }.max()
     fun moved(dx: Float, dy: Float) = copy(points = points.mapIndexed { i, v -> if (i % 2 == 0) v + dx else v + dy })
+}
+
+/** Marks as text, for files that are kept on the phone. */
+object MarkCodec {
+    fun write(m: PageMark): Map<String, Any?> = mapOf(
+        "id" to m.id, "page" to m.page, "kind" to m.kind.name, "points" to m.points, "color" to m.color, "size" to m.size, "text" to m.text, "picture" to m.picture, "bold" to m.bold, "angle" to m.angle,
+    )
+
+    fun read(b: Bag): PageMark? {
+        val points = b.list("points").mapNotNull { (it as? Number)?.toFloat() }
+        if (points.size < 2 || points.size % 2 != 0) return null
+        return PageMark(b.long("id"), b.int("page"), b.choice("kind", MarkKind.BOX), points, b.int("color", Color.BLACK), b.num("size", 14f), b.text("text"), b.text("picture"), b.flag("bold"), b.num("angle"))
+    }
 }
 
 /** Draws marks on the screen and writes them into the PDF. Both use the same drawing, so what is seen is what is saved. */

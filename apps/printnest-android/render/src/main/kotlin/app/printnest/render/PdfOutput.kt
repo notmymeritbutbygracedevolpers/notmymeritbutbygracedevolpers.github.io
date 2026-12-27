@@ -2,6 +2,7 @@ package app.printnest.render
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.RectF
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -149,11 +150,11 @@ object PdfOutput {
     }
 
     /** Adds a page that is filled by a picture in JPEG format, without packing it a second time. */
-    fun addPicturePage(document: PDDocument, jpeg: ByteArray, size: SizePt) {
+    fun addPicturePage(document: PDDocument, jpeg: ByteArray, size: SizePt, area: RectF = RectF(0f, 0f, size.width, size.height)) {
         val page = PDPage(PDRectangle(size.width, size.height))
         document.addPage(page)
         val image = JPEGFactory.createFromByteArray(document, jpeg)
-        PDPageContentStream(document, page).use { it.drawImage(image, 0f, 0f, size.width, size.height) }
+        PDPageContentStream(document, page).use { it.drawImage(image, area.left, size.height - area.bottom, area.width(), area.height()) }
     }
 
     /** JPEG files as pages, each in the size that fits its dots at [dpi]. The files go in as they are, so nothing is lost. */

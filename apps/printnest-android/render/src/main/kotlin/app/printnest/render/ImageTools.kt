@@ -14,8 +14,12 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.exifinterface.media.ExifInterface
+import app.printnest.core.model.PageLook
+import app.printnest.core.model.PagePaint
+import app.printnest.core.model.PaperLight
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.Tuning
 import app.printnest.core.model.shielded
 import java.io.File
 import java.io.FileNotFoundException
@@ -236,6 +240,22 @@ object ImageTools {
                 sum / n
             }
         }
+    }
+
+    /** Treats the picture of a page: takes out shadows, makes paper white, turns ink black, and so on. Takes over [source]. */
+    fun treat(source: Bitmap, look: PageLook, tuning: Tuning = Tuning()): Bitmap {
+        if (look == PageLook.ORIGINAL && tuning.isNeutral) return source
+        val out = if (source.isMutable && source.config == Bitmap.Config.ARGB_8888) source else source.copy(Bitmap.Config.ARGB_8888, true).also { source.recycle() }
+        val w = out.width
+        val light = if (PagePaint.needsLight(look)) PaperLight.of(w, out.height) { y, row -> out.getPixels(row, 0, w, 0, y, w, 1) } else null
+        val paint = PagePaint(look, tuning, light, w)
+        val row = IntArray(w)
+        for (y in 0 until out.height) {
+            out.getPixels(row, 0, w, 0, y, w, 1)
+            paint.row(y, row)
+            out.setPixels(row, 0, w, 0, y, w, 1)
+        }
+        return out
     }
 
     fun drawText(target: Bitmap, overlays: List<TextOverlay>) {
