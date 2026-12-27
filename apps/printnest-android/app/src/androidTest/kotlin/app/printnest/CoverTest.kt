@@ -86,12 +86,13 @@ class CoverTest {
         val desk = Support.hooks.desk()
         val seal = AgentSeal("test", "Insurance Advisor\nAll kinds of policies", "AGENT PERSON\nMob:9400000001")
         Support.hooks.covers().change { it.copy(seals = listOf(seal), seal = seal.id) }
-        val policy = checkNotNull(desk.policy(Support.open("policy.pdf").id)) { "not seen as a policy" }
-        val filled = desk.cover(policy)
+        val car = Support.open("policy.pdf").id
+        val filled = desk.cover(checkNotNull(desk.policy(car)) { "not seen as a policy" }, car)
         for (field in CoverField.entries) assertEquals(field.name, cover.text(field), filled.text(field))
-        val health = checkNotNull(desk.policy(Support.open("policy-health.pdf").id)) { "not seen as a health policy" }
+        val clinic = Support.open("policy-health.pdf").id
+        val health = checkNotNull(desk.policy(clinic)) { "not seen as a health policy" }
         assertEquals(PolicyKind.HEALTH, health.kind)
-        assertEquals("Mediclaim", desk.cover(health).text(CoverField.VEHICLE))
+        assertEquals("Mediclaim", desk.cover(health, clinic).text(CoverField.VEHICLE))
         assertEquals("a paper about something else", null, desk.policy(Support.open("ten.pdf").id))
     }
 }

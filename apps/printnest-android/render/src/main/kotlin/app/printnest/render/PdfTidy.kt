@@ -31,7 +31,8 @@ internal class PdfTidy(private val document: PDDocument) {
         dropNotes()
         joinPieces()
         // Twins go first, so that nothing is packed twice.
-        for (round in 1..ROUNDS) if (!shareTwins()) break
+        var rounds = 0
+        while (rounds < ROUNDS && shareTwins()) rounds++
         val all = streams
         var left = patience
         all.forEachIndexed { i, stream ->
