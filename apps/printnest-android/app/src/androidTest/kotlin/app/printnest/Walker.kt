@@ -4,10 +4,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -75,6 +77,18 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
             if (System.currentTimeMillis() > end) throw AssertionError("'$text' is nowhere on the screen")
             Thread.sleep(300)
         }
+    }
+
+    /** Moves the page with a finger until [text] can really be seen. A page can know a text that is still below the edge. */
+    fun bring(text: String) {
+        find(text)
+        val (x, height) = device.displayWidth / 2 to device.displayHeight
+        repeat(10) {
+            if (app.onAllNodesWithText(text).onFirst().isDisplayed()) return
+            device.swipe(x, height * 3 / 5, x, height * 2 / 5, 30)
+            app.waitForIdle()
+        }
+        app.onAllNodesWithText(text).onFirst().assertIsDisplayed()
     }
 
     /** Presses a button that has a picture instead of words. */

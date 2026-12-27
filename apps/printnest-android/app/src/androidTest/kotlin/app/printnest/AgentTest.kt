@@ -1,5 +1,6 @@
 package app.printnest
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.hasClickAction
@@ -10,6 +11,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ColorMode
@@ -20,6 +23,8 @@ import app.printnest.core.policy.AgentSeal
 import app.printnest.core.policy.Cover
 import app.printnest.core.policy.CoverAlign
 import app.printnest.core.policy.CoverField
+import app.printnest.render.cover.CoverPainter
+import app.printnest.render.design.Typefaces
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -27,6 +32,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.abs
 
 /** The daily work of an insurance agent: a policy in colour, two copies in black and white, then its cover, with four taps. */
 @RunWith(AndroidJUnit4::class)
@@ -148,6 +154,7 @@ class AgentTest {
         walk.start()
         walk.tap("Policy cover")
         walk.wait("Print cover", 60)
+        step("the amount", { type("Amount", CORRECTED) }) { desk().current.text(CoverField.AMOUNT) == CORRECTED }
         step("a text", { type("Vehicle number", "KL-01-A-1") }) { desk().current.text(CoverField.VEHICLE) == "KL-01-A-1" }
         Espresso.closeSoftKeyboard()
         val notes = desk().current.notes.size
@@ -168,6 +175,21 @@ class AgentTest {
         step("on the right side", { walk.tap("Right") }) { amount().align == CoverAlign.RIGHT }
         step("another colour", { press("Colour", 4) }) { amount().color != first.color }
         walk.shot("13-changed-places")
+        // In the large view a text follows the finger.
+        press("Open large")
+        walk.tap("Move texts")
+        val here = amount()
+        val corners = checkNotNull(CoverPainter(Typefaces(Support.context)).corners(desk().current)[CoverField.AMOUNT.ordinal]).toList().chunked(2)
+        step("pulled with a finger", {
+            app.onAllNodes(hasContentDescription("Policy cover")).onFirst().performTouchInput {
+                val x = corners.map { it[0] }.average().toFloat() / Cover.WIDTH * width
+                val y = corners.map { it[1] }.average().toFloat() / Cover.HEIGHT * height
+                swipe(Offset(x, y), Offset(x - width * 0.15f, y + height * 0.2f), 500)
+            }
+        }) { abs(amount().left - here.left + 15f) < 3f && abs(amount().top - here.top - 20f) < 3f }
+        step("turned by a button", { walk.tap("Turn") }) { amount().angle != here.angle }
+        walk.shot("15-pulled")
+        walk.tap("Close")
         step("these places for every cover", { walk.tap("Use these places for every cover") }) { desk().styles[CoverField.AMOUNT] == amount() && desk().styles != before.styles }
         step("everything back", { walk.tap("Put everything back to its place") }) { amount() == Cover.STYLES[CoverField.AMOUNT] && desk().styles == Cover.STYLES }
         step("undone", { press("Undo") }) { amount().align == CoverAlign.RIGHT }

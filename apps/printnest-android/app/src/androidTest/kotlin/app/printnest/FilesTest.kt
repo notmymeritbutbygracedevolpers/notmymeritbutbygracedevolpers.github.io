@@ -1,10 +1,7 @@
 package app.printnest
 
 import android.os.Build
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assume.assumeTrue
@@ -51,9 +48,8 @@ class FilesTest {
         walk.shot("33-files-folder")
         app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }
         walk.find("Recent files")
-        walk.find("Timetable.pdf")
+        walk.bring("Timetable.pdf")
         walk.shot("34-home-files")
-        app.onAllNodesWithText("Timetable.pdf").onFirst().assertIsDisplayed()
         walk.tap("Timetable.pdf")
         walk.wait(PREVIEW, 60)
     }

@@ -17,6 +17,7 @@ dependencies {
 subprojects {
     tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { "Test" !in it.name }.configureEach {
         compilerOptions.freeCompilerArgs.add("-Xreturn-value-checker=full")
+        outputs.doNotCacheIf("A result from the cache would hide what the compiler has to say") { true }
     }
 }
 

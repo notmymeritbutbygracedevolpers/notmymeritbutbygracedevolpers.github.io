@@ -149,6 +149,13 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
                         content(Modifier.weight(1f).verticalScroll(rememberScrollState()))
                     }
                 }
+            } else if (page == Page.LOOK) {
+                // Whoever moves and colours a text has to see it all the time, so only the controls below the cover scroll.
+                Column(Modifier.fillMaxSize()) {
+                    canvas(Modifier.fillMaxWidth().height((room * 0.4f).coerceIn(150.dp, 420.dp)))
+                    tabs()
+                    content(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                }
             } else {
                 // One long page: the cover first, as large as half of the screen, then everything that can be changed on it.
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
