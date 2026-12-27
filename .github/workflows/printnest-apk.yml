@@ -162,7 +162,7 @@ jobs:
         run: python3 ci/check_output.py captures spool emulator-results/received
       - name: Pictures of the screens
         if: always()
-        run: python3 ci/pictures.py emulator-results ${{ contains(fromJSON('[30, 33, 36]'), matrix.api) && 'failed android- release epson keyboard' || ' ' }}
+        run: python3 ci/pictures.py emulator-results ${{ contains(fromJSON('[30, 33, 36]'), matrix.api) && 'failed android- release epson keyboard 24-sign' || ' ' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

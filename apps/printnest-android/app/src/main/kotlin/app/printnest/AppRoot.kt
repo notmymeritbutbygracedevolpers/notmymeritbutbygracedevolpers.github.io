@@ -14,18 +14,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -37,10 +43,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,10 +80,13 @@ import app.printnest.core.ui.Art
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Illustration
 import app.printnest.core.ui.Inks
+import app.printnest.core.ui.LocalCramped
+import app.printnest.core.ui.LocalEdge
 import app.printnest.core.ui.LocalExtras
+import app.printnest.core.ui.LocalSideways
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.halftone
-import app.printnest.core.ui.isSideways
+import app.printnest.core.ui.lowAndWide
 import app.printnest.feature.cover.CoverScreen
 import app.printnest.feature.design.EditorScreen
 import app.printnest.feature.design.GalleryScreen
@@ -140,21 +153,32 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
     val onTab = tabs.any { it.route == route }
     // Home opens what other apps share, so a file that arrives on another screen leads there first.
     LaunchedEffect(arrived, route) { if (arrived && route != null && route != "home") nav.popBackStack("home", false) }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        // The keyboard pushes everything up, so that no field and no button is left behind it.
-        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-            val wide = maxWidth >= 720.dp || isSideways()
+    val edge = remember { mutableStateOf<Color?>(null) }
+    Surface(Modifier.fillMaxSize(), color = edge.value ?: MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+        // The window says how the phone is held. It is measured before the keyboard takes its part.
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val low = lowAndWide(maxWidth, maxHeight)
+            val wide = maxWidth >= 720.dp || low
             val bars = WindowInsets.systemBars.asPaddingValues()
             val padding = PaddingValues(top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding() + if (wide) 0.dp else 84.dp)
-            Row(Modifier.fillMaxSize()) {
-                if (wide && onTab) SideRail(tabs, route) { nav.tab(it) }
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, padding, shared, uris, words, said) }
+            // The keyboard pushes everything up, so that no field and no button is left behind it.
+            // On a phone that lies on its side, Android's own buttons and the hole for the camera are at the left or right.
+            val keyboard = WindowInsets.ime
+            val density = LocalDensity.current
+            val typing by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+            Box(Modifier.fillMaxSize().imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                CompositionLocalProvider(LocalSideways provides low, LocalCramped provides (low && typing), LocalEdge provides edge) {
+                    Row(Modifier.fillMaxSize()) {
+                        if (wide && onTab) SideRail(tabs, route) { nav.tab(it) }
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, padding, shared, uris, words, said) }
+                    }
+                }
+                if (!wide && onTab) {
+                    val paper = MaterialTheme.colorScheme.background
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padding.calculateBottomPadding() + 26.dp).background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), 0.55f to paper.copy(alpha = 0.92f), 1f to paper)))
+                    FloatingBar(tabs, route, Modifier.align(Alignment.BottomCenter)) { nav.tab(it) }
+                }
             }
-            if (!wide && onTab) {
-                val paper = MaterialTheme.colorScheme.background
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padding.calculateBottomPadding() + 26.dp).background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), 0.55f to paper.copy(alpha = 0.92f), 1f to paper)))
-            }
-            if (!wide && onTab) FloatingBar(tabs, route, Modifier.align(Alignment.BottomCenter)) { nav.tab(it) }
         }
     }
     val mishap by Mishaps.last.collectAsStateWithLifecycle()
@@ -279,7 +303,7 @@ private fun Welcome(onDone: () -> Unit) {
     SystemIcons(onDark = true)
     Box(Modifier.fillMaxSize().background(extras.hero).halftone(lerp(extras.hero, Inks.Cyan, 0.5f), 18.dp).halftone(lerp(extras.hero, Inks.Magenta, 0.6f), 18.dp, fromRight = false, strength = 0.6f)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(28.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(28.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
         ) {
             Illustration(Art.PRINTING, Modifier.widthIn(max = 320.dp))

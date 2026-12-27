@@ -5,17 +5,19 @@ import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +54,8 @@ import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Pill
+import app.printnest.core.ui.ToolRow
+import app.printnest.core.ui.isSideways
 import app.printnest.render.Quad
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -95,27 +99,50 @@ fun CropScreen(
         val kept = shape?.ratio?.takeIf { it > 0 && !free }
         quad = quad.turned().let { q -> if (kept == null) q else shaped(q, kept * aspect) }
     }
+    val title = if (free) stringResource(R.string.parts_pull_dots_corners_paper) else stringResource(R.string.parts_pull_edges_or_corners)
+    val picturePlace: @Composable (Modifier) -> Unit = { m ->
+        Box(m.padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 0.8f)) {
+                Image(image, null, Modifier.fillMaxSize())
+                Frame(quad, image, free, shape?.ratio?.takeIf { it > 0 && !free }?.div(aspect)) { quad = it }
+            }
+        }
+    }
+    val warning: @Composable () -> Unit = { if (nothing) Note(stringResource(R.string.parts_no_clear_edges_here_set), warning = true) }
+    val ways: @Composable () -> Unit = {
+        onFind?.let { find -> Pill(stringResource(R.string.parts_find_edges), false, icon = Ui.drawable.ic_document_scanner) { scope.launch { val found = Mishaps.guard { find() }; nothing = found == null; found?.let { quad = it.turned(turns); free = true; shape = null } } } }
+        Pill(stringResource(R.string.parts_whole_picture), quad == Quad.FULL, icon = Ui.drawable.ic_zoom_out_map) { quad = Quad.FULL; shape = null }
+        if (canTurn) Pill(stringResource(R.string.parts_turn), false, icon = Ui.drawable.ic_rotate_right) { turn() }
+        if (canSlant) Pill(stringResource(R.string.parts_each_corner), free, icon = Ui.drawable.ic_crop) { free = !free; if (free) shape = null else quad = quad.box() }
+        shapes.forEach { s -> Pill(s.label, !free && shape == s) { lock(s) } }
+    }
+    val cancel: @Composable (Modifier) -> Unit = { m -> BigButton(stringResource(R.string.parts_cancel), onDismiss, m, tonal = true) }
+    val done: @Composable (Modifier) -> Unit = { m -> BigButton(stringResource(R.string.parts_done), { onDone(quad.turned(-turns), turns) }, m, icon = Ui.drawable.ic_check) }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF10151F), contentColor = Color.White) {
-            Column(Modifier.fillMaxSize().systemBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (free) stringResource(R.string.parts_pull_dots_corners_paper) else stringResource(R.string.parts_pull_edges_or_corners), Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleMedium)
-                if (nothing) Note(stringResource(R.string.parts_no_clear_edges_here_set), warning = true)
-                Box(Modifier.weight(1f).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.aspectRatio(aspect, matchHeightConstraintsFirst = aspect < 0.8f)) {
-                        Image(image, null, Modifier.fillMaxSize())
-                        Frame(quad, image, free, shape?.ratio?.takeIf { it > 0 && !free }?.div(aspect)) { quad = it }
+            if (isSideways()) {
+                Row(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    picturePlace(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.width(270.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        warning()
+                        ToolRow(Modifier.weight(1f).verticalScroll(rememberScrollState())) { ways() }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            cancel(Modifier.weight(1f))
+                            done(Modifier.weight(1f))
+                        }
                     }
                 }
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    onFind?.let { find -> Pill(stringResource(R.string.parts_find_edges), false, icon = Ui.drawable.ic_document_scanner) { scope.launch { val found = Mishaps.guard { find() }; nothing = found == null; found?.let { quad = it.turned(turns); free = true; shape = null } } } }
-                    Pill(stringResource(R.string.parts_whole_picture), quad == Quad.FULL, icon = Ui.drawable.ic_zoom_out_map) { quad = Quad.FULL; shape = null }
-                    if (canTurn) Pill(stringResource(R.string.parts_turn), false, icon = Ui.drawable.ic_rotate_right) { turn() }
-                    if (canSlant) Pill(stringResource(R.string.parts_each_corner), free, icon = Ui.drawable.ic_crop) { free = !free; if (free) shape = null else quad = quad.box() }
-                    shapes.forEach { s -> Pill(s.label, !free && shape == s) { lock(s) } }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.weight(1f), tonal = true)
-                    BigButton(stringResource(R.string.parts_done), { onDone(quad.turned(-turns), turns) }, Modifier.weight(1f), icon = Ui.drawable.ic_check)
+            } else {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(title, Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleMedium)
+                    warning()
+                    picturePlace(Modifier.weight(1f).fillMaxWidth())
+                    ToolRow { ways() }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        cancel(Modifier.weight(1f))
+                        done(Modifier.weight(1f))
+                    }
                 }
             }
         }

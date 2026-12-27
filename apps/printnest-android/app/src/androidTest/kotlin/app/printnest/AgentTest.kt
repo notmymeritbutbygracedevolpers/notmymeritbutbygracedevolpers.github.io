@@ -210,6 +210,7 @@ class AgentTest {
                 throw AssertionError("'$what' has not changed the cover: ${desk().current}", e)
             }
         }
+        runBlocking { Support.printer("Office Jet", PrinterEndpoint(ConnectionType.IPP, HOST, 8631, "ipp/print")) }
         val before = desk()
         walk.start()
         walk.tap("Policy cover")

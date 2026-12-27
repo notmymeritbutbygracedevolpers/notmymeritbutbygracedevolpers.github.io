@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,7 +42,7 @@ internal fun NoteDialog(onDismiss: () -> Unit, onDone: (String, Float) -> Unit) 
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_write_note)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().heightIn(min = 160.dp, max = 320.dp), placeholder = { Text(stringResource(R.string.home_any_language_works)) }, shape = MaterialTheme.shapes.medium)
                 Text(stringResource(R.string.home_letter_size_points, size.roundToInt()))
                 Slider(size, { size = it }, valueRange = 8f..48f)
@@ -102,7 +104,7 @@ private fun PasswordDialog(title: String, wrong: Boolean, onUnlock: (String) -> 
         icon = { Glyph(Ui.drawable.ic_lock) },
         title = { Text(stringResource(R.string.home_pdf_locked)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.home_enter_password_used_phone_only, title))
                 OutlinedTextField(
                     password, { password = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.home_password)) }, singleLine = true, isError = wrong, shape = MaterialTheme.shapes.medium,

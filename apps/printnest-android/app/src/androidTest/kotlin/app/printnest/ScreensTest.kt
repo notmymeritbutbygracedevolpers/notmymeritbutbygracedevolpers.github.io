@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -47,6 +48,7 @@ class ScreensTest {
         walk.tap("Home")
         makers()
         smallScreens()
+        webPage()
         cable()
         printing()
     }
@@ -77,7 +79,7 @@ class ScreensTest {
     private fun smallScreens() {
         for ((tile, words, file) in listOf(Triple("Scan", "Scan with the camera", "06-scan"), Triple("PDF tools", "Make smaller", "07-tools"), Triple("Web page", "Any page, on paper", "08-web"), Triple("Files", "Newest in your folders", "18-files"))) {
             walk.tap(tile)
-            walk.wait(words)
+            walk.find(words)
             walk.shot(file)
             back()
         }
@@ -92,6 +94,24 @@ class ScreensTest {
         back()
     }
 
+    /** The page that the printer of the test shows about itself. */
+    private fun webPage() {
+        val ready = hasText("Print this page") and isEnabled()
+        walk.tap("Web page")
+        app.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("http://$HOST:8631/")
+        Espresso.closeSoftKeyboard()
+        walk.press("Go")
+        app.waitUntil(60_000) { app.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
+        Thread.sleep(1_500)
+        walk.shot("08-web-page")
+        walk.tap("Print this page")
+        walk.wait(PREVIEW, 90)
+        back()
+        walk.waitForName("Go")
+        back()
+        walk.find(HOME)
+    }
+
     /** Two quick taps, before the page has moved. A tile opens one page, and the arrow does not close Home as well. */
     private fun twice() {
         fun quickly(node: SemanticsNodeInteraction) {
@@ -101,7 +121,7 @@ class ScreensTest {
             app.waitForIdle()
         }
         quickly(walk.button("Files"))
-        walk.wait("Newest in your folders")
+        walk.find("Newest in your folders")
         quickly(app.onAllNodes(hasContentDescription("Back") and hasClickAction()).onFirst())
         walk.wait(HOME)
         Thread.sleep(800)

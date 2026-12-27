@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
@@ -61,6 +62,7 @@ import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import app.printnest.core.ui.troubleOf
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -156,27 +158,43 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, start: String = "",
         }
     }
 
+    val low = isSideways()
+    val line: @Composable (Modifier) -> Unit = { m ->
+        OutlinedTextField(
+            address, { address = it }, m, placeholder = { Text(stringResource(R.string.web_type_address_or_search), maxLines = 1) }, singleLine = true, shape = MaterialTheme.shapes.large,
+            leadingIcon = { Glyph(if (url?.startsWith("https://") == true) Ui.drawable.ic_lock else Ui.drawable.ic_language) }, trailingIcon = { IconButton(go) { Glyph(Ui.drawable.ic_arrow_forward, label = stringResource(R.string.web_go)) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }),
+        )
+    }
+    val keys: @Composable (Modifier) -> Unit = { m ->
+        IconButton({ web?.goBack() }, enabled = canGoBack) { Glyph(Ui.drawable.ic_arrow_back, label = stringResource(R.string.web_previous_page)) }
+        IconButton({ web?.reload() }) { Glyph(Ui.drawable.ic_refresh, label = stringResource(R.string.web_load_again)) }
+        BigButton(stringResource(R.string.web_print_page), { web?.let(viewModel::capture) }, m, icon = Ui.drawable.ic_print_fill, enabled = !state.busy && progress == 100 && failure == null)
+    }
     Scaffold(
-        topBar = { TopBar(stringResource(R.string.web_print_web_page), onBack) },
+        topBar = {
+            // A phone on its side is low. The address and the buttons share one line there, and the page gets the rest.
+            if (low) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+                    IconButton(onBack) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.web_back)) }
+                    line(Modifier.weight(1f))
+                    if (url != null) keys(Modifier)
+                }
+            } else {
+                TopBar(stringResource(R.string.web_print_web_page), onBack)
+            }
+        },
         bottomBar = {
-            if (url != null) {
+            if (url != null && !low) {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IconButton({ web?.goBack() }, enabled = canGoBack) { Glyph(Ui.drawable.ic_arrow_back, label = stringResource(R.string.web_previous_page)) }
-                        IconButton({ web?.reload() }) { Glyph(Ui.drawable.ic_refresh, label = stringResource(R.string.web_load_again)) }
-                        BigButton(stringResource(R.string.web_print_page), { web?.let(viewModel::capture) }, Modifier.weight(1f), icon = Ui.drawable.ic_print_fill, enabled = !state.busy && progress == 100 && failure == null)
-                    }
+                    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(14.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { keys(Modifier.weight(1f)) }
                 }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                address, { address = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), placeholder = { Text(stringResource(R.string.web_type_address_or_search)) }, singleLine = true, shape = MaterialTheme.shapes.large,
-                leadingIcon = { Glyph(if (url?.startsWith("https://") == true) Ui.drawable.ic_lock else Ui.drawable.ic_language) }, trailingIcon = { IconButton(go) { Glyph(Ui.drawable.ic_arrow_forward, label = stringResource(R.string.web_go)) } },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }),
-            )
+            if (!low) line(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp))
             if (progress < 100) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth())
             if (url?.startsWith("http://") == true) Note(stringResource(R.string.web_page_not_encrypted_do_not), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), icon = Ui.drawable.ic_warning, warning = true)
             state.error?.let { Note("${it.message} ${it.nextStep}", Modifier.padding(16.dp), warning = true) }

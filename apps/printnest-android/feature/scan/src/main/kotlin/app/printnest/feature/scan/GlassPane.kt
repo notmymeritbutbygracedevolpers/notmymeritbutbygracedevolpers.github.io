@@ -63,29 +63,34 @@ import app.printnest.core.ui.R as Ui
 @Composable
 internal fun GlassPane(g: GlassState, viewModel: ScanViewModel) {
     val details = g.details
-    Scaffold(
-        topBar = { TopBar(g.details?.name ?: g.scanner.name.ifBlank { stringResource(R.string.scan_scanner) }, viewModel::leaveGlass) },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when {
-                        details == null -> BigButton(stringResource(R.string.scan_try_again), { viewModel.openScanner(g.scanner) }, Modifier.weight(1f), enabled = g.work != GlassWork.OPENING, icon = Ui.drawable.ic_refresh)
-                        g.work == GlassWork.IDLE -> {
-                            BigButton(stringResource(R.string.scan_look_first), viewModel::preview, Modifier.weight(1f), icon = Ui.drawable.ic_visibility, tonal = true)
-                            BigButton(stringResource(R.string.scan_scan), viewModel::scanNow, Modifier.weight(1f), icon = Ui.drawable.ic_scanner)
-                        }
-                        else -> BigButton(stringResource(R.string.scan_stop), viewModel::stopScan, Modifier.weight(1f), icon = Ui.drawable.ic_cancel, tonal = true)
+    val low = isSideways()
+    val buttons: @Composable (Modifier) -> Unit = { m ->
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+            Row(m.fillMaxWidth().padding(if (low) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    details == null -> BigButton(stringResource(R.string.scan_try_again), { viewModel.openScanner(g.scanner) }, Modifier.weight(1f), enabled = g.work != GlassWork.OPENING, icon = Ui.drawable.ic_refresh)
+                    g.work == GlassWork.IDLE -> {
+                        BigButton(stringResource(R.string.scan_look_first), viewModel::preview, Modifier.weight(1f), icon = Ui.drawable.ic_visibility, tonal = true)
+                        BigButton(stringResource(R.string.scan_scan), viewModel::scanNow, Modifier.weight(1f), icon = Ui.drawable.ic_scanner)
                     }
+                    else -> BigButton(stringResource(R.string.scan_stop), viewModel::stopScan, Modifier.weight(1f), icon = Ui.drawable.ic_cancel, tonal = true)
                 }
             }
-        },
+        }
+    }
+    Scaffold(
+        topBar = { TopBar(g.details?.name ?: g.scanner.name.ifBlank { stringResource(R.string.scan_scanner) }, viewModel::leaveGlass) },
+        bottomBar = { if (!low) buttons(Modifier.navigationBarsPadding()) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            if (maxWidth >= 720.dp || isSideways()) {
+            if (maxWidth >= 720.dp || low) {
                 Row(Modifier.fillMaxSize()) {
-                    Box(Modifier.weight(1.1f).fillMaxHeight().padding(16.dp), contentAlignment = Alignment.Center) { Glass(g, viewModel, Modifier.fillMaxSize()) }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Choices(g, details, viewModel) }
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(if (low) 10.dp else 16.dp), contentAlignment = Alignment.Center) { Glass(g, viewModel, Modifier.fillMaxSize()) }
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Choices(g, details, viewModel) }
+                        if (low) buttons(Modifier)
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

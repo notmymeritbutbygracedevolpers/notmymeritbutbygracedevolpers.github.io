@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +44,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -63,12 +61,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.printnest.core.model.SizePt
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.isSideways
 import app.printnest.render.MarkKind
 import app.printnest.render.PageMark
@@ -178,19 +178,18 @@ class MarkupState(start: List<PageMark>) {
 @Composable
 fun rememberMarkup(key: Any?, start: List<PageMark>): MarkupState = remember(key) { MarkupState(start) }
 
-/** A page with its tools below it, or beside it when the phone lies on its side. */
+/** A page with its tools below it, or beside it when the phone lies on its side. They are [wide] then. */
 @Composable
-fun Bench(top: @Composable () -> Unit, tools: @Composable (Modifier) -> Unit, page: @Composable (Modifier) -> Unit) {
+fun Bench(top: @Composable () -> Unit, tools: @Composable (Modifier) -> Unit, wide: Dp = 300.dp, table: Color = MaterialTheme.colorScheme.surfaceContainerHighest, notice: @Composable () -> Unit = {}, page: @Composable (Modifier) -> Unit) {
     val sideways = isSideways()
     val color = MaterialTheme.colorScheme.surfaceContainer
     Scaffold(
-        topBar = top, bottomBar = { if (!sideways) Surface(color = color, shadowElevation = 12.dp) { tools(Modifier.navigationBarsPadding().padding(vertical = 10.dp)) } },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+        topBar = top, bottomBar = { if (!sideways) Surface(color = color, shadowElevation = 12.dp) { tools(Modifier.navigationBarsPadding().padding(vertical = 10.dp)) } }, snackbarHost = notice, containerColor = table,
     ) { padding ->
         // The page keeps its place in this row, so that nothing that was begun on it is lost when the phone is turned.
         Row(Modifier.fillMaxSize().padding(padding)) {
             page(Modifier.weight(1f).fillMaxHeight())
-            if (sideways) Surface(Modifier.width(300.dp).fillMaxHeight(), color = color) { tools(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) }
+            if (sideways) Surface(Modifier.width(wide).fillMaxHeight(), color = color) { tools(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) }
         }
     }
 }
@@ -381,7 +380,7 @@ fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, si
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val chosen = state.chosen
         val thickness = stringResource(R.string.parts_size)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        ToolRow(side = 12.dp, gap = 10.dp) {
             COLORS.forEach { c ->
                 val on = state.color == c.toArgb()
                 val name = stringResource(R.string.parts_colour_2)
@@ -406,7 +405,7 @@ fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, si
         }
         if (state.tool == MarkKind.COVER) Text(stringResource(R.string.parts_what_cover_gone_good_page), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
         if (chosen != null && state.tool == null) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolRow(side = 12.dp) {
                 Pill(stringResource(R.string.parts_delete), false, icon = Ui.drawable.ic_delete) { state.delete(chosen.id) }
                 Pill(stringResource(R.string.parts_copy), false, icon = Ui.drawable.ic_content_copy) { val twin = chosen.copy(id = state.id()).moved(0.03f, 0.02f); state.add(twin); state.selected = twin.id }
                 if (chosen.kind == MarkKind.PICTURE || chosen.kind == MarkKind.TEXT) {
@@ -415,7 +414,7 @@ fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, si
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        ToolRow(side = 8.dp, gap = 2.dp) {
             ToolButton(Ui.drawable.ic_undo, stringResource(R.string.parts_undo), state::undo, enabled = state.canUndo)
             ToolButton(Ui.drawable.ic_redo, stringResource(R.string.parts_redo), state::redo, enabled = state.canRedo)
             ToolButton(Ui.drawable.ic_signature, stringResource(R.string.parts_sign), { state.signing = true })
@@ -433,7 +432,7 @@ private fun TextDialog(mark: PageMark, onDismiss: () -> Unit, onDone: (PageMark)
     AlertDialog(
         onDismiss, title = { Text(stringResource(R.string.parts_text)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 2, shape = MaterialTheme.shapes.medium)
                 Text(stringResource(R.string.parts_size_2, size.toInt()), style = MaterialTheme.typography.labelLarge)
                 Slider(size, { size = it }, valueRange = 6f..72f)

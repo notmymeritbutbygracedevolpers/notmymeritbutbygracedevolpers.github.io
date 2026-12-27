@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -273,7 +275,7 @@ private fun LanguageDialog(printer: Printer, onChoose: (PageLanguage?) -> Unit, 
     AlertDialog(
         onDismiss, title = { Text(stringResource(R.string.printers_which_language_does_use)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.printers_did_not_say_what_understands, printer.displayName))
                 Pills(PageLanguage.entries.filter { it != PageLanguage.PDF_DIRECT }, choice, { choice = it }, { it?.label.orEmpty() })
             }

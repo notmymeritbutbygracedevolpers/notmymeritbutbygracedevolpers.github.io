@@ -86,6 +86,7 @@ import app.printnest.core.parts.ZoomBox
 import app.printnest.core.parts.rememberZoom
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.BigButton
+import app.printnest.core.ui.EdgeColour
 import app.printnest.core.ui.ErrorView
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
@@ -95,6 +96,7 @@ import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isCramped
 import app.printnest.core.ui.isSideways
 import app.printnest.render.OpenFiles
 import kotlin.math.min
@@ -158,6 +160,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
         FullPreview(state, viewModel, first, ::printNow, { state.document?.let { links.view(it.id) } }) { full = false }
         return
     }
+    val low = isSideways()
     Scaffold(
         topBar = {
             TopBar(state.document?.title ?: stringResource(R.string.preview_preview), links.back) {
@@ -169,7 +172,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { if (state.document != null) PrintBar(state, links.addPrinter, saveAs, ::printNow) },
+        bottomBar = { if (state.document != null && !low) PrintBar(state, links.addPrinter, saveAs, ::printNow, Modifier.navigationBarsPadding().padding(16.dp)) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         val document = state.document
@@ -186,7 +189,23 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
                 }
                 val add: () -> Unit = { more.launch(OpenFiles.Request(OpenFiles.ALL, downloads = true)) }
                 val room = maxHeight
-                if (maxWidth >= 720.dp || isSideways()) {
+                if (low) {
+                    // The page gets the whole height. Everything else stands beside it.
+                    Row(Modifier.fillMaxSize()) {
+                        Pages(state, viewModel, pager, Modifier.weight(1f).fillMaxHeight(), large, strip = false)
+                        Column(Modifier.weight(1.1f).fillMaxHeight()) {
+                            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                DocumentChips(state, viewModel, add) { links.view(document.id) }
+                                if (state.pageSizes.size > 1) Strip(state, viewModel, pager)
+                                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    policy()
+                                    settings()
+                                }
+                            }
+                            if (!isCramped()) PrintBar(state, links.addPrinter, saveAs, ::printNow, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                        }
+                    }
+                } else if (maxWidth >= 720.dp) {
                     Row(Modifier.fillMaxSize()) {
                         Column(Modifier.weight(1.15f).fillMaxHeight()) {
                             DocumentChips(state, viewModel, add) { links.view(document.id) }
@@ -247,11 +266,11 @@ private fun MoreMenu(onSave: () -> Unit, onShare: () -> Unit, onView: () -> Unit
 }
 
 @Composable
-private fun PrintBar(state: PreviewState, onAddPrinter: () -> Unit, onSave: () -> Unit, onPrint: () -> Unit) {
+private fun PrintBar(state: PreviewState, onAddPrinter: () -> Unit, onSave: () -> Unit, onPrint: () -> Unit, modifier: Modifier) {
     val sheets = state.sheetCount
     val count = if (sheets == 1) stringResource(R.string.preview_1_sheet) else stringResource(R.string.preview_sheets, sheets)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.printer == null && !state.busy) {
                 // Two buttons need the whole width of a small phone.
                 Text("$count \u00b7 " + stringResource(R.string.preview_no_printer_yet), style = MaterialTheme.typography.titleMedium)
@@ -273,8 +292,7 @@ private fun PrintBar(state: PreviewState, onAddPrinter: () -> Unit, onSave: () -
 }
 
 @Composable
-private fun Pages(state: PreviewState, viewModel: PreviewViewModel, pager: PagerState, modifier: Modifier, onFull: (Int) -> Unit) {
-    val scope = rememberCoroutineScope()
+private fun Pages(state: PreviewState, viewModel: PreviewViewModel, pager: PagerState, modifier: Modifier, onFull: (Int) -> Unit, strip: Boolean = true) {
     Column(modifier) {
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), pageSpacing = 8.dp, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 36.dp), key = { it }) { index ->
             val side = state.sides.getOrNull(index)
@@ -290,11 +308,16 @@ private fun Pages(state: PreviewState, viewModel: PreviewViewModel, pager: Pager
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (state.pageSizes.size > 1) {
-            val shown = state.sides.getOrNull(pager.currentPage)?.placements?.firstOrNull()?.pageIndex ?: 0
-            PageTicker(state, viewModel, shown) { page -> scope.launch { state.sides.indexOfFirst { s -> s.placements.any { it.pageIndex == page } }.takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } } }
-        }
+        if (strip && state.pageSizes.size > 1) Strip(state, viewModel, pager)
     }
+}
+
+/** The small pages with their ticks. A tap on one of them shows it in [pager]. */
+@Composable
+private fun Strip(state: PreviewState, viewModel: PreviewViewModel, pager: PagerState) {
+    val scope = rememberCoroutineScope()
+    val shown = state.sides.getOrNull(pager.currentPage)?.placements?.firstOrNull()?.pageIndex ?: 0
+    PageTicker(state, viewModel, shown) { page -> scope.launch { state.sides.indexOfFirst { s -> s.placements.any { it.pageIndex == page } }.takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } } }
 }
 
 /** Every page of the document with a tick. Tapping the tick takes the page out or in again, which is faster than typing numbers. */
@@ -378,6 +401,7 @@ private fun FullPreview(state: PreviewState, viewModel: PreviewViewModel, first:
     val pager = rememberPagerState(first.coerceIn(0, count - 1)) { count }
     val ticked = state.ticked
     FullScreen(true)
+    EdgeColour(MaterialTheme.colorScheme.surfaceContainerHighest)
     BackHandler(onBack = onClose)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Box {

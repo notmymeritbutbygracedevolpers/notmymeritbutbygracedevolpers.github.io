@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -128,16 +129,20 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
     /** Does some steps with the phone turned on its side, and turns it back. */
     fun turned(steps: () -> Unit) {
         device.setOrientationLeft()
-        settle()
+        settle(wide = true)
         steps()
         if (onItsSide) return
         device.setOrientationNatural()
-        settle()
+        settle(wide = false)
     }
 
-    private fun settle() {
-        app.waitForIdle()
-        Thread.sleep(2_000)
+    /** The page is laid out anew a little after the phone was turned, and on a slow phone much later. */
+    private fun settle(wide: Boolean) {
+        app.waitUntil(30_000) {
+            val page = app.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false).maxByOrNull { it.size.width * it.size.height }
+            page != null && page.size.width > page.size.height == wide
+        }
+        Thread.sleep(1_500)
         app.waitForIdle()
     }
 

@@ -18,11 +18,11 @@
     <string name="scan_id_card">ID card</string>
     <string name="scan_business_card">Business card</string>
     <string name="scan_take_page">Take the page</string>
-    <string name="scan_scanner">Scanner</string>
     <string name="scan_try_again">Try again</string>
     <string name="scan_look_first">Look first</string>
     <string name="scan_scan">Scan</string>
     <string name="scan_stop">Stop</string>
+    <string name="scan_scanner">Scanner</string>
     <string name="scan_waking_scanner">Waking the scanner</string>
     <string name="scan_taking_quick_look">Taking a quick look</string>
     <string name="scan_scanning_light_moves_along_page">Scanning. The light moves along the page.</string>

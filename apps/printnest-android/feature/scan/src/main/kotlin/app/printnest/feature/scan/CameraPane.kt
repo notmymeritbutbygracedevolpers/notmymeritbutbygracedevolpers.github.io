@@ -70,6 +70,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.printnest.core.model.PrintError
 import app.printnest.core.ui.Art
+import app.printnest.core.ui.EdgeColour
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.StateView
@@ -302,6 +303,7 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
             }
         }
     }
+    EdgeColour(Color.Black)
     if (isSideways()) {
         Row(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.fillMaxHeight(), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {

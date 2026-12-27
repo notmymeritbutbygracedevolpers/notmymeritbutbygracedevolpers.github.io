@@ -31,8 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -72,6 +70,7 @@ import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.TopBar
 import app.printnest.render.FormField
 import app.printnest.render.FormKind
@@ -115,32 +114,30 @@ internal fun PagesPane(state: ViewerState, viewModel: ViewerViewModel) {
     val files = rememberLauncherForActivityResult(OpenFiles()) { viewModel.insert(it, picked.maxOrNull()?.plus(1) ?: state.sizes.size) }
     fun edit(change: (List<PagePlace>) -> List<PagePlace>) { places = change(places); picked = emptySet() }
     val leave = leaving(changed && places.isNotEmpty(), { viewModel.arrange(places) }) { viewModel.setMode(ViewerMode.READ) }
-    Scaffold(
-        topBar = {
+    Bench(
+        top = {
             TopBar(if (picked.isEmpty()) stringResource(R.string.viewer_sort_pages) else stringResource(R.string.viewer_picked, picked.size), leave) {
                 IconButton({ picked = if (picked.size == places.size) emptySet() else places.indices.toSet() }) { Glyph(Ui.drawable.ic_select_all, label = stringResource(R.string.viewer_pick_all)) }
                 IconButton({ viewModel.arrange(places) }, enabled = changed && places.isNotEmpty() && !state.busy) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.viewer_done)) }
             }
         },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    val any = picked.isNotEmpty()
-                    ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.viewer_turn), { places = places.mapIndexed { i, p -> if (i in picked) p.copy(turns = (p.turns + 1) % 4) else p } }, enabled = any)
-                    ToolButton(Ui.drawable.ic_arrow_back, stringResource(R.string.viewer_earlier), { shift(places, picked, -1)?.let { (p, k) -> places = p; picked = k } }, enabled = any)
-                    ToolButton(Ui.drawable.ic_arrow_forward, stringResource(R.string.viewer_later), { shift(places, picked, 1)?.let { (p, k) -> places = p; picked = k } }, enabled = any)
-                    ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy), { edit { l -> l.flatMapIndexed { i, p -> if (i in picked) listOf(p, p) else listOf(p) } } }, enabled = any)
-                    ToolButton(Ui.drawable.ic_delete, stringResource(R.string.viewer_take_out), { edit { l -> l.filterIndexed { i, _ -> i !in picked } } }, enabled = any && picked.size < places.size)
-                    ToolButton(Ui.drawable.ic_library_add_check, stringResource(R.string.viewer_keep_only_these), { edit { l -> l.filterIndexed { i, _ -> i in picked } } }, enabled = any)
-                    ToolButton(Ui.drawable.ic_add, stringResource(R.string.viewer_empty_page), { val at = picked.maxOrNull()?.plus(1) ?: places.size; edit { l -> l.subList(0, at) + PagePlace(-1) + l.subList(at, l.size) } })
-                    ToolButton(Ui.drawable.ic_upload_file, stringResource(R.string.viewer_add_file), { files.launch(OpenFiles.Request(OpenFiles.ALL, downloads = true)) }, enabled = !changed)
-                    ToolButton(Ui.drawable.ic_crop, stringResource(R.string.viewer_cut_edges), { cropping = true }, enabled = !changed)
-                }
+        tools = { m ->
+            ToolRow(m, side = 6.dp, gap = 2.dp) {
+                val any = picked.isNotEmpty()
+                ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.viewer_turn), { places = places.mapIndexed { i, p -> if (i in picked) p.copy(turns = (p.turns + 1) % 4) else p } }, enabled = any)
+                ToolButton(Ui.drawable.ic_arrow_back, stringResource(R.string.viewer_earlier), { shift(places, picked, -1)?.let { (p, k) -> places = p; picked = k } }, enabled = any)
+                ToolButton(Ui.drawable.ic_arrow_forward, stringResource(R.string.viewer_later), { shift(places, picked, 1)?.let { (p, k) -> places = p; picked = k } }, enabled = any)
+                ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy), { edit { l -> l.flatMapIndexed { i, p -> if (i in picked) listOf(p, p) else listOf(p) } } }, enabled = any)
+                ToolButton(Ui.drawable.ic_delete, stringResource(R.string.viewer_take_out), { edit { l -> l.filterIndexed { i, _ -> i !in picked } } }, enabled = any && picked.size < places.size)
+                ToolButton(Ui.drawable.ic_library_add_check, stringResource(R.string.viewer_keep_only_these), { edit { l -> l.filterIndexed { i, _ -> i in picked } } }, enabled = any)
+                ToolButton(Ui.drawable.ic_add, stringResource(R.string.viewer_empty_page), { val at = picked.maxOrNull()?.plus(1) ?: places.size; edit { l -> l.subList(0, at) + PagePlace(-1) + l.subList(at, l.size) } })
+                ToolButton(Ui.drawable.ic_upload_file, stringResource(R.string.viewer_add_file), { files.launch(OpenFiles.Request(OpenFiles.ALL, downloads = true)) }, enabled = !changed)
+                ToolButton(Ui.drawable.ic_crop, stringResource(R.string.viewer_cut_edges), { cropping = true }, enabled = !changed)
             }
         },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        LazyVerticalGrid(GridCells.Adaptive(108.dp), Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        wide = 236.dp, table = MaterialTheme.colorScheme.background,
+    ) { room ->
+        LazyVerticalGrid(GridCells.Adaptive(108.dp), room, contentPadding = PaddingValues(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(places) { i, p ->
                 val on = i in picked
                 val shape = MaterialTheme.shapes.small

@@ -5,7 +5,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,6 +68,7 @@ import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.TopBar
 import app.printnest.render.ImageTools
 import app.printnest.render.Quad
@@ -146,7 +146,7 @@ private fun Looks(page: ScanPage, count: Int, viewModel: ScanViewModel) {
 }
 
 @Composable
-private fun Tools(page: ScanPage, pages: List<ScanPage>, index: Int, tool: Tool, viewModel: ScanViewModel, onTool: (Tool) -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun Tools(page: ScanPage, pages: List<ScanPage>, index: Int, tool: Tool, viewModel: ScanViewModel, onTool: (Tool) -> Unit) = ToolRow(side = 8.dp, gap = 2.dp) {
     ToolButton(Ui.drawable.ic_crop, stringResource(R.string.scan_crop), { onTool(Tool.CROP) })
     ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.scan_turn), { viewModel.reshape(page.id) { it.copy(turns = (it.turns + 1) % 4) } })
     ToolButton(Ui.drawable.ic_wand_stars, stringResource(R.string.scan_filters), { onTool(Tool.LOOK) }, selected = tool == Tool.LOOK)

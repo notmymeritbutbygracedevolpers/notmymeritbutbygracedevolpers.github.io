@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -65,6 +66,7 @@ import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SwitchLine
+import app.printnest.core.ui.ToolRow
 import app.printnest.render.cover.CoverDesk
 import app.printnest.render.cover.KeptCover
 import java.text.DateFormat
@@ -133,7 +135,7 @@ private fun DayDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
                 onPick(format.format(Date(ms)))
             }
         }) { Text(stringResource(R.string.cover_done)) }
-    }) { DatePicker(picker) }
+    }) { DatePicker(picker, Modifier.verticalScroll(rememberScrollState())) }
 }
 
 /** All post offices of Kerala, found by name, district or PIN code. */
@@ -172,7 +174,7 @@ internal fun ColumnScope.Places(state: CoverState, viewModel: CoverViewModel) {
             SwitchLine(stringResource(R.string.cover_bold), style.bold, { v -> viewModel.remember(); viewModel.restyle(part) { it.copy(bold = v) } })
             SwitchLine(stringResource(R.string.cover_frame_around), style.border, { v -> viewModel.remember(); viewModel.restyle(part) { it.copy(border = v) } })
             Pills(CoverAlign.entries, style.align, { v -> viewModel.remember(); viewModel.restyle(part) { it.copy(align = v) } }, { when (it) { CoverAlign.LEFT -> stringResource(R.string.cover_left); CoverAlign.CENTER -> stringResource(R.string.cover_middle); CoverAlign.RIGHT -> stringResource(R.string.cover_right) } })
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ToolRow(gap = 10.dp) {
                 val name = stringResource(R.string.cover_colour)
                 COLORS.forEach { c ->
                     val on = style.color == c.toInt()
@@ -220,7 +222,7 @@ private fun SealDialog(seal: AgentSeal, onDismiss: () -> Unit, onDone: (AgentSea
     AlertDialog(
         onDismiss, title = { Text(stringResource(R.string.cover_seal)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.cover_top_lines_example_insurance_advisor)) }, minLines = 2, shape = MaterialTheme.shapes.medium)
                 OutlinedTextField(details, { details = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.cover_name_place_phone_numbers)) }, minLines = 2, shape = MaterialTheme.shapes.medium)
             }

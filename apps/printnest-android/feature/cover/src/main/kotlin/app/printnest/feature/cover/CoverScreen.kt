@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,11 +58,15 @@ import app.printnest.core.parts.SendSheet
 import app.printnest.core.parts.ZoomBox
 import app.printnest.core.parts.rememberZoom
 import app.printnest.core.policy.CoverField
+import app.printnest.core.policy.CoverStyle
 import app.printnest.core.ui.BigButton
+import app.printnest.core.ui.EdgeColour
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Pill
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isCramped
 import app.printnest.core.ui.isSideways
 import app.printnest.render.OpenFiles
 import app.printnest.core.ui.R as Ui
@@ -89,6 +92,24 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
         FullCover(state, viewModel) { full = false }
         return
     }
+    val low = isSideways()
+    val buttons: @Composable (Modifier) -> Unit = { m ->
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+            Row(m.fillMaxWidth().padding(if (low) 10.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val print = @Composable { m: Modifier, second: Boolean ->
+                    if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, m, tonal = second) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, m, enabled = !state.busy, icon = Ui.drawable.ic_print_fill, tonal = second)
+                }
+                // Whoever only wanted to check the cover goes back, and it is printed after the papers.
+                if (viewModel.checking) {
+                    print(Modifier.weight(1.25f), true)
+                    BigButton(stringResource(R.string.cover_done), onBack, Modifier.weight(1f), icon = Ui.drawable.ic_check)
+                } else {
+                    BigButton(stringResource(R.string.cover_preview), { viewModel.preview(listOf(state.cover)) }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_visibility, tonal = true)
+                    print(Modifier.weight(1.25f), false)
+                }
+            }
+        }
+    }
     Scaffold(
         topBar = {
             TopBar(stringResource(R.string.cover_policy_cover), onBack) {
@@ -97,23 +118,7 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
                 More(viewModel)
             }
         },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val print = @Composable { m: Modifier, second: Boolean ->
-                        if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, m, tonal = second) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, m, enabled = !state.busy, icon = Ui.drawable.ic_print_fill, tonal = second)
-                    }
-                    // Whoever only wanted to check the cover goes back, and it is printed after the papers.
-                    if (viewModel.checking) {
-                        print(Modifier.weight(1.25f), true)
-                        BigButton(stringResource(R.string.cover_done), onBack, Modifier.weight(1f), icon = Ui.drawable.ic_check)
-                    } else {
-                        BigButton(stringResource(R.string.cover_preview), { viewModel.preview(listOf(state.cover)) }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_visibility, tonal = true)
-                        print(Modifier.weight(1.25f), false)
-                    }
-                }
-            }
-        },
+        bottomBar = { if (!low) buttons(Modifier.navigationBarsPadding()) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
@@ -142,12 +147,13 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
                 }
             }
             val room = maxHeight
-            if (maxWidth >= 720.dp || isSideways()) {
+            if (maxWidth >= 720.dp || low) {
                 Row(Modifier.fillMaxSize()) {
                     canvas(Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.weight(1.1f).fillMaxHeight()) {
                         tabs()
                         content(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                        if (low && !isCramped()) buttons(Modifier)
                     }
                 }
             } else if (page == Page.LOOK) {
@@ -198,40 +204,64 @@ private fun FullCover(state: CoverState, viewModel: CoverViewModel, onClose: () 
     var moving by rememberSaveable { mutableStateOf(false) }
     val picture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(viewModel::setBackground) }
     FullScreen(true)
+    EdgeColour(MaterialTheme.colorScheme.surfaceContainerHighest)
     BackHandler(onBack = onClose)
+    val choices: @Composable () -> Unit = {
+        Pill(stringResource(R.string.cover_close), false, icon = Ui.drawable.ic_fullscreen_exit, onClick = onClose)
+        Pill(stringResource(R.string.cover_move_texts), moving, icon = Ui.drawable.ic_open_with) { moving = !moving }
+        Pill(stringResource(R.string.cover_outlines), state.outlines, icon = Ui.drawable.ic_border_style) { viewModel.toggleOutlines() }
+        Pill(stringResource(R.string.cover_undo), false, enabled = state.steps > 0, icon = Ui.drawable.ic_undo) { viewModel.undo() }
+        Pill("${(zoom.scale * 100).toInt()} %", zoom.zoomed, icon = Ui.drawable.ic_zoom_out_map) { zoom.fit() }
+        Pill(stringResource(R.string.cover_picture_cover_behind), state.background != null, icon = Ui.drawable.ic_image) { if (state.background == null) picture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else viewModel.setBackground(null) }
+        if (state.background != null) Pill(stringResource(R.string.cover_print_picture_too), state.printBackground, icon = Ui.drawable.ic_print) { viewModel.setPrintBackground(!state.printBackground) }
+    }
+    val sheet: @Composable (Modifier) -> Unit = { m ->
+        ZoomBox(zoom, m, oneFinger = !moving) {
+            CoverCanvas(
+                state.cover, viewModel.store.painter, Modifier.padding(14.dp), state.background, state.outlines, state.part, onChoose = viewModel::choose, onStart = viewModel::remember,
+                onMove = if (moving) { i, dx, dy -> viewModel.restyle(i) { it.copy(left = (it.left + dx).coerceIn(-5f, 105f), top = (it.top + dy).coerceIn(-5f, 105f)) } } else null,
+            )
+        }
+    }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-        Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Pill(stringResource(R.string.cover_close), false, icon = Ui.drawable.ic_fullscreen_exit, onClick = onClose)
-                Pill(stringResource(R.string.cover_move_texts), moving, icon = Ui.drawable.ic_open_with) { moving = !moving }
-                Pill(stringResource(R.string.cover_outlines), state.outlines, icon = Ui.drawable.ic_border_style) { viewModel.toggleOutlines() }
-                Pill(stringResource(R.string.cover_undo), false, enabled = state.steps > 0, icon = Ui.drawable.ic_undo) { viewModel.undo() }
-                Pill("${(zoom.scale * 100).toInt()} %", zoom.zoomed, icon = Ui.drawable.ic_zoom_out_map) { zoom.fit() }
-                Pill(stringResource(R.string.cover_picture_cover_behind), state.background != null, icon = Ui.drawable.ic_image) { if (state.background == null) picture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else viewModel.setBackground(null) }
-                if (state.background != null) Pill(stringResource(R.string.cover_print_picture_too), state.printBackground, icon = Ui.drawable.ic_print) { viewModel.setPrintBackground(!state.printBackground) }
+        if (isSideways()) {
+            Row(Modifier.fillMaxSize().systemBarsPadding()) {
+                sheet(Modifier.weight(1f).fillMaxHeight())
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ToolRow { choices() }
+                    TextTools(state, viewModel)
+                }
             }
-            ZoomBox(zoom, Modifier.weight(1f).fillMaxWidth(), oneFinger = !moving) {
-                CoverCanvas(
-                    state.cover, viewModel.store.painter, Modifier.padding(14.dp), state.background, state.outlines, state.part, onChoose = viewModel::choose, onStart = viewModel::remember,
-                    onMove = if (moving) { i, dx, dy -> viewModel.restyle(i) { it.copy(left = (it.left + dx).coerceIn(-5f, 105f), top = (it.top + dy).coerceIn(-5f, 105f)) } } else null,
-                )
-            }
-            state.style?.let { style ->
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        } else {
+            Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                ToolRow(Modifier.padding(vertical = 8.dp), side = 12.dp) { choices() }
+                sheet(Modifier.weight(1f).fillMaxWidth())
+                if (state.style != null) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val name = CoverField.entries.getOrNull(state.part)?.label ?: stringResource(R.string.cover_free_text)
-                        Text(stringResource(R.string.cover_size_angle, name, style.size.toInt(), style.angle.toInt()), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Pill(stringResource(R.string.cover_smaller), false, icon = Ui.drawable.ic_remove) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(size = (it.size - 1).coerceAtLeast(4f)) } }
-                            Pill(stringResource(R.string.cover_larger), false, icon = Ui.drawable.ic_add) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(size = (it.size + 1).coerceAtMost(200f)) } }
-                            Pill(stringResource(R.string.cover_turn), false, icon = Ui.drawable.ic_rotate_right) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(angle = (it.angle + 5f) % 360) } }
-                            Pill(stringResource(R.string.cover_bold), style.bold, icon = Ui.drawable.ic_format_bold) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(bold = !it.bold) } }
-                            Pill(stringResource(R.string.cover_frame), style.border, icon = Ui.drawable.ic_crop_square) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(border = !it.border) } }
-                        }
+                        TextTools(state, viewModel)
                     }
                 }
             }
         }
+    }
+}
+
+/** How large the chosen text of the cover is, and how it stands. */
+@Composable
+private fun TextTools(state: CoverState, viewModel: CoverViewModel) {
+    val style = state.style ?: return
+    fun change(how: (CoverStyle) -> CoverStyle) {
+        viewModel.remember()
+        viewModel.restyle(state.part, how)
+    }
+    val name = CoverField.entries.getOrNull(state.part)?.label ?: stringResource(R.string.cover_free_text)
+    Text(stringResource(R.string.cover_size_angle, name, style.size.toInt(), style.angle.toInt()), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    ToolRow {
+        Pill(stringResource(R.string.cover_smaller), false, icon = Ui.drawable.ic_remove) { change { it.copy(size = (it.size - 1).coerceAtLeast(4f)) } }
+        Pill(stringResource(R.string.cover_larger), false, icon = Ui.drawable.ic_add) { change { it.copy(size = (it.size + 1).coerceAtMost(200f)) } }
+        Pill(stringResource(R.string.cover_turn), false, icon = Ui.drawable.ic_rotate_right) { change { it.copy(angle = (it.angle + 5f) % 360) } }
+        Pill(stringResource(R.string.cover_bold), style.bold, icon = Ui.drawable.ic_format_bold) { change { it.copy(bold = !it.bold) } }
+        Pill(stringResource(R.string.cover_frame), style.border, icon = Ui.drawable.ic_crop_square) { change { it.copy(border = !it.border) } }
     }
 }
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -66,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.printnest.core.parts.Bench
 import app.printnest.core.parts.Parcel
 import app.printnest.core.parts.SendSheet
 import app.printnest.core.policy.Word
@@ -73,8 +73,8 @@ import app.printnest.core.ui.ErrorView
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.TopBar
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -120,8 +120,8 @@ private fun Reader(state: ViewerState, viewModel: ViewerViewModel, onBack: () ->
     }
     LaunchedEffect(state.hit, state.hits.isNotEmpty()) { state.hits.getOrNull(state.hit)?.let { list.animateScrollToItem(it.page) } }
     if (searching) BackHandler { searching = false; viewModel.search("") }
-    Scaffold(
-        topBar = {
+    Bench(
+        top = {
             if (searching) SearchBar(state, viewModel) { searching = false; viewModel.search("") } else {
                 TopBar(state.document?.title.orEmpty(), onBack) {
                     IconButton({ searching = true }) { Glyph(Ui.drawable.ic_search, label = stringResource(R.string.viewer_search)) }
@@ -129,34 +129,29 @@ private fun Reader(state: ViewerState, viewModel: ViewerViewModel, onBack: () ->
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+        tools = { m ->
+            ToolRow(m, side = 6.dp, gap = 4.dp, align = Alignment.CenterHorizontally) {
                 if (state.chosen != null) {
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(stringResource(R.string.viewer_copy), true, icon = Ui.drawable.ic_content_copy) { copy(viewModel.chosenText()); viewModel.choose(null) }
-                        Pill(stringResource(R.string.viewer_whole_page), false, icon = Ui.drawable.ic_select_all) { state.chosen.let { c -> viewModel.choose(TextSpan(c.page, 0, Int.MAX_VALUE - 1)) } }
-                        Pill(stringResource(R.string.viewer_cancel), false, icon = Ui.drawable.ic_close) { viewModel.choose(null) }
-                    }
+                    ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy), { copy(viewModel.chosenText()); viewModel.choose(null) }, selected = true)
+                    ToolButton(Ui.drawable.ic_select_all, stringResource(R.string.viewer_whole_page), { state.chosen.let { c -> viewModel.choose(TextSpan(c.page, 0, Int.MAX_VALUE - 1)) } })
+                    ToolButton(Ui.drawable.ic_close, stringResource(R.string.viewer_cancel), { viewModel.choose(null) })
                 } else {
-                    Row(Modifier.fillMaxWidth().navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
-                        ToolButton(Ui.drawable.ic_print, stringResource(R.string.viewer_print), onPrint)
-                        ToolButton(Ui.drawable.ic_draw, stringResource(R.string.viewer_write_sign), { viewModel.setMode(ViewerMode.MARK) })
-                        ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy_all_text), { scope.launch { Mishaps.guard { viewModel.allText() }?.let(::copy) } })
-                        ToolButton(Ui.drawable.ic_grid_view, stringResource(R.string.viewer_sort_pages), { viewModel.setMode(ViewerMode.PAGES) })
-                        if (state.fields.isNotEmpty()) ToolButton(Ui.drawable.ic_edit_note, stringResource(R.string.viewer_fill), onForm)
-                        if (state.policy != null) ToolButton(Ui.drawable.ic_policy, stringResource(R.string.viewer_make_cover), onCover)
-                        ToolButton(Ui.drawable.ic_chat, stringResource(R.string.viewer_send), onSend)
-                    }
+                    ToolButton(Ui.drawable.ic_print, stringResource(R.string.viewer_print), onPrint)
+                    ToolButton(Ui.drawable.ic_draw, stringResource(R.string.viewer_write_sign), { viewModel.setMode(ViewerMode.MARK) })
+                    ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy_all_text), { scope.launch { Mishaps.guard { viewModel.allText() }?.let(::copy) } })
+                    ToolButton(Ui.drawable.ic_grid_view, stringResource(R.string.viewer_sort_pages), { viewModel.setMode(ViewerMode.PAGES) })
+                    if (state.fields.isNotEmpty()) ToolButton(Ui.drawable.ic_edit_note, stringResource(R.string.viewer_fill), onForm)
+                    if (state.policy != null) ToolButton(Ui.drawable.ic_policy, stringResource(R.string.viewer_make_cover), onCover)
+                    ToolButton(Ui.drawable.ic_chat, stringResource(R.string.viewer_send), onSend)
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) { padding ->
+        wide = 124.dp, notice = { SnackbarHost(snackbar) },
+    ) { room ->
         var scale by remember { mutableFloatStateOf(1f) }
         val across = rememberScrollState()
         BoxWithConstraints(
-            Modifier.fillMaxSize().padding(padding).pointerInput(Unit) {
+            room.pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     do {

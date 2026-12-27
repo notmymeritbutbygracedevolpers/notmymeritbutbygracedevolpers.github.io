@@ -77,6 +77,7 @@ import app.printnest.core.ui.ErrorView
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isCramped
 import app.printnest.core.ui.isSideways
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -101,6 +102,15 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
         Scaffold(topBar = { TopBar("", onBack) }) { p -> if (state.gone) ErrorView(app.printnest.core.model.PrintError.FileGone, Modifier.padding(p), stringResource(R.string.design_go_back), onBack) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() } }
         return
     }
+    val low = isSideways()
+    val buttons: @Composable (Modifier) -> Unit = { m ->
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+            Row(m.fillMaxWidth().padding(if (low) 10.dp else 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton(stringResource(R.string.design_save), { parcel = viewModel.parcel(all = true) }, Modifier.weight(1f), icon = Ui.drawable.ic_download, tonal = true)
+                BigButton(stringResource(R.string.design_print), viewModel::print, Modifier.weight(1f), icon = Ui.drawable.ic_print_fill, enabled = !state.busy)
+            }
+        }
+    }
     Scaffold(
         topBar = {
             TopBar(design.name, onBack) {
@@ -109,30 +119,29 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
                 IconButton({ parcel = viewModel.parcel(all = true) }) { Glyph(Ui.drawable.ic_download, label = stringResource(R.string.design_save_or_send)) }
             }
         },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BigButton(stringResource(R.string.design_save), { parcel = viewModel.parcel(all = true) }, Modifier.weight(1f), icon = Ui.drawable.ic_download, tonal = true)
-                    BigButton(stringResource(R.string.design_print), viewModel::print, Modifier.weight(1f), icon = Ui.drawable.ic_print_fill, enabled = !state.busy)
-                }
-            }
-        },
+        bottomBar = { if (!low) buttons(Modifier.navigationBarsPadding()) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
             val tools: @Composable (Modifier) -> Unit = { m ->
                 Surface(m, color = MaterialTheme.colorScheme.surfaceContainer) {
-                    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { Tools(state, design, viewModel, fitting) { fitting = it } }
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (low && design.pages.size > 1) Strip(state, design, viewModel)
+                        Tools(state, design, viewModel, fitting) { fitting = it }
+                    }
                 }
             }
             val room = maxHeight
-            if (maxWidth >= 720.dp || isSideways()) {
+            if (maxWidth >= 720.dp || low) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1.2f).fillMaxHeight()) {
                         Board(state, design, viewModel, fitting, Modifier.weight(1f).fillMaxWidth())
-                        if (design.pages.size > 1) Strip(state, design, viewModel)
+                        if (design.pages.size > 1 && !low) Strip(state, design, viewModel)
                     }
-                    tools(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        tools(Modifier.weight(1f).fillMaxWidth())
+                        if (low && !isCramped()) buttons(Modifier)
+                    }
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {

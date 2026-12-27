@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -73,6 +74,8 @@ import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.TileGrid
 import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isCramped
+import app.printnest.core.ui.isSideways
 import app.printnest.render.create.CardDesign
 import app.printnest.render.create.CardDetails
 import app.printnest.render.create.CodeKind
@@ -148,28 +151,43 @@ fun MakerScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: MakerV
     val title = nameOf(state.maker)
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.shown(); onReady(it) } }
     val image by produceState<Bitmap?>(null, state.copy(busy = false, ready = null, error = null)) { value = viewModel.preview(state) }
-    Scaffold(
-        topBar = { TopBar(title, onBack) },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                BigButton(stringResource(R.string.templates_continue_print), { viewModel.finish(title) }, Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), enabled = state.complete && !state.busy, icon = Ui.drawable.ic_print_fill)
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().height(300.dp).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                val shown = image
-                when {
-                    state.busy -> CircularProgressIndicator()
-                    shown != null -> Image(shown.asImageBitmap(), stringResource(R.string.templates_preview_first_page), Modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).background(Color.White), contentScale = ContentScale.Fit)
-                    else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Illustration(Art.CREATE, Modifier.size(230.dp, 163.dp))
-                        Text(hintFor(state.maker), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+    val low = isSideways()
+    val go: @Composable (Modifier) -> Unit = { m ->
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+            BigButton(stringResource(R.string.templates_continue_print), { viewModel.finish(title) }, m.fillMaxWidth().padding(if (low) 10.dp else 16.dp), enabled = state.complete && !state.busy, icon = Ui.drawable.ic_print_fill)
+        }
+    }
+    val sheet: @Composable (Modifier) -> Unit = { m ->
+        Box(m.padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+            val shown = image
+            when {
+                state.busy -> CircularProgressIndicator()
+                shown != null -> Image(shown.asImageBitmap(), stringResource(R.string.templates_preview_first_page), Modifier.shadow(8.dp, MaterialTheme.shapes.extraSmall).background(Color.White), contentScale = ContentScale.Fit)
+                else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Illustration(Art.CREATE, Modifier.size(230.dp, 163.dp))
+                    Text(hintFor(state.maker), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Form(state, viewModel)
+        }
+    }
+    val form: @Composable (Modifier) -> Unit = { m -> Column(m.padding(horizontal = 16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) { Form(state, viewModel) } }
+    Scaffold(
+        topBar = { TopBar(title, onBack) }, bottomBar = { if (!low) go(Modifier.navigationBarsPadding()) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        if (low) {
+            Row(Modifier.fillMaxSize().padding(padding)) {
+                sheet(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 16.dp))
+                Column(Modifier.weight(1.1f).fillMaxHeight()) {
+                    form(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                    if (!isCramped()) go(Modifier)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                sheet(Modifier.fillMaxWidth().height(300.dp).padding(horizontal = 16.dp))
+                form(Modifier.fillMaxWidth())
+            }
         }
     }
     state.error?.let { e -> AlertDialog(viewModel::shown, confirmButton = { Button(viewModel::shown) { Text(stringResource(R.string.templates_ok)) } }, title = { Text(e.title) }, text = { Text("${e.message}\n\n${e.nextStep}") }) }

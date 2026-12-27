@@ -77,6 +77,7 @@ import app.printnest.core.model.Place
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Dial
+import app.printnest.core.ui.EdgeColour
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Note
@@ -85,6 +86,7 @@ import app.printnest.core.ui.Pills
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.TopBar
 import app.printnest.core.ui.isSideways
 import kotlin.math.roundToInt
@@ -163,8 +165,15 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
     }
 
     if (full && !fresh) {
+        EdgeColour(MaterialTheme.colorScheme.surfaceContainerHighest)
         canvas(Modifier.fillMaxSize())
     } else {
+        val low = isSideways()
+        val go: @Composable (Modifier) -> Unit = { m ->
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+                BigButton(stringResource(R.string.photos_continue_print), { viewModel.finish(title) }, m.fillMaxWidth().padding(12.dp), enabled = !state.project.isEmpty && state.making == null && !state.loading, icon = Ui.drawable.ic_print_fill)
+            }
+        }
         Scaffold(
             topBar = {
                 TopBar(title, leave) {
@@ -172,18 +181,14 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
                     IconButton(viewModel::redo, enabled = state.canRedo) { Glyph(Ui.drawable.ic_redo, label = stringResource(R.string.photos_redo)) }
                 }
             },
-            bottomBar = {
-                if (!fresh) Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                    BigButton(stringResource(R.string.photos_continue_print), { viewModel.finish(title) }, Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), enabled = !state.project.isEmpty && state.making == null && !state.loading, icon = Ui.drawable.ic_print_fill)
-                }
-            },
+            bottomBar = { if (!fresh && !low) go(Modifier.navigationBarsPadding()) },
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
             if (fresh) Fresh(Modifier.fillMaxSize().padding(padding), pick) { blank = true } else BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 val panel: @Composable (Modifier) -> Unit = { m ->
                     Column(m.background(MaterialTheme.colorScheme.background)) {
                         if (state.selected != null) {
-                            tools(Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                            tools((if (low) Modifier.weight(1f) else Modifier).padding(horizontal = 8.dp, vertical = 4.dp))
                         } else {
                             Sections(section) { section = it }
                             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -197,9 +202,10 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
                                 Spacer(Modifier.height(8.dp))
                             }
                         }
+                        if (low) go(Modifier)
                     }
                 }
-                if (maxWidth >= 720.dp || isSideways()) {
+                if (maxWidth >= 720.dp || low) {
                     Row(Modifier.fillMaxSize()) {
                         canvas(Modifier.weight(1.3f).fillMaxHeight())
                         panel(Modifier.weight(1f).fillMaxHeight())
@@ -365,7 +371,7 @@ private val INKS = listOf(Color.White, Color(0xFF14213D), Color.Black, Color(0xF
 private val PAPERS = listOf(Color.White, Color(0xFFFFF7E6), Color(0xFFFFE3EC), Color(0xFFE3F2FD), Color(0xFFE6F4EA), Color(0xFFEDE7F6), Color(0xFFFFF59D), Color(0xFF14213D), Color.Black)
 
 @Composable
-private fun Colours(colours: List<Color>, chosen: Int, onChoose: (Int) -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun Colours(colours: List<Color>, chosen: Int, onChoose: (Int) -> Unit) = ToolRow(gap = 10.dp) {
     colours.forEachIndexed { i, c ->
         val on = c.toArgb() == chosen
         val name = stringResource(R.string.photos_colour, i + 1)
@@ -417,7 +423,7 @@ private fun ThingTools(state: PhotosState, vm: PhotosViewModel, modifier: Modifi
     var exact by rememberSaveable(id) { mutableStateOf(false) }
     val loose = state.project.byHand || photo == null
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        ToolRow(gap = 0.dp) {
             if (photo != null) PhotoTools(photo, vm) else ToolButton(Ui.drawable.ic_edit, stringResource(R.string.photos_change_text), { onWords(id) })
             ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.photos_copy), { vm.change { it.copying(id) } })
             ToolButton(Ui.drawable.ic_delete, stringResource(R.string.photos_delete), { vm.change { it.removing(id) } })
@@ -438,7 +444,7 @@ private fun PhotoTools(p: PagePhoto, vm: PhotosViewModel) {
 }
 
 @Composable
-private fun LooseTools(id: Long, photo: Boolean, vm: PhotosViewModel) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+private fun LooseTools(id: Long, photo: Boolean, vm: PhotosViewModel) = ToolRow(gap = 0.dp) {
     if (photo) {
         ToolButton(Ui.drawable.ic_flip_to_front, stringResource(R.string.photos_front), { vm.change { it.toFront(id) } })
         ToolButton(Ui.drawable.ic_flip_to_back, stringResource(R.string.photos_back), { vm.change { it.toBack(id) } })
@@ -469,7 +475,7 @@ private fun WordsDialog(old: PageWords?, onDismiss: () -> Unit, onDone: (String,
     AlertDialog(
         onDismiss, title = { Text(if (old == null) stringResource(R.string.photos_add_text) else stringResource(R.string.photos_change_text)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.photos_any_language_works)) }, minLines = 2, shape = MaterialTheme.shapes.medium, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text))
                 Colours(INKS, color) { color = it }
                 SwitchLine(stringResource(R.string.photos_bold_letters), bold, { bold = it })

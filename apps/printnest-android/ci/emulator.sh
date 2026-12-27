@@ -51,6 +51,13 @@ else
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/Ward-report.pdf
 fi
 
+# Android 11 keeps this computer out of the folders of apps. There the app itself has to hand its pictures over.
+shots() {
+  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" && return
+  mkdir -p "$OUT/shots"
+  adb exec-out "run-as $APP sh -c 'cd /sdcard/Android/data/$APP/files && tar cf - shots'" | tar xf - -C "$OUT" || echo "NOT RUN: the pictures stay on this phone"
+}
+
 play_restarts() { grep -c "Killing .*:$APP/.*depends on provider com.google.android.gms/" "$OUT/logcat.txt"; }
 
 run() {
@@ -94,27 +101,28 @@ run all-files AllFilesTest
 if [ "$API" -ge 30 ]; then adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE default; sleep 3; fi
 # The phone on its side: every page has to fit, and everything has to be reachable. A large phone and a small one. The tests turn it.
 if [ "$API" = 26 ] || [ "$API" = 34 ]; then
-  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
+  shots; adb shell pm clear "$APP"
   run screens-sideways ScreensTest -e look sideways
   run photos-sideways PhotoPageTest -e look sideways
   run agent-sideways AgentTest -e look sideways
-  run designs-sideways DesignsTest#galleriesAndTheEditor -e look sideways
-  run tools-sideways ToolsTest#marksAndPagesAreKept -e look sideways
+  run keyboard-sideways KeyboardTest -e look sideways
+  run designs-sideways DesignsTest#galleriesAndTheEditor,app.printnest.DesignsTest#everyToolOfTheEditorWorks,app.printnest.DesignsTest#aPassportSheetGetsItsPhoto -e look sideways
+  run tools-sideways ToolsTest#marksAndPagesAreKept,app.printnest.ToolsTest#aDocumentIsReadSearchedAndMarked,app.printnest.ToolsTest#wordsOverACoveredPlaceAreSeen -e look sideways
   run scanner-sideways ScannerTest -e look sideways
 fi
 if [ "$API" = 34 ]; then
-  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
+  shots; adb shell pm clear "$APP"
   adb shell cmd uimode night yes
   run screens-dark ScreensTest -e look dark
   adb shell cmd uimode night no
-  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
+  shots; adb shell pm clear "$APP"
   adb shell wm size 1600x2560
   adb shell wm density 320
   run screens-tablet ScreensTest -e look tablet
   run photos-tablet PhotoPageTest -e look tablet
 fi
 fi
-adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || true
+shots
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
 # The finished, optimised APK: used through the screen only, because test code cannot reach into it.
 adb uninstall "$APP.test" > /dev/null; adb uninstall "$APP" > /dev/null

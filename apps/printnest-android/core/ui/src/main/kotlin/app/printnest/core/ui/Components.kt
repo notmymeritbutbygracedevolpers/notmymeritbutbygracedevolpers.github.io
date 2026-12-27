@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,8 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -48,16 +51,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -89,6 +93,10 @@ fun Badge(@DrawableRes icon: Int, container: Color, content: Color, modifier: Mo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
+    if (isCramped()) {
+        Spacer(Modifier.statusBarsPadding())
+        return
+    }
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() }) },
         navigationIcon = {
@@ -279,6 +287,20 @@ fun ToolButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modif
     }
 }
 
+/**
+ * Tools side by side. Usually a finger pulls the row along. On a phone that lies on its side the tools stand beside the page,
+ * where there is room for several rows, so all of them can be seen. [side] is the room to the left and right of them.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ToolRow(modifier: Modifier = Modifier, side: Dp = 0.dp, gap: Dp = 8.dp, align: Alignment.Horizontal = Alignment.Start, content: @Composable () -> Unit) {
+    if (isSideways()) {
+        FlowRow(modifier.fillMaxWidth().padding(horizontal = side), horizontalArrangement = Arrangement.spacedBy(gap, align), verticalArrangement = Arrangement.spacedBy(gap)) { content() }
+    } else {
+        Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = side), Arrangement.spacedBy(gap, align), Alignment.CenterVertically) { content() }
+    }
+}
+
 /** Hides the clock and the buttons of the phone while [on] is true. A swipe from the edge brings them back for a moment. */
 @Composable
 fun FullScreen(on: Boolean) {
@@ -310,11 +332,34 @@ fun StateView(art: Art, title: String, message: String, modifier: Modifier = Mod
 fun ErrorView(error: PrintError, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}, second: String? = null, onSecond: () -> Unit = {}) =
     StateView(Art.PROBLEM, error.title, "${error.message} ${error.nextStep}", modifier, action, onAction, second, onSecond)
 
-/** True for a phone that lies on its side: wide, and too low for tools above and below a page. The tools stand beside it then. */
+/** How the phone is held, as the first page of the app has measured it. */
+val LocalSideways = staticCompositionLocalOf { false }
+
+/** Whether a window of this size is wide, and too low for tools above and below a page. */
+fun lowAndWide(width: Dp, height: Dp): Boolean = width > height && height < 520.dp
+
+/** True for a phone that lies on its side. The tools stand beside the page then. */
 @Composable
-fun isSideways(): Boolean {
-    val window = LocalWindowInfo.current.containerSize
-    return window.width > window.height && with(LocalDensity.current) { window.height.toDp() } < 520.dp
+fun isSideways(): Boolean = LocalSideways.current
+
+/** Whether the keyboard covers half of a phone that lies on its side. */
+val LocalCramped = staticCompositionLocalOf { false }
+
+/** True when there is only room for what is being typed. Titles and large buttons wait until the keyboard is gone. */
+@Composable
+fun isCramped(): Boolean = LocalCramped.current
+
+/** The colour beside the page, where Android's buttons and the hole for the camera are while the phone lies on its side. Null is the colour of the app. */
+val LocalEdge = staticCompositionLocalOf<MutableState<Color?>> { mutableStateOf(null) }
+
+/** Lets a page that covers the whole screen, like the camera, reach the edge with its own [color]. */
+@Composable
+fun EdgeColour(color: Color) {
+    val edge = LocalEdge.current
+    DisposableEffect(edge, color) {
+        edge.value = color
+        onDispose { if (edge.value == color) edge.value = null }
+    }
 }
 
 /** One wrong tap must not take away what somebody has made. [what] names it, and [yes] is the button that goes on. */

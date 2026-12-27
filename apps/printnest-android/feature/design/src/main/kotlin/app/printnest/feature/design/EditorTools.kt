@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -76,6 +75,7 @@ import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
 import app.printnest.render.Quad
 import java.text.DateFormatSymbols
 import java.time.DayOfWeek
@@ -117,7 +117,7 @@ internal fun ColumnScope.Tools(state: EditorState, design: Design, viewModel: Ed
 }
 
 @Composable
-private fun Bar(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), content = content)
+private fun Bar(content: @Composable () -> Unit) = ToolRow(side = 8.dp, gap = 2.dp, content = content)
 
 /** What can be done with every part. */
 @Composable
@@ -182,7 +182,7 @@ private fun ColumnScope.TextTools(item: TextItem, viewModel: EditorViewModel) {
     fun look(change: (app.printnest.core.design.TextLook) -> app.printnest.core.design.TextLook) = viewModel.change { val t = it as TextItem; t.copy(look = change(t.look)) }
     OutlinedTextField(item.text, { v -> viewModel.change { (it as TextItem).copy(text = v) } }, Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) viewModel.remember() }, label = { Text(item.role.ifEmpty { stringResource(R.string.design_text) }) }, shape = MaterialTheme.shapes.large)
     Dial(stringResource(R.string.design_size_mm), item.look.size, 1f..(item.look.size * 2).coerceAtLeast(40f), { v -> look { it.copy(size = v) } }, step = 0.5f)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Face.entries.forEach { f -> Pill(f.label, item.look.face == f) { viewModel.remember(); look { it.copy(face = f) } } } }
+    ToolRow { Face.entries.forEach { f -> Pill(f.label, item.look.face == f) { viewModel.remember(); look { it.copy(face = f) } } } }
     Colors(item.look.paint.colors.first()) { c -> viewModel.remember(); look { it.copy(paint = Coat(c)) } }
     Pills(listOf(Side.START, Side.MIDDLE, Side.END), item.look.align, { v -> viewModel.remember(); look { it.copy(align = v) } }, { when (it) { Side.START -> stringResource(R.string.design_left); Side.MIDDLE -> stringResource(R.string.design_middle); else -> stringResource(R.string.design_right) } })
     Dial(stringResource(R.string.design_between_lines), item.look.line * 100, 80f..240f, { v -> look { it.copy(line = v / 100) } }, step = 5f)
@@ -197,7 +197,7 @@ private fun ColumnScope.PhotoTools(item: PhotoItem, viewModel: EditorViewModel, 
     BigButton(if (item.photo.isEmpty()) stringResource(R.string.design_choose_photo) else stringResource(R.string.design_another_photo), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add_a_photo, tonal = item.photo.isNotEmpty())
     Text(stringResource(R.string.design_mm_best_dots, item.frame.w.roundToInt(), item.frame.h.roundToInt(), dots(item.frame.w), dots(item.frame.h)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (item.photo.isEmpty()) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    ToolRow {
         Pill(stringResource(R.string.design_fit_into_frame), fitting, icon = Ui.drawable.ic_open_with) { onFit(!fitting) }
         Pill(stringResource(R.string.design_cut_freely), false, icon = Ui.drawable.ic_crop) { cutting = true }
         Pill(stringResource(R.string.design_turn), false, icon = Ui.drawable.ic_rotate_right) { viewModel.replacePhoto({ app.printnest.render.ImageTools.apply(it, app.printnest.render.ImageEdit(quarterTurns = 1)) }, keepCrop = false) }
@@ -208,7 +208,7 @@ private fun ColumnScope.PhotoTools(item: PhotoItem, viewModel: EditorViewModel, 
         val small by produceState<Bitmap?>(null, item.photo) { value = viewModel.photo(400_000) }
         LookStrip(small, PageLook.ORIGINAL, { look -> if (look != PageLook.ORIGINAL) viewModel.treat(look) })
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { PhotoShape.entries.forEach { s -> Pill(s.label, item.shape == s) { viewModel.remember(); viewModel.change { (it as PhotoItem).copy(shape = s, radius = if (s == PhotoShape.ROUND && item.radius == 0f) 4f else item.radius) } } } }
+    ToolRow { PhotoShape.entries.forEach { s -> Pill(s.label, item.shape == s) { viewModel.remember(); viewModel.change { (it as PhotoItem).copy(shape = s, radius = if (s == PhotoShape.ROUND && item.radius == 0f) 4f else item.radius) } } } }
     Dial(stringResource(R.string.design_border_mm), item.borderWidth, 0f..8f, { v -> viewModel.change { (it as PhotoItem).copy(borderWidth = v) } }, step = 0.25f)
     if (item.borderWidth > 0) Colors(item.border.colors.first()) { c -> viewModel.remember(); viewModel.change { (it as PhotoItem).copy(border = Coat(c)) } }
     if (cutting) {
@@ -227,7 +227,7 @@ private fun ColumnScope.PhotoTools(item: PhotoItem, viewModel: EditorViewModel, 
 }
 
 @Composable
-private fun Colors(now: Int, onPick: (Int) -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun Colors(now: Int, onPick: (Int) -> Unit) = ToolRow(gap = 10.dp) {
     val name = stringResource(R.string.design_colour)
     COLORS.forEach { c ->
         val on = now == c.toArgb()

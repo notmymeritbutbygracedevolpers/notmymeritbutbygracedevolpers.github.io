@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -73,10 +74,13 @@ import app.printnest.core.model.Place
 import app.printnest.core.model.SizePt
 import app.printnest.core.parts.leaving
 import app.printnest.core.ui.Dial
+import app.printnest.core.ui.EdgeColour
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.ToolRow
+import app.printnest.core.ui.isSideways
 import app.printnest.render.create.PhotoPainter
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -97,6 +101,7 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
     val bitmap = sharp ?: small
     var full by rememberSaveable { mutableStateOf(false) }
     FullScreen(full)
+    EdgeColour(MaterialTheme.colorScheme.surfaceContainerHighest)
     val leave = leaving(edit != photo.edit, { onDone(edit) }, onCancel)
     BackHandler(full) { full = false }
 
@@ -111,6 +116,24 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
                 CropFrame(edit, file, bitmap, ratio) { edit = edit.copy(crop = it) }
             } else {
                 Result(edit, file, bitmap)
+            }
+        }
+    }
+    val sections: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            ToolButton(Ui.drawable.ic_crop, stringResource(R.string.photos_crop), { part = Part.CROP }, selected = part == Part.CROP)
+            ToolButton(Ui.drawable.ic_straighten, stringResource(R.string.photos_straighten), { part = Part.STRAIGHTEN }, selected = part == Part.STRAIGHTEN)
+            ToolButton(Ui.drawable.ic_contrast, stringResource(R.string.photos_colours), { part = Part.COLOURS }, selected = part == Part.COLOURS)
+            ToolButton(Ui.drawable.ic_palette, stringResource(R.string.photos_filters), { part = Part.FILTERS }, selected = part == Part.FILTERS)
+        }
+    }
+    val tools: @Composable (Modifier) -> Unit = { m ->
+        Column(m.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            when (part) {
+                Part.CROP -> CropTools(ratio, edit, { e -> edit = framed(e, ratio) }) { ratio = it; edit = framed(edit, it) }
+                Part.STRAIGHTEN -> Dial(stringResource(R.string.photos_straighten_2, edit.tilt.roundToInt()), edit.tilt, -20f..20f, { edit = edit.copy(tilt = it) })
+                Part.COLOURS -> ColourTools(edit.look) { edit = edit.copy(look = it) }
+                Part.FILTERS -> FilterTools(edit, small) { edit = edit.copy(look = edit.look.copy(filter = it)) }
             }
         }
     }
@@ -133,22 +156,22 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
                 IconButton({ full = true }) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.photos_full_screen)) }
                 Button({ onDone(edit) }) { Text(stringResource(R.string.photos_done)) }
             }
-            picture(Modifier.fillMaxWidth().weight(1f))
-            Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 12.dp) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-                    Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        when (part) {
-                            Part.CROP -> CropTools(ratio, edit, { e -> edit = framed(e, ratio) }) { ratio = it; edit = framed(edit, it) }
-                            Part.STRAIGHTEN -> Dial(stringResource(R.string.photos_straighten, edit.tilt.roundToInt()), edit.tilt, -20f..20f, { edit = edit.copy(tilt = it) })
-                            Part.COLOURS -> ColourTools(edit.look) { edit = edit.copy(look = it) }
-                            Part.FILTERS -> FilterTools(edit, small) { edit = edit.copy(look = edit.look.copy(filter = it)) }
+            if (isSideways()) {
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    picture(Modifier.weight(1f).fillMaxHeight())
+                    Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 28.dp), shadowElevation = 12.dp) {
+                        Column(Modifier.padding(vertical = 8.dp)) {
+                            sections()
+                            tools(Modifier.weight(1f).padding(top = 8.dp))
                         }
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ToolButton(Ui.drawable.ic_crop, stringResource(R.string.photos_crop), { part = Part.CROP }, selected = part == Part.CROP)
-                        ToolButton(Ui.drawable.ic_straighten, stringResource(R.string.photos_straighten_2), { part = Part.STRAIGHTEN }, selected = part == Part.STRAIGHTEN)
-                        ToolButton(Ui.drawable.ic_contrast, stringResource(R.string.photos_colours), { part = Part.COLOURS }, selected = part == Part.COLOURS)
-                        ToolButton(Ui.drawable.ic_palette, stringResource(R.string.photos_filters), { part = Part.FILTERS }, selected = part == Part.FILTERS)
+                }
+            } else {
+                picture(Modifier.fillMaxWidth().weight(1f))
+                Surface(color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shadowElevation = 12.dp) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                        tools(Modifier.heightIn(max = 260.dp))
+                        sections()
                     }
                 }
             }
@@ -164,7 +187,7 @@ private fun CropTools(ratio: Float, edit: PhotoEdit, onEdit: (PhotoEdit) -> Unit
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         shapes.forEach { s -> Pill(s.name, ratio == s.ratio || (s.ratio > 0 && ratio == 1 / s.ratio)) { onRatio(s.ratio) } }
     }
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    ToolRow(gap = 4.dp) {
         ToolButton(Ui.drawable.ic_rotate_left, stringResource(R.string.photos_turn_left), { onEdit(edit.turnedRight().turnedRight().turnedRight()) })
         ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.photos_turn_right), { onEdit(edit.turnedRight()) })
         ToolButton(Ui.drawable.ic_flip, stringResource(R.string.photos_mirror), { onEdit(edit.mirrored()) })
@@ -184,7 +207,7 @@ private fun ColourTools(look: PhotoLook, onChange: (PhotoLook) -> Unit) {
 private fun ColourDial(title: String, value: Float, onChange: (Float) -> Unit) = Dial("$title: ${(value * 100).roundToInt()}", value * 100, -100f..100f, { onChange(it / 100) }, step = 5f)
 
 @Composable
-private fun FilterTools(edit: PhotoEdit, small: Bitmap?, onChoose: (PhotoFilter) -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun FilterTools(edit: PhotoEdit, small: Bitmap?, onChoose: (PhotoFilter) -> Unit) = ToolRow(gap = 10.dp) {
     val shape = RoundedCornerShape(14.dp)
     PhotoFilter.entries.forEach { f ->
         val on = edit.look.filter == f

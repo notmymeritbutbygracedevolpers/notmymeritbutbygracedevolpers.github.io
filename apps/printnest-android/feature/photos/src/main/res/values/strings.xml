@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="photos_crop">Crop</string>
+    <string name="photos_straighten">Straighten</string>
+    <string name="photos_colours">Colours</string>
+    <string name="photos_filters">Filters</string>
+    <string name="photos_straighten_2">Straighten: %1$d°</string>
     <string name="photos_done">Done</string>
     <string name="photos_leave_full_screen">Leave full screen</string>
     <string name="photos_cancel">Cancel</string>
     <string name="photos_edit_photo">Edit photo</string>
     <string name="photos_reset">Reset</string>
     <string name="photos_full_screen">Full screen</string>
-    <string name="photos_straighten">Straighten: %1$d°</string>
-    <string name="photos_crop">Crop</string>
-    <string name="photos_straighten_2">Straighten</string>
-    <string name="photos_colours">Colours</string>
-    <string name="photos_filters">Filters</string>
     <string name="photos_free">Free</string>
     <string name="photos_whole_photo">Whole photo</string>
     <string name="photos_square">Square</string>

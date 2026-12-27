@@ -57,6 +57,7 @@ import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.isSideways
 import app.printnest.render.share.Signs
 import kotlin.math.roundToInt
@@ -76,28 +77,33 @@ fun SignDialog(signs: Signs, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     if (deleting) AskFirst(stringResource(R.string.parts_delete_saved_signatures), "", stringResource(R.string.parts_delete), { deleting = false }) { scope.launch { saved.forEach { signs.delete(it) }; version++ } }
     val use: () -> Unit = { scope.launch { Mishaps.guard { signs.addSignature(drawn(lines, ink.toArgb())) }?.let(onPick) } }
     val sideways = isSideways()
+    val buttons: @Composable () -> Unit = {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.weight(1f), tonal = true)
+            BigButton(stringResource(R.string.parts_use), use, Modifier.weight(1f), enabled = lines.any { it.size > 2 })
+        }
+    }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(if (sideways) 8.dp else 16.dp), shape = MaterialTheme.shapes.extraLarge) {
             if (sideways) {
                 Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Pad(lines, ink, Modifier.weight(1f))
-                    Column(Modifier.width(250.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Saved(signs, saved, onPick)
-                        Choices(lines, ink, { ink = it }, saved.isNotEmpty()) { deleting = true }
-                        BigButton(stringResource(R.string.parts_use), use, Modifier.fillMaxWidth(), enabled = lines.any { it.size > 2 })
-                        BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.fillMaxWidth(), tonal = true)
+                    Column(Modifier.width(270.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(stringResource(R.string.parts_sign_finger), style = MaterialTheme.typography.titleMedium)
+                            Saved(signs, saved, onPick)
+                            Choices(lines, ink, { ink = it }, saved.isNotEmpty()) { deleting = true }
+                        }
+                        buttons()
                     }
                 }
             } else {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.parts_sign_finger), style = MaterialTheme.typography.titleLarge)
                     Saved(signs, saved, onPick)
-                    Pad(lines, ink, Modifier.fillMaxWidth())
+                    Box(Modifier.fillMaxWidth().weight(1f, fill = false), contentAlignment = Alignment.Center) { Pad(lines, ink, Modifier) }
                     Choices(lines, ink, { ink = it }, saved.isNotEmpty()) { deleting = true }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.weight(1f), tonal = true)
-                        BigButton(stringResource(R.string.parts_use), use, Modifier.weight(1f), enabled = lines.any { it.size > 2 })
-                    }
+                    buttons()
                 }
             }
         }
@@ -119,7 +125,7 @@ private fun Saved(signs: Signs, saved: List<String>, onPick: (String) -> Unit) {
 }
 
 @Composable
-private fun Choices(lines: SnapshotStateList<List<Offset>>, ink: Color, onInk: (Color) -> Unit, some: Boolean, onDelete: () -> Unit) = Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Choices(lines: SnapshotStateList<List<Offset>>, ink: Color, onInk: (Color) -> Unit, some: Boolean, onDelete: () -> Unit) = ToolRow {
     Pill(stringResource(R.string.parts_blue_ink), ink == BLUE) { onInk(BLUE) }
     Pill(stringResource(R.string.parts_black_ink), ink == Color.Black) { onInk(Color.Black) }
     Pill(stringResource(R.string.parts_start_again), false, enabled = lines.isNotEmpty(), icon = Ui.drawable.ic_replay) { lines.clear() }
