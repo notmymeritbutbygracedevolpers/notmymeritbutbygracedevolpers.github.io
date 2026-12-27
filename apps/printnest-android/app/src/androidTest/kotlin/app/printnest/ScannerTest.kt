@@ -32,8 +32,6 @@ class ScannerTest {
     private val walk by lazy { Walker(app, "scan") }
     private val shelf get() = Support.hooks.shelf()
 
-    private fun back() = app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }.also { app.waitForIdle() }
-
     /** Which phones have a camera is decided in the workflow file. The others show that the app copes without one. */
     private val hasCamera get() = Build.VERSION.SDK_INT in setOf(30, 34)
 
