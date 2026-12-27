@@ -30,8 +30,8 @@ class ContactsTest {
     }
 
     @Test fun spellingsThatSoundTheSameAreClose() {
-        assertEquals(12, ContactMatcher.likeness("CHEENIKUZHY", "CHEENIKUZHI"))
-        assertEquals(0, ContactMatcher.likeness("BABU", "BIJU"))
+        assertEquals(12, ContactMatcher.likeness("NEDUMKANDAM", "NEDUNKANDAM"))
+        assertEquals(0, ContactMatcher.likeness("BABU", "SAJU"))
     }
 
     @Test fun phoneNumbersInText() {

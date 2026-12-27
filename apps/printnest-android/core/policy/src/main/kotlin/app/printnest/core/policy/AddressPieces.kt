@@ -40,7 +40,7 @@ object AddressPieces {
 
     private fun word(text: String): String = text.uppercase().filter { it.isLetter() }
 
-    /** The same place, also when it is spelled a little differently: CHEENIKUZHY P.O and CHEENIKUZHI. */
+    /** The same place, also when it is spelled a little differently: KANJIRAPPALLY P.O and KANJIRAPALLI. */
     private fun same(a: String, b: String): Boolean {
         fun sound(t: String) = word(t.replace(POST, "")).replace('Y', 'I').replace("KK", "K").replace("TT", "T").replace("LL", "L").replace("NN", "N").replace("ZH", "Z").trimEnd('A', 'E', 'I', 'O', 'U')
         val x = sound(a)

@@ -1,5 +1,5 @@
 """Creates the files that the emulator tests open. Run from the project folder: python3 ci/fixtures.py"""
-import io, os, shutil
+import io, os, re, shutil
 import pymupdf
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -63,4 +63,25 @@ mask = paper.convert("L").point(lambda _: 255).transform(table.size, Image.PERSP
 table.paste(paper.transform(table.size, Image.PERSPECTIVE, tuple(coefficients), Image.BICUBIC), (0, 0), mask)
 shade = Image.linear_gradient("L").resize(table.size).point(lambda v: 150 + v * 105 // 255)
 Image.composite(table, Image.new("RGB", table.size), shade).filter(ImageFilter.GaussianBlur(1)).save(f"{OUT}/page-photo.jpg", quality=88)
+# Policies with made-up people, set like the real ones. The unit tests of the reader hold the words and their places.
+def policy(name, path):
+    source = open("core/policy/src/test/kotlin/app/printnest/core/policy/Layouts.kt", encoding="utf-8").read()
+    part = source[source.index(f"fun {name}()"):]
+    part = part[:part.index("\n    )\n")]
+    doc = pymupdf.open()
+    for sheet in part.split("Sheet()")[1:]:
+        page = doc.new_page(width=595, height=842)
+        for x, y, text in re.findall(r'\.at\(([\d.]+), ([\d.]+), "((?:[^"\\]|\\.)*)"', sheet):
+            words = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), text)
+            # The fonts of every PDF reader have no Hindi. The words beside it are in English too.
+            words = re.sub(r"[^\x20-\x7e]+", "", words).strip()
+            page.insert_text((float(x), float(y)), words, fontsize=8)
+        page.draw_rect((40, 700, 555, 760), fill=(0.93, 0.96, 1), color=(0.1, 0.3, 0.7))
+        page.insert_text((60, 735), "Specimen for tests. No real policy.", fontsize=12)
+    doc.save(path)
+
+
+policy("nationalMotor", f"{OUT}/policy.pdf")
+policy("nationalHealth", f"{OUT}/policy-health.pdf")
+shutil.copy("ci/cover-in-chrome.png", OUT)
 print(sorted((f, os.path.getsize(f"{OUT}/{f}")) for f in os.listdir(OUT)))

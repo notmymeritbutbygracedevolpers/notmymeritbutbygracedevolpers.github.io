@@ -135,7 +135,8 @@ jobs:
           nohup ippeveprinter $common -d spool/pwg -p 8632 -m "Virtual PWG" -f image/pwg-raster "PWG only" > ipp-pwg.log 2>&1 &
           nohup ippeveprinter $common -d spool/urf -p 8633 -m "Virtual URF" -f image/urf "URF only" > ipp-urf.log 2>&1 &
           sudo nohup python3 ci/capture.py captures > capture.log 2>&1 &
-          sleep 3; cat ipp-*.log capture.log; ss -ltn | grep -E "863|910|9515"
+          nohup python3 ci/epson_scanner.py 1865 scanner.log > scanner-errors.log 2>&1 &
+          sleep 3; cat ipp-*.log capture.log; ss -ltn | grep -E "863|910|9515|1865"
       - name: Hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -150,7 +151,7 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           # Two of the phones are in India and speak American English, as many do there.
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none ${{ contains(fromJSON('[26, 34]'), matrix.api) && '-timezone Asia/Kolkata' || ' ' }}
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ contains(fromJSON('[30, 34]'), matrix.api) && 'emulated' || 'none' }} ${{ contains(fromJSON('[26, 34]'), matrix.api) && '-timezone Asia/Kolkata' || ' ' }}
           working-directory: apps/printnest-android
           script: bash ci/emulator.sh ${{ matrix.api }} ${{ github.ref != 'refs/heads/main' && contains(github.event.head_commit.message, '[script]') && 'script' || 'all' }}
       - name: Check what the printers received
@@ -189,6 +190,8 @@ jobs:
         run: |
           mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \;
           pip install --quiet pymupdf pillow numpy
+          # The virtual printer runs as root and draws what its scanner sees.
+          sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil > /dev/null
           python3 ci/fixtures.py > /dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm

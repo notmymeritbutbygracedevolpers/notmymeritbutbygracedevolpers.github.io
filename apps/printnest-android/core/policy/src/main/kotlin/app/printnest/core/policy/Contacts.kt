@@ -70,7 +70,7 @@ object ContactMatcher {
 
     private fun tokens(text: String): List<String> = text.uppercase().split(Regex("[^A-Z0-9]+")).filter { it.isNotEmpty() }
 
-    /** 20 for the same word, 12 for one that is only spelled differently, as in CHEENIKUZHY and CHEENIKUZHI. */
+    /** 20 for the same word, 12 for one that is only spelled differently, as in KATTAPPANA and KATTAPANA. */
     internal fun likeness(a: String, b: String): Int = when {
         a == b -> 20
         a.length < 4 || b.length < 4 || abs(a.length - b.length) > 2 -> 0
