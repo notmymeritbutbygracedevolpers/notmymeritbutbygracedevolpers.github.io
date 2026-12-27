@@ -101,6 +101,21 @@ class ScanShelf @Inject constructor(@ApplicationContext private val context: Con
 
     suspend fun changePage(id: String, edit: (ScanPage) -> ScanPage) = change { p -> p.copy(pages = p.pages.map { if (it.id == id) edit(it) else it }) }
 
+    /** Cuts or turns a page. What was written on it stays on the same place of the paper. */
+    suspend fun reshape(id: String, edit: (ScanPage) -> ScanPage) {
+        val page = open().pages.firstOrNull { it.id == id } ?: return
+        val picture = if (page.marks.isEmpty()) null else withContext(Dispatchers.IO) { ImageTools.decode(file(page), SMALL_PIXELS) }
+        changePage(id) { old ->
+            val next = edit(old)
+            if (picture == null) next else {
+                val from = PageView(old.quad, old.turns, picture.width, picture.height)
+                val to = PageView(next.quad, next.turns, picture.width, picture.height)
+                next.copy(marks = old.marks.map { it.carried(from, to) })
+            }
+        }
+        picture?.recycle()
+    }
+
     /** Starts again with nothing. */
     suspend fun clear() {
         change { ScanPile(paper = it.paper) }
@@ -293,6 +308,7 @@ class ScanShelf @Inject constructor(@ApplicationContext private val context: Con
 
         private val A4 = SizePt(595.28f, 841.89f)
         private const val FIND_PIXELS = 1_000_000
+        private const val SMALL_PIXELS = 100_000
         private const val CARD_PIXELS = 3_000_000
         private const val CARD_DOTS = 300f / 25.4f
         private const val CARD_LONG = 85.6f

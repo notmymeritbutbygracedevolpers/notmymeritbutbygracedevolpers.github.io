@@ -37,6 +37,7 @@
     <string name="parts_arrow">Arrow</string>
     <string name="parts_underline">Underline</string>
     <string name="parts_cross_out">Cross out</string>
+    <string name="parts_size">Size</string>
     <string name="parts_delete">Delete</string>
     <string name="parts_copy">Copy</string>
     <string name="parts_turn_left">Turn left</string>
@@ -45,7 +46,7 @@
     <string name="parts_redo">Redo</string>
     <string name="parts_sign">Sign</string>
     <string name="parts_picture">Picture</string>
-    <string name="parts_size">Size %1$d</string>
+    <string name="parts_size_2">Size %1$d</string>
     <string name="parts_bold">Bold</string>
     <string name="parts_keep_changes">Keep your changes?</string>
     <string name="parts_they_not_saved_yet">They are not saved yet.</string>
@@ -71,6 +72,7 @@
     <string name="parts_also_type_number_above">You can also type the number above.</string>
     <string name="parts_they_stay_phone_nothing_sent">They stay on this phone. Nothing is sent anywhere.</string>
     <string name="parts_use_number">Use this number</string>
+    <string name="parts_delete_saved_signatures">Delete the saved signatures?</string>
     <string name="parts_sign_finger">Sign with your finger</string>
     <string name="parts_saved_signature">Saved signature</string>
     <string name="parts_place_sign">Place to sign</string>

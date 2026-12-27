@@ -11,7 +11,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
+import app.printnest.core.data.SettingsRepository
 import app.printnest.core.data.UsualPaper
+import app.printnest.core.design.Bag
+import app.printnest.core.design.Json
 import app.printnest.core.model.PaperSize
 import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintError
@@ -41,9 +44,15 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,12 +100,32 @@ data class MakerState(
 }
 
 @HiltViewModel
-class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao) : ViewModel(Mishaps.scope()) {
+class MakerViewModel @Inject constructor(
+    saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao, private val prefs: SettingsRepository,
+) : ViewModel(Mishaps.scope()) {
     private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.CARDS
     private val _state = MutableStateFlow(
         MakerState(maker, paper = if (maker == Maker.POSTCARD) Papers.POSTCARD else UsualPaper.here(), copies = if (maker == Maker.CARDS) 10 else 8),
     )
     val state: StateFlow<MakerState> = _state.asStateFlow()
+
+    init {
+        if (maker == Maker.CARDS) viewModelScope.launch { rememberCard() }
+    }
+
+    /** Brings back the card of the last time, and keeps what is typed from now on. */
+    private suspend fun rememberCard() {
+        Bag.of(prefs.ownCard.first())?.let { b ->
+            val old = CardDetails(b.text("name"), b.text("role"), b.text("organisation"), b.text("phone"), b.text("email"), b.text("website"), b.text("address"))
+            _state.update { if (it.card == CardDetails()) it.copy(card = old, cardDesign = b.choice("design", it.cardDesign), color = b.int("color", it.color)) else it }
+        }
+        state.map { Triple(it.card, it.cardDesign, it.color) }.distinctUntilChanged().drop(1).collectLatest { (c, design, color) ->
+            delay(TYPING_MS)
+            prefs.setOwnCard(
+                Json.write(mapOf("name" to c.name, "role" to c.role, "organisation" to c.organisation, "phone" to c.phone, "email" to c.email, "website" to c.website, "address" to c.address, "design" to design.name, "color" to color)),
+            )
+        }
+    }
 
     fun change(edit: (MakerState) -> MakerState) = _state.update(edit)
 
@@ -196,5 +225,8 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
 
     private companion object {
         const val PREVIEW_PX = 1100f
+
+        /** After the last letter, so that not every letter is written to the phone by itself. */
+        const val TYPING_MS = 300L
     }
 }

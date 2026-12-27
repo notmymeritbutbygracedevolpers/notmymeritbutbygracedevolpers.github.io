@@ -96,7 +96,7 @@ internal fun MarkPane(state: ViewerState, viewModel: ViewerViewModel) {
                 IconButton({ viewModel.saveMarks(markup.marks) }, enabled = markup.marks.isNotEmpty() && !state.busy) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.viewer_done)) }
             }
         },
-        bottomBar = { Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) { MarkupBar(markup, viewModel.signs, page, size, Modifier.navigationBarsPadding().padding(vertical = 10.dp)) } },
+        bottomBar = { Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) { MarkupBar(markup, viewModel.marks, viewModel.signs, page, size, Modifier.navigationBarsPadding().padding(vertical = 10.dp)) } },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     ) { padding ->
         ZoomBox(zoom, Modifier.fillMaxSize().padding(padding), oneFinger = false) {
@@ -159,7 +159,7 @@ internal fun PagesPane(state: ViewerState, viewModel: ViewerViewModel) {
     if (cropping) {
         val page = picked.minOrNull() ?: 0
         val image by produceState<Bitmap?>(null, page) { value = viewModel.page(page, 1200) }
-        image?.let { b -> CropScreen(b, Quad.inset(0.04f), emptyList(), { q, _ -> cropping = false; viewModel.crop(q.xs.min(), q.ys.min(), 1 - q.xs.max(), 1 - q.ys.max(), picked.ifEmpty { null }) }, { cropping = false }, canSlant = false) }
+        image?.let { b -> CropScreen(b, Quad.inset(0.04f), emptyList(), { q, _ -> cropping = false; viewModel.crop(q.xs.min(), q.ys.min(), 1 - q.xs.max(), 1 - q.ys.max(), picked.ifEmpty { null }) }, { cropping = false }, canSlant = false, canTurn = false) }
     }
 }
 

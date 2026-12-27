@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -61,11 +61,15 @@ class ScreensTest {
             back()
         }
         walk.tap("Business cards")
-        app.onAllNodes(hasText("Name") and hasSetTextAction()).onFirst().performScrollTo().performTextInput("Asha Kumar")
-        app.onAllNodes(hasText("Job or role") and hasSetTextAction()).onFirst().performTextInput("Nursing student")
-        app.onAllNodes(hasText("Phone") and hasSetTextAction()).onFirst().performTextInput("+91 90000 00000")
+        app.onAllNodes(hasText("Name") and hasSetTextAction()).onFirst().performScrollTo().performTextReplacement("Asha Kumar")
+        app.onAllNodes(hasText("Job or role") and hasSetTextAction()).onFirst().performTextReplacement("Nursing student")
+        app.onAllNodes(hasText("Phone") and hasSetTextAction()).onFirst().performTextReplacement("+91 90000 00000")
         Espresso.closeSoftKeyboard()
         walk.shot("05-make-cards")
+        back()
+        // The next time nothing has to be typed again.
+        walk.tap("Business cards")
+        walk.wait("Asha Kumar")
         back()
         walk.tap("Home")
     }

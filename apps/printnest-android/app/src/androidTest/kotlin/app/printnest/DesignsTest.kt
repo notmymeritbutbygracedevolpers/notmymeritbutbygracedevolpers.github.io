@@ -33,6 +33,7 @@ import app.printnest.core.design.Face
 import app.printnest.core.design.Memorials
 import app.printnest.core.design.MonthWords
 import app.printnest.core.design.Ornament
+import app.printnest.core.design.Passports
 import app.printnest.core.design.PhotoItem
 import app.printnest.core.design.PhotoShape
 import app.printnest.core.design.Post
@@ -244,12 +245,13 @@ class DesignsTest {
         val before = checkNotNull(runBlocking { store.load(id) }).notes.size
         walk.tap("My days")
         walk.wait("Add this day")
+        walk.tap("15")
         for ((n, text) in listOf("Renewal KL-01", "Birthday of Asha").withIndex()) {
             step(text, id, {
                 app.onAllNodes(hasText("Birthday, renewal, code or note") and hasSetTextAction()).onFirst().performTextReplacement(text)
                 Espresso.closeSoftKeyboard()
                 walk.tap("Add this day")
-            }) { d -> d.notes.size == before + n + 1 && d.notes.any { it.text == text } }
+            }) { d -> d.notes.size == before + n + 1 && d.notes.any { it.text == text && it.month == 1 && it.day == 15 } }
         }
         walk.shot("17-days")
         walk.closeSheet()
@@ -282,6 +284,8 @@ class DesignsTest {
         walk.tap("Choose the photo")
         walk.takePhotos(1)
         walk.wait("Pull the edges or the corners", 60)
+        // The photo is seen turned at once, and the cut stays upright.
+        walk.tap("Turn")
         walk.shot("14-passport-cut")
         walk.tap("Done")
         walk.wait("Drawing", 60)
@@ -290,6 +294,7 @@ class DesignsTest {
         val start = checkNotNull(runBlocking { store.load(id) }).places()
         assertEquals("a photo card is filled", 8, start.size)
         assertTrue("every place has the photo", start.all { it.photo.isNotEmpty() && it.photo == start[0].photo })
+        assertEquals("the photo has the shape of a passport photo", Passports.SIZES[0].let { it.width / it.height }, ImageTools.ratio(store.photo(id, start[0].photo)), 0.02f)
         app.onAllNodes(hasText("best with", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         step("a border on all of them", id, { press("More: Border, mm") }) { d -> d.places().all { it.borderWidth > 0 } }
         walk.tap("Filters, plain paper")

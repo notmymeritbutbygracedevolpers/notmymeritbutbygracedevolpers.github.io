@@ -63,6 +63,7 @@ import app.printnest.core.parts.ZoomBox
 import app.printnest.core.parts.leaving
 import app.printnest.core.parts.rememberMarkup
 import app.printnest.core.parts.rememberZoom
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Pill
@@ -151,14 +152,16 @@ private fun Looks(page: ScanPage, count: Int, viewModel: ScanViewModel) {
 @Composable
 private fun Tools(page: ScanPage, pages: List<ScanPage>, index: Int, tool: Tool, viewModel: ScanViewModel, onTool: (Tool) -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
     ToolButton(Ui.drawable.ic_crop, stringResource(R.string.scan_crop), { onTool(Tool.CROP) })
-    ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.scan_turn), { viewModel.edit(page.id) { it.copy(turns = (it.turns + 1) % 4) } })
+    ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.scan_turn), { viewModel.reshape(page.id) { it.copy(turns = (it.turns + 1) % 4) } })
     ToolButton(Ui.drawable.ic_wand_stars, stringResource(R.string.scan_filters), { onTool(Tool.LOOK) }, selected = tool == Tool.LOOK)
     ToolButton(Ui.drawable.ic_tune, stringResource(R.string.scan_adjust), { onTool(Tool.TUNE) }, selected = tool == Tool.TUNE)
     ToolButton(Ui.drawable.ic_draw, stringResource(R.string.scan_write_sign_erase), { onTool(Tool.MARK) })
     ToolButton(Ui.drawable.ic_replay, stringResource(R.string.scan_take_again), { viewModel.again(page) })
     ToolButton(Ui.drawable.ic_arrow_back, stringResource(R.string.scan_earlier), { viewModel.move(index, index - 1) }, enabled = index > 0)
     ToolButton(Ui.drawable.ic_arrow_forward, stringResource(R.string.scan_later), { viewModel.move(index, index + 1) }, enabled = index < pages.size - 1)
-    ToolButton(Ui.drawable.ic_delete, stringResource(R.string.scan_delete), { viewModel.delete(page.id) })
+    var going by remember(page.id) { mutableStateOf(false) }
+    ToolButton(Ui.drawable.ic_delete, stringResource(R.string.scan_delete), { going = true })
+    if (going) AskFirst(stringResource(R.string.scan_delete_page), "", stringResource(R.string.scan_delete), { going = false }) { viewModel.delete(page.id) }
 }
 
 @Composable
@@ -178,7 +181,7 @@ private fun Crop(page: ScanPage, viewModel: ScanViewModel, onClose: () -> Unit) 
     val shapes = listOf(CropShape(stringResource(R.string.scan_free), 0f), CropShape("A4", 210f / 297f), CropShape(stringResource(R.string.scan_card), 85.6f / 54f), CropShape("1:1", 1f), CropShape("3:4", 0.75f), CropShape("4:3", 4f / 3f))
     picture?.let { b ->
         val slanted = page.quad != Quad.FULL
-        CropScreen(b, page.quad, shapes, { quad, turns -> viewModel.edit(page.id) { it.copy(quad = quad, turns = (it.turns + turns) % 4) }; onClose() }, onClose, slanted = slanted, onFind = { viewModel.findEdges(page) })
+        CropScreen(b, page.quad, shapes, { quad, turns -> viewModel.reshape(page.id) { it.copy(quad = quad, turns = turns) }; onClose() }, onClose, slanted = slanted, turned = page.turns, onFind = { viewModel.findEdges(page) })
     }
 }
 
@@ -195,7 +198,7 @@ private fun MarkPage(page: ScanPage, viewModel: ScanViewModel, onClose: () -> Un
         topBar = { TopBar(stringResource(R.string.scan_write_sign_erase), leave) { IconButton(keep) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.scan_done)) } } },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                picture?.let { MarkupBar(markup, viewModel.shelf.signs, 0, ScanShelf.markPage(it), Modifier.navigationBarsPadding().padding(vertical = 10.dp)) }
+                picture?.let { MarkupBar(markup, viewModel.shelf.marks, viewModel.shelf.signs, 0, ScanShelf.markPage(it), Modifier.navigationBarsPadding().padding(vertical = 10.dp)) }
             }
         },
     ) { padding ->

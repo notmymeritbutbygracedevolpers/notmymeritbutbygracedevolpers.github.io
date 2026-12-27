@@ -75,9 +75,9 @@ Your pages wait for you, even when the phone closes the app in between.
 | **Passport photos** | Choose the size, crop the head, print with cut lines. Eight fit on a photo card of 4 × 6 inches. Two people on one sheet: tap a photo and switch off **Change all copies together** |
 | **Card copies** | Front and back of cards, vehicle papers and bank books in ten layouts |
 | **Funeral cards** | 21 designs in Malayalam and English, for every paper from a photo card to a flex banner |
-| **Calendar** | A whole year or any months, 16 designs, a photo for each month, Malayalam names, your own days with colours and signs |
+| **Calendar** | A whole year or any months, 16 designs, a photo for each month, Malayalam names, and **My days** for your own days: tap the day, type a word, pick a colour and a sign |
 | **Addresses** | From and To on envelopes, cards and A4, or many labels on one sheet. Your own address is typed once |
-| **More** | Business cards, labels with QR codes and barcodes, postcards, lined paper, banners, contact lists |
+| **More** | Business cards (your own is remembered), labels with QR codes and barcodes, postcards, lined paper, banners, contact lists |
 
 In a design everything can be tapped: change the words, the letters, the colours, the photo, the place and the size. The app tells how many millimetres and dots a photo needs, so that you can prepare it in that size. Save as PDF, PNG, JPG, SVG or WebP, or print.
 

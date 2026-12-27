@@ -71,6 +71,7 @@ import app.printnest.core.model.PhotoPage
 import app.printnest.core.model.PhotoSetup
 import app.printnest.core.model.Place
 import app.printnest.core.model.SizePt
+import app.printnest.core.parts.leaving
 import app.printnest.core.ui.Dial
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
@@ -96,7 +97,8 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
     val bitmap = sharp ?: small
     var full by rememberSaveable { mutableStateOf(false) }
     FullScreen(full)
-    BackHandler { if (full) full = false else onCancel() }
+    val leave = leaving(edit != photo.edit, { onDone(edit) }, onCancel)
+    BackHandler(full) { full = false }
 
     /** Keeps the frame in the chosen shape after the photo was turned or another shape was picked. */
     fun framed(e: PhotoEdit, shape: Float): PhotoEdit = if (shape == 0f) e else e.copy(crop = CropBox().shapedTo(if (shape < 0) e.frame(file) else shape, e.frame(file)))
@@ -125,7 +127,7 @@ internal fun EditScreen(photo: PagePhoto, file: Float, small: Bitmap?, large: su
         }
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onCancel) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.photos_cancel)) }
+                IconButton(leave) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.photos_cancel)) }
                 Text(stringResource(R.string.photos_edit_photo), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 TextButton({ edit = PhotoEdit(); ratio = 0f }, enabled = edit != PhotoEdit()) { Text(stringResource(R.string.photos_reset)) }
                 IconButton({ full = true }) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.photos_full_screen)) }

@@ -55,6 +55,7 @@ import app.printnest.core.policy.CoverAlign
 import app.printnest.core.policy.CoverField
 import app.printnest.core.policy.CoverFiller
 import app.printnest.core.policy.PinDirectory
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Dial
 import app.printnest.core.ui.Glyph
@@ -65,6 +66,7 @@ import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SwitchLine
 import app.printnest.render.cover.CoverDesk
+import app.printnest.render.cover.KeptCover
 import java.text.DateFormat
 import java.util.Date
 import java.util.TimeZone
@@ -190,6 +192,7 @@ internal fun ColumnScope.Places(state: CoverState, viewModel: CoverViewModel) {
 @Composable
 internal fun ColumnScope.Seals(state: CoverState, desk: CoverDesk?, viewModel: CoverViewModel) {
     var editing by remember { mutableStateOf<AgentSeal?>(null) }
+    var going by remember { mutableStateOf<AgentSeal?>(null) }
     val seals = desk?.seals.orEmpty()
     if (seals.isEmpty()) Note(stringResource(R.string.cover_type_seal_once_after_every), icon = Ui.drawable.ic_approval)
     seals.forEach { s ->
@@ -201,12 +204,13 @@ internal fun ColumnScope.Seals(state: CoverState, desk: CoverDesk?, viewModel: C
                     Text(s.details, style = MaterialTheme.typography.bodyMedium)
                 }
                 IconButton({ editing = s }) { Glyph(Ui.drawable.ic_edit, label = stringResource(R.string.cover_change)) }
-                IconButton({ viewModel.deleteSeal(s) }) { Glyph(Ui.drawable.ic_delete, label = stringResource(R.string.cover_delete)) }
+                IconButton({ going = s }) { Glyph(Ui.drawable.ic_delete, label = stringResource(R.string.cover_delete)) }
             }
         }
     }
     BigButton(stringResource(R.string.cover_new_seal), { editing = AgentSeal(UUID.randomUUID().toString(), state.cover.text(CoverField.AGENT_TITLE).takeIf { seals.isEmpty() }.orEmpty(), state.cover.text(CoverField.AGENT_DETAILS).takeIf { seals.isEmpty() }.orEmpty()) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add, tonal = true)
     editing?.let { seal -> SealDialog(seal, { editing = null }) { viewModel.saveSeal(it); editing = null } }
+    going?.let { seal -> AskFirst(stringResource(R.string.cover_delete_seal), seal.details.ifBlank { seal.title }, stringResource(R.string.cover_delete), { going = null }) { viewModel.deleteSeal(seal) } }
 }
 
 @Composable
@@ -229,9 +233,10 @@ private fun SealDialog(seal: AgentSeal, onDismiss: () -> Unit, onDone: (AgentSea
 @Composable
 internal fun ColumnScope.Earlier(desk: CoverDesk?, viewModel: CoverViewModel, onOpened: () -> Unit) {
     var picked by remember { mutableStateOf(emptySet<String>()) }
+    var going by remember { mutableStateOf<KeptCover?>(null) }
     val kept = desk?.kept.orEmpty()
     if (kept.isEmpty()) Text(stringResource(R.string.cover_covers_print_kept_here_so), style = MaterialTheme.typography.bodyLarge)
-    if (picked.isNotEmpty()) BigButton(stringResource(R.string.cover_print_covers, picked.size), { viewModel.preview(kept.filter { it.id in picked }.map { it.cover }) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print)
+    if (picked.isNotEmpty()) BigButton(if (picked.size == 1) stringResource(R.string.cover_print_1_cover) else stringResource(R.string.cover_print_covers, picked.size), { viewModel.preview(kept.filter { it.id in picked }.map { it.cover }) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print)
     val days = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
     kept.forEach { k ->
         val on = k.id in picked
@@ -242,10 +247,11 @@ internal fun ColumnScope.Earlier(desk: CoverDesk?, viewModel: CoverViewModel, on
                     Text(k.cover.text(CoverField.NAME).trimEnd(',').ifBlank { stringResource(R.string.cover_no_name) }, style = MaterialTheme.typography.titleMedium)
                     Text("${k.cover.text(CoverField.VEHICLE)} \u00b7 ${days.format(Date(k.made))}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton({ viewModel.forget(k) }) { Glyph(Ui.drawable.ic_delete, label = stringResource(R.string.cover_delete)) }
+                IconButton({ going = k }) { Glyph(Ui.drawable.ic_delete, label = stringResource(R.string.cover_delete)) }
             }
         }
     }
+    going?.let { k -> AskFirst(stringResource(R.string.cover_delete_cover), k.cover.text(CoverField.NAME).trimEnd(',').ifBlank { stringResource(R.string.cover_no_name) }, stringResource(R.string.cover_delete), { going = null }) { picked = picked - k.id; viewModel.forget(k) } }
 }
 
 private const val MOST_PLACES = 40

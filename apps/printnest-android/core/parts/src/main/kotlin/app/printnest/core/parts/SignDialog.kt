@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
@@ -68,6 +69,8 @@ fun SignDialog(signs: Signs, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     val lines = remember { mutableStateListOf<List<Offset>>() }
     var room by remember { mutableStateOf(IntSize(1, 1)) }
     var ink by remember { mutableStateOf(Color(0xFF12308F)) }
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) AskFirst(stringResource(R.string.parts_delete_saved_signatures), "", stringResource(R.string.parts_delete), { deleting = false }) { scope.launch { saved.forEach { signs.delete(it) }; version++ } }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxWidth().padding(16.dp), shape = MaterialTheme.shapes.extraLarge) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -101,7 +104,7 @@ fun SignDialog(signs: Signs, onDismiss: () -> Unit, onPick: (String) -> Unit) {
                     Pill(stringResource(R.string.parts_blue_ink), ink != Color.Black) { ink = Color(0xFF12308F) }
                     Pill(stringResource(R.string.parts_black_ink), ink == Color.Black) { ink = Color.Black }
                     Pill(stringResource(R.string.parts_start_again), false, enabled = lines.isNotEmpty(), icon = Ui.drawable.ic_replay) { lines.clear() }
-                    if (saved.isNotEmpty()) Pill(stringResource(R.string.parts_delete_saved_ones), false, icon = Ui.drawable.ic_delete) { scope.launch { saved.forEach { signs.delete(it) }; version++ } }
+                    if (saved.isNotEmpty()) Pill(stringResource(R.string.parts_delete_saved_ones), false, icon = Ui.drawable.ic_delete) { deleting = true }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.weight(1f), tonal = true)

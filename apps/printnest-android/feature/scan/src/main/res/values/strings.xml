@@ -58,6 +58,7 @@
     <string name="scan_earlier">Earlier</string>
     <string name="scan_later">Later</string>
     <string name="scan_delete">Delete</string>
+    <string name="scan_delete_page">Delete this page?</string>
     <string name="scan_free">Free</string>
     <string name="scan_card">Card</string>
     <string name="scan_scan_ready">Your scan is ready</string>
@@ -70,10 +71,12 @@
     <string name="scan_camera">Camera</string>
     <string name="scan_camera_used_only_while_page">The camera is used only while this page is open. The pictures stay on this phone.</string>
     <string name="scan_ok">OK</string>
+    <string name="scan_throw_waiting_pages_away">Throw the waiting pages away?</string>
+    <string name="scan_new_scan_starts_empty_pile">A new scan starts with an empty pile.</string>
+    <string name="scan_start_new">Start new</string>
     <string name="scan_1_page_waiting">1 page is waiting for you</string>
     <string name="scan_pages_waiting">%1$d pages are waiting for you</string>
     <string name="scan_go">Go on</string>
-    <string name="scan_start_new">Start new</string>
     <string name="scan_scan_camera">Scan with the camera</string>
     <string name="scan_finds_page_takes_by_itself">Finds the page and takes it by itself</string>
     <string name="scan_scan_printer">Scan with the printer</string>

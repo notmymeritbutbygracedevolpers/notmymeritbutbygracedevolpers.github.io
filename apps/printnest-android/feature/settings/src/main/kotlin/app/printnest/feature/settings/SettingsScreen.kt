@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,6 +45,7 @@ import app.printnest.core.design.Guide
 import app.printnest.core.parts.GuideArt
 import app.printnest.core.parts.start
 import app.printnest.core.ui.Art
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Illustration
@@ -214,7 +216,9 @@ private fun YourData(viewModel: SettingsViewModel) {
         }
         if (scans > 0) Row(verticalAlignment = Alignment.CenterVertically) {
             Text(if (scans == 1) stringResource(R.string.settings_1_scanned_page_waiting) else stringResource(R.string.settings_scanned_pages_waiting, scans), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(viewModel::clearScans) { Text(stringResource(R.string.settings_delete)) }
+            var going by remember { mutableStateOf(false) }
+            if (going) AskFirst(stringResource(R.string.settings_throw_waiting_pages_away), "", stringResource(R.string.settings_delete), { going = false }, viewModel::clearScans)
+            TextButton({ going = true }) { Text(stringResource(R.string.settings_delete)) }
         }
     }
 }

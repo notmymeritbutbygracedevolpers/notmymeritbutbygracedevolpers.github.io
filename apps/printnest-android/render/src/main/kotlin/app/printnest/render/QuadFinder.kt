@@ -17,6 +17,9 @@ data class Quad(val xs: List<Float>, val ys: List<Float>) {
         ys.mapIndexed { i, v -> if (i == corner) y.coerceIn(0f, 1f) else v },
     )
 
+    /** The same cut when the picture is turned to the right, [times] quarters. The first corner is always the upper left one. */
+    fun turned(times: Int = 1): Quad = (0 until times.mod(4)).fold(this) { q, _ -> Quad(List(4) { 1 - q.ys[(it + 3) % 4] }, List(4) { q.xs[(it + 3) % 4] }) }
+
     companion object {
         val FULL = Quad(listOf(0f, 1f, 1f, 0f), listOf(0f, 0f, 1f, 1f))
         fun inset(by: Float) = Quad(listOf(by, 1 - by, 1 - by, by), listOf(by, by, 1 - by, 1 - by))

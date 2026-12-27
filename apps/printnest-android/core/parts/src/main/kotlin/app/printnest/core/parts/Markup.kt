@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -66,9 +67,12 @@ import app.printnest.render.MarkKind
 import app.printnest.render.PageMark
 import app.printnest.render.PdfMarks
 import app.printnest.render.share.Signs
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 import app.printnest.core.ui.R as Ui
 
@@ -80,7 +84,12 @@ class MarkupState(start: List<PageMark>) {
 
     /** Null moves and changes what is there already. */
     var tool by mutableStateOf<MarkKind?>(null)
-    var color by mutableIntStateOf(Color.Black.toArgb())
+
+    // The marker and what covers things up have colours of their own. A text that is written after covering something would be white on white otherwise.
+    private var ink by mutableIntStateOf(Color.Black.toArgb())
+    private var marker by mutableIntStateOf(Inks.Yellow.toArgb())
+    private var eraser by mutableIntStateOf(Color.White.toArgb())
+    val color: Int get() = chosen?.color ?: of(tool)
     var width by mutableFloatStateOf(2.5f)
     var selected by mutableStateOf<Long?>(null)
     private val past = ArrayDeque<List<PageMark>>()
@@ -93,6 +102,25 @@ class MarkupState(start: List<PageMark>) {
     private var last = (start.maxOfOrNull { it.id } ?: 0L) + 1
 
     fun id(): Long = last++
+
+    private fun of(kind: MarkKind?) = when (kind) {
+        MarkKind.COVER -> eraser
+        MarkKind.HIGHLIGHT -> marker
+        else -> ink
+    }
+
+    /** Gives a colour to the chosen mark, or to the tool in the hand. The next one of its kind has it too. */
+    fun paint(value: Int) {
+        val mark = chosen
+        when (if (mark != null) mark.kind else tool) {
+            MarkKind.COVER -> eraser = value
+            MarkKind.HIGHLIGHT -> marker = value
+            else -> ink = value
+        }
+        if (mark == null) return
+        remember()
+        change(mark.id) { it.copy(color = value) }
+    }
 
     /** Call before a change that can be taken back. */
     fun remember() {
@@ -156,17 +184,21 @@ fun MarkupPage(state: MarkupState, page: Int, size: SizePt, painter: PdfMarks, m
             state.chosen?.takeIf { it.page == page && state.tool == null }?.let { m ->
                 val line = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f)))
                 val pad = 5.dp.toPx()
-                drawRect(Inks.Cyan, Offset(m.left * this.size.width - pad, m.top * this.size.height - pad), Size((m.right - m.left) * this.size.width + 2 * pad, (m.bottom - m.top) * this.size.height + 2 * pad), style = line)
-                val handle = Offset(m.right * this.size.width + pad, m.bottom * this.size.height + pad)
-                drawCircle(Color.White, 11.dp.toPx(), handle)
-                drawCircle(Inks.Magenta, 8.dp.toPx(), handle)
+                val wide = this.size.width
+                val high = this.size.height
+                rotate(m.angle, Offset((m.left + m.right) / 2 * wide, (m.top + m.bottom) / 2 * high)) {
+                    drawRect(Inks.Cyan, Offset(m.left * wide - pad, m.top * high - pad), Size((m.right - m.left) * wide + 2 * pad, (m.bottom - m.top) * high + 2 * pad), style = line)
+                    val handle = Offset(m.right * wide + pad, m.bottom * high + pad)
+                    drawCircle(Color.White, 11.dp.toPx(), handle)
+                    drawCircle(Inks.Magenta, 8.dp.toPx(), handle)
+                }
             }
         }
     }
     writing?.let { mark ->
         TextDialog(mark, { writing = null }) { done ->
             writing = null
-            val tall = done.copy(points = listOf(done.left, done.top, done.right, done.top + 0.01f)).let { it.copy(points = listOf(it.left, it.top, it.right, it.top + painter.textHeight(it, size))) }
+            val tall = done.fitted(size, painter)
             val known = state.marks.any { it.id == mark.id }
             when {
                 done.text.isBlank() -> if (known) state.delete(mark.id)
@@ -207,8 +239,8 @@ private suspend fun PointerInputScope.board(state: MarkupState, page: Int, size:
             if (tool == null) {
                 val m = state.chosen
                 val reach = 26.dp.toPx()
-                sizing = m != null && m.page == page && hypot(m.right * this@board.size.width - down.position.x, m.bottom * this@board.size.height - down.position.y) < reach
-                if (!sizing) hit(state, page, start)?.let { state.selected = it.id }
+                sizing = m != null && m.page == page && m.upright(start, size).let { hypot((m.right - it.x) * this@board.size.width, (m.bottom - it.y) * this@board.size.height) } < reach
+                if (!sizing) hit(state, page, size, start)?.let { state.selected = it.id }
                 if (state.chosen != null) state.remember()
             }
         }
@@ -227,12 +259,31 @@ private suspend fun PointerInputScope.board(state: MarkupState, page: Int, size:
     }
 }
 
-private fun hit(state: MarkupState, page: Int, at: Offset): PageMark? = state.marks.lastOrNull { it.page == page && at.x in it.left - NEAR..it.right + NEAR && at.y in it.top - NEAR..it.bottom + NEAR }
+private fun hit(state: MarkupState, page: Int, size: SizePt, at: Offset): PageMark? = state.marks.lastOrNull { m -> m.page == page && m.upright(at, size).let { it.x in m.left - NEAR..m.right + NEAR && it.y in m.top - NEAR..m.bottom + NEAR } }
+
+/** Where a place lies when a turned mark is seen upright. */
+private fun PageMark.upright(at: Offset, size: SizePt): Offset {
+    if (angle == 0f) return at
+    val cx = (left + right) / 2 * size.width
+    val cy = (top + bottom) / 2 * size.height
+    val dx = at.x * size.width - cx
+    val dy = at.y * size.height - cy
+    val a = Math.toRadians(-angle.toDouble())
+    return Offset(((cx + dx * cos(a) - dy * sin(a)) / size.width).toFloat(), ((cy + dx * sin(a) + dy * cos(a)) / size.height).toFloat())
+}
+
+/** A text is as high as its lines. Upright ones keep their upper edge, turned ones their middle. */
+private fun PageMark.fitted(size: SizePt, painter: PdfMarks): PageMark {
+    if (kind != MarkKind.TEXT) return this
+    val h = painter.textHeight(this, size)
+    val y = if (angle == 0f) top else (top + bottom - h) / 2
+    return copy(points = listOf(left, y, right, y + h))
+}
 
 private fun tap(state: MarkupState, page: Int, size: SizePt, at: Offset, onWrite: (PageMark) -> Unit) {
     when (val tool = state.tool) {
         null -> {
-            val m = hit(state, page, at)
+            val m = hit(state, page, size, at)
             // The second tap on a text opens it.
             if (m != null && m.id == state.selected && m.kind == MarkKind.TEXT) onWrite(m)
             state.selected = m?.id
@@ -246,15 +297,23 @@ private fun tap(state: MarkupState, page: Int, size: SizePt, at: Offset, onWrite
             val h = 12f / size.height
             state.add(PageMark(state.id(), page, tool, listOf(at.x - w / 2, at.y - h / 2, at.x + w / 2, at.y + h / 2), state.color, max(state.width, 2f)))
         }
-        else -> state.selected = hit(state, page, at)?.id?.also { state.tool = null }
+        else -> state.selected = hit(state, page, size, at)?.id?.also { state.tool = null }
     }
 }
 
 private fun resized(m: PageMark, at: Offset, size: SizePt, painter: PdfMarks): PageMark {
+    if (m.angle != 0f) {
+        // A turned mark grows around its middle. With a fixed corner it would run away from the finger.
+        val x = (m.left + m.right) / 2
+        val y = (m.top + m.bottom) / 2
+        val half = abs(m.upright(at, size).x - x).coerceAtLeast(0.01f)
+        val high = (m.bottom - m.top) / 2 * if (m.kind == MarkKind.TEXT) 1f else half * 2 / (m.right - m.left).coerceAtLeast(0.001f)
+        return m.copy(points = listOf(x - half, y - high, x + half, y + high)).fitted(size, painter)
+    }
     val w = (at.x - m.left).coerceAtLeast(0.02f)
     val h = (at.y - m.top).coerceAtLeast(0.01f)
     return when (m.kind) {
-        MarkKind.TEXT -> m.copy(points = listOf(m.left, m.top, m.left + w, m.bottom)).let { it.copy(points = listOf(it.left, it.top, it.right, it.top + painter.textHeight(it, size))) }
+        MarkKind.TEXT -> m.copy(points = listOf(m.left, m.top, m.left + w, m.bottom)).fitted(size, painter)
         // Pictures and signatures keep their shape.
         MarkKind.PICTURE, MarkKind.CHECK, MarkKind.CROSS -> { val f = w / (m.right - m.left).coerceAtLeast(0.001f); m.copy(points = listOf(m.left, m.top, m.left + w, m.top + (m.bottom - m.top) * f)) }
         else -> {
@@ -269,11 +328,12 @@ private fun resized(m: PageMark, at: Offset, size: SizePt, painter: PdfMarks): P
 
 private class ToolLook(val kind: MarkKind?, val icon: Int, val label: String)
 
-/** The tools below the page. [signs] keeps signatures and pictures, [middle] is the page that new ones land on. */
+/** The tools below the page. [signs] keeps signatures and pictures, [page] is the one that new ones land on. */
 @Composable
-fun MarkupBar(state: MarkupState, signs: Signs, page: Int, size: SizePt, modifier: Modifier = Modifier) {
+fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, size: SizePt, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var signing by remember { mutableStateOf(false) }
+    var pulling by remember { mutableStateOf(false) }
     fun put(name: String, wide: Float) {
         val picture = signs.load(name) ?: return
         val h = wide * size.width / size.height * picture.height / picture.width
@@ -291,27 +351,28 @@ fun MarkupBar(state: MarkupState, signs: Signs, page: Int, size: SizePt, modifie
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val chosen = state.chosen
+        val thickness = stringResource(R.string.parts_size)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             COLORS.forEach { c ->
                 val on = state.color == c.toArgb()
                 val name = stringResource(R.string.parts_colour_2)
                 Box(
                     Modifier.size(34.dp).clip(CircleShape).background(c).border(if (on) 4.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape).semantics { contentDescription = name }
-                        .clickable(role = Role.Button) {
-                            state.color = c.toArgb()
-                            state.chosen?.let { m -> state.remember(); state.change(m.id) { it.copy(color = c.toArgb()) } }
-                        },
+                        .clickable(role = Role.Button) { state.paint(c.toArgb()) },
                 )
             }
+            val thick = chosen?.takeIf { it.kind in THICK }
             Slider(
-                chosen?.takeIf { it.kind == MarkKind.TEXT }?.size ?: state.width, { v ->
-                    val m = state.chosen
-                    if (m?.kind == MarkKind.TEXT) state.change(m.id) { it.copy(size = v) } else {
-                        state.width = v
-                        if (m != null && m.kind != MarkKind.PICTURE) state.change(m.id) { it.copy(size = v) }
+                thick?.size ?: state.width, { v ->
+                    if (thick?.kind != MarkKind.TEXT) state.width = v
+                    if (thick != null) {
+                        // The whole pull is one step that can be taken back.
+                        if (!pulling) state.remember()
+                        pulling = true
+                        state.change(thick.id) { it.copy(size = v).fitted(size, painter) }
                     }
                 },
-                Modifier.size(130.dp, 40.dp), valueRange = if (chosen?.kind == MarkKind.TEXT) 6f..72f else 0.5f..14f,
+                Modifier.size(130.dp, 40.dp).semantics { contentDescription = thickness }, valueRange = if (thick?.kind == MarkKind.TEXT) 6f..72f else 0.5f..14f, onValueChangeFinished = { pulling = false },
             )
         }
         if (chosen != null && state.tool == null) {
@@ -328,7 +389,7 @@ fun MarkupBar(state: MarkupState, signs: Signs, page: Int, size: SizePt, modifie
             ToolButton(Ui.drawable.ic_undo, stringResource(R.string.parts_undo), state::undo, enabled = state.canUndo)
             ToolButton(Ui.drawable.ic_redo, stringResource(R.string.parts_redo), state::redo, enabled = state.canRedo)
             ToolButton(Ui.drawable.ic_signature, stringResource(R.string.parts_sign), { signing = true })
-            tools.forEach { t -> ToolButton(t.icon, t.label, { state.tool = t.kind; if (t.kind == MarkKind.COVER) state.color = Color.White.toArgb() else if (t.kind == MarkKind.HIGHLIGHT) state.color = Inks.Yellow.toArgb(); state.selected = null }, selected = state.tool == t.kind) }
+            tools.forEach { t -> ToolButton(t.icon, t.label, { state.tool = t.kind; state.selected = null }, selected = state.tool == t.kind) }
             ToolButton(Ui.drawable.ic_image, stringResource(R.string.parts_picture), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
         }
     }
@@ -345,7 +406,7 @@ private fun TextDialog(mark: PageMark, onDismiss: () -> Unit, onDone: (PageMark)
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), minLines = 2, shape = MaterialTheme.shapes.medium)
-                Text(stringResource(R.string.parts_size, size.toInt()), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.parts_size_2, size.toInt()), style = MaterialTheme.typography.labelLarge)
                 Slider(size, { size = it }, valueRange = 6f..72f)
                 Pill(stringResource(R.string.parts_bold), bold) { bold = !bold }
             }
@@ -356,6 +417,9 @@ private fun TextDialog(mark: PageMark, onDismiss: () -> Unit, onDone: (PageMark)
 }
 
 private const val NEAR = 0.012f
+
+/** Marks that are drawn with a pen, and texts. The slider changes how thick or how large they are. */
+private val THICK = MarkKind.entries.toSet() - setOf(MarkKind.PICTURE, MarkKind.COVER, MarkKind.HIGHLIGHT)
 private val COLORS = listOf(Color.Black, Color(0xFF1D4ED8), Color(0xFFD32F2F), Color(0xFF15803D), Inks.Yellow, Inks.Magenta, Inks.Cyan, Color.White)
 
 /** The way back from work on a page. When there is [work] that has not been kept yet, it asks first. */

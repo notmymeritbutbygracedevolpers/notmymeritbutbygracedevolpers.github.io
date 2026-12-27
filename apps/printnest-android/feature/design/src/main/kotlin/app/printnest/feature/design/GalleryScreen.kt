@@ -73,6 +73,7 @@ import app.printnest.core.parts.CropShape
 import app.printnest.core.parts.PeopleSheet
 import app.printnest.core.parts.Step
 import app.printnest.core.parts.Steps
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Line
@@ -253,7 +254,7 @@ private fun ColumnScope.PassportQuestions(state: GalleryState, viewModel: Galler
         picture?.let { b ->
             val ratio = state.pass.width / state.pass.height
             val shapes = listOf(CropShape(state.pass.hint, ratio), CropShape(stringResource(R.string.design_free), 0f))
-            CropScreen(b, centred(b, ratio), shapes, { q, turns -> uri = null; viewModel.createPassport(cut(b, q, turns)) }, { uri = null }, canSlant = false)
+            CropScreen(b, centred(b, ratio), shapes, { q, turns -> uri = null; viewModel.createPassport(cut(b, q, turns)) }, { uri = null }, canSlant = false, locked = shapes[0])
         }
     }
 }
@@ -288,10 +289,12 @@ private fun LazyGridScope.mine(state: GalleryState, viewModel: GalleryViewModel,
     if (shown.isEmpty() && state.kind == Kind.MINE) wide("nothing") { Text(stringResource(R.string.design_everything_make_kept_here), style = MaterialTheme.typography.bodyLarge) }
     items(shown, key = { "mine" + it.id }) { s ->
         val picture by produceState<Bitmap?>(null, s.id, s.modified) { value = viewModel.picture(s) }
+        var going by remember { mutableStateOf(false) }
+        if (going) AskFirst(stringResource(R.string.design_delete_design), s.name, stringResource(R.string.design_delete), { going = false }) { viewModel.delete(s.id) }
         Tile(picture, s.name, picture?.let { it.width / it.height.toFloat() } ?: 0.7f, { onOpen(s.id) }) {
             Row {
                 IconButton({ viewModel.copy(s.id) }) { Glyph(Ui.drawable.ic_content_copy, label = stringResource(R.string.design_copy)) }
-                IconButton({ viewModel.delete(s.id) }) { Glyph(Ui.drawable.ic_delete, label = stringResource(R.string.design_delete)) }
+                IconButton({ going = true }) { Glyph(Ui.drawable.ic_delete, label = stringResource(R.string.design_delete)) }
             }
         }
     }

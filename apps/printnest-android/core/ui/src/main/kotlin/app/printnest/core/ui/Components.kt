@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -306,6 +307,13 @@ fun StateView(art: Art, title: String, message: String, modifier: Modifier = Mod
 @Composable
 fun ErrorView(error: PrintError, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}, second: String? = null, onSecond: () -> Unit = {}) =
     StateView(Art.PROBLEM, error.title, "${error.message} ${error.nextStep}", modifier, action, onAction, second, onSecond)
+
+/** One wrong tap must not take away what somebody has made. [what] names it, and [yes] is the button that goes on. */
+@Composable
+fun AskFirst(question: String, what: String, yes: String, onDismiss: () -> Unit, onYes: () -> Unit) = AlertDialog(
+    onDismiss, title = { Text(question) }, text = if (what.isBlank()) null else ({ Text(what) }), confirmButton = { Button({ onDismiss(); onYes() }) { Text(yes) } },
+    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
+)
 
 /** A coloured note inside a page. */
 @Composable

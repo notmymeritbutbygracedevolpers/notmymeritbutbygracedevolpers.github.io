@@ -23,6 +23,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
+import org.junit.AssumptionViolatedException
 
 /** What the page says while papers are printed, and when all of them are with the printer. */
 const val PRINTING = "Your printer is working"
@@ -160,7 +161,8 @@ class Walker(private val app: ComposeTestRule, private val prefix: String, priva
         steps()
         calm()
     } catch (e: Throwable) {
-        Support.screenshot("$prefix-failed-$name")
+        // A test that does not suit this phone is left out, which is no failure.
+        if (e !is AssumptionViolatedException) Support.screenshot("$prefix-failed-$name")
         throw e
     }
 }

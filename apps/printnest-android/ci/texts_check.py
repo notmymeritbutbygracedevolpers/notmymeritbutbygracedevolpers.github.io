@@ -1,7 +1,7 @@
 """Finds texts that would say "1 pages". A module with a text for many needs one for a single thing as well. Run it in the folder of the project."""
 import glob, re, sys, xml.etree.ElementTree as tree
 
-ONE = {"pages": "page", "sheets": "sheet", "photos": "photo", "files": "file", "months": "month", "copies": "copy", "printers": "printer", "folders": "folder", "contacts": "contact", "jobs": "job", "days": "day"}
+ONE = {"pages": "page", "sheets": "sheet", "photos": "photo", "files": "file", "months": "month", "copies": "copy", "printers": "printer", "folders": "folder", "contacts": "contact", "jobs": "job", "days": "day", "covers": "cover"}
 # These are never shown for one: the field is hidden for a single page, and a poster starts with two sheets.
 NEVER_ONE = {"preview_document_has_pages", "preview_there_only_pages", "preview_x_sheets"}
 

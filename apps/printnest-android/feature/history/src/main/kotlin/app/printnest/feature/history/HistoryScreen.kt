@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,6 +31,7 @@ import app.printnest.core.data.JobRepository
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrintJob
 import app.printnest.core.ui.Art
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
@@ -81,12 +85,14 @@ fun HistoryScreen(padding: PaddingValues, onStart: () -> Unit, viewModel: Histor
     val jobs by viewModel.jobs.collectAsStateWithLifecycle()
     val list = jobs ?: return
     val (done, active) = list.partition { it.state.finished }
+    var clearing by remember { mutableStateOf(false) }
+    if (clearing) AskFirst(stringResource(R.string.history_clear_all_finished_prints), stringResource(R.string.history_they_leave_list_cannot_printed), stringResource(R.string.history_clear), { clearing = false }, viewModel::clear)
     LazyColumn(
         Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            TabHeader(stringResource(R.string.history_print_queue)) { if (done.isNotEmpty()) TextButton(viewModel::clear) { Text(stringResource(R.string.history_clear_finished)) } }
+            TabHeader(stringResource(R.string.history_print_queue)) { if (done.isNotEmpty()) TextButton({ clearing = true }) { Text(stringResource(R.string.history_clear_finished)) } }
         }
         if (list.isEmpty()) item { StateView(Art.NO_JOBS, stringResource(R.string.history_nothing_printed_yet), stringResource(R.string.history_jobs_show_up_here_while), action = stringResource(R.string.history_print_something), onAction = onStart) }
         items(active, key = { it.id }) { JobCard(it, viewModel) }

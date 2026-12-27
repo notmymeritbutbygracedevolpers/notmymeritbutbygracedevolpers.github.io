@@ -59,4 +59,4 @@ The first time you use a printer with secure IPP, PrintNest remembers its certif
 
 ## Backup
 
-If Android's backup is switched on, only your settings are backed up to your own Google account: the colours, the usual copies, and your own address for envelopes if you have typed one. When you move to a new phone with a cable, your covers, seals, signatures and designs move too, so that nothing has to be typed again. Documents, printers and print history stay behind.
+If Android's backup is switched on, only your settings are backed up to your own Google account: the colours, the usual copies, and your own address for envelopes and the words of your business card if you have typed them. When you move to a new phone with a cable, your covers, seals, signatures and designs move too, so that nothing has to be typed again. Documents, printers and print history stay behind.

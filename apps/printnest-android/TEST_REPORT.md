@@ -19,7 +19,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 208 tests | RAN: PASS |
+| `test testDebugUnitTest`: 212 tests | RAN: PASS |
 | `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -48,7 +48,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Word, Excel, PowerPoint, CSV, Markdown and RTF are read, and Word, Excel, PowerPoint and RTF files are written: 22 tests | RAN: PASS |
 | Network scanner client, damaged answers: 4 tests | RAN: PASS |
 | Random damage: 22,000 changed Word, Excel and PowerPoint files, 14,000 PDFs cut off at every place, and over a million changed answers of printers and scanners, number formats, texts and page ranges. Run by hand, not part of CI | RAN: PASS. It found three errors that would have ended the app. They are fixed, and each has a test of its own now |
-| Discovery records, page edge finder, file types, damaged ends of PDFs: 13 tests | RAN: PASS |
+| Discovery records, page edge finder, file types, damaged ends of PDFs, places of writing on a page that is turned or cut: 17 tests | RAN: PASS |
 | Decoding PostScript with Ghostscript and PCL with GhostPCL | NOT RUN (running the downloaded programs was not permitted in the build session) |
 
 ## Printing over the USB port, on Android 11, 13, 14 and 16
@@ -91,8 +91,10 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | **Every tool of the design editor** changes the saved design: text, font, size, colour, side, spaces, copy, delete, undo, moving, resizing and turning with a finger, layers, drawing, QR code, barcode, background, pages. A change that is a moment old survives leaving the page | PASS | PASS | PASS | PASS | PASS |
 | **Every control of the cover studio** changes the saved cover: texts, free texts, place, size, angle, colour, frame, side, own places for all covers, seals, undo | PASS | PASS | PASS | PASS | PASS |
 | An address that was typed is on the paper, also without a tap on "Add this address". Two own notes on one day of the calendar are kept | PASS | PASS | PASS | PASS | PASS |
-| Passport photos: a photo from Android's own photo page is cut, put on the whole sheet, gets a border and another look, and one copy is changed alone | NOT RUN | NOT RUN | PASS | PASS | PASS |
+| Passport photos: a photo from Android's own photo page is turned and cut in the exact shape, put on the whole sheet, gets a border and another look, and one copy is changed alone | NOT RUN | NOT RUN | PASS | PASS | PASS |
 | Pen stroke and signature are on the page of the new file, and its words are still words. A page that was taken out stays away. Going back with unsaved marks asks first | PASS | PASS | PASS | PASS | PASS |
+| Words that are written over a covered place can be seen, and nothing of what was covered | PASS | PASS | PASS | PASS | PASS |
+| What was written on a scanned page stays on its place when the page is turned or cut afterwards | PASS | PASS | PASS | PASS | PASS |
 | A PDF form is filled in, and the answers become a part of the page | PASS | PASS | PASS | PASS | PASS |
 | Save on this phone: the file lies in Downloads with the right size, and the same name can be saved 36 times | PASS | PASS | PASS | PASS | PASS |
 | A scan of three pages is shrunk to 1 MB, 500 kB and 200 kB. What cannot be reached is said | PASS | PASS | PASS | PASS | PASS |
@@ -110,7 +112,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Going back while a PDF tool is still working ends it, and its answer does not come up on another page | PASS | PASS | PASS | PASS | PASS |
 | Two quick taps on a button open one page, and two on the back arrow close one page | PASS | PASS | PASS | PASS | PASS |
 | Share a file before the first start, share while another screen is open, share words and a web link, own private files refused | PASS | PASS | PASS | PASS | PASS |
-| Every main screen opens. Word file from preview to "Printed" | PASS | PASS | PASS | PASS | PASS |
+| Every main screen opens. Word file from preview to "Printed". The words of the last business card are there again | PASS | PASS | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | NOT RUN | NOT RUN | PASS | NOT RUN |
 | Epson L3150 that the network knows only as "port 9100": recognised, 3 pages of text, borderless photo and black and white | PASS | PASS | PASS | PASS | PASS |
 | Four photos from the share menu: arrangements, spaces, dragging, crop, filter, full screen, preview | PASS | PASS | PASS | PASS | PASS |
@@ -165,6 +167,10 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Leaving the camera while the app was taking a page by itself brought up "Something went wrong" on the next page. Found on a picture of a test that had passed | A picture that nobody waits for is left out without a word. Every test now ends when an unforeseen error is on the screen | `theCameraTakesPages`, `Walker.calm` |
 | After **Stop**, the page said "Everything is with the printer". After the queue was cleared, the first page said "Printing" until the app was started again. Found by reading the code | The run knows what was stopped, left out and deleted | `RunStateTest`, `aStoppedRunSaysSo` |
 | Whoever went back while a PDF tool was working could find its result on the page of another tool. Found by reading the code | Going back ends the work | `aToolThatWasLeftStaysSilent` |
+| After **Cover up**, words were written in white as well, so nothing could be seen of them. Found by reading the code | The pen, the marker and the cover each keep a colour of their own | `wordsOverACoveredPlaceAreSeen` |
+| **Turn** in the cutting tool showed nothing before **Done**, and a passport photo that was turned there lost its shape. Found by reading the code | The photo turns at once, and the cut keeps its shape | `aPassportSheetGetsItsPhoto`, `CarryTest` |
+| A signature on a scanned page stayed where it was when the page was turned or cut afterwards. Found by reading the code | It goes with the page | `writingStaysOnItsPlace`, `CarryTest` |
+| One wrong tap deleted a seal, an earlier cover, a design, a scanned page or all signatures. Found by reading the code | The app asks first | `everyControlOfTheCoverWorks` |
 | Two quick taps on the back arrow closed the first page too, and the app was empty. Two quick taps on **Print cover** could print two covers. Found by reading the code | Each works once | `everyScreenOpens` |
 | When something failed that a page had not foreseen, its waiting sign stayed, and its buttons stayed grey. A full phone was called a damaged file. Found by reading the code | All pages end their work in the same way, and the reason is said | `ShieldTest` |
 | After the question for the contacts had been refused twice, the button did nothing any more. Found by reading the code | It opens the settings of the phone, and says so | none, Android's question needs a person |

@@ -1,6 +1,7 @@
 package app.printnest
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -15,6 +16,9 @@ import app.printnest.print.service.GlassJob
 import app.printnest.print.service.ScannerChoice
 import app.printnest.print.service.ScannerWay
 import app.printnest.render.ImageTools
+import app.printnest.render.MarkKind
+import app.printnest.render.PageMark
+import app.printnest.render.Quad
 import app.printnest.render.scan.ScanPaper
 import app.printnest.scan.epson.ScanArea
 import kotlinx.coroutines.flow.first
@@ -28,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.abs
 
 /** Scanning with the camera and with the glass of a printer. ci/epson_scanner.py plays the scanner of an Epson L3150 on the network. */
 @RunWith(AndroidJUnit4::class)
@@ -187,6 +192,33 @@ class ScannerTest {
         assertEquals(2, shelf.document("Two pages").pageCount)
         shelf.clear()
         assertEquals(0, shelf.open().pages.size)
+    }
+
+    /** What was written on a page stays on the same place of the paper when the page is turned or cut afterwards. */
+    @Test
+    fun writingStaysOnItsPlace() = runBlocking {
+        shelf.clear()
+        shelf.add(shelf.bring(listOf(Support.asset("photo-0.jpg"))), PageLook.ORIGINAL, findEdges = false)
+        val id = shelf.open().pages.single().id
+        val marks = listOf(
+            PageMark(1, 0, MarkKind.COVER, listOf(0.2f, 0.1f, 0.5f, 0.3f), Color.GREEN), PageMark(2, 0, MarkKind.CHECK, listOf(0.6f, 0.45f, 0.8f, 0.6f), Color.RED, 9f),
+            PageMark(3, 0, MarkKind.TEXT, listOf(0.1f, 0.7f, 0.9f, 0.85f), Color.BLUE, 44f, "Signed here", bold = true), PageMark(4, 0, MarkKind.UNDERLINE, listOf(0.1f, 0.85f, 0.7f, 0.9f), Color.BLACK, 6f),
+        )
+        shelf.changePage(id) { it.copy(marks = marks) }
+        val before = shelf.develop(shelf.open().pages.single(), 400_000)
+        shelf.reshape(id) { it.copy(turns = 1) }
+        val turned = shelf.develop(shelf.open().pages.single(), 400_000)
+        assertEquals(before.width to before.height, turned.height to turned.width)
+        val places = (0 until before.height step 2).flatMap { y -> (0 until before.width step 2).map { it to y } }
+        val wrong = places.count { (x, y) -> abs(ImageTools.luma(before.getPixel(x, y)) - ImageTools.luma(turned.getPixel(before.height - 1 - y, x))) > 60 }
+        Support.save(turned, "written-and-turned")
+        assertTrue("$wrong of ${places.size} places are different", wrong < places.size / 50)
+        // A tenth is cut off on each side. The middle of the green box was at 0.35 and 0.2 of the paper.
+        shelf.reshape(id) { it.copy(quad = Quad.inset(0.1f)) }
+        val cut = shelf.develop(shelf.open().pages.single(), 400_000)
+        Support.save(cut, "written-and-cut")
+        assertEquals("the green box", Color.GREEN, cut.getPixel(((1 - (0.2f - 0.1f) / 0.8f) * cut.width).toInt(), ((0.35f - 0.1f) / 0.8f * cut.height).toInt()))
+        shelf.clear()
     }
 
     @Test

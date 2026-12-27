@@ -34,6 +34,8 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
@@ -63,6 +65,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -232,7 +235,12 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
         ) {
             BigLamp(lamp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(when (lamp) { Lamp.GREEN -> stringResource(R.string.home_ready); Lamp.RED -> stringResource(R.string.home_not_ready); Lamp.WAITING -> stringResource(R.string.home_one_moment) }, style = MaterialTheme.typography.displaySmall, color = extras.onHero)
+                // Always one line, so that nothing below it jumps when the printer has answered.
+                val large = MaterialTheme.typography.displaySmall
+                BasicText(
+                    when (lamp) { Lamp.GREEN -> stringResource(R.string.home_ready); Lamp.RED -> stringResource(R.string.home_not_ready); Lamp.WAITING -> stringResource(R.string.home_one_moment) }, style = large.copy(color = extras.onHero), maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 18.sp, maxFontSize = large.fontSize, stepSize = 1.sp),
+                )
                 if (name.isNotEmpty()) Text(name, style = MaterialTheme.typography.titleMedium, color = extras.onHero, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.bodyMedium, color = extras.onHero.copy(alpha = 0.86f))
             }

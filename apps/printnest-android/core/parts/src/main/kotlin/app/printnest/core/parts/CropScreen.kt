@@ -1,6 +1,7 @@
 package app.printnest.core.parts
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -56,34 +57,43 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 import app.printnest.core.ui.R as Ui
 
 /** A shape that a cut keeps. [ratio] is width divided by height, 0 for a free cut. */
-class CropShape(val label: String, val ratio: Float)
+data class CropShape(val label: String, val ratio: Float)
 
 private enum class Hold { NONE, MOVE, CORNER, SIDE }
 
 /**
- * Cuts a picture. With [slanted] each corner moves on its own, for paper that was photographed at an angle. The result is
- * given in parts of the picture as it was handed in, and [onDone] also hears how often it is to be turned to the right.
+ * Cuts a picture. With [slanted] each corner moves on its own, for paper that was photographed at an angle. [start] and the
+ * result are parts of the picture as it was handed in. [turned] and the number that [onDone] hears tell how often it is
+ * turned to the right afterwards. It is shown the way it will look. With [locked] the cut keeps that shape from the beginning.
  */
 @Composable
 fun CropScreen(
-    picture: Bitmap, start: Quad, shapes: List<CropShape>, onDone: (Quad, Int) -> Unit, onDismiss: () -> Unit, slanted: Boolean = false, canSlant: Boolean = true, onFind: (suspend () -> Quad?)? = null,
+    picture: Bitmap, start: Quad, shapes: List<CropShape>, onDone: (Quad, Int) -> Unit, onDismiss: () -> Unit, slanted: Boolean = false, canSlant: Boolean = true, turned: Int = 0, canTurn: Boolean = true,
+    locked: CropShape? = null, onFind: (suspend () -> Quad?)? = null,
 ) {
-    var quad by remember { mutableStateOf(start) }
+    var turns by remember { mutableIntStateOf(turned.mod(4)) }
+    var quad by remember { mutableStateOf(start.turned(turned)) }
     var free by remember { mutableStateOf(slanted) }
-    var shape by remember { mutableStateOf<CropShape?>(null) }
+    var shape by remember { mutableStateOf(locked) }
     var nothing by remember { mutableStateOf(false) }
-    var turns by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    val image = remember(picture) { picture.asImageBitmap() }
-    val aspect = picture.width / picture.height.toFloat()
+    val image = remember(picture, turns) { (if (turns == 0) picture else Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, Matrix().apply { postRotate(turns * 90f) }, true)).asImageBitmap() }
+    val aspect = image.width / image.height.toFloat()
     fun lock(s: CropShape) {
         shape = s
         free = false
         quad = if (s.ratio == 0f) quad.box() else shaped(quad, s.ratio / aspect)
+    }
+    fun turn() {
+        turns = (turns + 1) % 4
+        // A cut with a fixed shape keeps it: a passport photo is upright on a picture that lies on its side as well.
+        val kept = shape?.ratio?.takeIf { it > 0 && !free }
+        quad = quad.turned().let { q -> if (kept == null) q else shaped(q, kept * aspect) }
     }
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF10151F), contentColor = Color.White) {
@@ -97,15 +107,15 @@ fun CropScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    onFind?.let { find -> Pill(stringResource(R.string.parts_find_edges), false, icon = Ui.drawable.ic_document_scanner) { scope.launch { val found = Mishaps.guard { find() }; nothing = found == null; found?.let { quad = it; free = true; shape = null } } } }
+                    onFind?.let { find -> Pill(stringResource(R.string.parts_find_edges), false, icon = Ui.drawable.ic_document_scanner) { scope.launch { val found = Mishaps.guard { find() }; nothing = found == null; found?.let { quad = it.turned(turns); free = true; shape = null } } } }
                     Pill(stringResource(R.string.parts_whole_picture), quad == Quad.FULL, icon = Ui.drawable.ic_zoom_out_map) { quad = Quad.FULL; shape = null }
-                    Pill(stringResource(R.string.parts_turn), turns % 4 != 0, icon = Ui.drawable.ic_rotate_right) { turns++ }
+                    if (canTurn) Pill(stringResource(R.string.parts_turn), false, icon = Ui.drawable.ic_rotate_right) { turn() }
                     if (canSlant) Pill(stringResource(R.string.parts_each_corner), free, icon = Ui.drawable.ic_crop) { free = !free; if (free) shape = null else quad = quad.box() }
-                    shapes.forEach { s -> Pill(s.label, !free && shape === s) { lock(s) } }
+                    shapes.forEach { s -> Pill(s.label, !free && shape == s) { lock(s) } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.weight(1f), tonal = true)
-                    BigButton(stringResource(R.string.parts_done), { onDone(quad, turns.mod(4)) }, Modifier.weight(1f), icon = Ui.drawable.ic_check)
+                    BigButton(stringResource(R.string.parts_done), { onDone(quad.turned(-turns), turns) }, Modifier.weight(1f), icon = Ui.drawable.ic_check)
                 }
             }
         }
@@ -116,16 +126,14 @@ fun CropScreen(
 private fun Quad.box(): Quad = upright(xs.min(), ys.min(), xs.max(), ys.max())
 private fun upright(l: Float, t: Float, r: Float, b: Float) = Quad(listOf(l, r, r, l), listOf(t, t, b, b))
 
-/** The largest cut of the given shape that fits into the old one. [ratio] is measured in parts of the picture. */
+/** A cut of another shape around the same middle, as large as the old one as far as the picture reaches. [ratio] is measured in parts of the picture. */
 private fun shaped(from: Quad, ratio: Float): Quad {
     val b = from.box()
-    val w = b.xs[1] - b.xs[0]
-    val h = b.ys[2] - b.ys[0]
-    val nw = min(w, h * ratio)
-    val nh = nw / ratio
-    val x = b.xs[0] + (w - nw) / 2
-    val y = b.ys[0] + (h - nh) / 2
-    return upright(x, y, x + nw, y + nh)
+    val w = minOf(sqrt((b.xs[1] - b.xs[0]) * (b.ys[2] - b.ys[0]) * ratio), ratio, 1f)
+    val h = min(w / ratio, 1f)
+    val x = ((b.xs[0] + b.xs[1] - w) / 2).coerceIn(0f, 1 - w)
+    val y = ((b.ys[0] + b.ys[2] - h) / 2).coerceIn(0f, 1 - h)
+    return upright(x, y, x + w, y + h)
 }
 
 @Composable

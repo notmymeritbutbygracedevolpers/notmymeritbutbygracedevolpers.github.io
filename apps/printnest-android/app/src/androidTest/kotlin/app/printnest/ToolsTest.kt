@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -332,6 +333,34 @@ class ToolsTest {
         walk.press("Done")
         walk.wait("Copy all text", 60)
         assertEquals(9, newest().pageCount)
+    }
+
+    /** Covers some lines and writes over them, which is how somebody corrects a paper. The words must not be as white as the cover. */
+    @Test
+    fun wordsOverACoveredPlaceAreSeen() = walk.follow("covered") {
+        walk.start()
+        Support.share(app.activity, Support.file("ten.pdf"))
+        walk.wait(PREVIEW, 60)
+        walk.tap("Read, copy text, edit")
+        walk.wait("Copy all text", 60)
+        walk.tap("Write, sign")
+        walk.waitForName(PAPER)
+        walk.tap("Cover up")
+        touch(PAPER) { swipe(Offset(width * 0.01f, height * 0.02f), Offset(width * 0.99f, height * 0.55f), 400) }
+        walk.tap("Text")
+        touch(PAPER) { click(Offset(width * 0.2f, height * 0.2f)) }
+        walk.wait("Bold")
+        app.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Corrected words")
+        Espresso.closeSoftKeyboard()
+        walk.tap("Done")
+        app.waitUntil(20_000) { !walk.shows("Bold") }
+        walk.shot("26-corrected")
+        walk.press("Done")
+        walk.wait("Copy all text", 60)
+        val page = newest()
+        assertTrue("the words stand on the covered place", PdfText.read(Support.hooks.documents().pdf(page.id)).first().text.contains("Corrected words"))
+        assertEquals("the place is covered", 0f, Support.ink(page, saveAs = "corrected-page", rows = 0.35f..0.5f), 0f)
+        assertTrue("the words cannot be seen", Support.ink(page, rows = 0.15f..0.3f) > 0.001f)
     }
 
     /** A form with a line to write on and a choice of two towns. */

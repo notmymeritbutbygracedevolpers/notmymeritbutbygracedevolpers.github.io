@@ -67,14 +67,18 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
 
     private fun one(canvas: Canvas, m: PageMark, size: SizePt) {
         val box = RectF(m.left * size.width, m.top * size.height, m.right * size.width, m.bottom * size.height)
+        canvas.save()
+        canvas.rotate(m.angle, box.centerX(), box.centerY())
+        shape(canvas, m, size, box)
+        canvas.restore()
+    }
+
+    private fun shape(canvas: Canvas, m: PageMark, size: SizePt, box: RectF) {
         val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = m.color; style = Paint.Style.STROKE; strokeWidth = m.size; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         when (m.kind) {
             MarkKind.TEXT -> {
-                canvas.save()
-                canvas.rotate(m.angle, box.centerX(), box.centerY())
                 canvas.translate(box.left, box.top)
                 layout(m, box.width().toInt().coerceAtLeast(8)).draw(canvas)
-                canvas.restore()
             }
             // A marker lets the letters below shine through.
             MarkKind.HIGHLIGHT -> canvas.drawRect(box, Paint().apply { color = Color.argb(96, Color.red(m.color), Color.green(m.color), Color.blue(m.color)) })
@@ -93,12 +97,7 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
                 }
             }
             MarkKind.COVER -> canvas.drawRect(box, Paint().apply { color = m.color })
-            MarkKind.PICTURE -> picture(m.picture)?.let { b ->
-                canvas.save()
-                canvas.rotate(m.angle, box.centerX(), box.centerY())
-                canvas.drawBitmap(b, null, box, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
-                canvas.restore()
-            }
+            MarkKind.PICTURE -> picture(m.picture)?.let { b -> canvas.drawBitmap(b, null, box, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)) }
             MarkKind.CHECK -> canvas.drawPath(Path().apply { moveTo(box.left, box.centerY()); lineTo(box.left + box.width() * 0.38f, box.bottom); lineTo(box.right, box.top) }, line)
             MarkKind.CROSS -> {
                 canvas.drawLine(box.left, box.top, box.right, box.bottom, line)

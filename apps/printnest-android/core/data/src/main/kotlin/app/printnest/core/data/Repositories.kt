@@ -154,6 +154,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     private val filesAsked = booleanPreferencesKey("files_asked")
     private val habits = stringPreferencesKey("print_habits")
     private val sender = stringPreferencesKey("sender")
+    private val card = stringPreferencesKey("own_card")
 
     val settings: Flow<AppSettings> = context.store.data.map { p ->
         AppSettings(
@@ -181,6 +182,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     /** The address of the user for envelopes. It is typed once. */
     val senderAddress: Flow<String> = context.store.data.map { it[sender].orEmpty() }
     suspend fun setSender(value: String) = write { it[sender] = value }
+
+    /** The words on the user's business card, so that they are typed once. */
+    val ownCard: Flow<String> = context.store.data.map { it[card].orEmpty() }
+    suspend fun setOwnCard(value: String) = write { it[card] = value }
 
     private suspend fun write(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.store.edit { change(it) }

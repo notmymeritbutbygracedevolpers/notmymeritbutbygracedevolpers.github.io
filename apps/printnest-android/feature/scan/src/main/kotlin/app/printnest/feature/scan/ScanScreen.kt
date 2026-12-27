@@ -25,6 +25,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -33,6 +36,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.design.Guide
 import app.printnest.core.parts.GuideArt
+import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
@@ -85,6 +89,8 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit,
 private fun Hub(waiting: Int, viewModel: ScanViewModel, onBack: () -> Unit, onUsb: () -> Unit, onPick: () -> Unit) {
     val scanners by viewModel.known.collectAsStateWithLifecycle()
     val tiles = LocalExtras.current.tiles
+    var going by remember { mutableStateOf(false) }
+    if (going) AskFirst(stringResource(R.string.scan_throw_waiting_pages_away), stringResource(R.string.scan_new_scan_starts_empty_pile), stringResource(R.string.scan_start_new), { going = false }, viewModel::clear)
     Scaffold(topBar = { TopBar(stringResource(R.string.scan_scan), onBack) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (waiting > 0) {
@@ -92,7 +98,7 @@ private fun Hub(waiting: Int, viewModel: ScanViewModel, onBack: () -> Unit, onUs
                     Text(if (waiting == 1) stringResource(R.string.scan_1_page_waiting) else stringResource(R.string.scan_pages_waiting, waiting), style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button({ viewModel.go(ScanPlace.PAGES) }) { Text(stringResource(R.string.scan_go)) }
-                        TextButton(viewModel::clear) { Text(stringResource(R.string.scan_start_new)) }
+                        TextButton({ going = true }) { Text(stringResource(R.string.scan_start_new)) }
                     }
                 }
             }

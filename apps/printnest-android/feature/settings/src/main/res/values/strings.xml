@@ -25,6 +25,7 @@
     <string name="settings_forget">Forget it</string>
     <string name="settings_1_scanned_page_waiting">1 scanned page is waiting.</string>
     <string name="settings_scanned_pages_waiting">%1$d scanned pages are waiting.</string>
+    <string name="settings_throw_waiting_pages_away">Throw the waiting pages away?</string>
     <string name="settings_delete">Delete</string>
     <string name="settings_hide_full_text">Hide the full text</string>
     <string name="settings_read_full_text">Read the full text</string>

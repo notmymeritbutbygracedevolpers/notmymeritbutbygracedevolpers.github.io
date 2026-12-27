@@ -233,7 +233,7 @@ class AgentTest {
         walk.tap("Your seal")
         step("a new seal", { walk.tap("New seal"); type("Top lines, for example Insurance Advisor", "Second seal"); type("Name, place and phone numbers", "AGENT TWO"); walk.tap("Save") }) { desk().chosen?.title == "Second seal" && desk().current.text(CoverField.AGENT_DETAILS) == "AGENT TWO" }
         walk.shot("14-second-seal")
-        step("without the new seal", { press("Delete", desk().seals.lastIndex) }) { desk().seals == before.seals }
+        step("without the new seal", { press("Delete", desk().seals.lastIndex); walk.tap("Delete") }) { desk().seals == before.seals }
         runBlocking { covers.change { before } }
     }
 

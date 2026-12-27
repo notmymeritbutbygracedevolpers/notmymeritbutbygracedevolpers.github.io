@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="history_clear_all_finished_prints">Clear all finished prints?</string>
+    <string name="history_they_leave_list_cannot_printed">They leave this list, and cannot be printed again from here.</string>
+    <string name="history_clear">Clear</string>
     <string name="history_print_queue">Print queue</string>
     <string name="history_clear_finished">Clear finished</string>
     <string name="history_nothing_printed_yet">Nothing printed yet</string>

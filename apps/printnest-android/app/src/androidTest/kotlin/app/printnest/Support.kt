@@ -135,13 +135,14 @@ object Support {
         left * mm to top * mm
     }
 
-    /** Draws a page and returns the share of pixels that are not white. */
-    fun ink(document: PreparedDocument, page: Int = 0, saveAs: String? = null): Float {
+    /** Draws a page and returns the share of pixels that are not white, on the whole page or between two heights of it. */
+    fun ink(document: PreparedDocument, page: Int = 0, saveAs: String? = null, rows: ClosedFloatingPointRange<Float> = 0f..1f): Float {
         PdfPages.open(hooks.documents().pdf(document.id)).use { pages ->
             val bitmap = SheetRenderer.preview(pages, PdfOutput.wholePage(page, pages.sizes[page]), 700, PreviewLook.Color)
             saveAs?.let { save(bitmap, it) }
-            val pixels = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val from = (rows.start * bitmap.height).toInt()
+            val pixels = IntArray(bitmap.width * ((rows.endInclusive * bitmap.height).toInt() - from))
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, from, bitmap.width, pixels.size / bitmap.width)
             return pixels.count { it and 0xFFFFFF != 0xFFFFFF } / pixels.size.toFloat()
         }
     }

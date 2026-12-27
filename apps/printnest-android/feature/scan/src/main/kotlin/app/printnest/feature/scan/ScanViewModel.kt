@@ -180,6 +180,11 @@ class ScanViewModel @Inject constructor(
         viewModelScope.launch { shelf.changePage(id, change) }
     }
 
+    /** Cuts or turns a page, together with what was written on it. */
+    fun reshape(id: String, change: (ScanPage) -> ScanPage) {
+        viewModelScope.launch { troubleOf { shelf.reshape(id, change) }?.let(::fail) }
+    }
+
     fun editAll(change: (ScanPage) -> ScanPage) {
         viewModelScope.launch { shelf.change { p -> p.copy(pages = p.pages.map(change)) } }
     }
@@ -285,7 +290,6 @@ class ScanViewModel @Inject constructor(
             setGlass { it.copy(work = GlassWork.IDLE, partial = null) }
         }
     }
-
 
     fun setGlass(change: (GlassState) -> GlassState) = _state.update { s -> s.copy(glass = s.glass?.let(change)) }
 

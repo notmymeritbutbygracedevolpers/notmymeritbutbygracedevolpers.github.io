@@ -50,7 +50,6 @@
     <string name="design_card">Card</string>
     <string name="design_colour">Colour</string>
     <string name="design_add_drawing">Add a drawing</string>
-    <string name="design_day">Day</string>
     <string name="design_birthday_renewal_code_or_note">Birthday, renewal, code or note</string>
     <string name="design_add_day">Add this day</string>
     <string name="design_holidays_never_move">Holidays that never move</string>
@@ -102,4 +101,5 @@
     <string name="design_choose_photo_2">Choose the photo</string>
     <string name="design_made_before">Made before</string>
     <string name="design_everything_make_kept_here">Everything you make is kept here.</string>
+    <string name="design_delete_design">Delete this design?</string>
 </resources>
