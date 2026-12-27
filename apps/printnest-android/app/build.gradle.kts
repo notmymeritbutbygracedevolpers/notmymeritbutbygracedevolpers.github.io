@@ -99,6 +99,7 @@ dependencies {
     implementation(project(":feature:printers"))
     implementation(project(":feature:scan"))
     implementation(project(":feature:cover"))
+    implementation(project(":feature:design"))
     implementation(project(":feature:viewer"))
     implementation(project(":feature:web"))
     implementation(project(":feature:photos"))

@@ -141,7 +141,12 @@ fun CreateScreen(padding: PaddingValues, onPhotos: () -> Unit, onOpen: (String) 
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             val photos = TileSpec(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.templates_photo_page), stringResource(R.string.templates_many_photos_none_cropped), onPhotos)
-            TileGrid(listOf(photos) + Maker.entries.map { TileSpec(iconOf(it), nameOf(it), blurbOf(it)) { onOpen(it.id) } })
+            val templates = listOf(
+                TileSpec(Ui.drawable.ic_local_florist, stringResource(R.string.templates_funeral_cards), stringResource(R.string.templates_malayalam_english_any_size)) { onOpen("memorial") },
+                TileSpec(Ui.drawable.ic_mail, stringResource(R.string.templates_addresses), stringResource(R.string.templates_from_envelopes_cards_a4)) { onOpen("post") },
+                TileSpec(Ui.drawable.ic_grid_view, stringResource(R.string.templates_my_designs), stringResource(R.string.templates_everything_have_made)) { onOpen("mine") },
+            )
+            TileGrid(listOf(photos) + templates + Maker.entries.map { TileSpec(iconOf(it), nameOf(it), blurbOf(it)) { onOpen(it.id) } })
         }
     }
 }

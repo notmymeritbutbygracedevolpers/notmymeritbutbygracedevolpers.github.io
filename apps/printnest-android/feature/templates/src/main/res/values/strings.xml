@@ -22,6 +22,12 @@
     <string name="templates_ready_made_pages_printed_at">Ready-made pages, printed at their true size</string>
     <string name="templates_photo_page">Photo page</string>
     <string name="templates_many_photos_none_cropped">Many photos, none cropped</string>
+    <string name="templates_funeral_cards">Funeral cards</string>
+    <string name="templates_malayalam_english_any_size">Malayalam and English, any size</string>
+    <string name="templates_addresses">Addresses</string>
+    <string name="templates_from_envelopes_cards_a4">From and To on envelopes, cards, A4</string>
+    <string name="templates_my_designs">My designs</string>
+    <string name="templates_everything_have_made">Everything you have made</string>
     <string name="templates_continue_print">Continue to print</string>
     <string name="templates_preview_first_page">Preview of the first page</string>
     <string name="templates_ok">OK</string>

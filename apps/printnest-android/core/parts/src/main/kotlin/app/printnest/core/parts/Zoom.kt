@@ -73,7 +73,8 @@ fun ZoomBox(state: ZoomState, modifier: Modifier = Modifier, oneFinger: Boolean 
                     do {
                         val event = awaitPointerEvent()
                         val fingers = event.changes.count { it.pressed }
-                        if (fingers > 1 || single && state.zoomed) {
+                        // What is inside may need two fingers for itself, for example to fit a photo into its frame.
+                        if ((fingers > 1 || single && state.zoomed) && event.changes.none { it.isConsumed }) {
                             state.by(event.calculateZoom(), event.calculatePan(), event.calculateCentroid().takeIf { it != Offset.Unspecified } ?: Offset(size.width / 2f, size.height / 2f), size)
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
                         }

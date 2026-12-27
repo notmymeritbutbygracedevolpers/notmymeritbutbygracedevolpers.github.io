@@ -116,7 +116,7 @@ class ScanShelf @Inject constructor(@ApplicationContext private val context: Con
     fun file(page: ScanPage): File = File(folder, page.file)
 
     /** Copies pictures of other apps. */
-    suspend fun bring(uris: List<Uri>): List<File> = withContext(Dispatchers.IO) { uris.map { uri -> newFile().also { context.takeCopy(uri, it) } } }
+    suspend fun bring(uris: List<Uri>): List<File> = withContext(Dispatchers.IO) { uris.map { uri -> newFile().also { context.takeCopy(uri, it); ImageTools.usual(it) } } }
 
     /** Looks for the paper in new pictures and puts them at the end of the pile, or in place of the page [instead]. Returns the new pages. */
     suspend fun add(files: List<File>, look: PageLook, findEdges: Boolean, card: Boolean = false, dpi: Int = 0, instead: String? = null): List<ScanPage> {

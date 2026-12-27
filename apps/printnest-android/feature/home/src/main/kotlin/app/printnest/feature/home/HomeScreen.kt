@@ -330,9 +330,10 @@ private fun ProblemCard(viewModel: HomeViewModel) {
 @Composable
 private fun Makers(links: HomeLinks, onNote: () -> Unit) {
     val makers = listOf(
-        Maker(PHOTO_PAGE, Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.home_photo_page)), Maker("passport", Ui.drawable.ic_id_card, stringResource(R.string.home_passport_photos)), Maker("idcard", Ui.drawable.ic_badge, stringResource(R.string.home_id_card_copy)), Maker(NOTE, Ui.drawable.ic_edit_note, stringResource(R.string.home_write_note)),
-        Maker("cards", Ui.drawable.ic_contacts, stringResource(R.string.home_business_cards)), Maker("calendar", Ui.drawable.ic_calendar_month, stringResource(R.string.home_calendar)), Maker("labels", Ui.drawable.ic_qr_code_2, stringResource(R.string.home_labels_codes)),
-        Maker("postcard", Ui.drawable.ic_mail, stringResource(R.string.home_postcard)), Maker("paper", Ui.drawable.ic_menu_book, stringResource(R.string.home_lined_paper)), Maker("banner", Ui.drawable.ic_campaign, stringResource(R.string.home_banner)), Maker("contacts", Ui.drawable.ic_call, stringResource(R.string.home_contact_list)),
+        Maker(PHOTO_PAGE, Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.home_photo_page)), Maker("passport", Ui.drawable.ic_id_card, stringResource(R.string.home_passport_photos)), Maker("idcard", Ui.drawable.ic_badge, stringResource(R.string.home_card_copies)), Maker("memorial", Ui.drawable.ic_local_florist, stringResource(R.string.home_funeral_cards)),
+        Maker("calendar", Ui.drawable.ic_calendar_month, stringResource(R.string.home_calendar)), Maker("post", Ui.drawable.ic_mail, stringResource(R.string.home_addresses)), Maker(NOTE, Ui.drawable.ic_edit_note, stringResource(R.string.home_write_note)), Maker("cards", Ui.drawable.ic_contacts, stringResource(R.string.home_business_cards)),
+        Maker("labels", Ui.drawable.ic_qr_code_2, stringResource(R.string.home_labels_codes)), Maker("postcard", Ui.drawable.ic_photo_prints, stringResource(R.string.home_postcard)), Maker("paper", Ui.drawable.ic_menu_book, stringResource(R.string.home_lined_paper)), Maker("banner", Ui.drawable.ic_campaign, stringResource(R.string.home_banner)),
+        Maker("contacts", Ui.drawable.ic_call, stringResource(R.string.home_contact_list)), Maker("mine", Ui.drawable.ic_grid_view, stringResource(R.string.home_my_designs)),
     )
     val tiles = LocalExtras.current.tiles
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

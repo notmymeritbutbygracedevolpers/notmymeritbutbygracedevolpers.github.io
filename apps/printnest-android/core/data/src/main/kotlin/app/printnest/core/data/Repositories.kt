@@ -153,6 +153,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     private val cable = booleanPreferencesKey("usb_cable")
     private val filesAsked = booleanPreferencesKey("files_asked")
     private val habits = stringPreferencesKey("print_habits")
+    private val sender = stringPreferencesKey("sender")
 
     val settings: Flow<AppSettings> = context.store.data.map { p ->
         AppSettings(
@@ -176,6 +177,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     /** Remembers how a document was printed, so that the next one of its kind can be printed the same way with one tap. */
     suspend fun learn(kinds: List<String>, parts: List<PrintPart>) = write { it[habits] = HabitCodec.write(PrintHabits.learn(HabitCodec.read(it[habits].orEmpty()), kinds, parts, System.currentTimeMillis())) }
     suspend fun forgetHabits() = write { it.remove(habits) }
+
+    /** The address of the user for envelopes. It is typed once. */
+    val senderAddress: Flow<String> = context.store.data.map { it[sender].orEmpty() }
+    suspend fun setSender(value: String) = write { it[sender] = value }
 
     private suspend fun write(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.store.edit { change(it) }

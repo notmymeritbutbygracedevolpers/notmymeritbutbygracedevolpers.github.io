@@ -45,6 +45,7 @@ dependencies {
     implementation(libs.hilt.navigation)
     implementation(libs.androidx.lifecycle.viewmodel)
     implementation(libs.coroutines.android)
+    implementation(libs.pdfbox)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     testImplementation(libs.junit)

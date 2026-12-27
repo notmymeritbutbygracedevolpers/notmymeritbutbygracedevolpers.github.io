@@ -97,6 +97,7 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
         folder(id).mkdirs()
         val name = "$PHOTO${UUID.randomUUID()}.jpg"
         context.takeCopy(uri, photo(id, name))
+        ImageTools.usual(photo(id, name))
         ImageTools.ratio(photo(id, name))
         name
     }

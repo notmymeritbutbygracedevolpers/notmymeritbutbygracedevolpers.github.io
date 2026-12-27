@@ -70,6 +70,9 @@ import app.printnest.core.ui.Inks
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.halftone
 import app.printnest.feature.cover.CoverScreen
+import app.printnest.feature.design.EditorScreen
+import app.printnest.feature.design.GalleryScreen
+import app.printnest.feature.design.Kind
 import app.printnest.feature.history.HistoryScreen
 import app.printnest.feature.home.FilesScreen
 import app.printnest.feature.home.HomeLinks
@@ -189,6 +192,7 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
     val preview: (String) -> Unit = { nav.navigate("preview/$it") }
     val photos: () -> Unit = { nav.navigate("photos") }
     val view: (String) -> Unit = { nav.navigate("view/$it") }
+    val create: (String) -> Unit = { nav.navigate(if (Kind.entries.any { k -> k.id == it }) "designs/$it" else "make/$it") }
     val cover: (String) -> Unit = { nav.navigate("cover?document=$it") }
     val usb: () -> Unit = { nav.navigate("usb") { launchSingleTop = true } }
     val queue: () -> Unit = {
@@ -216,11 +220,11 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
             }
             val links = HomeLinks(
                 document = preview, addPrinter = { nav.navigate("add") }, printer = { nav.navigate("printer/$it") }, scan = { nav.navigate("scan") }, web = { nav.navigate("web") },
-                tools = { nav.navigate("tools") }, run = { nav.navigate("run") { launchSingleTop = true } }, cover = { nav.navigate("cover") }, create = { nav.navigate("make/$it") }, photos = photos, files = { nav.navigate("files") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
+                tools = { nav.navigate("tools") }, run = { nav.navigate("run") { launchSingleTop = true } }, cover = { nav.navigate("cover") }, create = create, photos = photos, files = { nav.navigate("files") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
             )
             HomeScreen(links, padding, home)
         }
-        composable("create") { CreateScreen(padding, photos) { nav.navigate("make/$it") } }
+        composable("create") { CreateScreen(padding, photos, create) }
         composable("photos") { PhotosScreen(back, preview) }
         composable("files") { FilesScreen(back, preview, photos) }
         composable("usb") { UsbScreen(back, { nav.navigate("add") }, queue) }
@@ -236,7 +240,9 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("printer/{id}", id) { PrinterDetailsScreen(back, queue, { nav.navigate("scan?scanner=${Uri.encode(it)}") }, usb) }
         composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview, usb) }
         composable("web?address={address}", listOf(navArgument("address") { type = NavType.StringType; defaultValue = "" })) { WebScreen(back, preview, it.arguments?.getString("address").orEmpty()) }
-        composable("tools") { ToolsScreen(back, preview) }
+        composable("tools") { ToolsScreen(back, preview) { id, mode -> nav.navigate("view/$id?mode=$mode") } }
+        composable("designs/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { GalleryScreen(back, { nav.navigate("design/$it") }) }
+        composable("design/{id}", id) { EditorScreen(back, preview) }
         composable("make/{type}", listOf(navArgument("type") { type = NavType.StringType })) { MakerScreen(back, preview) }
         composable("settings") { SettingsScreen(back, { nav.navigate("page/$it") }, BuildConfig.VERSION_NAME) }
         composable("page/{name}", listOf(navArgument("name") { type = NavType.StringType })) { TextPageScreen(it.arguments?.getString("name").orEmpty(), back) }

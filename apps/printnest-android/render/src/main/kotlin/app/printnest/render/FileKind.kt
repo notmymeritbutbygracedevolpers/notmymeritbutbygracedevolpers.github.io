@@ -1,5 +1,7 @@
 package app.printnest.render
 
+import app.printnest.core.model.OtherPictures
+
 enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, OLD_OFFICE, UNKNOWN;
 
     companion object {
@@ -19,6 +21,7 @@ enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, O
                 ascii.contains("%PDF-") -> PDF
                 starts(0xFF, 0xD8, 0xFF) || starts(0x89, 0x50, 0x4E, 0x47) || ascii.startsWith("GIF8") -> IMAGE
                 ascii.startsWith("RIFF") && ascii.drop(8).startsWith("WEBP") -> IMAGE
+                OtherPictures.knows(head) -> IMAGE
                 starts(0x42, 0x4D) && head.size > 14 && !looksLikeText(head) -> IMAGE
                 ascii.drop(4).startsWith("ftyp") && listOf("heic", "heix", "mif1", "avif", "hevc").any { ascii.drop(8).startsWith(it) } -> IMAGE
                 starts(0xD0, 0xCF, 0x11, 0xE0) -> OLD_OFFICE
@@ -34,7 +37,7 @@ enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, O
 
         private fun fromExtension(extension: String): FileKind? = when (extension) {
             "pdf" -> PDF
-            "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif" -> IMAGE
+            "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif", "tif", "tiff", "psd" -> IMAGE
             "csv", "tsv" -> CSV
             "md", "markdown" -> MARKDOWN
             "htm", "html", "xhtml", "mht" -> HTML

@@ -14,6 +14,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.exifinterface.media.ExifInterface
+import app.printnest.core.model.OtherPictures
 import app.printnest.core.model.PageLook
 import app.printnest.core.model.PagePaint
 import app.printnest.core.model.PaperLight
@@ -63,7 +64,7 @@ object ImageTools {
             return shielded({ if (it is SecurityException) PrintException(PrintError.NotHandedOver, it) else IOException(it) }) {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 open().use { BitmapFactory.decodeStream(it, null, bounds) }
-                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw PrintException(PrintError.CorruptFile(name))
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return other(name, maxPixels, open)
                 val options = BitmapFactory.Options()
                 options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, maxPixels)
                 val raw = open().use { BitmapFactory.decodeStream(it, null, options) } ?: throw PrintException(PrintError.CorruptFile(name))
@@ -75,6 +76,23 @@ object ImageTools {
         } catch (e: IOException) {
             throw PrintException(PrintError.CorruptFile(name), e)
         }
+    }
+
+    /** TIFF and Photoshop pictures, which Android cannot read by itself. */
+    private fun other(name: String, maxPixels: Int, open: () -> InputStream): Bitmap {
+        val data = open().use { it.readBytes() }
+        if (!OtherPictures.knows(data)) throw PrintException(PrintError.CorruptFile(name))
+        val dots = OtherPictures.read(data)
+        val whole = Bitmap.createBitmap(dots.pixels, dots.width, dots.height, Bitmap.Config.ARGB_8888)
+        val sample = sampleSize(dots.width, dots.height, maxPixels)
+        return if (sample == 1) whole else Bitmap.createScaledBitmap(whole, dots.width / sample, dots.height / sample, true).also { whole.recycle() }
+    }
+
+    /** Turns a picture in a rare format into a JPEG file, so that everything else can work with it. */
+    fun usual(file: File) {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0) decode(file, PRINT_PIXELS * 2).let { saveJpeg(it, file, 96); it.recycle() }
     }
 
     /** Width divided by height of a photo the way it is seen. Reads only the first bytes. */
