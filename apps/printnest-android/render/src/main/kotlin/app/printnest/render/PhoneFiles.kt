@@ -14,7 +14,6 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.core.content.ContextCompat
-import app.printnest.core.model.FileKind
 import app.printnest.core.model.shielded
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers

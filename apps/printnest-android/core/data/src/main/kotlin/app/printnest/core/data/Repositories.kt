@@ -12,7 +12,10 @@ import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.DiscoveredPrinter
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrintError
+import app.printnest.core.model.PrintHabit
+import app.printnest.core.model.PrintHabits
 import app.printnest.core.model.PrintJob
+import app.printnest.core.model.PrintPart
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
 import app.printnest.core.model.PrinterCapabilities
@@ -137,7 +140,8 @@ enum class ThemeMode(val label: String) { SYSTEM("Same as phone"), LIGHT("Light"
 
 enum class ThemeColor(val label: String) { INK("PrintNest inks"), OCEAN("Ocean"), GARDEN("Garden"), SUNSET("Sunset"), WALLPAPER("My wallpaper") }
 
-data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeColor = ThemeColor.INK, val welcomed: Boolean = false)
+/** [cable] is the switch for printers on the USB cable. [filesAsked] is true once the question about all files was answered, whatever the answer was. */
+data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeColor = ThemeColor.INK, val welcomed: Boolean = false, val cable: Boolean = true, val filesAsked: Boolean = false)
 
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -146,18 +150,32 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     private val mode = stringPreferencesKey("theme_mode")
     private val color = stringPreferencesKey("theme_color")
     private val welcomed = booleanPreferencesKey("welcomed")
+    private val cable = booleanPreferencesKey("usb_cable")
+    private val filesAsked = booleanPreferencesKey("files_asked")
+    private val habits = stringPreferencesKey("print_habits")
 
     val settings: Flow<AppSettings> = context.store.data.map { p ->
         AppSettings(
             ThemeMode.entries.firstOrNull { it.name == p[mode] } ?: ThemeMode.SYSTEM,
             ThemeColor.entries.firstOrNull { it.name == p[color] } ?: ThemeColor.INK,
             p[welcomed] ?: false,
+            p[cable] ?: true,
+            p[filesAsked] ?: false,
         )
     }
+
+    /** How different kinds of papers were printed before. */
+    val printHabits: Flow<List<PrintHabit>> = context.store.data.map { p -> HabitCodec.read(p[habits].orEmpty()) }
 
     suspend fun setMode(value: ThemeMode) = write { it[mode] = value.name }
     suspend fun setColor(value: ThemeColor) = write { it[color] = value.name }
     suspend fun setWelcomed() = write { it[welcomed] = true }
+    suspend fun setCable(value: Boolean) = write { it[cable] = value }
+    suspend fun setFilesAsked() = write { it[filesAsked] = true }
+
+    /** Remembers how a document was printed, so that the next one of its kind can be printed the same way with one tap. */
+    suspend fun learn(kinds: List<String>, parts: List<PrintPart>) = write { it[habits] = HabitCodec.write(PrintHabits.learn(HabitCodec.read(it[habits].orEmpty()), kinds, parts, System.currentTimeMillis())) }
+    suspend fun forgetHabits() = write { it.remove(habits) }
 
     private suspend fun write(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.store.edit { change(it) }

@@ -67,7 +67,7 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit,
         }
         state.place == ScanPlace.PAGES && pages.isNotEmpty() -> {
             BackHandler { viewModel.go(ScanPlace.HUB) }
-            pile?.let { PagesPane(it, state, viewModel, pick) }
+            pile?.let { PagesPane(it, state, viewModel) }
         }
         else -> Hub(pages.size, viewModel, onBack, onUsb, pick)
     }

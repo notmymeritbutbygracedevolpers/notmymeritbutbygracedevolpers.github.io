@@ -83,7 +83,7 @@ private enum class Tool { NONE, LOOK, TUNE, CROP, MARK, DONE }
 
 /** The pages that were scanned: look closely, repair, sort, and then print, save or send. */
 @Composable
-internal fun PagesPane(pile: ScanPile, state: ScanState, viewModel: ScanViewModel, onPick: () -> Unit) {
+internal fun PagesPane(pile: ScanPile, state: ScanState, viewModel: ScanViewModel) {
     var tool by remember { mutableStateOf(Tool.NONE) }
     var sending by remember { mutableStateOf(false) }
     val pages = pile.pages

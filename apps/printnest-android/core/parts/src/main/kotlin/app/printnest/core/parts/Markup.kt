@@ -197,7 +197,7 @@ private suspend fun PointerInputScope.board(state: MarkupState, page: Int, size:
         if (!finger.pressed) {
             finger.consume()
             onFresh(null)
-            if (going) stroke?.let { state.add(it) } else tap(state, page, size, painter, start, onWrite)
+            if (going) stroke?.let { state.add(it) } else tap(state, page, size, start, onWrite)
             break
         }
         if (!going && (finger.position - down.position).getDistance() > viewConfiguration.touchSlop) {
@@ -227,7 +227,7 @@ private suspend fun PointerInputScope.board(state: MarkupState, page: Int, size:
 
 private fun hit(state: MarkupState, page: Int, at: Offset): PageMark? = state.marks.lastOrNull { it.page == page && at.x in it.left - NEAR..it.right + NEAR && at.y in it.top - NEAR..it.bottom + NEAR }
 
-private fun tap(state: MarkupState, page: Int, size: SizePt, painter: PdfMarks, at: Offset, onWrite: (PageMark) -> Unit) {
+private fun tap(state: MarkupState, page: Int, size: SizePt, at: Offset, onWrite: (PageMark) -> Unit) {
     when (val tool = state.tool) {
         null -> {
             val m = hit(state, page, at)
