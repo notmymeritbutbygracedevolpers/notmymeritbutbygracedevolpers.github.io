@@ -16,6 +16,10 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.util.regex.Pattern
 
+/** What the page says while papers are printed, and when all of them are with the printer. */
+const val PRINTING = "Your printer is working"
+const val PRINTED = "Everything is with the printer"
+
 /** Finds things on the screen and presses them. [prefix] is the start of the name of every picture that is kept. */
 class Walker(private val app: ComposeTestRule, private val prefix: String) {
     val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())

@@ -1,58 +1,148 @@
 package app.printnest
 
 import android.content.Intent
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performSemanticsAction
-import androidx.test.core.app.ActivityScenario
+import android.os.Build
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
+import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.PageLook
+import app.printnest.core.model.PrinterEndpoint
+import app.printnest.print.service.GlassJob
+import app.printnest.print.service.ScannerChoice
+import app.printnest.print.service.ScannerWay
+import app.printnest.render.ImageTools
+import app.printnest.render.scan.ScanPaper
+import app.printnest.scan.epson.ScanArea
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
-/**
- * The smart scanner belongs to Google Play services, which an emulator may refuse. Either way the app has to stay
- * alive, also without the usage logging that is removed in the manifest.
- */
+/** Scanning with the camera and with the glass of a printer. ci/epson_scanner.py plays the scanner of an Epson L3150 on the network. */
 @RunWith(AndroidJUnit4::class)
 class ScannerTest {
     @get:Rule
-    val compose = createEmptyComposeRule()
+    val app = createAndroidComposeRule<MainActivity>()
+    private val walk by lazy { Walker(app, "scan") }
+    private val shelf get() = Support.hooks.shelf()
 
-    private fun tap(text: String) {
-        compose.waitUntil(30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
-        compose.onAllNodes(hasText(text) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+    private fun back() = app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }.also { app.waitForIdle() }
+
+    /** Which phones have a camera is decided in the workflow file. The others show that the app copes without one. */
+    private val hasCamera get() = Build.VERSION.SDK_INT in setOf(30, 34)
+
+    @Test
+    fun theCameraTakesPages() = walk.follow("camera") {
+        runBlocking { shelf.clear() }
+        walk.start()
+        walk.tap("Scan")
+        walk.wait("Scan with the camera")
+        walk.shot("01-hub")
+        walk.tap("Scan with the camera")
+        // Android asks once whether the app may use the camera.
+        val end = System.currentTimeMillis() + 60_000
+        while (!walk.names("Close the camera") && System.currentTimeMillis() < end) walk.outside("(while using the app|allow|only this time)", 2)?.click()
+        walk.waitForName("Close the camera")
+        Thread.sleep(6_000)
+        walk.shot("02-camera")
+        if (hasCamera) {
+            walk.press("Take the page")
+            runBlocking { withTimeout(60_000) { shelf.pile.first { it != null && it.pages.isNotEmpty() } } }
+            walk.press("Take the page")
+            runBlocking { withTimeout(60_000) { shelf.pile.first { it != null && it.pages.size >= 2 } } }
+            walk.shot("03-camera-two-pages")
+            walk.press("Close the camera")
+            walk.wait("Filters", 30)
+            Thread.sleep(2_000)
+            walk.shot("04-pages")
+        } else {
+            walk.wait("The camera does not answer", 40)
+            walk.press("Close the camera")
+        }
+        println("RAN: camera on Android ${Build.VERSION.SDK_INT}, ${runBlocking { shelf.open().pages.size }} pages")
+        runBlocking { shelf.clear() }
+    }
+
+    private val glass = ScannerChoice("EPSON L3150 Series", ScannerWay.EPSON, HOST)
+
+    /** The same way as in the app: look first, then scan a part of the glass in fine quality. */
+    @Test
+    fun aScannerOnTheNetworkScans() = runBlocking {
+        val gateway = Support.hooks.scanners()
+        val scanner = gateway.open(glass)
+        println("RAN: ${scanner.details}")
+        assertTrue(scanner.details.color && 600 in scanner.details.resolutions && scanner.details.widthMm > 210)
+        val file = File(Support.context.cacheDir, "glass.jpg")
+        var heard = 0L
+        gateway.talking(glass) { scanner.scan(GlassJob(150, true, ScanArea(0f, 0f, 210f, 297f)), { file }, { _, bytes -> heard = bytes }) { false } }
+        gateway.talking(glass) { scanner.close() }
+        val picture = ImageTools.decode(file, ImageTools.PRINT_PIXELS)
+        Support.save(ImageTools.decode(file, 700_000), "scan-glass")
+        assertEquals(210 / 25.4f * 150, picture.width.toFloat(), 12f)
+        assertEquals(297 / 25.4f * 150, picture.height.toFloat(), 12f)
+        assertEquals(file.length(), heard)
     }
 
     @Test
-    fun smartScannerOpensOrExplains() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-        ActivityScenario.launch(MainActivity::class.java).use {
-            // The first picture appears when the settings are read. Asking earlier finds no screen at all.
-            compose.waitUntil(30_000) { listOf("Start", "Scan").any { compose.onAllNodesWithText(it).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() } }
-            if (compose.onAllNodesWithText("Start").fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()) tap("Start")
-            tap("Scan")
-            tap("Smart scanner")
-            // Either Google's scanner comes to the front, or PrintNest says what is going on.
-            val answered = (1..25).any {
-                Thread.sleep(1_000)
-                device.currentPackageName != Support.context.packageName || compose.onAllNodesWithText("works just as well", substring = true).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
-            }
-            Support.screenshot("smart-scanner")
-            if (device.currentPackageName != Support.context.packageName) device.pressBack()
-            assertTrue("nothing happened after the tap", answered)
+    fun theGlassWithAFinger() = walk.follow("glass") {
+        runBlocking {
+            shelf.clear()
+            Support.printer("EPSON L3150 Series", PrinterEndpoint(ConnectionType.IPP, HOST, 8631, "ipp/print"))
         }
+        walk.start()
+        walk.tap("Scan")
+        walk.wait("Scan with the printer")
+        walk.wait("EPSON L3150 Series", 40)
+        walk.shot("10-hub")
+        walk.tap("EPSON L3150 Series")
+        walk.wait("Look first", 60)
+        walk.shot("11-glass")
+        walk.tap("Look first")
+        app.waitUntil(90_000) { !walk.shows("Taking a quick look") && walk.shows("Look first") }
+        Thread.sleep(1_500)
+        walk.shot("12-looked")
+        walk.tap("Scan")
+        runBlocking { withTimeout(120_000) { shelf.pile.first { it != null && it.pages.isNotEmpty() } } }
+        walk.wait("Filters", 60)
+        Thread.sleep(2_000)
+        walk.shot("13-page")
+        walk.tap("Done")
+        walk.wait("Your scan is ready")
+        walk.shot("14-ready")
+        walk.tap("Save or send")
+        walk.wait("Save on this phone")
+        walk.shot("15-send")
+        back()
+        walk.tap("Print")
+        walk.wait("Copies", 60)
+        walk.shot("16-print")
+    }
+
+    /** Android may close an app while its pages wait. They have to be there again. */
+    @Test
+    fun pagesSurviveAndBecomeAPdf() = runBlocking {
+        shelf.clear()
+        val files = shelf.bring(listOf(Support.asset("page-photo.jpg"), Support.asset("photo-0.jpg")))
+        shelf.add(files, PageLook.AUTO, findEdges = true)
+        assertEquals(2, shelf.open().pages.size)
+        assertTrue("kept in a file", File(Support.context.filesDir, "scan").walkTopDown().any { it.extension == "json" && it.length() > 20 })
+        val clean = shelf.develop(shelf.open().pages[0], 900_000)
+        Support.save(clean, "scan-cleaned")
+        shelf.change { it.copy(paper = ScanPaper.entries.first()) }
+        assertEquals(2, shelf.document("Two pages").pageCount)
+        shelf.clear()
+        assertEquals(0, shelf.open().pages.size)
     }
 
     @Test
     fun usageLoggingHasNowhereToGo() {
+        assumeTrue(Build.VERSION.SDK_INT >= 26)
         val senders = Support.context.packageManager.queryIntentServices(Intent().setClassName(Support.context, "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"), 0)
         assertTrue(senders.toString(), senders.isEmpty())
     }

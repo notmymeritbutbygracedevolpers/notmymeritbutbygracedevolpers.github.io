@@ -39,6 +39,8 @@ adb shell mkdir -p /sdcard/Download /sdcard/Documents /sdcard/Pictures
 adb push app/src/androidTest/assets/photo-0.jpg /sdcard/Pictures/
 adb push app/src/androidTest/assets/photo-1.jpg /sdcard/Pictures/
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Download/Ward-report.pdf
+adb push app/src/androidTest/assets/policy.pdf /sdcard/Download/Car-policy.pdf
+adb push app/src/androidTest/assets/old-letter.pdf /sdcard/Download/Old-letter.pdf
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Documents/Timetable.pdf
 if [ "$API" -ge 29 ]; then
   adb shell content call --uri content://media --method scan_volume --arg external_primary
@@ -71,6 +73,10 @@ run update UpdateTest
 run pipeline PipelineTest
 run system-print SystemPrintTest
 run scanner ScannerTest
+run cover CoverTest
+run agent AgentTest
+run designs DesignsTest
+run tools ToolsTest
 run killed "RestartTest#startsAJobThatNeverEnds"
 adb shell am force-stop "$APP"
 run restarted "RestartTest#theInterruptedJobIsExplained"

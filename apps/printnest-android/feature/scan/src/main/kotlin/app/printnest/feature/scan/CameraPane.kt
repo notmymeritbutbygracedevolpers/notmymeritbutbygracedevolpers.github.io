@@ -71,8 +71,9 @@ import app.printnest.render.Quad
 import app.printnest.render.QuadFinder
 import java.io.File
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import kotlin.math.abs
 import kotlin.math.max
 import app.printnest.core.ui.R as Ui
@@ -165,7 +166,7 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
     var broken by remember { mutableStateOf(false) }
     var shooting by remember { mutableStateOf(false) }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setResolutionSelector(shape()).build() }
-    val worker = remember { Executors.newSingleThreadExecutor() }
+    val worker = remember { CameraThread() }
     val main = remember { ContextCompat.getMainExecutor(context) }
     val replacing = state.replacing != null
     val shoot: () -> Unit = {
@@ -195,7 +196,7 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
         link.open()
         onDispose {
             link.close()
-            worker.shutdown()
+            worker.close()
         }
     }
     Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
@@ -242,8 +243,22 @@ private fun hint(sight: Sight, auto: Boolean, shooting: Boolean): String = when 
 /** Keeps preview, picture and page finder at the same shape, so that the frame on the screen fits the picture. */
 private fun shape() = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy(AspectRatio.RATIO_4_3, AspectRatioStrategy.FALLBACK_RULE_AUTO)).build()
 
+/** The thread for the camera. The camera may still have something to say after its page was closed. Nobody waits for that any more, and it must not end the app. */
+private class CameraThread : Executor {
+    private val thread = Executors.newSingleThreadExecutor()
+
+    override fun execute(command: Runnable) = try {
+        thread.execute(command)
+    } catch (e: RejectedExecutionException) {
+        Log.i("PrintNest", "The camera was closed already", e)
+        Unit
+    }
+
+    fun close() = thread.shutdown()
+}
+
 private class CameraLink(
-    private val context: Context, private val owner: LifecycleOwner, private val view: PreviewView, private val capture: ImageCapture, private val watcher: PageWatcher, private val worker: ExecutorService, private val onBroken: () -> Unit,
+    private val context: Context, private val owner: LifecycleOwner, private val view: PreviewView, private val capture: ImageCapture, private val watcher: PageWatcher, private val worker: Executor, private val onBroken: () -> Unit,
 ) {
     private var provider: ProcessCameraProvider? = null
     private var closed = false
@@ -285,7 +300,7 @@ private class CameraLink(
     }
 }
 
-private fun shoot(capture: ImageCapture, file: File, worker: ExecutorService, onDone: (File?) -> Unit) {
+private fun shoot(capture: ImageCapture, file: File, worker: Executor, onDone: (File?) -> Unit) {
     capture.takePicture(
         ImageCapture.OutputFileOptions.Builder(file).build(), worker,
         object : ImageCapture.OnImageSavedCallback {

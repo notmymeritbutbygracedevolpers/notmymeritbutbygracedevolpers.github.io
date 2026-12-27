@@ -84,4 +84,9 @@ def policy(name, path):
 policy("nationalMotor", f"{OUT}/policy.pdf")
 policy("nationalHealth", f"{OUT}/policy-health.pdf")
 shutil.copy("ci/cover-in-chrome.png", OUT)
+# A scan: a page of letters that is only a picture.
+letters = pymupdf.open(f"{OUT}/ten.pdf")[1].get_pixmap(dpi=150)
+scan = pymupdf.open()
+scan.new_page(width=595, height=842).insert_image((0, 0, 595, 842), stream=letters.tobytes("jpeg"))
+scan.save(f"{OUT}/old-letter.pdf")
 print(sorted((f, os.path.getsize(f"{OUT}/{f}")) for f in os.listdir(OUT)))

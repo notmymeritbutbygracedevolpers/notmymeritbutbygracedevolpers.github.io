@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Until
@@ -91,7 +92,7 @@ class UsbPrinterTest {
         assertEquals("EPSON L3150 Series", found.capabilities.makeAndModel)
         assertEquals(PageLanguage.ESCPR, found.capabilities.language)
         assertTrue("colour", found.capabilities.color)
-        walk.wait("Ready on the USB cable")
+        walk.wait("On the USB cable")
         walk.shot("03-home-ready")
         walk.tap("Printers")
         walk.wait("EPSON L3150 Series")
@@ -108,11 +109,9 @@ class UsbPrinterTest {
         Thread.sleep(2_000)
         walk.shot("05-preview")
         walk.tap("Print")
-        walk.allowNotifications { walk.shows("Print queue") }
-        walk.wait("Print queue")
-        val id = runBlocking { Support.hooks.jobs().jobs.first { it.isNotEmpty() }.first().id }
-        Support.expect(job(id, 180) { it.state.finished }, JobState.SENT)
-        walk.shot("06-queue")
+        printed(180)
+        walk.wait(PRINTED, 60)
+        walk.shot("06-printed")
         println("RAN: ${printer("save usb-text")}")
     }
 
@@ -181,7 +180,7 @@ class UsbPrinterTest {
         printer("plug")
         val printer = ready()
         println("RAN: ready ${SystemClock.elapsedRealtime() - before} ms after plugging in")
-        walk.wait("Ready on the USB cable")
+        walk.wait("On the USB cable")
         walk.shot("10-next-time")
         Support.expect(job(start("photo.jpg", printer), 120) { it.state.finished }, JobState.SENT)
         println("RAN: ${printer("save usb-next")}")
@@ -223,8 +222,7 @@ class UsbPrinterTest {
     }
 
     private fun printed(seconds: Long = 120) {
-        walk.allowNotifications { walk.shows("Print queue") }
-        walk.wait("Print queue")
+        walk.allowNotifications { walk.shows("Print queue") || walk.shows(PRINTING) || walk.shows(PRINTED) }
         val id = runBlocking { Support.hooks.jobs().jobs.first { it.isNotEmpty() }.first().id }
         Support.expect(job(id, seconds) { it.state.finished }, JobState.SENT)
     }
@@ -233,7 +231,7 @@ class UsbPrinterTest {
     fun step8_theHelpPageShowsThePrinterAndPrintsATestPage() = walk.follow("8") {
         walk.start()
         ready()
-        walk.tap("Details")
+        walk.tap("Printer details")
         walk.wait("Print test page")
         app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Help with the USB cable"))
         walk.tap("Help with the USB cable")
@@ -260,6 +258,50 @@ class UsbPrinterTest {
         walk.tap("Print")
         printed()
         println("RAN: ${printer("save usb-photo-page")}")
+    }
+
+    /** The scanner half of the same cable: a quick look first, then the page in fine quality, and the printer can print right after it. */
+    @Test
+    fun step9b_theGlassIsScannedOverTheCable() = walk.follow("9b") {
+        runBlocking { Support.hooks.shelf().clear() }
+        walk.start()
+        ready()
+        walk.tap("Scan")
+        walk.wait("On the USB cable, ready to scan", 30)
+        walk.shot("13-scan-hub")
+        walk.tap("On the USB cable, ready to scan")
+        walk.wait("Look first", 60)
+        walk.tap("Look first")
+        app.waitUntil(120_000) { !walk.shows("Taking a quick look") && walk.shows("Look first") }
+        Thread.sleep(1_500)
+        walk.shot("14-scan-looked")
+        walk.tap("Scan")
+        runBlocking { withTimeout(180_000) { Support.hooks.shelf().pile.first { it != null && it.pages.isNotEmpty() } } }
+        walk.wait("Filters", 60)
+        Thread.sleep(1_500)
+        walk.shot("15-scan-page")
+        println("RAN: the scanner was asked for ${printer("scans")}")
+        val page = runBlocking { Support.hooks.shelf().open().pages.first() }
+        val scan = app.printnest.render.ImageTools.decode(Support.hooks.shelf().file(page), app.printnest.render.ImageTools.PRINT_PIXELS)
+        assertTrue("${scan.width} x ${scan.height}", scan.width > 1500 && scan.height > 1500)
+        Support.expect(job(start("photo.jpg", ready()), 120) { it.state.finished }, JobState.SENT)
+        println("RAN: ${printer("save usb-after-scan")}")
+        runBlocking { Support.hooks.shelf().clear() }
+    }
+
+    /** The switch on Home: off means that the app leaves the cable alone, on brings the printer back at once. */
+    @Test
+    fun step9c_theCableCanBeSwitchedOffAndOn() = walk.follow("9c") {
+        walk.start()
+        ready()
+        app.onAllNodes(androidx.compose.ui.test.isToggleable()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitForCable(10) { it is CableState.Off }
+        walk.wait("Not ready", 20)
+        walk.shot("16-cable-off")
+        app.onAllNodes(androidx.compose.ui.test.isToggleable()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        ready()
+        walk.wait("On the USB cable", 20)
+        walk.shot("17-cable-on")
     }
 
     private fun delayed(ms: Long, action: () -> Unit) = runBlocking {

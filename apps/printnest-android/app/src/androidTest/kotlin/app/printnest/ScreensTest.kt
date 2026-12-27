@@ -47,7 +47,7 @@ class ScreensTest {
     }
 
     private fun makers() {
-        for ((name, file) in listOf("Lined paper" to "paper", "Calendar" to "calendar")) {
+        for ((name, file) in listOf("Lined paper" to "paper", "Postcard" to "postcard")) {
             walk.tap("Create")
             app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(name))
             walk.tap(name)
@@ -66,7 +66,7 @@ class ScreensTest {
     }
 
     private fun smallScreens() {
-        for ((tile, words, file) in listOf(Triple("Scan", "Smart scanner", "06-scan"), Triple("PDF tools", "Join files", "07-tools"), Triple("Web page", "Any page, on paper", "08-web"), Triple("Files", "Newest in your folders", "18-files"))) {
+        for ((tile, words, file) in listOf(Triple("Scan", "Scan with the camera", "06-scan"), Triple("PDF tools", "Make smaller", "07-tools"), Triple("Web page", "Any page, on paper", "08-web"), Triple("Files", "Newest in your folders", "18-files"))) {
             walk.tap(tile)
             walk.wait(words)
             walk.shot(file)
@@ -84,7 +84,7 @@ class ScreensTest {
 
     /** No printer is plugged into the emulator, so the page explains what to do. */
     private fun cable() {
-        walk.tap("USB cable")
+        walk.tap("On. Tap for help")
         walk.wait("What the phone sees")
         walk.wait("No USB device")
         walk.shot("19-usb")
@@ -116,8 +116,11 @@ class ScreensTest {
         app.onAllNodesWithText("More options").onFirst().performScrollTo().performClick()
         walk.shot("15-preview-options")
         walk.tap("Print")
-        walk.allowNotifications { walk.shows("Print queue") }
-        walk.wait("Print queue")
+        walk.allowNotifications { walk.shows(PRINTING) || walk.shows(PRINTED) }
+        walk.wait(PRINTED, 120)
+        walk.shot("16-printed")
+        walk.tap("Next document")
+        walk.tap("Queue")
         walk.wait("Printed", 90)
         walk.shot("16-queue-done")
         walk.tap("Home")

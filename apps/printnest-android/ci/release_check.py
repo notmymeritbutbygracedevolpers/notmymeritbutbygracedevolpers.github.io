@@ -10,10 +10,15 @@ wait("What do you want to print?")
 picture("home")
 tap("Create")
 tap("Calendar")
-tap("Continue to print")
+wait("Whole year")
+tap("Photo on top")
+wait("My days")
+picture("calendar-editor")
+tap("Print")
 wait("Copies")
 picture("calendar")
-print("ok    the calendar template opens in the preview")
+print("ok    a calendar of a whole year opens in the editor and in the preview")
+back()
 back()
 back()
 tap("Photo page")
@@ -52,7 +57,10 @@ if API >= 29:
     tap("Print")
     time.sleep(3)
     tap_if_there("Allow")
-    wait("Print queue", 60)
+    wait("Everything is with the printer", 120)
+    picture("everything-printed")
+    tap("Next document")
+    tap("Queue")
     wait("Ward-report.pdf")
     end = time.time() + 120
     while time.time() < end and sum(t == "Printed" for t, _, _ in screen.screen()) < 2:
@@ -61,4 +69,47 @@ if API >= 29:
     if sum(t == "Printed" for t, _, _ in screen.screen()) < 2:
         raise SystemExit("RELEASE CHECK FAILED: the downloaded PDF was not printed")
     print("ok    a downloaded PDF was printed")
+
+
+def pick(name, words):
+    """Takes a file from Android's own list, which swallows a tap while it is still filling itself."""
+    for attempt in range(4):
+        tap(name, touch=finger if API < 33 else None)
+        if seen(words, 15):
+            return
+    wait(words)
+
+
+if API >= 33:
+    # The parts that a careless clean-up of the finished APK would break first: reading PDFs, the eyes for scans, the camera.
+    tap("Home")
+    tap("PDF")
+    pick("Car-policy.pdf", "Policy of ASHA THOMAS")
+    picture("policy")
+    tap("Check the cover")
+    wait("Print cover")
+    time.sleep(2)
+    picture("cover")
+    print("ok    a policy was read and its cover is filled in")
+    back()
+    back()
+    tap("PDF tools")
+    tap("Read a scan")
+    tap("Choose a PDF")
+    pick("Old-letter.pdf", "Read the pages")
+    tap("Read the pages")
+    wait("Save or send", 90)
+    picture("scan-read")
+    print("ok    the letters of a scan were read")
+    back()
+    back()
+    back()
+    tap("Scan")
+    tap("Scan with the camera")
+    time.sleep(3)
+    tap_if_there("While using the app", "Allow", "Only this time")
+    wait("Close the camera")
+    time.sleep(6)
+    picture("camera")
+    print("ok    the page with the camera opens")
 finish()
