@@ -8,11 +8,7 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.net.Uri
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
 import androidx.exifinterface.media.ExifInterface
 import app.printnest.core.model.OtherPictures
 import app.printnest.core.model.PageLook
@@ -30,11 +26,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-
-enum class ScanFilter(val label: String) { ORIGINAL("Original"), ENHANCED("Enhanced"), GREY("Grey"), BLACK_WHITE("B&W") }
-
-/** Text placed on a scan or photo. Positions run from 0 to 1 across the picture. */
-data class TextOverlay(val text: String, val x: Float, val y: Float, val size: Float, val color: Int)
 
 /** Changes to a picture. The original file is never touched. */
 data class ImageEdit(
@@ -208,85 +199,6 @@ object ImageTools {
         return out
     }
 
-    /**
-     * Enhanced and B&W first estimate the light falling on the page from its brightest nearby spots
-     * and divide by it, which removes shadows and yellow light.
-     */
-    fun filter(source: Bitmap, filter: ScanFilter): Bitmap {
-        if (filter == ScanFilter.ORIGINAL) return source.copy(Bitmap.Config.ARGB_8888, true)
-        val out = source.copy(Bitmap.Config.ARGB_8888, true)
-        val w = out.width
-        val light = if (filter == ScanFilter.GREY) null else LightMap.of(out)
-        val row = IntArray(w)
-        for (y in 0 until out.height) {
-            out.getPixels(row, 0, w, 0, y, w, 1)
-            for (x in 0 until w) row[x] = filtered(row[x], filter, light?.at(x, y) ?: 255f)
-            out.setPixels(row, 0, w, 0, y, w, 1)
-        }
-        return out
-    }
-
-    private fun filtered(c: Int, filter: ScanFilter, light: Float): Int = when (filter) {
-        ScanFilter.ORIGINAL -> c
-        ScanFilter.GREY -> luma(c).let { Color.rgb(it, it, it) }
-        ScanFilter.BLACK_WHITE -> if (luma(c) < light * BLACK_LIMIT) Color.BLACK else Color.WHITE
-        ScanFilter.ENHANCED -> Color.rgb(lift(Color.red(c), light), lift(Color.green(c), light), lift(Color.blue(c), light))
-    }
-
-    private fun lift(v: Int, light: Float): Int {
-        val even = v / light
-        return ((even - 0.08f) / 0.84f * 255).roundToInt().coerceIn(0, 255)
-    }
-
-    /** Brightest value in each block, smoothed and read back with interpolation. */
-    private class LightMap(private val cells: FloatArray, private val cols: Int, private val rows: Int) {
-        fun at(x: Int, y: Int): Float {
-            val fx = ((x + 0.5f) / BLOCK - 0.5f).coerceIn(0f, cols - 1f)
-            val fy = ((y + 0.5f) / BLOCK - 0.5f).coerceIn(0f, rows - 1f)
-            val x0 = fx.toInt()
-            val y0 = fy.toInt()
-            val x1 = min(x0 + 1, cols - 1)
-            val y1 = min(y0 + 1, rows - 1)
-            val top = cells[y0 * cols + x0] + (cells[y0 * cols + x1] - cells[y0 * cols + x0]) * (fx - x0)
-            val bottom = cells[y1 * cols + x0] + (cells[y1 * cols + x1] - cells[y1 * cols + x0]) * (fx - x0)
-            return top + (bottom - top) * (fy - y0)
-        }
-
-        companion object {
-            const val BLOCK = 32
-
-            fun of(b: Bitmap): LightMap {
-                val cols = (b.width + BLOCK - 1) / BLOCK
-                val rows = (b.height + BLOCK - 1) / BLOCK
-                val peak = FloatArray(cols * rows)
-                val line = IntArray(b.width)
-                for (y in 0 until b.height step 2) {
-                    b.getPixels(line, 0, b.width, 0, y, b.width, 1)
-                    for (x in line.indices step 2) {
-                        val cell = y / BLOCK * cols + x / BLOCK
-                        peak[cell] = max(peak[cell], luma(line[x]).toFloat())
-                    }
-                }
-                var smooth = peak
-                repeat(3) { smooth = average(smooth, cols, rows) }
-                for (i in smooth.indices) smooth[i] = smooth[i].coerceAtLeast(40f)
-                return LightMap(smooth, cols, rows)
-            }
-
-            private fun average(src: FloatArray, cols: Int, rows: Int) = FloatArray(src.size) { i ->
-                val cx = i % cols
-                val cy = i / cols
-                var sum = 0f
-                var n = 0
-                for (y in max(0, cy - 1)..min(rows - 1, cy + 1)) for (x in max(0, cx - 1)..min(cols - 1, cx + 1)) {
-                    sum += src[y * cols + x]
-                    n++
-                }
-                sum / n
-            }
-        }
-    }
-
     /** Treats the picture of a page: takes out shadows, makes paper white, turns ink black, and so on. Takes over [source]. */
     fun treat(source: Bitmap, look: PageLook, tuning: Tuning = Tuning()): Bitmap {
         if (look == PageLook.ORIGINAL && tuning.isNeutral) return source
@@ -301,24 +213,6 @@ object ImageTools {
             out.setPixels(row, 0, w, 0, y, w, 1)
         }
         return out
-    }
-
-    fun drawText(target: Bitmap, overlays: List<TextOverlay>) {
-        val canvas = Canvas(target)
-        for (o in overlays) {
-            if (o.text.isBlank()) continue
-            val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
-                color = o.color
-                textSize = o.size * target.width
-                typeface = Typeface.DEFAULT_BOLD
-            }
-            val room = (target.width * (1 - o.x)).toInt().coerceAtLeast(1)
-            val layout = StaticLayout.Builder.obtain(o.text, 0, o.text.length, paint, room).setAlignment(Layout.Alignment.ALIGN_NORMAL).build()
-            canvas.save()
-            canvas.translate(o.x * target.width, o.y * target.height)
-            layout.draw(canvas)
-            canvas.restore()
-        }
     }
 
     fun luma(c: Int): Int = (Color.red(c) * 77 + Color.green(c) * 150 + Color.blue(c) * 29) shr 8
@@ -338,5 +232,4 @@ object ImageTools {
 
     private const val EMPTY = 222
     private const val FIND_SIDE = 200f
-    private const val BLACK_LIMIT = 0.72f
 }

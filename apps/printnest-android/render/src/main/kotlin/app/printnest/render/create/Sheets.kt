@@ -79,19 +79,6 @@ class CutGrid(val paper: PaperSize, val itemW: Float, val itemH: Float, gapMm: F
         }
 }
 
-data class PassportSize(val label: String, val widthMm: Float, val heightMm: Float) {
-    companion object {
-        val ALL = listOf(
-            PassportSize("Passport 35 x 45 mm (India, UK, Schengen)", 35f, 45f),
-            PassportSize("Passport 2 x 2 in (USA, OCI)", 50.8f, 50.8f),
-            PassportSize("Stamp size 20 x 25 mm", 20f, 25f),
-            PassportSize("PAN card 25 x 35 mm", 25f, 35f),
-            PassportSize("China 33 x 48 mm", 33f, 48f),
-            PassportSize("Canada 50 x 70 mm", 50f, 70f),
-        )
-    }
-}
-
 enum class CardDesign(val label: String) { BAND("Colour band"), CORNER("Corner arc"), SPLIT("Split"), DOTS("Halftone") }
 
 data class CardDetails(
@@ -107,45 +94,6 @@ data class ContactRow(val name: String, val phones: List<String>, val email: Str
 object Creations {
     const val CARD_W_MM = 90f
     const val CARD_H_MM = 54f
-    const val ID_W_MM = 85.6f
-    const val ID_H_MM = 53.98f
-
-    /** A picture with round corners. */
-    private fun picture(canvas: Canvas, bitmap: Bitmap, area: RectF, radius: Float) {
-        val path = Path().apply { addRoundRect(area, radius, radius, Path.Direction.CW) }
-        canvas.save()
-        canvas.clipPath(path)
-        ImageTools.drawInto(canvas, bitmap, area, fill = true)
-        canvas.restore()
-    }
-
-    fun passport(photo: Bitmap, size: PassportSize, copies: Int, paper: PaperSize, border: Boolean): List<CanvasPage> {
-        val grid = CutGrid(paper, size.widthMm.mm, size.heightMm.mm, gapMm = 3f, marginMm = 5f)
-        return grid.pages(copies, cutLines = true) { canvas, area, _ ->
-            ImageTools.drawInto(canvas, photo, area, fill = true)
-            if (border) canvas.drawRect(area, stroke(Color.BLACK, 0.5f))
-        }
-    }
-
-    /** Both sides of an identity card at real size on one page. */
-    fun idCard(front: Bitmap, back: Bitmap?, paper: PaperSize, enlarge: Boolean): List<CanvasPage> {
-        val scale = if (enlarge) 1.5f else 1f
-        val w = ID_W_MM.mm * scale
-        val h = ID_H_MM.mm * scale
-        val sides = listOfNotNull(front, back)
-        return listOf(
-            CanvasPage(paper.widthPt, paper.heightPt) { canvas ->
-                val gap = 12.mm
-                var y = (paper.heightPt - sides.size * h - (sides.size - 1) * gap) / 3
-                for (side in sides) {
-                    val area = RectF((paper.widthPt - w) / 2, y, (paper.widthPt + w) / 2, y + h)
-                    picture(canvas, side, area, 3.mm * scale)
-                    canvas.drawRoundRect(area, 3.mm * scale, 3.mm * scale, stroke(Color.LTGRAY, 0.5f))
-                    y += h + gap
-                }
-            },
-        )
-    }
 
     fun businessCards(details: CardDetails, design: CardDesign, color: Int, copies: Int, paper: PaperSize): List<CanvasPage> {
         val grid = CutGrid(paper, CARD_W_MM.mm, CARD_H_MM.mm, gapMm = 0f, marginMm = 5f)

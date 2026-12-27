@@ -2,11 +2,19 @@ package app.printnest
 
 import app.printnest.core.data.JobRepository
 import app.printnest.core.data.PrinterRepository
+import app.printnest.core.data.SettingsRepository
 import app.printnest.print.service.PrintJobManager
+import app.printnest.print.service.PrintRuns
 import app.printnest.print.service.PrinterGateway
+import app.printnest.print.service.ScannerGateway
 import app.printnest.print.service.UsbCable
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentStore
+import app.printnest.render.cover.CoverStore
+import app.printnest.render.cover.PolicyDesk
+import app.printnest.render.design.DesignStore
+import app.printnest.render.scan.ScanShelf
+import app.printnest.render.share.Outbox
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -22,4 +30,12 @@ interface TestHooks {
     fun importer(): DocumentImporter
     fun documents(): DocumentStore
     fun cable(): UsbCable
+    fun designs(): DesignStore
+    fun desk(): PolicyDesk
+    fun covers(): CoverStore
+    fun runs(): PrintRuns
+    fun scanners(): ScannerGateway
+    fun shelf(): ScanShelf
+    fun outbox(): Outbox
+    fun settings(): SettingsRepository
 }

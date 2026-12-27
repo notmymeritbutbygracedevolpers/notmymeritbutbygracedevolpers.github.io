@@ -32,6 +32,7 @@
     <string name="tools_choose_files">Choose files</string>
     <string name="tools_choose_pdf">Choose a PDF</string>
     <string name="tools_hold_first_file_then_tap">Hold the first file, then tap the others. They are joined in this order.</string>
+    <string name="tools_1_page">1 page</string>
     <string name="tools_pages">%1$d pages</string>
     <string name="tools_printnest_reads_letters_scanned_pages">PrintNest reads the letters of scanned pages and lays them invisibly over the picture. Then they can be searched and copied. It knows English letters and digits, not Malayalam.</string>
     <string name="tools_read_pages">Read the pages</string>
@@ -54,6 +55,7 @@
     <string name="tools_some_pages_each">Some pages each</string>
     <string name="tools_my_own_parts">My own parts</string>
     <string name="tools_by_size">By size</string>
+    <string name="tools_there_only_1_page_so">There is only 1 page, so it makes 1 file</string>
     <string name="tools_makes_files">Makes %1$d files</string>
     <string name="tools_pages_each_file">Pages in each file</string>
     <string name="tools_one_file_each_part_such">One file for each part, such as 1-3, 4-6, 7-</string>

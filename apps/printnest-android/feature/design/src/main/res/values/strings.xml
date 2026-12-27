@@ -63,7 +63,7 @@
     <string name="design_how_many_months">How many months</string>
     <string name="design_whole_year">Whole year</string>
     <string name="design_two_years">Two years</string>
-    <string name="design_one_month">One month</string>
+    <string name="design_1_month">1 month</string>
     <string name="design_months">%1$d months</string>
     <string name="design_first_month">First month</string>
     <string name="design_months_each_page">Months on each page</string>

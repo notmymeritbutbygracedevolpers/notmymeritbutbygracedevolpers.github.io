@@ -1,20 +1,17 @@
 package app.printnest.render.create
 
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.RectF
 import android.text.Layout
 import app.printnest.core.model.PaperSize
 import app.printnest.render.CanvasPage
-import app.printnest.render.ImageTools
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
 import com.google.zxing.WriterException
 import com.google.zxing.common.BitMatrix
 import java.time.DayOfWeek
-import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -35,46 +32,6 @@ data class LabelLayout(val label: String, val columns: Int, val rows: Int, val w
 }
 
 object Stationery {
-    /** One month per page, with an optional picture on the upper half. */
-    fun calendar(months: List<YearMonth>, picture: Bitmap?, weekStart: DayOfWeek, color: Int, paper: PaperSize, locale: Locale): List<CanvasPage> = months.map { month ->
-        CanvasPage(paper.widthPt, paper.heightPt) { canvas ->
-            val margin = 12.mm
-            val w = paper.widthPt - 2 * margin
-            var top = margin
-            if (picture != null) {
-                val area = RectF(margin, top, margin + w, paper.heightPt * 0.45f)
-                ImageTools.drawInto(canvas, picture, area, fill = true)
-                top = area.bottom + 8.mm
-            }
-            canvas.text(month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale), margin, top, w * 0.7f, 30f, color, bold = true, maxLines = 1)
-            canvas.text(month.year.toString(), margin, top + 6f, w, 22f, Color.DKGRAY, align = Layout.Alignment.ALIGN_OPPOSITE, maxLines = 1)
-            top += 18.mm
-            monthGrid(canvas, month, weekStart, RectF(margin, top, margin + w, paper.heightPt - margin), color, locale)
-        }
-    }
-
-    private fun monthGrid(canvas: Canvas, month: YearMonth, weekStart: DayOfWeek, area: RectF, color: Int, locale: Locale) {
-        val cell = area.width() / 7
-        val head = 8.mm
-        val blanks = (month.atDay(1).dayOfWeek.value - weekStart.value + 7) % 7
-        val rows = (blanks + month.lengthOfMonth() + 6) / 7
-        val rowH = (area.height() - head) / rows
-        canvas.drawRoundRect(RectF(area.left, area.top, area.right, area.top + head), 2.mm, 2.mm, fill(color))
-        for (d in 0..6) {
-            val name = weekStart.plus(d.toLong()).getDisplayName(TextStyle.SHORT, locale)
-            canvas.text(name, area.left + d * cell, area.top + 2.mm, cell, 10f, Color.WHITE, bold = true, align = Layout.Alignment.ALIGN_CENTER, maxLines = 1)
-        }
-        val line = stroke(Color.rgb(205, 208, 220), 0.5f)
-        for (day in 1..month.lengthOfMonth()) {
-            val slot = blanks + day - 1
-            val x = area.left + slot % 7 * cell
-            val y = area.top + head + slot / 7 * rowH
-            canvas.drawRect(x, y, x + cell, y + rowH, line)
-            val sunday = month.atDay(day).dayOfWeek == DayOfWeek.SUNDAY
-            canvas.text(day.toString(), x + 2.mm, y + 1.5f.mm, cell - 3.mm, 14f, if (sunday) color else Color.BLACK, bold = true, maxLines = 1)
-        }
-    }
-
     fun ruled(kind: RuledKind, color: Int, title: String, paper: PaperSize): List<CanvasPage> = listOf(
         CanvasPage(paper.widthPt, paper.heightPt) { canvas ->
             val m = 12.mm

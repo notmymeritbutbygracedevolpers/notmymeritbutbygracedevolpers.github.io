@@ -29,16 +29,11 @@ import app.printnest.render.create.CodeKind
 import app.printnest.render.create.ContactRow
 import app.printnest.render.create.Creations
 import app.printnest.render.create.LabelLayout
-import app.printnest.render.create.PassportSize
 import app.printnest.render.create.PostcardDesign
 import app.printnest.render.create.RuledKind
 import app.printnest.render.create.Stationery
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.time.DayOfWeek
-import java.time.YearMonth
-import java.time.temporal.WeekFields
-import java.util.Locale
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -50,31 +45,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class Maker(val id: String) {
-    PASSPORT("passport"), ID_CARD("idcard"), CARDS("cards"), CALENDAR("calendar"), LABELS("labels"), POSTCARD("postcard"), PAPER("paper"), BANNER("banner"), CONTACTS("contacts"),
+    CARDS("cards"), LABELS("labels"), POSTCARD("postcard"), PAPER("paper"), BANNER("banner"), CONTACTS("contacts"),
 }
 
 data class Contact(val id: Long, val row: ContactRow, val chosen: Boolean = true)
 
 data class MakerState(
     val maker: Maker,
-    val pictures: List<Bitmap> = emptyList(),
+    val picture: Bitmap? = null,
     val paper: PaperSize = Papers.A4,
     val color: Int = Color.rgb(0, 113, 158),
     val copies: Int = 8,
     val busy: Boolean = false,
     val error: PrintError? = null,
     val ready: String? = null,
-    val passport: PassportSize = PassportSize.ALL.first(),
-    val border: Boolean = true,
-    val enlarge: Boolean = false,
     val card: CardDetails = CardDetails(),
     val cardDesign: CardDesign = CardDesign.BAND,
     val postcard: PostcardDesign = PostcardDesign.FULL,
     val title: String = "",
     val message: String = "",
-    val month: YearMonth = YearMonth.now(),
-    val monthCount: Int = 1,
-    val weekStart: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek,
     val ruled: RuledKind = RuledKind.LINES,
     val code: CodeKind = CodeKind.QR,
     val layout: LabelLayout = LabelLayout.ALL.first(),
@@ -84,12 +73,11 @@ data class MakerState(
     /** True when there is enough to draw. */
     val complete: Boolean
         get() = when (maker) {
-            Maker.PASSPORT, Maker.ID_CARD -> pictures.isNotEmpty()
             Maker.CARDS -> card.name.isNotBlank()
             Maker.LABELS -> entries.isNotEmpty() && badEntry == null
             Maker.BANNER -> title.isNotBlank()
             Maker.CONTACTS -> contacts.orEmpty().any { it.chosen }
-            Maker.CALENDAR, Maker.POSTCARD, Maker.PAPER -> true
+            Maker.POSTCARD, Maker.PAPER -> true
         }
     val entries: List<String> get() = message.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
@@ -99,29 +87,20 @@ data class MakerState(
 
 @HiltViewModel
 class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao) : ViewModel() {
-    private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.PASSPORT
+    private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.CARDS
     private val _state = MutableStateFlow(
-        MakerState(maker, paper = if (maker == Maker.PASSPORT) Papers.PHOTO_4X6 else if (maker == Maker.POSTCARD) Papers.POSTCARD else UsualPaper.here(), copies = if (maker == Maker.CARDS) 10 else 8),
+        MakerState(maker, paper = if (maker == Maker.POSTCARD) Papers.POSTCARD else UsualPaper.here(), copies = if (maker == Maker.CARDS) 10 else 8),
     )
     val state: StateFlow<MakerState> = _state.asStateFlow()
 
     fun change(edit: (MakerState) -> MakerState) = _state.update(edit)
 
-    fun addPictures(uris: List<Uri>, replaceAt: Int? = null) {
-        if (uris.isEmpty()) return
+    fun choose(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
             try {
-                val pixels = if (uris.size > 4) ImageTools.SCREEN_PIXELS * 2 else ImageTools.PRINT_PIXELS / 2
-                val loaded = withContext(Dispatchers.IO) { uris.map { ImageTools.decode(context, it, pixels) } }
-                _state.update { s ->
-                    val list = when {
-                        replaceAt != null && replaceAt < s.pictures.size -> s.pictures.mapIndexed { i, b -> if (i == replaceAt) loaded.first() else b }
-                        maker == Maker.ID_CARD -> s.pictures + loaded
-                        else -> loaded.take(1)
-                    }
-                    s.copy(busy = false, pictures = if (maker == Maker.ID_CARD) list.take(2) else list)
-                }
+                val loaded = withContext(Dispatchers.IO) { ImageTools.decode(context, uri, ImageTools.PRINT_PIXELS / 2) }
+                _state.update { it.copy(busy = false, picture = loaded) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }
             } catch (_: OutOfMemoryError) {
@@ -130,15 +109,15 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
         }
     }
 
-    fun turn(index: Int) {
-        val picture = _state.value.pictures.getOrNull(index) ?: return
+    fun turn() {
+        val picture = _state.value.picture ?: return
         viewModelScope.launch {
             val turned = withContext(Dispatchers.Default) { ImageTools.apply(picture.copy(Bitmap.Config.ARGB_8888, false), ImageEdit(quarterTurns = 1)) }
-            _state.update { s -> s.copy(pictures = s.pictures.mapIndexed { i, b -> if (i == index) turned else b }) }
+            _state.update { it.copy(picture = turned) }
         }
     }
 
-    fun removePicture(index: Int) = _state.update { s -> s.copy(pictures = s.pictures.filterIndexed { i, _ -> i != index }) }
+    fun removePicture() = _state.update { it.copy(picture = null) }
 
     /** Only called after the person has allowed access to contacts, from the contacts screen. */
     fun loadContacts() {
@@ -176,12 +155,9 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
     }
 
     private fun pages(s: MakerState): List<CanvasPage> = when (s.maker) {
-        Maker.PASSPORT -> Creations.passport(s.pictures.first(), s.passport, s.copies, s.paper, s.border)
-        Maker.ID_CARD -> Creations.idCard(s.pictures.first(), s.pictures.getOrNull(1), s.paper, s.enlarge)
         Maker.CARDS -> Creations.businessCards(s.card, s.cardDesign, s.color, s.copies, s.paper)
-        Maker.CALENDAR -> Stationery.calendar(List(s.monthCount) { s.month.plusMonths(it.toLong()) }, s.pictures.firstOrNull(), s.weekStart, s.color, s.paper, Locale.getDefault())
         Maker.LABELS -> Stationery.labels(s.entries, s.layout, s.code, s.fillSheet, Papers.A4)
-        Maker.POSTCARD -> Creations.postcard(s.pictures.firstOrNull(), s.title, s.message, s.postcard, s.color, s.paper)
+        Maker.POSTCARD -> Creations.postcard(s.picture, s.title, s.message, s.postcard, s.color, s.paper)
         Maker.PAPER -> Stationery.ruled(s.ruled, s.color, s.title, s.paper)
         Maker.BANNER -> Creations.banner(s.title, s.paper, s.color)
         Maker.CONTACTS -> Creations.contacts(s.contacts.orEmpty().filter { it.chosen }.map { it.row }, s.title.ifBlank { "Contacts" }, s.paper, s.color)

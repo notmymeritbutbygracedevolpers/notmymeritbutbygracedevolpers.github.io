@@ -120,7 +120,7 @@ private fun ColumnScope.Work(state: ToolsState, tool: Tool, viewModel: ToolsView
         }
         else -> {
             val tiles = LocalExtras.current.tiles
-            Panel(padding = 12.dp) { Line(document.title, subtitle = stringResource(R.string.tools_pages, document.pageCount) + " \u00b7 " + Formatter.formatShortFileSize(context, state.size), leading = { Badge(Ui.drawable.ic_picture_as_pdf, tiles[0].first, tiles[0].second) }) }
+            Panel(padding = 12.dp) { Line(document.title, subtitle = (if (document.pageCount == 1) stringResource(R.string.tools_1_page) else stringResource(R.string.tools_pages, document.pageCount)) + " \u00b7 " + Formatter.formatShortFileSize(context, state.size), leading = { Badge(Ui.drawable.ic_picture_as_pdf, tiles[0].first, tiles[0].second) }) }
             Panel { Questions(tool, state, viewModel) }
         }
     }
@@ -183,7 +183,7 @@ private fun ColumnScope.SplitQuestions(state: ToolsState, viewModel: ToolsViewMo
     val most = size.replace(',', '.').toDoubleOrNull()?.let { (it * if (mb) 1_000_000 else 1_000).toLong() } ?: 0L
     Pills(SplitWay.entries, way, { way = it }, { when (it) { SplitWay.EACH -> stringResource(R.string.tools_every_page_alone); SplitWay.EVERY -> stringResource(R.string.tools_some_pages_each); SplitWay.RANGES -> stringResource(R.string.tools_my_own_parts); SplitWay.SIZE -> stringResource(R.string.tools_by_size) } })
     when (way) {
-        SplitWay.EACH -> Text(stringResource(R.string.tools_makes_files, state.document?.pageCount ?: 0), style = MaterialTheme.typography.bodyLarge)
+        SplitWay.EACH -> state.document?.let { Text(if (it.pageCount == 1) stringResource(R.string.tools_there_only_1_page_so) else stringResource(R.string.tools_makes_files, it.pageCount), style = MaterialTheme.typography.bodyLarge) }
         SplitWay.EVERY -> Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.tools_pages_each_file), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Stepper(every, { every = it }, 1..500, stringResource(R.string.tools_pages_each_file))

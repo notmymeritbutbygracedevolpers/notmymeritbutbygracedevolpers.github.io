@@ -8,6 +8,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.data.UsualPaper
+import app.printnest.core.design.CardSheets
+import app.printnest.core.design.Passports
+import app.printnest.core.design.PhotoItem
+import app.printnest.core.design.Sheets
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DirectCapabilities
@@ -15,6 +19,7 @@ import app.printnest.core.model.Duplex
 import app.printnest.core.model.JobState
 import app.printnest.core.model.LayoutEngine
 import app.printnest.core.model.PageLanguage
+import app.printnest.core.model.PageLook
 import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.PrinterEndpoint
@@ -22,22 +27,18 @@ import app.printnest.core.model.PrinterState
 import app.printnest.core.model.Quality
 import app.printnest.print.raster.PageRaster
 import app.printnest.print.raster.forEachRow
-import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
 import app.printnest.render.ImageTools
 import app.printnest.render.ImportResult
 import app.printnest.render.PdfOutput
 import app.printnest.render.PdfPages
 import app.printnest.render.PreviewLook
-import app.printnest.render.ScanFilter
 import app.printnest.render.SheetRaster
 import app.printnest.render.SheetRenderer
 import app.printnest.render.WebPageSetup
 import app.printnest.render.WebPdf
 import app.printnest.render.create.CodeKind
-import app.printnest.render.create.Creations
 import app.printnest.render.create.LabelLayout
-import app.printnest.render.create.PassportSize
 import app.printnest.render.create.Stationery
 import java.io.File
 import java.util.Locale
@@ -293,17 +294,24 @@ class PipelineTest {
 
     /** Printed sizes have to be right to within one millimetre. */
     @Test
-    fun templatesHaveTrueSizes() {
+    fun templatesHaveTrueSizes() = runBlocking {
+        val designs = Support.hooks.designs()
+        val id = designs.newId()
         val photo = Bitmap.createBitmap(350, 450, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
-        val file = File(Support.context.cacheDir, "passport.pdf")
-        CanvasPdf.write(Creations.passport(photo, PassportSize.ALL.first(), 1, Papers.A4, border = false), file)
+        val name = designs.addPhoto(id, photo)
+        val file = File(Support.context.cacheDir, "sizes.pdf")
+        val size = Passports.SIZES.first()
+        designs.writePdf(id, Passports.make(size, Sheets.A4, count = 1, photo = name), file)
         val (w, h) = blackBox(file)
-        assertEquals(35f, w, 1f)
-        assertEquals(45f, h, 1f)
-        CanvasPdf.write(Creations.idCard(photo, null, Papers.A4, enlarge = false), file)
+        assertEquals(size.width, w, 1f)
+        assertEquals(size.height, h, 1f)
+        val cards = CardSheets.ALL.first { it.id == "card-real" }.on(Sheets.A4)
+        var first = true
+        designs.writePdf(id, cards.edit(0) { page -> page.copy(items = page.items.map { item -> if (item is PhotoItem && first) item.copy(photo = name).also { first = false } else item }) }, file)
         val (cw, ch) = blackBox(file)
-        assertEquals(85.6f, cw, 1f)
-        assertEquals(53.98f, ch, 1f)
+        assertEquals(CardSheets.CARD_W, cw, 1f)
+        assertEquals(CardSheets.CARD_H, ch, 1f)
+        designs.delete(id)
         assertTrue(Stationery.labels(listOf("PrintNest"), LabelLayout.ALL.first(), CodeKind.QR, true, Papers.A4).size == 1)
         assertFalse(Stationery.canEncode("abc", CodeKind.EAN_13))
     }
@@ -338,7 +346,7 @@ class PipelineTest {
         val quad = ImageTools.findPage(photo)
         assertNotNull("edges not found", quad)
         val flat = ImageTools.straighten(photo, checkNotNull(quad))
-        val clean = ImageTools.filter(flat, ScanFilter.ENHANCED)
+        val clean = ImageTools.treat(flat, PageLook.AUTO)
         Support.save(clean, "scan-enhanced")
         assertTrue("the paper should be white after cleaning", Color.red(clean.getPixel(clean.width / 2, clean.height / 30)) > 235)
     }

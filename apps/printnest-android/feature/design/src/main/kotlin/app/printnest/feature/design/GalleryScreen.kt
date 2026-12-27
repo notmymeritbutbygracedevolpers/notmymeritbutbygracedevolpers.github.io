@@ -166,7 +166,7 @@ private fun ColumnScope.CalendarQuestions(state: GalleryState, viewModel: Galler
         Stepper(plan.year, { set(plan.copy(year = it)) }, 1900..2199, stringResource(R.string.design_year))
     }
     Text(stringResource(R.string.design_how_many_months), style = MaterialTheme.typography.titleMedium)
-    Pills(listOf(12, 6, 3, 1, 24), plan.months, { set(plan.copy(months = it)) }, { when (it) { 12 -> stringResource(R.string.design_whole_year); 24 -> stringResource(R.string.design_two_years); 1 -> stringResource(R.string.design_one_month); else -> stringResource(R.string.design_months, it) } })
+    Pills(listOf(12, 6, 3, 1, 24), plan.months, { set(plan.copy(months = it)) }, { when (it) { 12 -> stringResource(R.string.design_whole_year); 24 -> stringResource(R.string.design_two_years); 1 -> stringResource(R.string.design_1_month); else -> stringResource(R.string.design_months, it) } })
     Text(stringResource(R.string.design_first_month), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { names.forEachIndexed { i, n -> Pill(n, plan.firstMonth == i + 1) { set(plan.copy(firstMonth = i + 1)) } } }
     Text(stringResource(R.string.design_months_each_page), style = MaterialTheme.typography.titleMedium)
