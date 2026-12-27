@@ -1,7 +1,6 @@
 package app.printnest.feature.preview
 
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.LruCache
@@ -36,7 +35,6 @@ import app.printnest.core.policy.Policy
 import app.printnest.core.policy.PolicyKind
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.DocumentActions
-import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrintRuns
 import app.printnest.print.service.RunPart
 import app.printnest.render.DocumentImporter
@@ -141,7 +139,7 @@ class PreviewViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val ids = saved.get<ArrayList<String>>("ids") ?: arrayListOf(checkNotNull(saved["id"]))
+            val ids = saved.get<ArrayList<String>>("ids") ?: arrayListOf(checkNotNull(saved.get<String>("id")))
             ids.forEach { load(it) }
             _state.update { it.copy(loading = false, error = if (slots.isEmpty()) it.error ?: PrintError.FileGone else null) }
             if (slots.isNotEmpty()) {

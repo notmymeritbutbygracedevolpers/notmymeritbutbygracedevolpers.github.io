@@ -88,6 +88,10 @@
     <string name="printers_name_printer">Name for this printer</string>
     <string name="printers_save">Save</string>
     <string name="printers_print_over_usb_cable">Print over a USB cable</string>
+    <string name="printers_print_over_usb_cable_2">Print over the USB cable</string>
+    <string name="printers_switch_off_when_cable_only">Switch it off when the cable is only for charging or copying</string>
+    <string name="printers_cable_printing_off">Cable printing is off</string>
+    <string name="printers_switch_above_print_over_cable">Switch it on above to print over the cable again.</string>
     <string name="printers_phone_cannot_use_usb_printers">This phone cannot use USB printers</string>
     <string name="printers_its_usb_port_only_charges">Its USB port only charges and copies files. Use Wi-Fi or Bluetooth instead.</string>
     <string name="printers_ready">%1$s is ready</string>

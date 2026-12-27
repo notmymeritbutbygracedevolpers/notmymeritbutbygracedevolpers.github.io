@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.provider.DocumentsContract
+import android.util.LruCache
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,11 +21,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import app.printnest.core.data.RecentEntity
+import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.LocalExtras
 import app.printnest.render.FileKind
 import app.printnest.render.FoundFile
+import app.printnest.render.ImageTools
+import app.printnest.render.PdfOutput
+import app.printnest.render.PdfPages
+import app.printnest.render.PreviewLook
+import app.printnest.render.SheetRenderer
+import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,19 +63,32 @@ internal fun HomeViewModel.pictureOf(r: RecentEntity): Bitmap? {
     return picture
 }
 
-/** Photos show themselves. Other files have an icon until they are opened. */
+private val shelf = LruCache<String, Bitmap>(160)
+
+/** Photos and PDFs show themselves. Other files have an icon until they are opened. */
 @Composable
 internal fun pictureOf(f: FoundFile): Bitmap? {
     val context = LocalContext.current
-    val picture by produceState<Bitmap?>(null, f.uri) { if (f.kind == FileKind.IMAGE) value = small(context, f) }
+    val key = "${f.uri}|${f.modified}"
+    val picture by produceState(shelf.get(key), key) { if (value == null && (f.kind == FileKind.IMAGE || f.kind == FileKind.PDF)) value = small(context, f)?.also { shelf.put(key, it) } }
     return picture
 }
 
 private suspend fun small(context: Context, f: FoundFile): Bitmap? = withContext(Dispatchers.IO) {
     try {
-        shielded({ IOException(it) }) { DocumentsContract.getDocumentThumbnail(context.contentResolver, f.uri, Point(THUMB_PX, THUMB_PX), null) }
+        shielded({ IOException(it) }) {
+            val file = f.uri.takeIf { it.scheme == "file" }?.path?.let(::File)
+            when {
+                file == null -> DocumentsContract.getDocumentThumbnail(context.contentResolver, f.uri, Point(THUMB_PX, THUMB_PX), null)
+                f.kind == FileKind.IMAGE -> ImageTools.decode(file, THUMB_PX * THUMB_PX)
+                else -> PdfPages.open(file).use { p -> p.sizes.firstOrNull()?.let { SheetRenderer.preview(p, PdfOutput.wholePage(0, it), THUMB_PX, PreviewLook.Color) } }
+            }
+        }
     } catch (_: IOException) {
         // This app does not draw small pictures of its files. The list shows an icon instead.
+        null
+    } catch (_: PrintException) {
+        // The file is damaged or locked. It says so when it is opened.
         null
     } catch (_: OutOfMemoryError) {
         null

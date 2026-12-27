@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import app.printnest.core.model.ColorMode
 import app.printnest.core.model.Dither
 import app.printnest.core.model.Duplex
 import app.printnest.core.model.Margins
@@ -50,7 +49,6 @@ import app.printnest.core.ui.Line
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
-import app.printnest.core.ui.Stepper
 import app.printnest.core.ui.SwitchLine
 import app.printnest.print.ipp.IppMapping
 import kotlin.math.roundToInt

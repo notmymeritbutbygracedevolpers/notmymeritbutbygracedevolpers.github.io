@@ -1,6 +1,7 @@
 package app.printnest
 
 import android.app.Application
+import app.printnest.core.data.CrashNote
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.UsbCable
 import app.printnest.render.PdfOutput
@@ -14,6 +15,7 @@ class PrintNestApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashNote.watch(this, BuildConfig.VERSION_NAME)
         PdfOutput.init(this)
         jobs.recover()
         cable.follow()

@@ -50,6 +50,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.data.RecentEntity
+import app.printnest.core.parts.start
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Line
@@ -57,8 +58,10 @@ import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.SectionTitle
+import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.openAppSettings
 import app.printnest.render.FileKind
 import app.printnest.render.FoundFile
 import app.printnest.render.OpenFiles
@@ -126,15 +129,16 @@ fun FilesScreen(onBack: () -> Unit, onDocument: (String) -> Unit, onPhotos: () -
                     Show.entries.forEach { s -> Pill(when (s) { Show.ALL -> stringResource(R.string.home_everything); Show.PDF -> stringResource(R.string.home_pdf); Show.PHOTOS -> stringResource(R.string.home_photos); Show.DOCUMENTS -> stringResource(R.string.home_documents) }, s == show) { show = s } }
                 }
             }
+            item { AllFiles(near.all, viewModel) }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle(stringResource(R.string.home_newest_folders), Modifier.weight(1f))
+                    SectionTitle(if (near.all) stringResource(R.string.home_newest_phone) else stringResource(R.string.home_newest_folders), Modifier.weight(1f))
                     TextButton({ adding = true }) { Text(stringResource(R.string.home_add_folder)) }
                 }
             }
             if (near.searching) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             when {
-                near.folders.isEmpty() -> item { Note(stringResource(R.string.home_connect_folder_where_files_arrive), action = stringResource(R.string.home_add_folder)) { adding = true } }
+                near.folders.isEmpty() && !near.all -> item { Note(stringResource(R.string.home_connect_folder_where_files_arrive), action = stringResource(R.string.home_add_folder)) { adding = true } }
                 found.isEmpty() && !near.searching -> item { Text(stringResource(R.string.home_nothing_here_printed), Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> items(found, key = { "f" + it.uri }) { f -> FoundRow(f, f.uri in chosen, { chosen = if (f.uri in chosen) chosen - f.uri else chosen + f.uri }) { viewModel.open(listOf(f.uri)) } }
             }
@@ -216,3 +220,18 @@ private fun AddFolder(onDismiss: () -> Unit, onFolder: (Uri) -> Unit) {
 }
 
 private const val MAX_PHOTOS = 60
+
+/** The switch for all files. It belongs to Android, so turning it opens the right page of the settings. */
+@Composable
+internal fun AllFiles(on: Boolean, viewModel: HomeViewModel) {
+    val context = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.answeredFiles() }
+    val open: () -> Unit = {
+        val page = viewModel.fileSettings()
+        if (page == null) ask.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) else {
+            viewModel.answeredFiles()
+            context.start(page)
+        }
+    }
+    Panel(padding = 12.dp) { SwitchLine(stringResource(R.string.home_show_all_files_phone), on, { if (on && viewModel.fileSettings() == null) context.openAppSettings() else open() }, subtitle = if (on) stringResource(R.string.home_files_stay_phone_switch_off) else stringResource(R.string.home_choice_app_works_without_too)) }
+}

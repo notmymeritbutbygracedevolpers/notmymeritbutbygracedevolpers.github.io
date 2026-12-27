@@ -216,7 +216,7 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
             }
             val links = HomeLinks(
                 document = preview, addPrinter = { nav.navigate("add") }, printer = { nav.navigate("printer/$it") }, scan = { nav.navigate("scan") }, web = { nav.navigate("web") },
-                tools = { nav.navigate("tools") }, create = { nav.navigate("make/$it") }, photos = photos, files = { nav.navigate("files") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
+                tools = { nav.navigate("tools") }, run = { nav.navigate("run") { launchSingleTop = true } }, cover = { nav.navigate("cover") }, create = { nav.navigate("make/$it") }, photos = photos, files = { nav.navigate("files") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
             )
             HomeScreen(links, padding, home)
         }

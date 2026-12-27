@@ -48,6 +48,7 @@ import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
+import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.TopBar
 import app.printnest.print.discovery.DiscoveryManager
 import app.printnest.print.service.CableState
@@ -91,6 +92,9 @@ class UsbViewModel @Inject constructor(
     val problem: StateFlow<PrintError?> = _problem.asStateFlow()
 
     fun refresh() = cable.refresh()
+    fun switch(on: Boolean) {
+        cable.switch(on)
+    }
 
     fun allow() {
         cable.allow()
@@ -128,6 +132,7 @@ fun UsbScreen(onBack: () -> Unit, onSetUp: () -> Unit, onJob: () -> Unit, viewMo
     LaunchedEffect(job) { if (job != null) onJob() }
     Scaffold(topBar = { TopBar(stringResource(R.string.printers_print_over_usb_cable), onBack) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Panel(padding = 12.dp) { SwitchLine(stringResource(R.string.printers_print_over_usb_cable_2), cable !is CableState.Off, viewModel::switch, subtitle = stringResource(R.string.printers_switch_off_when_cable_only)) }
             Now(cable, port, viewModel, onSetUp, onBack)
             problem?.let { Note("${it.message} ${it.nextStep}", warning = true, icon = Ui.drawable.ic_warning) }
             if (cable !is CableState.Ready) Steps(context)
@@ -141,6 +146,7 @@ private fun Now(cable: CableState, port: UsbPortState?, viewModel: UsbViewModel,
     val extras = LocalExtras.current
     Panel(container = extras.hero) {
         val (icon, title, text) = when {
+            cable is CableState.Off -> Triple(Ui.drawable.ic_usb_off, stringResource(R.string.printers_cable_printing_off), stringResource(R.string.printers_switch_above_print_over_cable))
             port?.supported == false -> Triple(Ui.drawable.ic_error, stringResource(R.string.printers_phone_cannot_use_usb_printers), stringResource(R.string.printers_its_usb_port_only_charges))
             cable is CableState.Ready -> Triple(Ui.drawable.ic_check_circle_fill, stringResource(R.string.printers_ready, cable.name), stringResource(R.string.printers_every_print_goes_over_cable))
             cable is CableState.Connecting -> Triple(Ui.drawable.ic_cable, cable.name, stringResource(R.string.printers_getting_printer_ready))
@@ -166,7 +172,7 @@ private fun Now(cable: CableState, port: UsbPortState?, viewModel: UsbViewModel,
                 BigButton(stringResource(R.string.printers_print_test_page), { viewModel.testPage(cable.printerId) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print)
                 BigButton(stringResource(R.string.printers_done), onDone, Modifier.fillMaxWidth(), tonal = true)
             }
-            CableState.Empty -> Unit
+            CableState.Empty, CableState.Off -> Unit
         }
     }
 }

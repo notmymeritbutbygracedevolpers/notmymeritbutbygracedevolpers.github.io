@@ -2,6 +2,7 @@ package app.printnest.print.service
 
 import android.hardware.usb.UsbDevice
 import app.printnest.core.data.PrinterRepository
+import app.printnest.core.data.SettingsRepository
 import app.printnest.core.model.DiscoveredPrinter
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -29,6 +33,9 @@ import javax.inject.Singleton
 /** What is on the USB cable right now, as far as printing is concerned. */
 sealed interface CableState {
     data object Empty : CableState
+
+    /** The user has switched cable printing off in the app. */
+    data object Off : CableState
 
     /** A printer is there. Android has not been asked yet, or the answer was no. */
     data class NeedsPermission(val name: String) : CableState
@@ -46,7 +53,7 @@ sealed interface CableState {
  * without a tap, and it is known again the next time.
  */
 @Singleton
-class UsbCable @Inject constructor(private val discovery: DiscoveryManager, private val gateway: PrinterGateway, private val printers: PrinterRepository) {
+class UsbCable @Inject constructor(private val discovery: DiscoveryManager, private val gateway: PrinterGateway, private val printers: PrinterRepository, private val prefs: SettingsRepository) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val nudges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val _state = MutableStateFlow<CableState>(CableState.Empty)
@@ -54,7 +61,8 @@ class UsbCable @Inject constructor(private val discovery: DiscoveryManager, priv
 
     /** Called once when the app starts. */
     fun follow() = scope.launch {
-        merge(discovery.usb.changes(), nudges).onStart { emit(Unit) }.collectLatest {
+        val switch = prefs.settings.map { it.cable }.distinctUntilChanged().map { }
+        merge(discovery.usb.changes(), nudges, switch).onStart { emit(Unit) }.collectLatest {
             try {
                 shielded({ PrintException(PrintError.UsbUnplugged, it) }) { look() }
             } catch (_: PrintException) {
@@ -79,7 +87,14 @@ class UsbCable @Inject constructor(private val discovery: DiscoveryManager, priv
         refresh()
     }
 
+    /** The switch in the app. While it is off, a printer on the cable is left alone. */
+    fun switch(on: Boolean) = scope.launch { prefs.setCable(on) }
+
     private suspend fun look() {
+        if (!prefs.settings.first().cable) {
+            _state.value = CableState.Off
+            return
+        }
         val device = discovery.usb.list().firstOrNull()
         if (device == null) {
             _state.value = CableState.Empty
@@ -96,7 +111,7 @@ class UsbCable @Inject constructor(private val discovery: DiscoveryManager, priv
             _state.value = CableState.Ready(known.id, known.displayName)
             return
         }
-        if (before is CableState.Empty || before is CableState.NeedsPermission) _state.value = CableState.Connecting(name)
+        if (before is CableState.Empty || before is CableState.Off || before is CableState.NeedsPermission) _state.value = CableState.Connecting(name)
         _state.value = connect(device, name)
     }
 
