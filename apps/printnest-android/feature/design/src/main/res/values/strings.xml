@@ -22,6 +22,7 @@
     <string name="design_text">Text</string>
     <string name="design_photo">Photo</string>
     <string name="design_drawing">Drawing</string>
+    <string name="design_code">Code</string>
     <string name="design_my_days">My days</string>
     <string name="design_background">Background</string>
     <string name="design_copy_page">Copy page</string>

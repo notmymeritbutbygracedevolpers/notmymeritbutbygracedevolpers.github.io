@@ -26,8 +26,25 @@ data class LabelLayout(val label: String, val columns: Int, val rows: Int, val w
     companion object {
         val ALL = listOf(
             LabelLayout("24 per A4 (70 x 37 mm)", 3, 8, 70f, 37f), LabelLayout("65 per A4 (38 x 21 mm)", 5, 13, 38.1f, 21.2f),
+            LabelLayout("40 per A4 (52 x 29 mm)", 4, 10, 52.5f, 29.7f), LabelLayout("21 per A4 (63 x 38 mm)", 3, 7, 63.5f, 38.1f), LabelLayout("14 per A4 (99 x 38 mm)", 2, 7, 99.1f, 38.1f),
             LabelLayout("12 per A4 (100 x 44 mm)", 2, 6, 99.1f, 44f), LabelLayout("8 per A4 (99 x 67 mm)", 2, 4, 99.1f, 67.7f),
         )
+
+        /** A sheet that is cut into [columns] times [rows] equal labels. */
+        fun own(columns: Int, rows: Int) = LabelLayout("", columns, rows, 210f / columns, 297f / rows)
+    }
+}
+
+/** How labels are filled: [each] times the same one, beginning at place [start] of a sheet that was used before. [letters] makes the words larger or smaller. */
+data class LabelLook(val each: Int = 1, val start: Int = 1, val border: Boolean = false, val letters: Float = 1f, val words: Boolean = true, val color: Int = Color.BLACK)
+
+/** One label: what is written on it, and what its code says. A line like "Ward 5 | https://..." has both. */
+data class LabelText(val words: String, val code: String) {
+    companion object {
+        fun of(line: String): LabelText {
+            val parts = line.split('|', limit = 2).map { it.trim() }
+            return if (parts.size == 2 && parts[1].isNotEmpty()) LabelText(parts[0], parts[1]) else LabelText(line.trim(), line.trim())
+        }
     }
 }
 
@@ -130,35 +147,41 @@ object Stationery {
     }
 
     /** Label sheets. [entries] repeat to fill the sheet when [fillSheet] is on. */
-    fun labels(entries: List<String>, layout: LabelLayout, code: CodeKind, fillSheet: Boolean, paper: PaperSize): List<CanvasPage> {
+    fun labels(entries: List<String>, layout: LabelLayout, code: CodeKind, fillSheet: Boolean, paper: PaperSize, look: LabelLook = LabelLook()): List<CanvasPage> {
         val perSheet = layout.columns * layout.rows
-        val items = if (fillSheet) List(perSheet) { entries[it % entries.size] } else entries
+        val used = (look.start - 1).coerceIn(0, perSheet - 1)
+        val texts = entries.map(LabelText::of).flatMap { t -> List(look.each.coerceAtLeast(1)) { t } }
+        val items = List<LabelText?>(used) { null } + if (fillSheet) List(perSheet - used) { texts[it % texts.size] } else texts
         val w = layout.widthMm.mm
         val h = layout.heightMm.mm
         val left = (paper.widthPt - layout.columns * w) / 2
         val top = (paper.heightPt - layout.rows * h) / 2
-        val codes = items.distinct().associateWith { encode(it, code) }
+        val codes = texts.map { it.code }.distinct().associateWith { encode(it, code) }
         return items.chunked(perSheet).map { group ->
             CanvasPage(paper.widthPt, paper.heightPt) { canvas ->
                 group.forEachIndexed { i, text ->
-                    label(canvas, RectF(left + i % layout.columns * w, top + i / layout.columns * h, left + (i % layout.columns + 1) * w, top + (i / layout.columns + 1) * h), text, codes[text], code)
+                    val x = left + i % layout.columns * w
+                    val y = top + i / layout.columns * h
+                    if (text != null) label(canvas, RectF(x, y, x + w, y + h), text.words, codes[text.code], code, look)
                 }
             }
         }
     }
 
-    private fun label(canvas: Canvas, a: RectF, text: String, matrix: BitMatrix?, code: CodeKind) {
-        val pad = 2.5f.mm
-        val size = (a.height() * 0.16f).coerceIn(6f, 14f)
+    private fun label(canvas: Canvas, a: RectF, text: String, matrix: BitMatrix?, code: CodeKind, look: LabelLook) {
+        val pad = minOf(2.5f.mm, a.height() * 0.08f)
+        val size = (a.height() * 0.16f).coerceIn(6f, 14f) * look.letters
+        if (look.border) canvas.drawRoundRect(RectF(a).apply { inset(0.8f.mm, 0.8f.mm) }, 1.5f.mm, 1.5f.mm, stroke(look.color, 0.8f))
         if (matrix == null) {
-            canvas.text(text, a.left + pad, a.top + pad, a.width() - 2 * pad, size * 1.2f, Color.BLACK, bold = true, align = Layout.Alignment.ALIGN_CENTER, maxLines = 5)
+            canvas.text(text, a.left + pad, a.top + pad, a.width() - 2 * pad, size * 1.2f, look.color, bold = true, align = Layout.Alignment.ALIGN_CENTER, maxLines = 5)
         } else if (code == CodeKind.QR) {
-            val side = minOf(a.height() - 2 * pad, a.width() * 0.45f)
-            bars(canvas, matrix, RectF(a.left + pad, a.centerY() - side / 2, a.left + pad + side, a.centerY() + side / 2))
-            canvas.text(text, a.left + 2 * pad + side, a.centerY() - side / 2, a.width() - 3 * pad - side, size, Color.BLACK, bold = true, maxLines = 5)
+            val side = minOf(a.height() - 2 * pad, if (look.words) a.width() * 0.45f else a.width() - 2 * pad)
+            val x = if (look.words) a.left + pad else a.centerX() - side / 2
+            bars(canvas, matrix, RectF(x, a.centerY() - side / 2, x + side, a.centerY() + side / 2))
+            if (look.words) canvas.text(text, a.left + 2 * pad + side, a.centerY() - side / 2, a.width() - 3 * pad - side, size, look.color, bold = true, maxLines = 5)
         } else {
-            bars(canvas, matrix, RectF(a.left + 2 * pad, a.top + pad, a.right - 2 * pad, a.bottom - pad - size * 1.4f))
-            canvas.text(text, a.left + pad, a.bottom - pad - size * 1.2f, a.width() - 2 * pad, size, Color.BLACK, align = Layout.Alignment.ALIGN_CENTER, maxLines = 1)
+            bars(canvas, matrix, RectF(a.left + 2 * pad, a.top + pad, a.right - 2 * pad, a.bottom - pad - if (look.words) size * 1.4f else 0f))
+            if (look.words) canvas.text(text, a.left + pad, a.bottom - pad - size * 1.2f, a.width() - 2 * pad, size, look.color, align = Layout.Alignment.ALIGN_CENTER, maxLines = 1)
         }
     }
 

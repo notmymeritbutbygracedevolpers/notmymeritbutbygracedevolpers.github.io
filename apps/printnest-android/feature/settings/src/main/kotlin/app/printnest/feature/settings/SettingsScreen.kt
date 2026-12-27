@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -294,7 +295,7 @@ private fun privacy() = listOf(
 @Composable
 private fun licences() = listOf(
     Topic("Apache License 2.0", "AndroidX with Jetpack Compose and CameraX, Kotlin and kotlinx.coroutines, Dagger Hilt, PdfBox-Android (Tom Roush, Apache PDFBox), ZXing core, Material Symbols (Google).", "apache-2.0.txt"),
-    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors. For covers and designs: Inter, Anek Malayalam, Baloo Chettan 2, Chilanka, Gayathri, Manjari, Noto Serif Malayalam, Cinzel, Dancing Script, Great Vibes, Montserrat, Oswald and Playfair Display, each copyright its project authors.", "ofl-1.1.txt"),
+    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors. For covers and designs: Inter, Anek Malayalam, Baloo Chettan 2, Chilanka, Gayathri, Manjari, Noto Serif Malayalam, Cinzel, Great Vibes, Montserrat, Oswald, and smaller versions of Dancing Script and Playfair Display. Each is copyright its project authors, who are named in the text.", "ofl-1.1.txt"),
     Topic("ML Kit Terms of Service", "The letters on scans are read by the text recognition of ML Kit, copyright Google. It is part of the app and works on the phone alone."),
     Topic("Bouncy Castle Licence", "Bouncy Castle, used by PdfBox-Android for locked PDF files. Copyright 2000-2021 The Legion of the Bouncy Castle Inc.", "bouncy-castle.txt"),
 )

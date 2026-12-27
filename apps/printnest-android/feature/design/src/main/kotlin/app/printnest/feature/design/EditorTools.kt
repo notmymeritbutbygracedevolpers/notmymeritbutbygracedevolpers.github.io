@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import app.printnest.core.design.ArtItem
 import app.printnest.core.design.Calendars
 import app.printnest.core.design.CodeItem
+import app.printnest.core.design.CodeShape
 import app.printnest.core.design.DayMark
 import app.printnest.core.design.DayNote
 import app.printnest.core.design.Design
@@ -94,7 +95,11 @@ internal fun ColumnScope.Tools(state: EditorState, design: Design, viewModel: Ed
             is PhotoItem -> PhotoTools(item, viewModel, fitting, onFit)
             is ArtItem -> Colors(item.colors.firstOrNull() ?: 0) { c -> viewModel.remember(); viewModel.change { (it as ArtItem).copy(colors = listOf(c) + (item.colors.ifEmpty { item.art.colors }).drop(1)) } }
             is FormItem -> Colors(item.paint?.colors?.firstOrNull() ?: item.line) { c -> viewModel.remember(); viewModel.change { val f = it as FormItem; if (f.paint != null) f.copy(paint = Coat(c)) else f.copy(line = c) } }
-            is CodeItem -> OutlinedTextField(item.text, { v -> viewModel.change { (it as CodeItem).copy(text = v) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_text_code)) }, shape = MaterialTheme.shapes.large)
+            is CodeItem -> {
+                OutlinedTextField(item.text, { v -> viewModel.change { (it as CodeItem).copy(text = v) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_text_code)) }, shape = MaterialTheme.shapes.large)
+                Pills(CodeShape.entries, item.code, viewModel::shapeCode, { it.label })
+                Colors(item.color) { c -> viewModel.remember(); viewModel.change { (it as CodeItem).copy(color = c) } }
+            }
             is MonthItem -> {
                 Dial(stringResource(R.string.design_size_numbers), item.look.size * 100, 20f..80f, { v -> viewModel.change { val m = it as MonthItem; m.copy(look = m.look.copy(size = v / 100)) } })
                 Colors(item.look.ink) { c -> viewModel.remember(); viewModel.change { val m = it as MonthItem; m.copy(look = m.look.copy(ink = c)) } }
@@ -138,6 +143,7 @@ private fun ColumnScope.Overview(state: EditorState, design: Design, viewModel: 
         ToolButton(Ui.drawable.ic_text_fields, stringResource(R.string.design_text), viewModel::addText)
         ToolButton(Ui.drawable.ic_add_a_photo, stringResource(R.string.design_photo), { photo.launch(images) })
         ToolButton(Ui.drawable.ic_local_florist, stringResource(R.string.design_drawing), { art = true })
+        ToolButton(Ui.drawable.ic_qr_code_2, stringResource(R.string.design_code), viewModel::addCode)
         if (calendar) ToolButton(Ui.drawable.ic_event_note, stringResource(R.string.design_my_days), { days = true })
         ToolButton(Ui.drawable.ic_palette, stringResource(R.string.design_background), { paper = !paper }, selected = paper)
         ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.design_copy_page), viewModel::copyPage)

@@ -77,6 +77,7 @@ import app.printnest.render.create.CardDesign
 import app.printnest.render.create.CardDetails
 import app.printnest.render.create.CodeKind
 import app.printnest.render.create.LabelLayout
+import app.printnest.render.create.LabelLook
 import app.printnest.render.create.PostcardDesign
 import app.printnest.render.create.RuledKind
 import kotlin.math.roundToInt
@@ -237,10 +238,13 @@ private fun PaperPills(s: MakerState, vm: MakerViewModel, papers: List<app.print
     Pills(papers, s.paper, { v -> vm.change { it.copy(paper = v) } }, { it.label })
 }
 
-private val COLOURS = listOf(Color(0xFF00719E), Color(0xFFB9006A), Color(0xFFE06A00), Color(0xFF1B7F4F), Color(0xFF3F51B5), Color(0xFFC62828), Color(0xFF14213D))
+private val COLOURS = listOf(Color(0xFF00719E), Color(0xFFB9006A), Color(0xFFE06A00), Color(0xFF1B7F4F), Color(0xFF3F51B5), Color(0xFFC62828), Color(0xFF14213D), Color(0xFF000000))
 
 @Composable
-private fun Colours(s: MakerState, vm: MakerViewModel) {
+private fun Colours(s: MakerState, vm: MakerViewModel) = Colours(s) { argb -> vm.change { it.copy(color = argb) } }
+
+@Composable
+private fun Colours(s: MakerState, onChange: (Int) -> Unit) {
     Heading(stringResource(R.string.templates_colour))
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         COLOURS.forEachIndexed { i, c ->
@@ -249,7 +253,7 @@ private fun Colours(s: MakerState, vm: MakerViewModel) {
             val name = stringResource(R.string.templates_colour_2, i + 1)
             Box(
                 Modifier.size(48.dp).clip(CircleShape).background(c).then(if (chosen) Modifier.border(4.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                    .selectable(chosen, role = Role.RadioButton) { vm.change { it.copy(color = argb) } }.semantics { contentDescription = name },
+                    .selectable(chosen, role = Role.RadioButton) { onChange(argb) }.semantics { contentDescription = name },
                 contentAlignment = Alignment.Center,
             ) { if (chosen) Glyph(Ui.drawable.ic_check, tint = Color.White) }
         }
@@ -293,14 +297,34 @@ private fun CardForm(s: MakerState, vm: MakerViewModel) {
 
 @Composable
 private fun LabelForm(s: MakerState, vm: MakerViewModel) {
+    fun look(change: (LabelLook) -> LabelLook) = vm.change { it.copy(labels = change(it.labels)) }
+    val own = s.layout.label.isEmpty()
     Panel {
-        Field(stringResource(R.string.templates_one_label_each_line), s.message, lines = 4) { v -> vm.change { it.copy(message = v) } }
+        Field(stringResource(R.string.templates_one_label_each_line_as), s.message, lines = 5) { v -> vm.change { it.copy(message = v) } }
+        if (s.code != CodeKind.NONE) Text(stringResource(R.string.templates_other_words_than_code_write), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         s.badEntry?.let { Note(if (s.code == CodeKind.EAN_13) stringResource(R.string.templates_not_valid_ean_13_number, it) else stringResource(R.string.templates_cannot_written_as_code, it), warning = true) }
         Heading(stringResource(R.string.templates_code))
         Pills(CodeKind.entries, s.code, { v -> vm.change { it.copy(code = v) } }, { it.label })
+        if (s.code != CodeKind.NONE) SwitchLine(stringResource(R.string.templates_words_beside_code), s.labels.words, { v -> look { it.copy(words = v) } })
+    }
+    Panel {
         Heading(stringResource(R.string.templates_label_sheet))
-        Pills(LabelLayout.ALL, s.layout, { v -> vm.change { it.copy(layout = v) } }, { it.label })
+        Pills(LabelLayout.ALL + if (own) s.layout else LabelLayout.own(2, 5), s.layout, { v -> vm.change { it.copy(layout = v) } }, { it.label.ifEmpty { stringResource(R.string.templates_my_own) } })
+        if (own) {
+            Count(stringResource(R.string.templates_labels_side_by_side), s.layout.columns, 1..8) { v -> vm.change { it.copy(layout = LabelLayout.own(v, it.layout.rows)) } }
+            Count(stringResource(R.string.templates_labels_below_each_other), s.layout.rows, 1..20) { v -> vm.change { it.copy(layout = LabelLayout.own(it.layout.columns, v)) } }
+            Text(stringResource(R.string.templates_each_label_mm, s.layout.widthMm.roundToInt(), s.layout.heightMm.roundToInt()), style = MaterialTheme.typography.bodyMedium)
+        }
         SwitchLine(stringResource(R.string.templates_fill_whole_sheet), s.fillSheet, { v -> vm.change { it.copy(fillSheet = v) } }, subtitle = stringResource(R.string.templates_repeats_labels_until_sheet_full))
+        Count(stringResource(R.string.templates_how_many_each), s.labels.each, 1..500) { v -> look { it.copy(each = v) } }
+        Count(stringResource(R.string.templates_begin_at_label_number), s.labels.start, 1..(s.layout.columns * s.layout.rows)) { v -> look { it.copy(start = v) } }
+        Text(stringResource(R.string.templates_sheet_partly_used_already), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Panel {
+        Heading(stringResource(R.string.templates_size_words))
+        Pills(listOf(0.75f, 1f, 1.4f, 1.9f), s.labels.letters, { v -> look { it.copy(letters = v) } }, { when (it) { 0.75f -> stringResource(R.string.templates_small); 1f -> stringResource(R.string.templates_normal); 1.4f -> stringResource(R.string.templates_large); else -> stringResource(R.string.templates_very_large) } })
+        SwitchLine(stringResource(R.string.templates_frame_around_each_label), s.labels.border, { v -> look { it.copy(border = v) } })
+        Colours(s.copy(color = s.labels.color)) { argb -> look { it.copy(color = argb) } }
     }
 }
 

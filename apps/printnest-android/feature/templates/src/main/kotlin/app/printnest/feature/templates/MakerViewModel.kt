@@ -29,6 +29,8 @@ import app.printnest.render.create.CodeKind
 import app.printnest.render.create.ContactRow
 import app.printnest.render.create.Creations
 import app.printnest.render.create.LabelLayout
+import app.printnest.render.create.LabelLook
+import app.printnest.render.create.LabelText
 import app.printnest.render.create.PostcardDesign
 import app.printnest.render.create.RuledKind
 import app.printnest.render.create.Stationery
@@ -68,6 +70,7 @@ data class MakerState(
     val code: CodeKind = CodeKind.QR,
     val layout: LabelLayout = LabelLayout.ALL.first(),
     val fillSheet: Boolean = true,
+    val labels: LabelLook = LabelLook(),
     val contacts: List<Contact>? = null,
 ) {
     /** True when there is enough to draw. */
@@ -82,7 +85,7 @@ data class MakerState(
     val entries: List<String> get() = message.lines().map { it.trim() }.filter { it.isNotEmpty() }
 
     /** The first label text that the chosen barcode cannot hold. */
-    val badEntry: String? get() = if (code == CodeKind.NONE) null else entries.firstOrNull { !Stationery.canEncode(it, code) }
+    val badEntry: String? get() = if (code == CodeKind.NONE) null else entries.map(LabelText::of).firstOrNull { !Stationery.canEncode(it.code, code) }?.code
 }
 
 @HiltViewModel
@@ -156,7 +159,7 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
 
     private fun pages(s: MakerState): List<CanvasPage> = when (s.maker) {
         Maker.CARDS -> Creations.businessCards(s.card, s.cardDesign, s.color, s.copies, s.paper)
-        Maker.LABELS -> Stationery.labels(s.entries, s.layout, s.code, s.fillSheet, Papers.A4)
+        Maker.LABELS -> Stationery.labels(s.entries, s.layout, s.code, s.fillSheet, Papers.A4, s.labels)
         Maker.POSTCARD -> Creations.postcard(s.picture, s.title, s.message, s.postcard, s.color, s.paper)
         Maker.PAPER -> Stationery.ruled(s.ruled, s.color, s.title, s.paper)
         Maker.BANNER -> Creations.banner(s.title, s.paper, s.color)

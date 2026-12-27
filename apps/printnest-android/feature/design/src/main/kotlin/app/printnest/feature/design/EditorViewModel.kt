@@ -8,6 +8,8 @@ import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.design.ArtItem
+import app.printnest.core.design.CodeItem
+import app.printnest.core.design.CodeShape
 import app.printnest.core.design.Crop
 import app.printnest.core.design.DayNote
 import app.printnest.core.design.Design
@@ -141,6 +143,18 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
 
     fun addText() = add { d -> TextItem(0, Frame(d.width * 0.2f, d.height * 0.45f, d.width * 0.6f, d.height * 0.1f), "Text", TextLook(size = minOf(d.width, d.height) * 0.05f), role = "") }
     fun addArt(art: Ornament) = add { d -> val w = minOf(d.width, d.height) * 0.4f; ArtItem(0, Frame((d.width - w) / 2, (d.height - w / art.ratio) / 2, w, w / art.ratio), art, emptyList()) }
+
+    fun addCode() = add { d -> val w = minOf(d.width, d.height) * 0.3f; CodeItem(0, Frame((d.width - w) / 2, (d.height - w) / 2, w, w), "https://") }
+
+    /** A barcode is wide, a QR code is square. */
+    fun shapeCode(shape: CodeShape) {
+        remember()
+        change { item ->
+            val c = item as? CodeItem ?: return@change item
+            val high = if (shape == CodeShape.QR) c.frame.w else c.frame.w * 0.36f
+            c.copy(code = shape, frame = c.frame.copy(y = c.frame.y + (c.frame.h - high) / 2, h = high))
+        }
+    }
 
     fun addPhoto(uri: Uri) = work {
         val name = store.addPhoto(id, uri)

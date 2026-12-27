@@ -27,25 +27,25 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 
 ## What it does
 
-**Print over a USB cable**, without Wi-Fi and without a computer. Plug the printer in with an OTG adapter, allow it once, and it is ready. Next time it connects by itself. When the paper runs out, the job waits and goes on.
+**Print over a USB cable**, without Wi-Fi and without a computer. Plug the printer in with an OTG adapter, allow it once, and it is ready. A big lamp shows green for ready and red for not ready. When the paper runs out, the job waits and goes on.
 
 **Built-in driver for 586 Epson inkjets** such as the L3150, L3110, L805 and ET-2720. Laser printers that understand PCL 5 or PostScript, printers with IPP, and receipt and label printers work as well.
 
-**Photo pages**: several photos next to each other with nothing cut off, in arrangements that fill the paper. Choose the gaps and the margin, or move, size and turn each photo by hand, with lines that show the edges of the page. Crop, straighten, colours, filters, frames and text.
+**Colour and black and white in one go.** Tick the pages you want, choose for example 1 copy in colour and 2 in black and white, add more documents, and tap Print once. The app learns how you print each kind of paper. While it prints, you go on with something else.
 
-**Quick files**: the newest downloads, recent files with small pictures, and the newest files of folders you connect, such as WhatsApp documents.
+**Insurance policies and their covers.** Open a policy PDF: name, address, amount, vehicle and dates are read on the phone and put on the cover, exactly where they belong. The agent's seal is typed once. Phone numbers come from your contacts, with the likely people first. After the papers, the app asks for the empty cover and prints it.
 
-**Print** photos, PDF, Word, Excel, PowerPoint, text, CSV, Markdown, HTML and web pages. The preview uses the same drawing code as the printer, also on the full screen, so both always agree. Copies, page ranges, two-sided, colour, paper type, quality, tray, margins, scaling, 1 to 16 pages per sheet, booklets, posters, and only the options that your printer supports.
+**Scan** with the camera, which finds the page and takes it by itself, or with the glass of an all-in-one printer, over the USB cable or Wi-Fi. Clean white paper, crop, sort, write, sign, save.
 
-**Connect** over a USB cable, Wi-Fi and network (IPP, secure IPP, port 9100, LPD), Bluetooth, Bluetooth LE and Wi-Fi Direct. Printers are found automatically, by a search of the network, or by typing an address.
+**Make** photo pages with nothing cut off, passport photos, copies of cards, funeral cards in Malayalam and English, calendars of a whole year with photos and your own days, addresses on envelopes and labels, business cards, labels with QR codes, postcards, lined paper, banners. Everything can be changed, in any size, and saved as PDF, PNG, JPG, SVG or WebP.
 
-**Scan** with the camera (edge detection, straightening, four filters, text on the page) or from an all-in-one printer on the network.
+**PDF tools**: make smaller to a size in KB or MB, split, join, convert to and from Word, Excel, PowerPoint, pictures, text and RTF, write and sign, fill in forms, sort and cut pages, read scans, lock and unlock, number, watermark.
 
-**Create** passport photos, ID card copies, photo pages, business cards, calendars, labels with QR codes and barcodes, postcards, lined paper, banners and contact lists, all at true size.
+**Quick files**: the newest downloads, recent files with small pictures and, only if you allow it, the newest PDFs of the whole phone. Or connect single folders, such as WhatsApp documents.
 
-**PDF tools**: join, split, reorder, turn, watermark, number, shrink and unlock (when you know the password).
+**Send** as PDF, picture or Office file, on WhatsApp to the right person or with any other app.
 
-**From other apps**: share files, words or web links to PrintNest, or choose PrintNest in the Print dialog of Chrome, Gmail or Gallery.
+**Connect** over a USB cable, Wi-Fi and network (IPP, secure IPP, port 9100, LPD), Bluetooth, Bluetooth LE and Wi-Fi Direct. **From other apps**: share files to PrintNest, or choose it in the Print dialog of Chrome, Gmail or Gallery.
 
 ## Install
 
@@ -63,7 +63,7 @@ You need JDK 21 and the Android SDK (platform 37.1).
 ./gradlew assembleRelease                                 # small, optimised build
 ```
 
-GitHub Actions does the same on every push, then runs the app on Android 8, 11, 13, 14 and 16 against virtual printers. One of them is a virtual Epson L3150 on the USB port. See `.github/workflows/printnest-apk.yml` in the root of this repository.
+GitHub Actions does the same on every push, then runs the app on Android 8, 11, 13, 14 and 16 against virtual printers. One of them is a virtual Epson L3150 with its scanner on the USB port. See `.github/workflows/printnest-apk.yml` in the root of this repository.
 
 ### Sign with your own key
 

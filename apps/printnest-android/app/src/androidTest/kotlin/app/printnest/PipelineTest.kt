@@ -27,6 +27,7 @@ import app.printnest.core.model.PrinterState
 import app.printnest.core.model.Quality
 import app.printnest.print.raster.PageRaster
 import app.printnest.print.raster.forEachRow
+import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
 import app.printnest.render.ImageTools
 import app.printnest.render.ImportResult
@@ -39,6 +40,7 @@ import app.printnest.render.WebPageSetup
 import app.printnest.render.WebPdf
 import app.printnest.render.create.CodeKind
 import app.printnest.render.create.LabelLayout
+import app.printnest.render.create.LabelLook
 import app.printnest.render.create.Stationery
 import java.io.File
 import java.util.Locale
@@ -314,6 +316,11 @@ class PipelineTest {
         designs.delete(id)
         assertTrue(Stationery.labels(listOf("PrintNest"), LabelLayout.ALL.first(), CodeKind.QR, true, Papers.A4).size == 1)
         assertFalse(Stationery.canEncode("abc", CodeKind.EAN_13))
+        // Fifty labels, three of each, on a sheet of 24 whose first five are gone.
+        val many = Stationery.labels(List(50) { "Ward $it | https://example.org/$it" }, LabelLayout.ALL.first(), CodeKind.QR, false, Papers.A4, LabelLook(each = 3, start = 6, border = true))
+        assertEquals((150 + 5 + 23) / 24, many.size)
+        CanvasPdf.write(many, file)
+        PdfPages.open(file).use { Support.save(SheetRenderer.preview(it, PdfOutput.wholePage(0, it.sizes[0]), 900, PreviewLook.Color), "labels") }
     }
 
     /** Many phones in India are set to "English (United States)". Their owners have A4 in the tray. */
