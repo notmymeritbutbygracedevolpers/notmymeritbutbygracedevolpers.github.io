@@ -6,6 +6,7 @@ import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.ui.explained
 import app.printnest.print.service.DocumentActions
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentImporter
@@ -76,7 +77,7 @@ class FileOpener @Inject constructor(
         working = scope.launch {
             try {
                 val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(40) ?: "Note"
-                opened(documents.create(title, DocumentKind.TEXT) { CanvasPdf.write(TextPages.layout(text, TextStyle(sizePt)), it) })
+                explained { opened(documents.create(title, DocumentKind.TEXT) { CanvasPdf.write(TextPages.layout(text, TextStyle(sizePt)), it) }) }
             } catch (e: PrintException) {
                 _state.value = ImportState(error = e.error)
             }

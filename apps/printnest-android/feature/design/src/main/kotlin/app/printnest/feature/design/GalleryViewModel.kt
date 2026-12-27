@@ -22,6 +22,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.asFileError
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.SavedDesign
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -128,7 +129,7 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
 
     fun copy(id: String) {
         viewModelScope.launch {
-            store.copy(id)
+            store.duplicate(id)
             refresh()
         }
     }
@@ -137,7 +138,7 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                block()
+                explained { block() }
                 _state.update { it.copy(busy = false) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }

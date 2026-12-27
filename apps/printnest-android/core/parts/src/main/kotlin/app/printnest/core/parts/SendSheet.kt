@@ -57,6 +57,7 @@ import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pills
+import app.printnest.core.ui.explained
 import app.printnest.render.share.Outbox
 import app.printnest.render.share.PhoneBook
 import app.printnest.render.share.WhatsApp
@@ -123,7 +124,7 @@ class SendViewModel @Inject constructor(private val outbox: Outbox, private val 
         _state.update { SendState(busy = true) }
         viewModelScope.launch {
             try {
-                then(parcel.make(choice, outbox::target))
+                explained { then(parcel.make(choice, outbox::target)) }
                 _state.update { it.copy(busy = false) }
             } catch (e: PrintException) {
                 _state.update { SendState(error = e.error) }

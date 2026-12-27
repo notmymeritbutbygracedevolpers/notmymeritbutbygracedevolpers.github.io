@@ -1,7 +1,6 @@
 package app.printnest.feature.scan
 
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,6 +60,7 @@ import app.printnest.core.parts.MarkupPage
 import app.printnest.core.parts.SendSheet
 import app.printnest.core.parts.TuningDials
 import app.printnest.core.parts.ZoomBox
+import app.printnest.core.parts.leaving
 import app.printnest.core.parts.rememberMarkup
 import app.printnest.core.parts.rememberZoom
 import app.printnest.core.ui.BigButton
@@ -91,7 +91,6 @@ internal fun PagesPane(pile: ScanPile, state: ScanState, viewModel: ScanViewMode
     LaunchedEffect(pager.currentPage) { viewModel.select(pager.currentPage) }
     LaunchedEffect(state.current, pages.size) { if (state.current in pages.indices && state.current != pager.currentPage) pager.scrollToPage(state.current) }
     if (tool == Tool.MARK) {
-        BackHandler { tool = Tool.NONE }
         MarkPage(page, viewModel) { tool = Tool.NONE }
         return
     }
@@ -190,8 +189,10 @@ private fun MarkPage(page: ScanPage, viewModel: ScanViewModel, onClose: () -> Un
     val zoom = rememberZoom()
     val picture by produceState<Bitmap?>(null, page.id) { value = viewModel.picture(page.copy(marks = emptyList()), ImageTools.SCREEN_PIXELS * 2) }
     val shelf = viewModel.shelf
+    val keep = { viewModel.edit(page.id) { it.copy(marks = markup.marks) }; onClose() }
+    val leave = leaving(markup.marks != page.marks, keep, onClose)
     Scaffold(
-        topBar = { TopBar(stringResource(R.string.scan_write_sign_erase), onClose) { IconButton({ viewModel.edit(page.id) { it.copy(marks = markup.marks) }; onClose() }) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.scan_done)) } } },
+        topBar = { TopBar(stringResource(R.string.scan_write_sign_erase), leave) { IconButton(keep) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.scan_done)) } } },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
                 picture?.let { MarkupBar(markup, viewModel.shelf.signs, 0, ScanShelf.markPage(it), Modifier.navigationBarsPadding().padding(vertical = 10.dp)) }

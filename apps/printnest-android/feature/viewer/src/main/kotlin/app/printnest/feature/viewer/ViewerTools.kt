@@ -1,7 +1,6 @@
 package app.printnest.feature.viewer
 
 import android.graphics.Bitmap
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -25,8 +24,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,7 +34,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,6 +61,7 @@ import app.printnest.core.parts.CropScreen
 import app.printnest.core.parts.MarkupBar
 import app.printnest.core.parts.MarkupPage
 import app.printnest.core.parts.ZoomBox
+import app.printnest.core.parts.leaving
 import app.printnest.core.parts.rememberMarkup
 import app.printnest.core.parts.rememberZoom
 import app.printnest.core.ui.BigButton
@@ -82,21 +79,6 @@ import app.printnest.render.PagePlace
 import app.printnest.render.Quad
 import app.printnest.core.ui.R as Ui
 
-/** Goes back to reading. When there is [work] that has not been saved yet, it asks first. */
-@Composable
-private fun leaving(viewModel: ViewerViewModel, work: Boolean, onKeep: () -> Unit): () -> Unit {
-    var asking by remember { mutableStateOf(false) }
-    val leave: () -> Unit = { if (work) asking = true else viewModel.setMode(ViewerMode.READ) }
-    BackHandler(onBack = leave)
-    if (asking) {
-        AlertDialog(
-            { asking = false }, title = { Text(stringResource(R.string.viewer_keep_changes)) }, text = { Text(stringResource(R.string.viewer_they_not_saved_yet)) },
-            confirmButton = { Button({ asking = false; onKeep() }) { Text(stringResource(R.string.viewer_keep_them)) } }, dismissButton = { TextButton({ asking = false; viewModel.setMode(ViewerMode.READ) }) { Text(stringResource(R.string.viewer_throw_away)) } },
-        )
-    }
-    return leave
-}
-
 /** Writing on the pages: text, pen, marker, ticks, signatures, pictures, and covering things up. */
 @Composable
 internal fun MarkPane(state: ViewerState, viewModel: ViewerViewModel) {
@@ -105,7 +87,7 @@ internal fun MarkPane(state: ViewerState, viewModel: ViewerViewModel) {
     val size = state.sizes.getOrNull(page) ?: return
     val zoom = rememberZoom()
     val image by produceState<Bitmap?>(null, page) { value = viewModel.page(page, 1500) }
-    val leave = leaving(viewModel, markup.marks.isNotEmpty()) { viewModel.saveMarks(markup.marks) }
+    val leave = leaving(markup.marks.isNotEmpty(), { viewModel.saveMarks(markup.marks) }) { viewModel.setMode(ViewerMode.READ) }
     Scaffold(
         topBar = {
             TopBar(stringResource(R.string.viewer_page_2, page + 1, state.sizes.size), leave) {
@@ -132,7 +114,7 @@ internal fun PagesPane(state: ViewerState, viewModel: ViewerViewModel) {
     val changed = places != state.sizes.indices.map { PagePlace(it) }
     val files = rememberLauncherForActivityResult(OpenFiles()) { viewModel.insert(it, picked.maxOrNull()?.plus(1) ?: state.sizes.size) }
     fun edit(change: (List<PagePlace>) -> List<PagePlace>) { places = change(places); picked = emptySet() }
-    val leave = leaving(viewModel, changed && places.isNotEmpty()) { viewModel.arrange(places) }
+    val leave = leaving(changed && places.isNotEmpty(), { viewModel.arrange(places) }) { viewModel.setMode(ViewerMode.READ) }
     Scaffold(
         topBar = {
             TopBar(if (picked.isEmpty()) stringResource(R.string.viewer_sort_pages) else stringResource(R.string.viewer_picked, picked.size), leave) {

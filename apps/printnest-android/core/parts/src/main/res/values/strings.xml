@@ -47,6 +47,10 @@
     <string name="parts_picture">Picture</string>
     <string name="parts_size">Size %1$d</string>
     <string name="parts_bold">Bold</string>
+    <string name="parts_keep_changes">Keep your changes?</string>
+    <string name="parts_they_not_saved_yet">They are not saved yet.</string>
+    <string name="parts_keep_them">Keep them</string>
+    <string name="parts_throw_away">Throw away</string>
     <string name="parts_send_whatsapp">Send on WhatsApp</string>
     <string name="parts_save_or_send">Save or send</string>
     <string name="parts_saved">Saved in %1$s</string>

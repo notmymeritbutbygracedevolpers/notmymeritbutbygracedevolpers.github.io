@@ -17,6 +17,7 @@ import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
 import app.printnest.core.policy.Policy
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -157,9 +158,11 @@ class ViewerViewModel @Inject constructor(
 
     suspend fun allText(): String {
         _state.update { it.copy(busy = true) }
-        val out = _state.value.sizes.indices.mapNotNull { text(it, look = true)?.text }.joinToString("\n\n")
-        _state.update { it.copy(busy = false) }
-        return out
+        return try {
+            _state.value.sizes.indices.mapNotNull { text(it, look = true)?.text }.joinToString("\n\n")
+        } finally {
+            _state.update { it.copy(busy = false) }
+        }
     }
 
     fun search(query: String) {
@@ -203,7 +206,7 @@ class ViewerViewModel @Inject constructor(
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                val next = documents.create(document.title, DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { change(documents.pdf(id), out) } }
+                val next = explained { documents.create(document.title, DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { change(documents.pdf(id), out) } } }
                 recents.save(RecentEntity(next.id, next.title, next.kind.name, next.pageCount, System.currentTimeMillis()))
                 _state.update { it.copy(busy = false, result = next.id) }
             } catch (e: PrintException) {

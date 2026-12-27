@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.IOException
 
+/** Work of a page. Whatever goes wrong in it comes out as a [PrintException], so the page can say it, take its busy sign away and go on. */
+inline fun <T> explained(block: () -> T): T = shielded({ PrintException(it.asPrintError(), it) }, block)
+
 /**
  * What no page has expected. The app says it and stays open, instead of closing in the middle of somebody's work.
  * Everything that a page can foresee is still caught and explained by the page itself.
@@ -44,7 +47,7 @@ object Mishaps {
 
     /** Runs what a button starts. The answer is null when it did not work, and the reason is on the screen then. */
     suspend fun <T> guard(block: suspend () -> T): T? = try {
-        shielded({ PrintException(it.asPrintError(), it) }) { block() }
+        explained { block() }
     } catch (e: PrintException) {
         report(e)
         null

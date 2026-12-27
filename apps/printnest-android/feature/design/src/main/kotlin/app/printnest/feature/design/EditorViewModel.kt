@@ -27,6 +27,7 @@ import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.render.ImageTools
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.PictureFormat
@@ -324,7 +325,7 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                block()
+                explained { block() }
                 _state.update { it.copy(busy = false) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }

@@ -18,6 +18,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -103,7 +104,7 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
             try {
-                val loaded = withContext(Dispatchers.IO) { ImageTools.decode(context, uri, ImageTools.PRINT_PIXELS / 2) }
+                val loaded = explained { withContext(Dispatchers.IO) { ImageTools.decode(context, uri, ImageTools.PRINT_PIXELS / 2) } }
                 _state.update { it.copy(busy = false, picture = loaded) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }
@@ -186,7 +187,7 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                val document = documents.create(title, DocumentKind.CREATED) { CanvasPdf.write(pages(s), it) }
+                val document = explained { documents.create(title, DocumentKind.CREATED) { CanvasPdf.write(pages(s), it) } }
                 recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
                 _state.update { it.copy(busy = false, ready = document.id) }
             } catch (e: PrintException) {

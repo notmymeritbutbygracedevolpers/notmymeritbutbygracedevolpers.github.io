@@ -84,7 +84,7 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
 
     suspend fun delete(id: String) = withContext(Dispatchers.IO) { folder(id).deleteRecursively() }
 
-    suspend fun copy(id: String): String? = withContext(Dispatchers.IO) {
+    suspend fun duplicate(id: String): String? = withContext(Dispatchers.IO) {
         val design = read(id) ?: return@withContext null
         val next = newId()
         folder(id).copyRecursively(folder(next), overwrite = true)

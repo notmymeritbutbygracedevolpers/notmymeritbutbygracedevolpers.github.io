@@ -17,6 +17,7 @@ import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -248,7 +249,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         _state.update { it.copy(busy = true, error = null, progress = 0f) }
         viewModelScope.launch {
             try {
-                val made = block(document, documents.pdf(document.id))
+                val made = explained { block(document, documents.pdf(document.id)) }
                 _state.update { it.copy(busy = false, made = made) }
             } catch (e: PrintException) {
                 // The private copy has a name of its own. The message uses the one that the user knows.

@@ -23,6 +23,7 @@ import app.printnest.core.policy.CoverStyle
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.Suggestion
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.PrintRuns
 import app.printnest.render.CanvasPdf
@@ -300,7 +301,7 @@ class CoverViewModel @Inject constructor(
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                block()
+                explained { block() }
                 _state.update { it.copy(busy = false) }
             } catch (e: PrintException) {
                 _state.update { it.copy(busy = false, error = e.error) }

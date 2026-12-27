@@ -1,6 +1,7 @@
 package app.printnest.core.parts
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -356,3 +357,18 @@ private fun TextDialog(mark: PageMark, onDismiss: () -> Unit, onDone: (PageMark)
 
 private const val NEAR = 0.012f
 private val COLORS = listOf(Color.Black, Color(0xFF1D4ED8), Color(0xFFD32F2F), Color(0xFF15803D), Inks.Yellow, Inks.Magenta, Inks.Cyan, Color.White)
+
+/** The way back from work on a page. When there is [work] that has not been kept yet, it asks first. */
+@Composable
+fun leaving(work: Boolean, onKeep: () -> Unit, onLeave: () -> Unit): () -> Unit {
+    var asking by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { if (work) asking = true else onLeave() }
+    BackHandler(onBack = leave)
+    if (asking) {
+        AlertDialog(
+            { asking = false }, title = { Text(stringResource(R.string.parts_keep_changes)) }, text = { Text(stringResource(R.string.parts_they_not_saved_yet)) },
+            confirmButton = { Button({ asking = false; onKeep() }) { Text(stringResource(R.string.parts_keep_them)) } }, dismissButton = { TextButton({ asking = false; onLeave() }) { Text(stringResource(R.string.parts_throw_away)) } },
+        )
+    }
+    return leave
+}

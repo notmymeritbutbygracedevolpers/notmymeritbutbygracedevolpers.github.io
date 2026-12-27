@@ -18,6 +18,7 @@ import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.explained
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.GlassDetails
 import app.printnest.print.service.GlassJob
@@ -165,7 +166,7 @@ class ScanViewModel @Inject constructor(
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                block()
+                explained { block() }
                 _state.update { it.copy(busy = false) }
             } catch (e: PrintException) {
                 fail(e.error)
