@@ -55,7 +55,7 @@ fi
 shots() {
   adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" && return
   mkdir -p "$OUT/shots"
-  adb exec-out "run-as $APP sh -c 'cd /sdcard/Android/data/$APP/files && tar cf - shots'" | tar xf - -C "$OUT" || echo "NOT RUN: the pictures stay on this phone"
+  adb exec-out "run-as $APP tar cf - -C /data/data/$APP/files shots" | tar xf - -C "$OUT" || echo "NOT RUN: the pictures stay on this phone"
 }
 
 play_restarts() { grep -c "Killing .*:$APP/.*depends on provider com.google.android.gms/" "$OUT/logcat.txt"; }

@@ -3,6 +3,7 @@ package app.printnest
 import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
@@ -213,6 +214,30 @@ class ToolsTest {
         Support.save(ImageTools.treat(picture, PageLook.PLAIN), "tools-read-page")
         println("RAN: read ${text.text.length} letters")
         assertTrue(text.text.take(400), "quick brown fox" in text.text && "Page 3 of 10" in text.text)
+    }
+
+    /** Many scanners store a page as it lay on the glass, and only note how it has to be turned. */
+    @Test
+    fun turnedScansAreRead() = runBlocking {
+        val picture = PdfPages.open(source("ten.pdf")).use { p -> SheetRenderer.preview(p, PdfOutput.wholePage(2, p.sizes[2]), 1800, PreviewLook.Color) }
+        val lying = Bitmap.createBitmap(picture, 0, 0, picture.width, picture.height, Matrix().apply { postRotate(-90f) }, true)
+        val scan = File(cache, "turned-scan.pdf")
+        PDDocument().use { d ->
+            val page = PDPage(PDRectangle(842f, 595f)).also { it.rotation = 90 }
+            d.addPage(page)
+            PDPageContentStream(d, page).use { it.drawImage(JPEGFactory.createFromImage(d, lying), 0f, 0f, 842f, 595f) }
+            d.save(scan)
+        }
+        val plain = PdfText.read(scan)
+        assertTrue("a scan has no letters", plain.single().isEmpty)
+        val out = File(cache, "turned-read.pdf")
+        val words = TextEyes.overlay(scan, plain, out) {}
+        val text = PdfText.read(out).single()
+        assertTrue("$words words: ${text.text.take(300)}", "quick brown fox" in text.text && "Page 3 of 10" in text.text)
+        // The letters lie where they are seen: the title at the upper left, above everything else.
+        val first = text.lines.first().words.first()
+        assertTrue("${first.text} at ${first.left}, ${first.top}", first.text == "Page" && first.left < 120 && first.top < 120)
+        assertEquals("reading again finds nothing to do", 0, TextEyes.overlay(out, PdfText.read(out), File(cache, "turned-again.pdf")) {})
     }
 
     /** Android's own list hands over the file, so this needs the download that emulator.sh has put there. */

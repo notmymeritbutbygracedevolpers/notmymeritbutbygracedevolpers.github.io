@@ -9,8 +9,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertTrue
@@ -25,11 +23,7 @@ class KeyboardTest {
     val app = createAndroidComposeRule<MainActivity>()
     private val walk = Walker(app, "keyboard")
 
-    /** The height of the keyboard in pixels, or 0 while there is none. */
-    private fun keyboard(): Int = app.runOnUiThread {
-        val insets = ViewCompat.getRootWindowInsets(app.activity.window.decorView)
-        if (insets?.isVisible(WindowInsetsCompat.Type.ime()) == true) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
-    }
+    private fun keyboard(): Int = app.runOnUiThread { Support.keyboard(app.activity) }
 
     private fun find(what: SemanticsMatcher) = app.onAllNodes(what).onFirst()
 

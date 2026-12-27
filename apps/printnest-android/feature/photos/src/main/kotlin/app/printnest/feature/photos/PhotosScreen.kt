@@ -159,7 +159,9 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
             }
             if (state.pages > 1 && (state.selected == null || !full)) PageSwitch(state, Modifier.align(Alignment.BottomCenter).then(if (full) Modifier.systemBarsPadding() else Modifier).padding(8.dp)) { view.fit(); viewModel.goTo(it) }
             if (full && state.selected != null) {
-                Surface(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(8.dp), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 10.dp) { tools(Modifier.padding(6.dp)) }
+                // On a low screen the tools would cover half of the page. An upright page leaves room at its side there.
+                val place = if (isSideways()) Modifier.align(Alignment.CenterStart).systemBarsPadding().padding(8.dp).width(184.dp) else Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(8.dp)
+                Surface(place, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 10.dp) { tools(Modifier.padding(6.dp)) }
             }
         }
     }

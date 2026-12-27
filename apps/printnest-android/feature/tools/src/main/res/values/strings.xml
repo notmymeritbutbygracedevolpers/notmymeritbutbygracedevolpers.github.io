@@ -78,6 +78,8 @@
     <string name="tools_nothing_was_lost_every_letter">Nothing was lost: every letter and photo is as before.</string>
     <string name="tools_pages_pictures_now">The pages are pictures now.</string>
     <string name="tools_letters_as_sharp_as_before">Letters are as sharp as before, photos are packed tighter.</string>
+    <string name="tools_every_page_has_letters_already">Every page has letters already. They can be searched and copied.</string>
+    <string name="tools_words_searched_copied_now">Words that can be searched and copied now: %1$d</string>
     <string name="tools_look_print">Look and print</string>
     <string name="tools_save_or_send">Save or send</string>
 </resources>

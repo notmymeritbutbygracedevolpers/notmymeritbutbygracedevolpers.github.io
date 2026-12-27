@@ -17,7 +17,9 @@ import app.printnest.core.model.LayoutEngine
 import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
+import app.printnest.core.model.asFileName
 import app.printnest.core.model.shielded
+import app.printnest.core.model.withoutEnding
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -77,8 +79,7 @@ class DocumentActions @Inject constructor(@ApplicationContext private val contex
     /** A share sheet for the prepared PDF. */
     fun shareIntent(document: PreparedDocument): Intent {
         val folder = File(context.cacheDir, "shared").apply { mkdirs() }
-        val safe = document.title.substringBeforeLast('.').map { if (it.isLetterOrDigit() || it in " -_") it else '_' }.joinToString("").take(60).ifBlank { "document" }
-        val copy = File(folder, "$safe.pdf")
+        val copy = File(folder, "${document.title.withoutEnding().asFileName()}.pdf")
         documents.pdf(document.id).copyTo(copy, overwrite = true)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", copy)
         val send = Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

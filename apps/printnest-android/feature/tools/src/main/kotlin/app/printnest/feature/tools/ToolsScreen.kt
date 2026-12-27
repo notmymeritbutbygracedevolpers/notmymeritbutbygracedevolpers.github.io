@@ -240,6 +240,7 @@ private fun ColumnScope.Result(made: Made, viewModel: ToolsViewModel, onReady: (
             else if (made.asPictures && made.dpi < READABLE) Note(stringResource(R.string.tools_letters_hard_read_at_size), warning = true)
             Text(if (made.lossless) stringResource(R.string.tools_nothing_was_lost_every_letter) else if (made.asPictures) stringResource(R.string.tools_pages_pictures_now) else stringResource(R.string.tools_letters_as_sharp_as_before), style = MaterialTheme.typography.bodyMedium)
         }
+        made.words?.let { n -> Text(if (n == 0) stringResource(R.string.tools_every_page_has_letters_already) else stringResource(R.string.tools_words_searched_copied_now, n), style = MaterialTheme.typography.bodyLarge) }
         made.files.take(MOST_SHOWN).takeIf { it.size > 1 }?.forEach { Line(it.name, subtitle = Formatter.formatShortFileSize(context, it.length())) }
     }
     made.document?.let { d -> BigButton(stringResource(R.string.tools_look_print), { viewModel.shown(); onReady(d.id) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print) }

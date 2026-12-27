@@ -92,22 +92,28 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
     /**
      * Runs [write] to create the PDF, checks that it opens, and records it.
      * [own] means that the app makes it out of something that has opened before, so a failure is not the fault of the user's file.
+     * A [folder] that is handed over can hold something that is still needed, for example a locked file and another try at its password.
      */
     suspend fun create(
-        title: String, kind: DocumentKind, notices: Set<LayoutNotice> = emptySet(), folder: File = newFolder(), own: Boolean = kind == DocumentKind.CREATED, write: suspend (File) -> Unit,
+        title: String, kind: DocumentKind, notices: Set<LayoutNotice> = emptySet(), folder: File? = null, own: Boolean = kind == DocumentKind.CREATED, write: suspend (File) -> Unit,
     ): PreparedDocument =
         withContext(Dispatchers.IO) {
-            val file = File(folder, "document.pdf")
+            val place = folder ?: newFolder()
+            val file = File(place, "document.pdf")
+            var made = false
             try {
                 shielded({ unmade(title, own, it) }) {
                     write(file)
                     val pages = naming(title) { PdfPages.open(file).use { it.count } }
                     if (pages == 0) throw PrintException(PrintError.CorruptFile(title))
-                    PreparedDocument(folder.name, title.ifBlank { "Document" }, kind, pages, notices).also { save(it) }
-                }
+                    PreparedDocument(place.name, title.ifBlank { "Document" }, kind, pages, notices).also { save(it) }
+                }.also { made = true }
             } catch (e: IOException) {
-                folder.deleteRecursively()
+                place.deleteRecursively()
                 throw PrintException(e.asFileError(), e)
+            } finally {
+                // Nothing stays behind of a document that was stopped or refused.
+                if (!made && folder == null) place.deleteRecursively()
             }
         }
 

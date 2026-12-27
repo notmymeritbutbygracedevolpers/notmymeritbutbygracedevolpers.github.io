@@ -80,6 +80,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.model.POINTS_PER_MM
 import app.printnest.core.model.SheetSide
+import app.printnest.core.model.withoutEnding
 import app.printnest.core.parts.Parcel
 import app.printnest.core.parts.SendSheet
 import app.printnest.core.parts.ZoomBox
@@ -117,7 +118,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri -> uri?.let(viewModel::savePdf) }
     val notify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.print() }
     val more = rememberLauncherForActivityResult(OpenFiles()) { viewModel.add(it) }
-    val fileName = state.document?.title?.substringBeforeLast('.').orEmpty().ifBlank { "document" } + ".pdf"
+    val fileName = state.document?.title?.withoutEnding().orEmpty().ifBlank { "document" } + ".pdf"
     val savedText = stringResource(R.string.preview_saved_as_pdf)
     val pager = rememberPagerState { state.sides.size }
     var full by rememberSaveable { mutableStateOf(false) }
@@ -284,7 +285,7 @@ private fun PrintBar(state: PreviewState, onAddPrinter: () -> Unit, onSave: () -
                         Text(count, style = MaterialTheme.typography.titleMedium)
                         Text(state.printer?.displayName.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     }
-                    if (state.busy) CircularProgressIndicator() else BigButton(stringResource(R.string.preview_print), onPrint, icon = Ui.drawable.ic_print_fill, enabled = state.canPrint && state.rangeError == null)
+                    if (state.busy || state.reading) CircularProgressIndicator() else BigButton(stringResource(R.string.preview_print), onPrint, icon = Ui.drawable.ic_print_fill, enabled = state.canPrint && state.rangeError == null)
                 }
             }
         }

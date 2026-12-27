@@ -12,9 +12,9 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.asFileError
+import app.printnest.core.model.asFileName
 import app.printnest.core.model.shielded
 import app.printnest.core.policy.PhoneNumbers
-import app.printnest.render.design.DesignStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,7 +39,7 @@ class Outbox @Inject constructor(@ApplicationContext private val context: Contex
     fun target(name: String): File {
         root.listFiles().orEmpty().filter { System.currentTimeMillis() - it.lastModified() > DAY }.forEach { it.deleteRecursively() }
         val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
-        return File(File(root, UUID.randomUUID().toString()).apply { mkdirs() }, DesignStore.safe(name.substring(0, dot)) + name.substring(dot))
+        return File(File(root, UUID.randomUUID().toString()).apply { mkdirs() }, name.substring(0, dot).asFileName() + name.substring(dot))
     }
 
     private fun uri(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)

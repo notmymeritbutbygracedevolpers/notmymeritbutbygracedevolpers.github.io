@@ -102,6 +102,28 @@ class AgentTest {
         walk.shot("08-next-policy")
     }
 
+    /** The button for printing comes when it is known what kind of paper this is. Nobody is so quick that copies and cover are forgotten. */
+    @Test
+    fun aQuickTapForgetsNothing() = walk.follow("quick") {
+        val before = runBlocking {
+            Support.printer("Office Jet", PrinterEndpoint(ConnectionType.IPP, HOST, 8631, "ipp/print"))
+            Support.hooks.settings().forgetHabits()
+            Support.hooks.jobs().jobs.first().map { it.id }.toSet()
+        }
+        walk.start()
+        Support.share(app.activity, Support.file("policy.pdf"))
+        // The first moment at which a finger can press it.
+        walk.wait("Print", 90)
+        walk.tap("Print")
+        walk.allowNotifications { walk.shows(PRINTING) || walk.shows("Ready to print the cover?") }
+        walk.wait("Ready to print the cover?", 180)
+        val papers = runBlocking { Support.hooks.jobs().jobs.first() }.filter { it.id !in before }.sortedBy { it.id }
+        assertEquals(listOf(ColorMode.COLOR to 1, ColorMode.MONO to 2), papers.map { it.settings.color to it.settings.copies })
+        walk.tap("Not now")
+        walk.tap("Next document")
+        walk.wait(HOME)
+    }
+
     /** The app itself says that one can go back while papers come out. The cards on the first page have to come and go by themselves then. */
     @Test
     fun papersComeOutWhileTheFirstPageIsOpen() = walk.follow("home-open") {

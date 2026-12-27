@@ -98,11 +98,13 @@ class ScreensTest {
     private fun webPage() {
         val ready = hasText("Print this page") and isEnabled()
         walk.tap("Web page")
+        app.onAllNodes(hasSetTextAction()).onFirst().performClick()
+        app.waitUntil(20_000) { app.runOnUiThread { Support.keyboard(app.activity) } > 100 }
         app.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("http://$HOST:8631/")
-        Espresso.closeSoftKeyboard()
         walk.press("Go")
         app.waitUntil(60_000) { app.onAllNodes(ready).fetchSemanticsNodes().isNotEmpty() }
         Thread.sleep(1_500)
+        check(app.runOnUiThread { Support.keyboard(app.activity) } == 0) { "the keyboard covers the page that was opened" }
         walk.shot("08-web-page")
         walk.tap("Print this page")
         walk.wait(PREVIEW, 90)

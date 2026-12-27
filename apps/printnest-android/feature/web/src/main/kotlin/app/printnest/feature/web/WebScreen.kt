@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -144,15 +145,25 @@ fun WebScreen(onBack: () -> Unit, onReady: (String) -> Unit, start: String = "",
     var gone by remember { mutableStateOf(false) }
     val outOfMemory = stringResource(R.string.web_page_needed_more_memory_than)
     val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.shown(); onReady(it) } }
     BackHandler(canGoBack) { web?.goBack() }
+    // After an address was entered, the page gets the focus. Android 8 would give it back to the only field, and with it comes the keyboard.
+    var entered by remember { mutableIntStateOf(0) }
+    LaunchedEffect(entered, web) {
+        if (entered > 0) {
+            web?.requestFocus()
+            keyboard?.hide()
+        }
+    }
     val go: () -> Unit = {
         if (address.isNotBlank()) {
             val target = toUrl(address)
             failure = null
             gone = false
             focus.clearFocus()
+            entered++
             url = target
             web?.loadUrl(target)
         }

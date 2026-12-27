@@ -14,6 +14,7 @@ import app.printnest.core.design.SvgWriter
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.asFileError
+import app.printnest.core.model.asFileName
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -142,7 +143,7 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
     /** Writes one page, or all of them for a PDF, into [folder] and returns the files. */
     suspend fun export(id: String, design: Design, format: PictureFormat, pages: List<Int>, dpi: Int, folder: File): List<File> = withContext(Dispatchers.Default) {
         folder.mkdirs()
-        val name = safe(design.name.ifBlank { "Design" })
+        val name = design.name.ifBlank { "Design" }.asFileName()
         try {
             if (format == PictureFormat.PDF) return@withContext listOf(File(folder, "$name.pdf").also { writePdf(id, if (pages.size == design.pages.size) design else design.copy(pages = pages.map { design.pages[it] }), it) })
             pages.map { p ->
@@ -197,8 +198,5 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
         private const val PHOTO_DPI = 260f
         private const val MOST_PIXELS = 24_000_000f
         private const val SVG_PIXELS = 3_000_000
-
-        /** A name that every file system takes. */
-        fun safe(name: String): String = name.map { if (it.isLetterOrDigit() || it in " -_") it else '_' }.joinToString("").trim().take(60).ifBlank { "document" }
     }
 }

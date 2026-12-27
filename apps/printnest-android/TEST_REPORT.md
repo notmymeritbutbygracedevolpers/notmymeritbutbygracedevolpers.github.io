@@ -19,7 +19,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 212 tests | RAN: PASS |
+| `test testDebugUnitTest`: 214 tests | RAN: PASS |
 | `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -34,7 +34,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 
 | Check | Result |
 |---|---|
-| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, unexpected errors, TIFF and Photoshop pictures: 68 tests | RAN: PASS |
+| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, names of files, unexpected errors, TIFF and Photoshop pictures: 70 tests | RAN: PASS |
 | Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand: 20 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
 | Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, and their SVG files: 16 tests | RAN: PASS |
 | Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
@@ -83,6 +83,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | **Policy cover** drawn by the app against the owner's web page drawn by Chrome, with the same invented words: no part is off by more than 0.4 mm | PASS | PASS | PASS | PASS | PASS |
 | The cover in the PDF has its true size, 210 x 297 mm | PASS | PASS | PASS | PASS | PASS |
 | A policy PDF is recognised, its cover is filled in, then: once in colour, twice in black and white, "Ready to print the cover?", the cover in colour | PASS | PASS | PASS | PASS | PASS |
+| A tap on **Print** at the first possible moment prints all copies of a policy and asks for its cover | PASS | PASS | PASS | PASS | PASS |
 | An amount that was corrected in the cover studio is on the printed cover | PASS | PASS | PASS | PASS | PASS |
 | The phone number is hidden in the policy: the contact that fits is offered, and one tap puts it on the cover | PASS | PASS | PASS | PASS | PASS |
 | 21 funeral cards upright and sideways, 16 calendars for a month and for a whole year, 10 sheets for card copies and 5 kinds of address are drawn and not empty | PASS | PASS | PASS | PASS | PASS |
@@ -100,7 +101,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | A scan of three pages is shrunk to 1 MB, 500 kB and 200 kB. What cannot be reached is said | PASS | PASS | PASS | PASS | PASS |
 | Files with repeated logos, loose pieces and a policy lose more than half of their size without loss: the same words, and pages that are equal to the last dot | PASS | PASS | PASS | PASS | PASS |
 | Split by pages, by own parts and by size. Lock with a password. A Word file from a PDF, which the app can open again | PASS | PASS | PASS | PASS | PASS |
-| Letters of a scanned page are read | PASS | PASS | PASS | PASS | PASS |
+| Letters of a scanned page are read, also when the page is stored turned, and they lie where they are seen | PASS | PASS | PASS | PASS | PASS |
 | The same tools used through the screen: a download is made smaller, split into parts and turned into a Word file | NOT RUN (the list of Android 8 only knows files that a browser downloaded) | PASS | PASS | PASS | PASS |
 | Viewer: search with all places counted, copy all words, the pages for writing and for sorting | PASS | PASS | PASS | PASS | PASS |
 | Epson scanner on the network: quick look, crop frame, page, print | PASS | PASS | PASS | PASS | PASS |
@@ -113,9 +114,9 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Going back while a PDF tool is still working ends it, and its answer does not come up on another page | PASS | PASS | PASS | PASS | PASS |
 | Two quick taps on a button open one page, and two on the back arrow close one page | PASS | PASS | PASS | PASS | PASS |
 | Share a file before the first start, share while another screen is open, share words and a web link, own private files refused | PASS | PASS | PASS | PASS | PASS |
-| Every main screen opens. Word file from preview to "Printed". The words of the last business card are there again | PASS | PASS | PASS | PASS | PASS |
+| Every main screen opens. A web page is opened and becomes a preview. Word file from preview to "Printed". The words of the last business card are there again | PASS | PASS | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | NOT RUN | NOT RUN | PASS | NOT RUN |
-| With the phone on its side: every main screen, photo page, policy with its cover, card editor, calendar, signature, scanning with the glass and the camera | PASS | NOT RUN | NOT RUN | PASS | NOT RUN |
+| With the phone on its side: every main screen, a web page, photo page, policy with its cover, every control of the cover studio, card editor with all its tools, calendar, reader, signature, covering up, typing above the keyboard, scanning with the glass and the camera | PASS | NOT RUN | NOT RUN | PASS | NOT RUN |
 | Turning the phone in the middle of a signature: the strokes and all other marks stay | PASS | PASS | PASS | PASS | PASS |
 | Epson L3150 that the network knows only as "port 9100": recognised, 3 pages of text, borderless photo and black and white | PASS | PASS | PASS | PASS | PASS |
 | Four photos from the share menu: arrangements, spaces, dragging, crop, filter, full screen, preview | PASS | PASS | PASS | PASS | PASS |
@@ -125,7 +126,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | The first paper size follows the country of the phone's clock, not its language. Android 8.0 and 14 run all tests with the clock of India and American English, so with A4 | PASS | PASS | PASS | PASS | PASS |
 | Update from version 1.0.21: printers, queue and recent files survive | PASS | PASS | PASS | PASS | PASS |
 | The published version 1.0.21 with a saved Epson L3150 and its failed job: this version is installed over it, and **Try again** prints the same job | PASS | PASS | PASS | PASS | PASS |
-| While the keyboard is open, every field and button can still be reached above it | PASS | PASS | PASS | PASS | PASS |
+| While the keyboard is open, every field and button can still be reached above it, on the page for a new printer and in the cover studio | PASS | PASS | PASS | PASS | PASS |
 | Word, Excel, PowerPoint, text, CSV, mixed photos and PDF open with the right number of pages | PASS | PASS | PASS | PASS | PASS |
 | Word margins are right, and the file opens in under 11 seconds | PASS | PASS | PASS | PASS | PASS |
 | Locked, damaged and wrong-password PDF give a clear message, and good files still open afterwards | PASS | PASS | PASS | PASS | PASS |
@@ -174,10 +175,15 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Whoever went back while a PDF tool was working could find its result on the page of another tool. Found by reading the code | Going back ends the work | `aToolThatWasLeftStaysSilent` |
 | After **Cover up**, words were written in white as well, so nothing could be seen of them. Found by reading the code | The pen, the marker and the cover each keep a colour of their own | `wordsOverACoveredPlaceAreSeen` |
 | Turning the phone threw away what was being written on a page, and closed the place to sign. On its side, the button below that place could not be reached, and the camera page showed its frame in the wrong place. Found by reading the code | Pages go on living when the phone is turned, and tools stand beside the page on a low screen | `marksAndPagesAreKept`, `ScreensTest` and others with the phone on its side |
+| On a phone that lay on its side, bars and large buttons left only a strip for the page. In the preview of a policy, things lay on top of each other, and on phones with buttons at the side Android's own buttons covered the edge of some pages. Found on the first pictures of a small phone that really lay on its side | The page gets the height and the tools stand beside it. Nothing lies under Android's buttons or the hole for the camera. While the keyboard is open, titles and large buttons make room for it | `ScreensTest`, `AgentTest`, `aCoverIsFilledInAboveTheKeyboard` and others with the phone on its side |
 | Words that were covered up in a PDF could still be copied out of the file, as in most programs. Found by the test for the fault above | A page with a cover becomes a sharp picture, and nothing else of it stays in the file | `wordsOverACoveredPlaceAreSeen` |
 | **Turn** in the cutting tool showed nothing before **Done**, and a passport photo that was turned there lost its shape. Found by reading the code | The photo turns at once, and the cut keeps its shape | `aPassportSheetGetsItsPhoto`, `CarryTest` |
 | A signature on a scanned page stayed where it was when the page was turned or cut afterwards. Found by reading the code | It goes with the page | `writingStaysOnItsPlace`, `CarryTest` |
 | One wrong tap deleted a seal, an earlier cover, a design, a scanned page or all signatures. Found by reading the code | The app asks first | `everyControlOfTheCoverWorks` |
+| Whoever tapped **Print** before a policy was recognised got one copy, and nobody asked for the cover. Found by reading the code | The button comes in the moment when the kind of paper is known, after six seconds at the latest | `aQuickTapForgetsNothing` |
+| **Read a scan** left out pages that are stored turned, as many scanners do. A scan without a single letter was reported as done. Found by reading the code | The letters are turned with the page. The app says so when it finds none | `turnedScansAreRead` |
+| "K.M. Varghese" was saved as "K.M.pdf", and Malayalam names lost the signs of their vowels. Found by reading the code | Only the endings of files are taken off, and every letter stays | `FileNamesTest` |
+| On Android 8, the keyboard still covered a web page that had just been opened. Found on a picture of a test | It closes | `everyScreenOpens` |
 | Two quick taps on the back arrow closed the first page too, and the app was empty. Two quick taps on **Print cover** could print two covers. Found by reading the code | Each works once | `everyScreenOpens` |
 | When something failed that a page had not foreseen, its waiting sign stayed, and its buttons stayed grey. A full phone was called a damaged file. Found by reading the code | All pages end their work in the same way, and the reason is said | `ShieldTest` |
 | After the question for the contacts had been refused twice, the button did nothing any more. Found by reading the code | It opens the settings of the phone, and says so | none, Android's question needs a person |

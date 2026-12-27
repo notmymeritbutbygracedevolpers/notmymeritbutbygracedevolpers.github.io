@@ -39,6 +39,7 @@ import app.printnest.core.design.Guide
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrintJob
+import app.printnest.core.model.withoutEnding
 import app.printnest.core.parts.CoverStep
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.GuideArt
@@ -103,7 +104,7 @@ class RunViewModel @Inject constructor(private val runs: PrintRuns, private val 
     suspend fun parcel(): Parcel? {
         val run = runs.run.value ?: return null
         val document = documents.load(run.document) ?: return null
-        val name = document.title.substringBeforeLast('.')
+        val name = document.title.withoutEnding().ifBlank { "document" }
         return Parcel(document.title, listOf(FileChoice.PDF), policies.policy(document.id), policies.text(document.id)) { _, target -> listOf(target("$name.pdf").also { documents.pdf(document.id).copyTo(it, overwrite = true) }) }
     }
 }

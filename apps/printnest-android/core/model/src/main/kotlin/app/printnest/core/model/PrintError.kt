@@ -101,6 +101,13 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         canRetry = false,
     )
 
+    data object NoLetters : PrintError(
+        "No letters found",
+        "PrintNest could not read any letters in this file. It knows English letters and digits, not Malayalam.",
+        "Try a sharper scan, or turn the pages into pictures instead.",
+        canRetry = false,
+    )
+
     data object FileGone : PrintError(
         "The file is no longer available",
         "The copy made for this job has been removed.",

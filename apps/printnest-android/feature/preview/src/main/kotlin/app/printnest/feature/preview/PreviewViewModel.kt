@@ -27,6 +27,7 @@ import app.printnest.core.model.Printer
 import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SizePt
 import app.printnest.core.model.SupportedOptions
+import app.printnest.core.model.withoutEnding
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.ContactMatcher
@@ -60,6 +61,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,6 +82,9 @@ private class Slot(val document: PreparedDocument, val pages: PdfPages, val phot
     var withCover = false
     var likely: List<Suggestion> = emptyList()
     var ideas: List<List<PrintPart>> = emptyList()
+
+    /** The words are still being read. Only they tell whether this is a policy, and how papers like it are printed. */
+    var unread = true
 }
 
 data class PreviewState(
@@ -104,6 +109,8 @@ data class PreviewState(
     /** Contacts that could be the customer, while the phone number on the cover is not complete. */
     val likely: List<Suggestion> = emptyList(),
     val busy: Boolean = false,
+    /** True for the moment until it is known what kind of paper this is. Whoever printed earlier would get one copy instead of the usual ones. */
+    val reading: Boolean = false,
     /** Set once after the jobs have been queued. */
     val sent: Boolean = false,
     val savedPdf: Boolean = false,
@@ -119,7 +126,7 @@ data class PreviewState(
             val once = if (settings.duplex == Duplex.NONE) sides.size else (sides.size + 1) / 2
             return (if (parts.isEmpty()) once * settings.copies else parts.sumOf { once * it.copies }) + if (withCover && cover != null) 1 else 0
         }
-    val canPrint: Boolean get() = printer != null && sides.isNotEmpty() && !busy
+    val canPrint: Boolean get() = printer != null && sides.isNotEmpty() && !busy && !reading
 }
 
 @HiltViewModel
@@ -194,6 +201,11 @@ class PreviewViewModel @Inject constructor(
             slots += fresh
             _state.update { s -> s.copy(documents = slots.map { it.document }) }
             viewModelScope.launch { recognise(fresh) }
+            viewModelScope.launch {
+                // A file with very much text does not keep anybody from printing.
+                delay(PATIENCE)
+                known(fresh)
+            }
         }
         if (error != null) _state.update { it.copy(error = error) }
     }
@@ -210,7 +222,7 @@ class PreviewViewModel @Inject constructor(
 
     /** A policy gets its usual copies and its cover without a question. Other papers get what was done with papers like them before. */
     private suspend fun recognise(slot: Slot) {
-        if (slot.document.kind == DocumentKind.CREATED || slot.document.kind == DocumentKind.PHOTO) return
+        if (slot.document.kind == DocumentKind.CREATED || slot.document.kind == DocumentKind.PHOTO) return known(slot)
         val policy = policies.policy(slot.document.id)
         val habits = PrintHabits.suggest(prefs.printHabits.first(), kinds(policy, slot.pages.sizes.size), slot.pages.sizes.size)
         slot.policy = policy
@@ -222,8 +234,15 @@ class PreviewViewModel @Inject constructor(
         } else {
             slot.ideas = habits.filter { it != listOf(PrintPart(1, ColorMode.COLOR)) }
         }
+        slot.unread = false
         if (this.slot === slot) show(_state.value.current)
         suggest(slot)
+    }
+
+    /** From now on the button for printing is there. */
+    private fun known(slot: Slot) {
+        slot.unread = false
+        if (this.slot === slot) _state.update { it.copy(reading = false) }
     }
 
     /** Looks for the customer among the contacts, because insurers hide most digits of the phone number. */
@@ -275,7 +294,7 @@ class PreviewViewModel @Inject constructor(
     /** Brings a document with everything that is set for it to the front. */
     fun show(index: Int) {
         val s = slots.getOrNull(index) ?: return
-        _state.update { it.copy(current = index, photoCount = s.photoCount, parts = s.parts, ideas = s.ideas, policy = s.policy, cover = s.cover, withCover = s.withCover, likely = s.likely, pageSizes = s.pages.sizes) }
+        _state.update { it.copy(current = index, photoCount = s.photoCount, parts = s.parts, ideas = s.ideas, policy = s.policy, cover = s.cover, withCover = s.withCover, likely = s.likely, reading = s.unread, pageSizes = s.pages.sizes) }
         apply(s.settings)
     }
 
@@ -402,7 +421,7 @@ class PreviewViewModel @Inject constructor(
     /** The document for the sheet that saves and sends. */
     suspend fun parcel(): Parcel? {
         val document = _state.value.document ?: return null
-        val name = document.title.substringBeforeLast('.').ifBlank { "document" }
+        val name = document.title.withoutEnding().ifBlank { "document" }
         val text = if (document.kind == DocumentKind.PHOTO) "" else policies.text(document.id)
         return Parcel(document.title, listOf(FileChoice.PDF), _state.value.policy, text) { _, target -> listOf(target("$name.pdf").also { documents.pdf(document.id).copyTo(it, overwrite = true) }) }
     }
@@ -420,6 +439,7 @@ class PreviewViewModel @Inject constructor(
     private companion object {
         const val CACHE_KB = 56 * 1024
         const val LIKELY = 3
+        const val PATIENCE = 6_000L
 
         /** One for the customer in colour, two in black and white for the files. */
         val USUAL_POLICY = listOf(PrintPart(1, ColorMode.COLOR), PrintPart(2, ColorMode.MONO))

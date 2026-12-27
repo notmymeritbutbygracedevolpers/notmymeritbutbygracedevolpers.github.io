@@ -1,10 +1,14 @@
 package app.printnest
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import androidx.core.content.FileProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import app.printnest.core.data.UsualPaper
@@ -38,7 +42,8 @@ const val NOBODY = "192.0.2.9"
 object Support {
     val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     val hooks: TestHooks by lazy { EntryPointAccessors.fromApplication(context.applicationContext, TestHooks::class.java) }
-    private val output: File get() = File(context.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    /** Android 11 keeps the computer out of the outer folders of apps. Pictures stay inside the app there, and `ci/emulator.sh` asks the app for them. */
+    private val output: File get() = File(if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R) context.filesDir else context.getExternalFilesDir(null), "shots").apply { mkdirs() }
 
     /** Copies a test file to where the app itself would receive it. */
     fun file(name: String): File {
@@ -109,6 +114,12 @@ object Support {
     fun expect(job: PrintJob, vararg states: JobState) = check(job.state in states) { "${job.title}: ${job.state} ${job.errorTitle} ${job.errorMessage}" }
 
     fun save(bitmap: Bitmap, name: String) = File(output, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    /** The height of the keyboard in pixels, or 0 while there is none. Has to be asked on the main thread. */
+    fun keyboard(activity: Activity): Int {
+        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView)
+        return if (insets?.isVisible(WindowInsetsCompat.Type.ime()) == true) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
+    }
 
     fun screenshot(name: String) {
         InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { save(it, name) }

@@ -51,7 +51,8 @@ sleep 5; adb logcat -c; adb logcat -v time > "$OUT/logcat.txt" &
 FAILED=0
 LONG=1500 phone shell am instrument -w -e class app.printnest.UsbPrinterTest "$APP.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/usb.txt"
 grep -q "^OK (" "$OUT/usb.txt" || { echo "FAILED: USB"; FAILED=1; }
-phone pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"
+# Android 11 keeps this computer out of the folders of apps. There the app itself has to hand its pictures over.
+phone pull "/sdcard/Android/data/$APP/files/shots" "$OUT/" || phone exec-out "run-as $APP tar cf - -C /data/data/$APP/files shots" | tar xf - -C "$OUT"
 grep "RAN:" "$OUT/logcat.txt" | sed 's/.*RAN:/RAN:/'
 # The finished, optimised APK, which is what people install.
 phone uninstall "$APP.test" > /dev/null

@@ -32,6 +32,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -41,6 +43,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -71,6 +74,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -392,9 +396,13 @@ fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             Glyph(icon)
             Spacer(Modifier.width(10.dp))
         }
-        // One word stays in one piece. Only between words a new line may begin.
+        // One word stays in one piece. Only between words a new line may begin. Where the button is too narrow even then, the letters get smaller.
         val words = ' ' in text
-        Text(text, style = MaterialTheme.typography.titleMedium, softWrap = words, maxLines = if (words) 2 else 1)
+        val style = MaterialTheme.typography.titleMedium
+        BasicText(
+            text, style = style.copy(color = LocalContentColor.current), softWrap = words, maxLines = if (words) 2 else 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize, stepSize = 0.5.sp),
+        )
     }
     val m = modifier.heightIn(min = 56.dp)
     val inside = PaddingValues(horizontal = 16.dp, vertical = 8.dp)

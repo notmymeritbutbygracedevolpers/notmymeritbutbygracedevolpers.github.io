@@ -12,6 +12,7 @@ import app.printnest.core.data.RecentEntity
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.SizePt
+import app.printnest.core.model.withoutEnding
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
@@ -224,7 +225,7 @@ class ViewerViewModel @Inject constructor(
 
     suspend fun parcel(): Parcel? {
         val document = _state.value.document ?: return null
-        val name = document.title.substringBeforeLast('.').ifBlank { "document" }
+        val name = document.title.withoutEnding().ifBlank { "document" }
         return Parcel(document.title, listOf(FileChoice.PDF, FileChoice.TEXT), _state.value.policy, policies.text(id)) { choice, target ->
             listOf(target("$name.${choice.extension}").also { out -> if (choice == FileChoice.PDF) documents.pdf(id).copyTo(out, overwrite = true) else out.writeText(allText()) })
         }

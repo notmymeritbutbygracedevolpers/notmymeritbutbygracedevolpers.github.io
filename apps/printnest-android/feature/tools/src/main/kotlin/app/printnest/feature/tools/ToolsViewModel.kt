@@ -12,6 +12,8 @@ import app.printnest.core.model.PageRange
 import app.printnest.core.model.PageRangeResult
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.asFileName
+import app.printnest.core.model.withoutEnding
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
@@ -32,9 +34,7 @@ import app.printnest.render.SheetRenderer
 import app.printnest.render.SqueezeWay
 import app.printnest.render.Squeezed
 import app.printnest.render.TextEyes
-import app.printnest.render.design.DesignStore
 import app.printnest.render.share.Outbox
-import com.tom_roush.pdfbox.pdmodel.PDDocument
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -62,6 +62,8 @@ class Made(
     val dpi: Int = 0,
     /** False when only the user's own choice stands in the way of an even smaller file. */
     val everything: Boolean = true,
+    /** After reading a scan: the words that were found, 0 when every page had letters already. */
+    val words: Int? = null,
 )
 
 data class ToolsState(
@@ -161,7 +163,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         if (groups.isEmpty()) throw PrintException(PrintError.InvalidPageRange(ranges))
         val folder = checkNotNull(outbox.target("part.pdf").parentFile)
         val files = withContext(Dispatchers.IO) { PdfPagesTool.split(source, groups, folder, base(document)) { progress(0.7f + it * 0.3f) } }
-        Made(base(document), files, FileChoice.PDF, before = source.length())
+        Made(base(document), files, FileChoice.PDF)
     }
 
     /** [looks] keeps the exact look and gives up that the text can be changed. */
@@ -175,6 +177,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
                 if (choice == FileChoice.WORD) OfficeWriter.docx(pages, out) else OfficeWriter.pptx(pages, out)
             } else {
                 val text = texts(source, progress)
+                if (text.all { it.isEmpty }) throw PrintException(PrintError.NoLetters)
                 when (choice) {
                     FileChoice.WORD -> OfficeWriter.docx(text, out)
                     FileChoice.EXCEL -> OfficeWriter.xlsx(text, out)
@@ -194,7 +197,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         return PdfPages.open(source).use { pages ->
             pages.sizes.mapIndexed { i, size ->
                 progress(i / pages.sizes.size.toFloat())
-                plain.getOrNull(i)?.takeIf { !it.isEmpty } ?: SheetRenderer.preview(pages, PdfOutput.wholePage(i, size), READ_WIDTH, PreviewLook.Color).let { b -> TextEyes.read(b, size.width).also { b.recycle() } }
+                plain.getOrNull(i)?.takeIf { !it.isEmpty } ?: SheetRenderer.preview(pages, PdfOutput.wholePage(i, size), TextEyes.WIDTH, PreviewLook.Color).let { b -> TextEyes.read(b, size.width).also { b.recycle() } }
             }
         }
     }
@@ -223,26 +226,16 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
 
     /** Lays invisible letters over scanned pages, so that they can be searched and copied. */
     fun read() = work { document, source, progress ->
+        val plain = withContext(Dispatchers.Default) { PdfText.read(source) }
+        if (plain.none { it.isEmpty }) return@work Made(document.title, listOf(source), FileChoice.PDF, document, words = 0)
+        var words = 0
         val done = documents.create(name(document, "searchable"), DocumentKind.PDF, own = true) { out ->
-            withContext(Dispatchers.Default) {
-                val plain = PdfText.read(source)
-                PDDocument.load(source).use { pdf ->
-                    PdfPages.open(source).use { pages ->
-                        pages.sizes.forEachIndexed { i, size ->
-                            progress(i / pages.sizes.size.toFloat())
-                            if (plain.getOrNull(i)?.isEmpty != false && pdf.getPage(i).rotation % 360 == 0) {
-                                val b = SheetRenderer.preview(pages, PdfOutput.wholePage(i, size), READ_WIDTH, PreviewLook.Color)
-                                TextEyes.hide(pdf, pdf.getPage(i), TextEyes.read(b, size.width))
-                                b.recycle()
-                            }
-                        }
-                    }
-                    pdf.save(out)
-                }
-            }
+            withContext(Dispatchers.Default) { words = TextEyes.overlay(source, plain, out, progress) }
+            // A copy without a single letter would only look like a success.
+            if (words == 0) throw PrintException(PrintError.NoLetters)
         }
         remember(done)
-        Made(done.title, listOf(documents.pdf(done.id)), FileChoice.PDF, done)
+        Made(done.title, listOf(documents.pdf(done.id)), FileChoice.PDF, done, words = words)
     }
 
     fun lock(password: String) = work { document, source, _ ->
@@ -261,7 +254,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         Made(done.title, listOf(documents.pdf(done.id)), FileChoice.PDF, done)
     }
 
-    private fun base(d: PreparedDocument) = DesignStore.safe(d.title.substringBeforeLast('.'))
+    private fun base(d: PreparedDocument) = d.title.withoutEnding().asFileName()
     private fun name(d: PreparedDocument, suffix: String) = "${base(d)} ($suffix)"
 
     private fun work(block: suspend (PreparedDocument, File, (Float) -> Unit) -> Made) {
@@ -274,10 +267,9 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     }
 
     /** The finished files for the sheet that saves and sends. */
-    fun parcel(made: Made): Parcel = Parcel(made.title, listOf(made.choice)) { _, target -> made.files.map { f -> target(if (made.document != null) "${DesignStore.safe(made.title.substringBeforeLast('.'))}.pdf" else f.name).also { f.copyTo(it, overwrite = true) } } }
+    fun parcel(made: Made): Parcel = Parcel(made.title, listOf(made.choice)) { _, target -> made.files.map { f -> target(if (made.document != null) "${made.title.withoutEnding().asFileName()}.pdf" else f.name).also { f.copyTo(it, overwrite = true) } } }
 
     private companion object {
-        const val READ_WIDTH = 1800
         const val LOOK_DPI = 170f
         const val PICTURE_DPI = 250f
         const val MOST_WIDE = 4000

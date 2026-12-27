@@ -25,7 +25,6 @@ import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
-import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
 import java.io.IOException
 import kotlin.math.atan2
@@ -194,19 +193,9 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
     private fun lay(document: PDDocument, index: Int, layers: LayerUtility, top: PDDocument, layer: Int) {
         val page = document.getPage(index)
         val form = layers.importPageAsForm(top, layer)
-        val b = page.cropBox
-        val fx = (if (page.rotation % 180 == 0) b.width else b.height) / form.bBox.width
-        val fy = (if (page.rotation % 180 == 0) b.height else b.width) / form.bBox.height
-        // The marks are placed on the page as it is seen. A page that is stored turned needs them turned as well.
-        val turn = when (page.rotation.mod(360)) {
-            90 -> Matrix(0f, fx, -fy, 0f, b.lowerLeftX + b.width, b.lowerLeftY)
-            180 -> Matrix(-fx, 0f, 0f, -fy, b.lowerLeftX + b.width, b.lowerLeftY + b.height)
-            270 -> Matrix(0f, -fx, fy, 0f, b.lowerLeftX, b.lowerLeftY + b.height)
-            else -> Matrix(fx, 0f, 0f, fy, b.lowerLeftX, b.lowerLeftY)
-        }
         PDPageContentStream(document, page, PDPageContentStream.AppendMode.APPEND, true, true).use { content ->
             content.saveGraphicsState()
-            content.transform(turn)
+            content.transform(page.seen(form.bBox.width, form.bBox.height))
             content.drawForm(form)
             content.restoreGraphicsState()
         }
