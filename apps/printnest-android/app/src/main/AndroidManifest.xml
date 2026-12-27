@@ -25,8 +25,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Asked for only when a contact list is printed. -->
+    <!-- Asked for only when somebody wants to pick a contact: for a contact list, an address, a cover or a message. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- Asked for only when the camera of the scanner is opened. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Optional. The user can let the app list all documents of the phone, and can switch it off again at any time. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <!-- Android 9 and older ask before a file can be saved in Downloads. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
@@ -38,6 +47,12 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
+    <!-- Lets the app know whether WhatsApp is there, so that it can offer it. -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
+
     <application
         android:name=".PrintNestApp"
         android:allowBackup="true"
@@ -46,6 +61,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network_security_config"
+        android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@style/Theme.PrintNest.Splash"
         tools:targetApi="s">
@@ -105,8 +121,8 @@
             <meta-data android:name="android.printservice" android:resource="@xml/print_service" />
         </service>
 
-        <!-- The library of the smart scanner brings Google's usage logging along. Without this entry it finds no way to send anything.
-             Lint does not see the class from here, because only :feature:scan uses that library. -->
+        <!-- The library that reads letters in scans brings Google's usage logging along. Without this entry it finds no way to send anything.
+             Lint does not see the class from here, because only :render uses that library. -->
         <service
             android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
             tools:ignore="MissingClass"

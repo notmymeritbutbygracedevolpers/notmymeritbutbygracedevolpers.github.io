@@ -146,6 +146,33 @@ object ImageTools {
         return QuadFinder.find(pixels, w, h)
     }
 
+    /** The part of a scan that is not empty, for things that lie on the glass without clear edges. Null when all of it is empty. */
+    fun contentBox(bitmap: Bitmap): Quad? {
+        val w = bitmap.width
+        val h = bitmap.height
+        val row = IntArray(w)
+        val across = IntArray(w)
+        val down = IntArray(h)
+        for (y in 0 until h) {
+            bitmap.getPixels(row, 0, w, 0, y, w, 1)
+            for (x in 0 until w) if (luma(row[x]) < EMPTY) {
+                across[x]++
+                down[y]++
+            }
+        }
+        // A few dark dots in a line are dust or the edge of the lid.
+        val left = across.indexOfFirst { it > h / 100 }
+        val right = across.indexOfLast { it > h / 100 }
+        val top = down.indexOfFirst { it > w / 100 }
+        val bottom = down.indexOfLast { it > w / 100 }
+        if (left < 0 || top < 0 || right - left < w / 20 || bottom - top < h / 20) return null
+        val l = (left / w.toFloat() - 0.01f).coerceAtLeast(0f)
+        val t = (top / h.toFloat() - 0.01f).coerceAtLeast(0f)
+        val r = (right / w.toFloat() + 0.01f).coerceAtMost(1f)
+        val b = (bottom / h.toFloat() + 0.01f).coerceAtMost(1f)
+        return Quad(listOf(l, r, r, l), listOf(t, t, b, b))
+    }
+
     /** Pulls the four corners of [quad] out to a flat rectangle. */
     fun straighten(source: Bitmap, quad: Quad): Bitmap {
         val x = quad.xs.map { it * source.width }
@@ -291,6 +318,7 @@ object ImageTools {
         canvas.restore()
     }
 
+    private const val EMPTY = 222
     private const val FIND_SIDE = 200f
     private const val BLACK_LIMIT = 0.72f
 }

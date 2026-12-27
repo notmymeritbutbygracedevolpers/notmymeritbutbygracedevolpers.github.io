@@ -26,6 +26,7 @@ import app.printnest.render.PdfOutput
 import app.printnest.render.PreparedDocument
 import app.printnest.render.Quad
 import app.printnest.render.design.DesignStore
+import app.printnest.render.share.Signs
 import app.printnest.render.takeCopy
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -77,12 +78,12 @@ data class ScanPile(val pages: List<ScanPage> = emptyList(), val paper: ScanPape
 
 /** Keeps the pages of the current scan on the phone, so nothing is lost when Android closes the app in the background. */
 @Singleton
-class ScanShelf @Inject constructor(@ApplicationContext private val context: Context, private val documents: DocumentStore, designs: DesignStore) {
+class ScanShelf @Inject constructor(@ApplicationContext private val context: Context, private val documents: DocumentStore, designs: DesignStore, val signs: Signs) {
     private val folder = File(context.filesDir, "scan")
     private val index = File(folder, "pages.json")
     private val door = Mutex()
     private val _pile = MutableStateFlow<ScanPile?>(null)
-    val marks = PdfMarks(designs.typefaces) { name -> BitmapFactory.decodeFile(File(folder, name).path) }
+    val marks = PdfMarks(designs.typefaces, signs::load)
 
     /** Null until the pages of the last time have been read. */
     val pile: StateFlow<ScanPile?> = _pile.asStateFlow()
@@ -160,6 +161,8 @@ class ScanShelf @Inject constructor(@ApplicationContext private val context: Con
             }
         }
     }
+
+    fun pdfOf(document: PreparedDocument): File = documents.pdf(document.id)
 
     private fun addSheet(pdf: PDDocument, sheet: List<ScanPage>, paper: ScanPaper) {
         val first = sheet[0]

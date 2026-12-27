@@ -223,7 +223,7 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("preview/{id}", id) { PreviewScreen(back, { nav.navigate("add") }, { queue() }, photos) }
         composable("add") { AddPrinterScreen(back, onAdded = { back() }, onUsb = usb) }
         composable("printer/{id}", id) { PrinterDetailsScreen(back, queue, { nav.navigate("scan?scanner=${Uri.encode(it)}") }, usb) }
-        composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview) }
+        composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview, usb) }
         composable("web?address={address}", listOf(navArgument("address") { type = NavType.StringType; defaultValue = "" })) { WebScreen(back, preview, it.arguments?.getString("address").orEmpty()) }
         composable("tools") { ToolsScreen(back, preview) }
         composable("make/{type}", listOf(navArgument("type") { type = NavType.StringType })) { MakerScreen(back, preview) }
