@@ -36,9 +36,13 @@ const val MISHAP = "Something went wrong"
 const val HOME = "USB cable (OTG)"
 const val PREVIEW = "Add a document"
 
-/** Finds things on the screen and presses them. [prefix] is the start of the name of every picture that is kept. Only a test about errors [expects] one. */
-class Walker(private val app: ComposeTestRule, private val prefix: String, private val expects: Boolean = false) {
+/** Some tests run once more with the phone on its side. Their pictures are kept apart. */
+private const val SIDEWAYS = "sideways"
+
+/** Finds things on the screen and presses them. The name of the test is the start of the name of every picture that is kept. Only a test about errors [expects] one. */
+class Walker(private val app: ComposeTestRule, name: String, private val expects: Boolean = false) {
     val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+    private val prefix = if (name != SIDEWAYS && InstrumentationRegistry.getArguments().getString("look") == SIDEWAYS) "$SIDEWAYS-$name" else name
 
     fun shows(text: String): Boolean = app.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     fun names(description: String): Boolean = app.onAllNodes(hasContentDescription(description, substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -117,6 +121,21 @@ class Walker(private val app: ComposeTestRule, private val prefix: String, priva
         seek(hasContentDescription(description, substring = true), description, 30) { names(description) }
         calm()
         app.onAllNodes(hasContentDescription(description, substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        app.waitForIdle()
+    }
+
+    /** Does some steps with the phone turned on its side, and turns it back. */
+    fun turned(steps: () -> Unit) {
+        device.setOrientationLeft()
+        settle()
+        steps()
+        device.setOrientationNatural()
+        settle()
+    }
+
+    private fun settle() {
+        app.waitForIdle()
+        Thread.sleep(2_000)
         app.waitForIdle()
     }
 

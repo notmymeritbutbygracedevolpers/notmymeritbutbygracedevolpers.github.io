@@ -16,17 +16,25 @@ import app.printnest.core.model.SizePt
 import app.printnest.core.model.asPdfError
 import app.printnest.core.model.shielded
 import app.printnest.render.design.Typefaces
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.LayerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.File
 import java.io.IOException
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class MarkKind { TEXT, HIGHLIGHT, UNDERLINE, STRIKE, PEN, BOX, OVAL, LINE, ARROW, COVER, PICTURE, CHECK, CROSS }
 
@@ -126,19 +134,28 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
     /** The height that a text needs, as a part of the page. */
     fun textHeight(m: PageMark, size: SizePt): Float = layout(m, ((m.right - m.left) * size.width).toInt().coerceAtLeast(8)).height / size.height
 
-    /** Writes [marks] onto a copy of the PDF. The page below stays as it is: letters can still be selected. */
+    /**
+     * Writes [marks] onto a copy of the PDF. The page below stays as it is: letters can still be selected. Only a page on which
+     * something was covered up becomes a picture, because anybody could find the words below a white box otherwise.
+     */
     fun write(source: File, marks: List<PageMark>, out: File) {
         val sizes = PdfPages.open(source).use { it.sizes }
-        val used = marks.map { it.page }.distinct().filter { it in sizes.indices }.sorted()
+        val mine = marks.filter { it.page in sizes.indices }.groupBy { it.page }.toSortedMap()
+        // What was drawn before the last cover belongs to the picture too, because the cover can lie on top of it.
+        val below = mine.mapValues { (_, on) -> on.take(on.indexOfLast { it.kind == MarkKind.COVER } + 1) }.filterValues { it.isNotEmpty() }
+        val above = mine.mapValues { (page, on) -> on.drop(below[page]?.size ?: 0) }.filterValues { it.isNotEmpty() }
         val layer = File(out.path + ".layer")
         try {
             shielded({ IOException("The PDF could not be changed", it) }) {
-                CanvasPdf.write(used.map { p -> CanvasPage(sizes[p].width, sizes[p].height) { canvas -> draw(canvas, marks.filter { it.page == p }, sizes[p], 1f) } }, layer)
+                if (above.isNotEmpty()) CanvasPdf.write(above.map { (page, on) -> CanvasPage(sizes[page].width, sizes[page].height) { canvas -> draw(canvas, on, sizes[page], 1f) } }, layer)
                 val memory = MemoryUsageSetting.setupMixed(HEAP, -1).setTempDir(out.parentFile)
                 PDDocument.load(source, "", memory).use { document ->
-                    PDDocument.load(layer).use { top ->
-                        val layers = LayerUtility(document)
-                        used.forEachIndexed { i, p -> lay(document, p, layers, top, i) }
+                    if (below.isNotEmpty()) PdfPages.open(source).use { pages -> below.forEach { (page, on) -> hide(document, pages, page, on) } }
+                    (if (above.isEmpty()) null else PDDocument.load(layer)).use { top ->
+                        if (top != null) {
+                            val layers = LayerUtility(document)
+                            above.keys.forEachIndexed { i, page -> lay(document, page, layers, top, i) }
+                        }
                         document.save(out)
                     }
                 }
@@ -148,6 +165,30 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
         } finally {
             layer.delete()
         }
+    }
+
+    /** Makes a sharp picture of a page together with its [marks], and leaves nothing else of that page in the file. */
+    private fun hide(document: PDDocument, pages: PdfPages, index: Int, marks: List<PageMark>) {
+        val size = pages.sizes[index]
+        val scale = min(PICTURE_DPI / 72f, sqrt(ImageTools.PRINT_PIXELS / (size.width * size.height)))
+        val picture = SheetRenderer.preview(pages, PdfOutput.wholePage(index, size), (size.width * scale).roundToInt().coerceAtLeast(64), PreviewLook.Color)
+        draw(Canvas(picture), marks, size, picture.width / size.width)
+        val page = document.getPage(index)
+        val fields = page.annotations.any { it is PDAnnotationWidget }
+        // The page itself stays, because the table of contents may lead to it. All that it held goes.
+        val dictionary = page.cosObject
+        dictionary.keySet().filter { it != COSName.TYPE && it != COSName.PARENT }.forEach(dictionary::removeItem)
+        page.mediaBox = PDRectangle(size.width, size.height)
+        page.cropBox = page.mediaBox
+        page.rotation = 0
+        page.resources = PDResources()
+        val image = JPEGFactory.createFromImage(document, picture, QUALITY)
+        picture.recycle()
+        PDPageContentStream(document, page).use { it.drawImage(image, 0f, 0f, size.width, size.height) }
+        // The descriptions for screen readers and the answers in a form can repeat the words of a page.
+        val catalog = document.documentCatalog.cosObject
+        catalog.removeItem(COSName.getPDFName("StructTreeRoot"))
+        if (fields) catalog.removeItem(COSName.ACRO_FORM)
     }
 
     private fun lay(document: PDDocument, index: Int, layers: LayerUtility, top: PDDocument, layer: Int) {
@@ -173,5 +214,7 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
 
     private companion object {
         const val HEAP = 48L * 1024 * 1024
+        const val PICTURE_DPI = 300
+        const val QUALITY = 0.93f
     }
 }

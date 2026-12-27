@@ -228,8 +228,8 @@ private fun middle(q: Quad, side: Int, size: IntSize): Offset {
 }
 
 private fun moved(q: Quad, dx: Float, dy: Float): Quad {
-    val x = dx.coerceIn(-q.xs.min(), 1 - q.xs.max())
-    val y = dy.coerceIn(-q.ys.min(), 1 - q.ys.max())
+    val x = dx.coerceAtMost(1 - q.xs.max()).coerceAtLeast(-q.xs.min())
+    val y = dy.coerceAtMost(1 - q.ys.max()).coerceAtLeast(-q.ys.min())
     return Quad(q.xs.map { it + x }, q.ys.map { it + y })
 }
 
@@ -237,10 +237,10 @@ private fun pushed(q: Quad, side: Int, dx: Float, dy: Float): Quad {
     var (l, t) = q.xs[0] to q.ys[0]
     var (r, b) = q.xs[2] to q.ys[2]
     when (side) {
-        0 -> t = (t + dy).coerceIn(0f, b - LEAST)
-        1 -> r = (r + dx).coerceIn(l + LEAST, 1f)
-        2 -> b = (b + dy).coerceIn(t + LEAST, 1f)
-        else -> l = (l + dx).coerceIn(0f, r - LEAST)
+        0 -> t = before(t + dy, b)
+        1 -> r = after(r + dx, l)
+        2 -> b = after(b + dy, t)
+        else -> l = before(l + dx, r)
     }
     return upright(l, t, r, b)
 }
@@ -252,8 +252,8 @@ private fun resized(q: Quad, corner: Int, dx: Float, dy: Float, ratio: Float?): 
     val fy = q.ys[other]
     val toRight = q.xs[corner] >= fx
     val toBottom = q.ys[corner] >= fy
-    var x = (q.xs[corner] + dx).coerceIn(if (toRight) fx + LEAST else 0f, if (toRight) 1f else fx - LEAST)
-    var y = (q.ys[corner] + dy).coerceIn(if (toBottom) fy + LEAST else 0f, if (toBottom) 1f else fy - LEAST)
+    var x = (q.xs[corner] + dx).let { if (toRight) after(it, fx) else before(it, fx) }
+    var y = (q.ys[corner] + dy).let { if (toBottom) after(it, fy) else before(it, fy) }
     if (ratio != null) {
         val roomW = if (toRight) 1 - fx else fx
         val roomH = if (toBottom) 1 - fy else fy
@@ -263,5 +263,9 @@ private fun resized(q: Quad, corner: Int, dx: Float, dy: Float, ratio: Float?): 
     }
     return upright(minOf(x, fx), minOf(y, fy), maxOf(x, fx), maxOf(y, fy))
 }
+
+// A cut can be thinner than a finger likes, for example a card on a very long picture. The edge of the picture counts more than the least size then.
+private fun before(place: Float, other: Float) = place.coerceAtMost(other - LEAST).coerceAtLeast(0f)
+private fun after(place: Float, other: Float) = place.coerceAtLeast(other + LEAST).coerceAtMost(1f)
 
 private const val LEAST = 0.03f

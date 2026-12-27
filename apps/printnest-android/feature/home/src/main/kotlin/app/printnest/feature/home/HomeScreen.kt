@@ -373,7 +373,7 @@ private fun Makers(links: HomeLinks, onNote: () -> Unit) {
 
 @Composable
 private fun ActiveJob(jobs: List<PrintJob>, onClick: () -> Unit) {
-    val job = jobs.first()
+    val job = jobs.firstOrNull() ?: return
     Panel(onClick = onClick, container = MaterialTheme.colorScheme.secondaryContainer) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

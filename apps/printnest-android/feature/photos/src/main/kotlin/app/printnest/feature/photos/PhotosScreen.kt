@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -95,6 +96,7 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
     val state by viewModel.state.collectAsStateWithLifecycle()
     val bitmaps by viewModel.bitmaps.collectAsStateWithLifecycle()
     val view = remember { PageView() }
+    LaunchedEffect(LocalConfiguration.current.orientation) { view.fit() }
     var full by rememberSaveable { mutableStateOf(false) }
     var lines by rememberSaveable { mutableStateOf(true) }
     var section by rememberSaveable { mutableStateOf(Section.LAYOUT) }

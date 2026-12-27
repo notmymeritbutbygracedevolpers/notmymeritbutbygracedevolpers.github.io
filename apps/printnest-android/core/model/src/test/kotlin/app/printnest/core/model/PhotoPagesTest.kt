@@ -156,6 +156,14 @@ class PhotoPagesTest {
         assertEquals(CropBox(0.2f, 0f, 1f, 1f), whole.dragged(-1, 0, 0.2f, 0.7f))
         assertEquals("it cannot leave the photo", CropBox(0f, 0f, 1f, 1f), whole.dragged(1, 1, 0.4f, 0.4f))
         assertTrue("and never closes", whole.dragged(-1, -1, 5f, 5f).let { it.width > 0.05f && it.height > 0.05f })
+        // A square on a picture of a very long chat is a thin strip. Pulling its edges at the end of the picture must not stop the app.
+        val strip = CropBox().shapedTo(1f, 0.036f)
+        val up = strip.dragged(0, 0, 0f, -1f)
+        val down = strip.dragged(0, 0, 0f, 1f)
+        for (step in listOf(-0.2f, -0.01f, 0f, 0.01f, 0.2f)) for (side in -1..1) for (b in listOf(strip, up, down)) {
+            val pulled = b.dragged(0, side, step, step).dragged(side, side, step, step)
+            assertTrue("$pulled", pulled.left >= 0 && pulled.top >= 0 && pulled.right <= 1 && pulled.bottom <= 1 && pulled.height > 0)
+        }
         val part = CropBox(0.2f, 0.2f, 0.6f, 0.6f)
         assertEquals("moving keeps the size and stops at the edge", CropBox(0.6f, 0f, 1f, 0.4f).toString(), part.dragged(0, 0, 0.9f, -0.9f).let { b -> CropBox(r(b.left), r(b.top), r(b.right), r(b.bottom)) }.toString())
         for (sx in listOf(-1, 1)) for (sy in listOf(-1, 1)) for (step in listOf(-0.9f, -0.1f, 0.05f, 0.9f)) {

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -39,6 +40,7 @@ import app.printnest.render.SheetRenderer
 import app.printnest.render.SqueezeWay
 import app.printnest.render.TextEyes
 import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -57,6 +59,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -313,10 +316,15 @@ class ToolsTest {
         walk.tap("Sign")
         walk.waitForName(PAD)
         touch(PAD) { swipe(Offset(width * 0.1f, height * 0.7f), Offset(width * 0.5f, height * 0.2f), 300) }
-        touch(PAD) { swipe(Offset(width * 0.5f, height * 0.2f), Offset(width * 0.9f, height * 0.7f), 300) }
-        walk.shot("24-sign")
-        walk.tap("Use it")
-        app.waitUntil(20_000) { !walk.names(PAD) }
+        // For more room somebody turns the phone. Everything that was drawn has to stay.
+        walk.turned {
+            walk.waitForName(PAD)
+            touch(PAD) { swipe(Offset(width * 0.5f, height * 0.2f), Offset(width * 0.9f, height * 0.7f), 300) }
+            walk.shot("24-sign")
+            app.onNode(hasText("Use it")).assertIsDisplayed()
+            walk.tap("Use it")
+            app.waitUntil(20_000) { !walk.names(PAD) }
+        }
         walk.shot("25-signed")
         back()
         walk.wait("Keep your changes?")
@@ -338,14 +346,16 @@ class ToolsTest {
     /** Covers some lines and writes over them, which is how somebody corrects a paper. The words must not be as white as the cover. */
     @Test
     fun wordsOverACoveredPlaceAreSeen() = walk.follow("covered") {
+        val plain = Support.file("ten.pdf")
         walk.start()
-        Support.share(app.activity, Support.file("ten.pdf"))
+        Support.share(app.activity, plain)
         walk.wait(PREVIEW, 60)
         walk.tap("Read, copy text, edit")
         walk.wait("Copy all text", 60)
         walk.tap("Write, sign")
         walk.waitForName(PAPER)
         walk.tap("Cover up")
+        walk.wait("What you cover is gone for good. The page becomes a picture.")
         touch(PAPER) { swipe(Offset(width * 0.01f, height * 0.02f), Offset(width * 0.99f, height * 0.55f), 400) }
         walk.tap("Text")
         touch(PAPER) { click(Offset(width * 0.2f, height * 0.2f)) }
@@ -358,9 +368,20 @@ class ToolsTest {
         walk.press("Done")
         walk.wait("Copy all text", 60)
         val page = newest()
-        assertTrue("the words stand on the covered place", PdfText.read(Support.hooks.documents().pdf(page.id)).first().text.contains("Corrected words"))
+        val file = Support.hooks.documents().pdf(page.id)
+        assertEquals("nothing that was covered can be copied", "Corrected words", PdfText.read(file).first().text.trim())
+        assertEquals("the other pages are untouched", PdfText.read(plain)[1].text, PdfText.read(file)[1].text)
+        // Not even somebody who takes the file apart finds the old page.
+        val old = PDDocument.load(plain).use { pdf -> pdf.getPage(0).contents.use { it.readBytes() } }
+        assertTrue("the search itself works", holds(plain, old))
+        assertFalse("the old page is still in the file", holds(file, old))
         assertEquals("the place is covered", 0f, Support.ink(page, saveAs = "corrected-page", rows = 0.35f..0.5f), 0f)
         assertTrue("the words cannot be seen", Support.ink(page, rows = 0.15f..0.3f) > 0.001f)
+    }
+
+    /** True when a part of the file has exactly these bytes, also a part that no program shows. */
+    private fun holds(file: File, bytes: ByteArray): Boolean = PDDocument.load(file).use { pdf ->
+        pdf.document.objects.any { o -> (o.`object` as? COSStream)?.takeIf { it.getNameAsString(COSName.SUBTYPE) != "Image" }?.createInputStream()?.use { it.readBytes() }?.contentEquals(bytes) == true }
     }
 
     /** A form with a line to write on and a choice of two towns. */

@@ -162,10 +162,13 @@ data class DiscoveredPrinter(
         // One address can hold several queues (a print server), so the names must agree as well.
         if (otherHosts.any { it in hosts }) {
             val differentQueues = uuid.isNotBlank() && other.uuid.isNotBlank()
-            return !differentQueues && (name.equals(other.name, ignoreCase = true) || name.isBlank() || other.name.isBlank() || ipOnly || other.ipOnly)
+            return !differentQueues && (name.equals(other.name, ignoreCase = true) || name.isBlank() || other.name.isBlank() || ipOnly || other.ipOnly || samePlace(other))
         }
-        return endpoints.any { mine -> other.endpoints.any { it.key == mine.key } }
+        return samePlace(other)
     }
+
+    /** After a printer has got a new name, the network still tells the old one for a while. Both lead to one place. */
+    private fun samePlace(other: DiscoveredPrinter): Boolean = endpoints.any { mine -> other.endpoints.any { it.key == mine.key } }
 
     /** A record for a network scanner has no print endpoint, only its own address. */
     private fun hosts(): Set<String> {

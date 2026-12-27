@@ -93,7 +93,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | An address that was typed is on the paper, also without a tap on "Add this address". Two own notes on one day of the calendar are kept | PASS | PASS | PASS | PASS | PASS |
 | Passport photos: a photo from Android's own photo page is turned and cut in the exact shape, put on the whole sheet, gets a border and another look, and one copy is changed alone | NOT RUN | NOT RUN | PASS | PASS | PASS |
 | Pen stroke and signature are on the page of the new file, and its words are still words. A page that was taken out stays away. Going back with unsaved marks asks first | PASS | PASS | PASS | PASS | PASS |
-| Words that are written over a covered place can be seen, and nothing of what was covered | PASS | PASS | PASS | PASS | PASS |
+| Words that are written over a covered place can be seen. What was covered is neither seen nor left in the file | PASS | PASS | PASS | PASS | PASS |
 | What was written on a scanned page stays on its place when the page is turned or cut afterwards | PASS | PASS | PASS | PASS | PASS |
 | A PDF form is filled in, and the answers become a part of the page | PASS | PASS | PASS | PASS | PASS |
 | Save on this phone: the file lies in Downloads with the right size, and the same name can be saved 36 times | PASS | PASS | PASS | PASS | PASS |
@@ -108,6 +108,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Camera: two pages one after the other. Whoever leaves while the app is taking a page by itself hears nothing more of it. A page that was taken with the button is still added | says that no camera answers | PASS | says that no camera answers | PASS | says that no camera answers |
 | A scanner that is switched off: the page says so, **Try again** works, and nothing is heard of it once the page was left | PASS | PASS | PASS | PASS | PASS |
 | An error that nobody has foreseen is said in words, and the app stays open. Every other test stops as soon as such an error is on the screen | PASS | PASS | PASS | PASS | PASS |
+| Going back to the first page while papers come out: its card comes and goes by itself | PASS | PASS | PASS | PASS | PASS |
 | **Stop** while printing: the page says that it was stopped, the cover is not asked for, and the first page waits for nothing | PASS | PASS | PASS | PASS | PASS |
 | Going back while a PDF tool is still working ends it, and its answer does not come up on another page | PASS | PASS | PASS | PASS | PASS |
 | Two quick taps on a button open one page, and two on the back arrow close one page | PASS | PASS | PASS | PASS | PASS |
@@ -165,9 +166,12 @@ All rows marked PASS or FAIL were run (`RAN`).
 | In the finished APK, reading the letters of a scan said that the file is damaged. The build had thrown away a constructor that only a name leads to. The same fault closed version 1.0.51 when its scanner was opened | Such parts are kept, and every finished APK is searched for them | `ci/parts_check.py`, "Read a scan" in `ci/release_check.py` |
 | A scanner that did not answer could not be asked again: **Try again** stayed grey. When the page had been left once before, the second error was not even said, and the page waited forever. Found by reading the code | The page always comes to rest, and every try has a stop sign of its own | `aScannerThatDoesNotAnswer` |
 | Leaving the camera while the app was taking a page by itself brought up "Something went wrong" on the next page. Found on a picture of a test that had passed | A picture that nobody waits for is left out without a word. Every test now ends when an unforeseen error is on the screen | `theCameraTakesPages`, `Walker.calm` |
+| A square cut out of the picture of a very long chat is a thin strip. Pulling its edge at the end of the picture closed the app. Found by reading the code | The edge of the picture counts more than the least size of a cut | `theCropFrameFollowsTheFinger` |
+| A printer that had got a new name could be in the list twice, with the same address. The list refuses such doubles, and that would have closed the app. Found by reading the code | One address is one printer, and the list takes doubles | `mergesRecordsForOnePrinter` |
 | After **Stop**, the page said "Everything is with the printer". After the queue was cleared, the first page said "Printing" until the app was started again. Found by reading the code | The run knows what was stopped, left out and deleted | `RunStateTest`, `aStoppedRunSaysSo` |
 | Whoever went back while a PDF tool was working could find its result on the page of another tool. Found by reading the code | Going back ends the work | `aToolThatWasLeftStaysSilent` |
 | After **Cover up**, words were written in white as well, so nothing could be seen of them. Found by reading the code | The pen, the marker and the cover each keep a colour of their own | `wordsOverACoveredPlaceAreSeen` |
+| Words that were covered up in a PDF could still be copied out of the file, as in most programs. Found by the test for the fault above | A page with a cover becomes a sharp picture, and nothing else of it stays in the file | `wordsOverACoveredPlaceAreSeen` |
 | **Turn** in the cutting tool showed nothing before **Done**, and a passport photo that was turned there lost its shape. Found by reading the code | The photo turns at once, and the cut keeps its shape | `aPassportSheetGetsItsPhoto`, `CarryTest` |
 | A signature on a scanned page stayed where it was when the page was turned or cut afterwards. Found by reading the code | It goes with the page | `writingStaysOnItsPlace`, `CarryTest` |
 | One wrong tap deleted a seal, an earlier cover, a design, a scanned page or all signatures. Found by reading the code | The app asks first | `everyControlOfTheCoverWorks` |

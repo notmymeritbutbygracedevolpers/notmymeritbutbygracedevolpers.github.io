@@ -16,7 +16,7 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /** A scanner made of a list of answers. It notes everything it is told. */
-private class Glass(private val busy: Int = 0, private val ending: String = "#peni0002480i0003504", private val parts: List<ByteArray> = listOf(byteArrayOf(1, 2, 3), byteArrayOf(4, 5)), private val able: String = CAPA) : ScanWire {
+private class Glass(private val busy: Int = 0, private val ending: String = "#peni0002480i0003504", private val parts: List<ByteArray> = listOf(byteArrayOf(1, 2, 3), byteArrayOf(4, 5)), private val able: String = CAPA, private val told: String = INFO) : ScanWire {
     val heard = ArrayList<String>()
     private val out = ArrayDeque<ByteArray>()
     private var refusals = busy
@@ -31,7 +31,7 @@ private class Glass(private val busy: Int = 0, private val ending: String = "#pe
             payload -> { payload = false; out += block("PARA", "#parOK  ") }
             text == "\u001CX" -> out += if (refusals-- > 0) byteArrayOf(0x15) else byteArrayOf(0x06)
             text.startsWith("PARA") -> payload = true
-            text.startsWith("INFO") -> { out += block("INFO", "", INFO.length); out += INFO.toByteArray(Charsets.ISO_8859_1) }
+            text.startsWith("INFO") -> { out += block("INFO", "", told.length); out += told.toByteArray(Charsets.ISO_8859_1) }
             text.startsWith("CAPA") -> { out += block("CAPA", "", able.length); out += able.toByteArray(Charsets.ISO_8859_1) }
             text.startsWith("IMG ") -> if (next < parts.size) { out += block("IMG ", "", parts[next].size); out += parts[next++] } else out += block("IMG ", ending)
             else -> out += block(text.take(4), "")
@@ -61,6 +61,8 @@ class EpsonScannerTest {
         assertEquals(2_000L, waited)
         assertEquals(300, details.nearest(400))
         assertEquals(75, details.nearest(50))
+        // A glass without any size cannot be drawn on the screen. The answer is damaged, and the usual size is taken.
+        assertEquals(850 to 1170, EpsonScanner(Glass(told = Glass.INFO.replace("i0001170", "i0000000"))).open().let { it.width to it.height })
     }
 
     @Test fun aRangeOfResolutionsBecomesTheUsualSteps() {

@@ -98,6 +98,16 @@ if [ "$API" = 34 ]; then
   run screens-dark ScreensTest -e look dark
   adb shell cmd uimode night no
   adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
+  # The phone on its side: every page has to fit, and everything has to be reachable.
+  adb shell settings put system accelerometer_rotation 0
+  turn() { adb shell settings put system user_rotation 1; sleep 2; }
+  turn; run screens-sideways ScreensTest -e look sideways
+  turn; run photos-sideways PhotoPageTest -e look sideways
+  turn; run agent-sideways AgentTest -e look sideways
+  turn; run designs-sideways DesignsTest#galleriesAndTheEditor -e look sideways
+  turn; run tools-sideways ToolsTest#marksAndPagesAreKept -e look sideways
+  turn; run scanner-sideways ScannerTest#theGlassWithAFinger -e look sideways
+  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
   adb shell wm size 1600x2560
   adb shell wm density 320
   adb shell settings put system user_rotation 1

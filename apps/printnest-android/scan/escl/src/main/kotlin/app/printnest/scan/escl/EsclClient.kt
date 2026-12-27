@@ -119,7 +119,7 @@ class EsclClient(links: LinkFactory, hostHeader: String, resource: String = "eSC
 
         private fun limits(e: Element): SourceLimits {
             fun number(name: String) = e.find(name)?.textContent?.trim()?.toIntOrNull()?.takeIf { it > 0 }
-            val discrete = e.all("DiscreteResolution").mapNotNull { r -> r.find("XResolution")?.textContent?.trim()?.toIntOrNull() }
+            val discrete = e.all("DiscreteResolution").mapNotNull { r -> r.find("XResolution")?.textContent?.trim()?.toIntOrNull()?.takeIf { it > 0 } }
             val range = e.find("XResolutionRange")
             val low = range?.find("Min")?.textContent?.trim()?.toIntOrNull()
             val high = range?.find("Max")?.textContent?.trim()?.toIntOrNull()

@@ -292,6 +292,8 @@ class DetectionTest {
         assertEquals(ConnectionType.IPP, merged.single().best.type)
         val queues = DiscoveredPrinter.merge(listOf(rec(ConnectionType.IPP, 631, "A", "u1"), rec(ConnectionType.IPP, 631, "B", "u2").copy(endpoints = listOf(PrinterEndpoint(ConnectionType.IPP, "192.168.1.9", 631, "printers/b")))))
         assertEquals("two queues on one print server stay apart", 2, queues.size)
+        val renamed = DiscoveredPrinter.merge(listOf(rec(ConnectionType.RAW_9100, 9100), rec(ConnectionType.RAW_9100, 9100, "Office (2)")))
+        assertEquals("an old and a new name of one printer", "Office", renamed.single().name)
     }
 
     @Test fun jobStatesOnlyMoveForward() {

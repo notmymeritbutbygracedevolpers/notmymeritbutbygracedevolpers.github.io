@@ -34,8 +34,8 @@ data class CropBox(val left: Float = 0f, val top: Float = 0f, val right: Float =
      */
     fun dragged(sideX: Int, sideY: Int, dx: Float, dy: Float, locked: Float? = null): CropBox {
         if (sideX == 0 && sideY == 0) {
-            val x = dx.coerceIn(-left, 1 - right)
-            val y = dy.coerceIn(-top, 1 - bottom)
+            val x = dx.coerceAtMost(1 - right).coerceAtLeast(-left)
+            val y = dy.coerceAtMost(1 - bottom).coerceAtLeast(-top)
             return CropBox(left + x, top + y, right + x, bottom + y)
         }
         if (locked != null) {
@@ -49,9 +49,10 @@ data class CropBox(val left: Float = 0f, val top: Float = 0f, val right: Float =
             val t = if (sideY > 0) top else bottom - h
             return CropBox(l, t, l + w, t + h)
         }
+        // A square on a very long photo is thinner than the least that a finger may leave. The edge of the photo counts more then.
         return CropBox(
-            if (sideX < 0) (left + dx).coerceIn(0f, right - LEAST) else left, if (sideY < 0) (top + dy).coerceIn(0f, bottom - LEAST) else top,
-            if (sideX > 0) (right + dx).coerceIn(left + LEAST, 1f) else right, if (sideY > 0) (bottom + dy).coerceIn(top + LEAST, 1f) else bottom,
+            if (sideX < 0) (left + dx).coerceAtMost(right - LEAST).coerceAtLeast(0f) else left, if (sideY < 0) (top + dy).coerceAtMost(bottom - LEAST).coerceAtLeast(0f) else top,
+            if (sideX > 0) (right + dx).coerceAtLeast(left + LEAST).coerceAtMost(1f) else right, if (sideY > 0) (bottom + dy).coerceAtLeast(top + LEAST).coerceAtMost(1f) else bottom,
         )
     }
 

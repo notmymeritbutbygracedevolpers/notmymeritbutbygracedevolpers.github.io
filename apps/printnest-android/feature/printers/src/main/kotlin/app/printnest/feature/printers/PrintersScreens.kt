@@ -207,7 +207,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.nearby(found: List<Di
     if (found.isEmpty()) {
         item { StateView(Art.SEARCHING, stringResource(R.string.printers_looking_printers), stringResource(R.string.printers_check_printer_phone_uses_same)) }
     } else {
-        items(found, key = { it.endpoints.firstOrNull()?.key ?: it.name }) { p -> Found(p, state.connecting != null) { viewModel.add(p) } }
+        // No keys: two entries with the same one would end the app, and networks tell strange things.
+        items(found) { p -> Found(p, state.connecting != null) { viewModel.add(p) } }
     }
     item {
         Panel {

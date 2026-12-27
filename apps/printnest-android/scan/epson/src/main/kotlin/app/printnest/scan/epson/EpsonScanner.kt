@@ -40,7 +40,7 @@ class EpsonScanner(private val wire: ScanWire, private val pause: (Long) -> Unit
         reserve()
         val told = ask("INFO")
         val able = ask("CAPA")
-        val area = told.firstOrNull { it.name == "FB " && it.starts("AREA") }?.numbers(4)?.takeIf { it.size >= 2 }
+        val area = told.firstOrNull { it.name == "FB " && it.starts("AREA") }?.numbers(4)?.takeIf { it.size >= 2 && it.min() >= SMALLEST_GLASS }
         val formats = able.filter { it.name == "FMT" }.joinToString("") { it.text }
         if (formats.isNotEmpty() && "JPG" !in formats) throw EpsonScanException(EpsonScanException.Kind.OLD)
         val colors = able.filter { it.name == "COL" }.joinToString("") { it.text }
@@ -201,6 +201,9 @@ class EpsonScanner(private val wire: ScanWire, private val pause: (Long) -> Unit
         private const val REFUSAL: Byte = 0x15
         private const val A4_WIDTH = 850
         private const val A4_HEIGHT = 1170
+
+        /** One inch. An answer below this is damaged. */
+        private const val SMALLEST_GLASS = 100
         private val USUAL = listOf(75, 100, 150, 200, 300, 400, 600, 800, 1200)
         private const val PART = 1_048_576
         private const val TRIES = 12

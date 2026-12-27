@@ -38,6 +38,7 @@
     <string name="parts_underline">Underline</string>
     <string name="parts_cross_out">Cross out</string>
     <string name="parts_size">Size</string>
+    <string name="parts_what_cover_gone_good_page">What you cover is gone for good. The page becomes a picture.</string>
     <string name="parts_delete">Delete</string>
     <string name="parts_copy">Copy</string>
     <string name="parts_turn_left">Turn left</string>
@@ -73,12 +74,12 @@
     <string name="parts_they_stay_phone_nothing_sent">They stay on this phone. Nothing is sent anywhere.</string>
     <string name="parts_use_number">Use this number</string>
     <string name="parts_delete_saved_signatures">Delete the saved signatures?</string>
+    <string name="parts_use">Use it</string>
     <string name="parts_sign_finger">Sign with your finger</string>
     <string name="parts_saved_signature">Saved signature</string>
-    <string name="parts_place_sign">Place to sign</string>
     <string name="parts_blue_ink">Blue ink</string>
     <string name="parts_black_ink">Black ink</string>
     <string name="parts_start_again">Start again</string>
     <string name="parts_delete_saved_ones">Delete the saved ones</string>
-    <string name="parts_use">Use it</string>
+    <string name="parts_place_sign">Place to sign</string>
 </resources>

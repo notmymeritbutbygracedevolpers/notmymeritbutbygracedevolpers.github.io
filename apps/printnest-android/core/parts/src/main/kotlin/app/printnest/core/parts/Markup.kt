@@ -375,6 +375,7 @@ fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, si
                 Modifier.size(130.dp, 40.dp).semantics { contentDescription = thickness }, valueRange = if (thick?.kind == MarkKind.TEXT) 6f..72f else 0.5f..14f, onValueChangeFinished = { pulling = false },
             )
         }
+        if (state.tool == MarkKind.COVER) Text(stringResource(R.string.parts_what_cover_gone_good_page), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium)
         if (chosen != null && state.tool == null) {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill(stringResource(R.string.parts_delete), false, icon = Ui.drawable.ic_delete) { state.delete(chosen.id) }

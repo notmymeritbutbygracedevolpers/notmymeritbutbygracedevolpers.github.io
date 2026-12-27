@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.IntSize
 
 /** How closely something is looked at, and which part of it. */
@@ -53,8 +54,9 @@ class ZoomState(private val most: Float) {
     }
 }
 
+/** Begins anew when the phone is turned, because everything has another place on the screen then. */
 @Composable
-fun rememberZoom(most: Float = 8f): ZoomState = remember { ZoomState(most) }
+fun rememberZoom(most: Float = 8f): ZoomState = remember(LocalConfiguration.current.orientation) { ZoomState(most) }
 
 /**
  * Lets two fingers zoom and move the content. While it is zoomed in, one finger moves it too, unless [oneFinger] is off

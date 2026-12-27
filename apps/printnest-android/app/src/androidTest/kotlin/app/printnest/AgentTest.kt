@@ -20,6 +20,7 @@ import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PageLanguage
+import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.policy.AgentSeal
 import app.printnest.core.policy.Cover
@@ -99,6 +100,29 @@ class AgentTest {
         walk.wait("Policy of MR ANIL K V", 90)
         Thread.sleep(2_000)
         walk.shot("08-next-policy")
+    }
+
+    /** The app itself says that one can go back while papers come out. The cards on the first page have to come and go by themselves then. */
+    @Test
+    fun papersComeOutWhileTheFirstPageIsOpen() = walk.follow("home-open") {
+        val printer = runBlocking { Support.printer("Office Jet", PrinterEndpoint(ConnectionType.IPP, HOST, 8631, "ipp/print")) }
+        walk.start()
+        walk.wait(HOME)
+        // A job that is printed again from the queue has a card of its own.
+        runBlocking { Support.open("ten.pdf").let { Support.hooks.manager().submit("Once more", printer, Support.hooks.documents().pdf(it.id), it.pageCount, PrintSettings()) } }
+        walk.waitFor(" on Office Jet")
+        app.waitUntil(120_000) { !walk.says(" on Office Jet") }
+        walk.wait(HOME)
+        // Papers that were sent from the preview have another one.
+        Support.share(app.activity, Support.file("ten.pdf"))
+        walk.wait(PREVIEW, 90)
+        walk.tap("Print")
+        walk.allowNotifications { walk.shows(PRINTING) || walk.shows(PRINTED) }
+        back()
+        walk.wait(HOME)
+        app.waitUntil(120_000) { !walk.shows("Printing") }
+        walk.wait(HOME)
+        walk.shot("17-home-afterwards")
     }
 
     /** Whoever stops everything is told so. The cover is not asked for then, and the first page does not wait for anything. */
