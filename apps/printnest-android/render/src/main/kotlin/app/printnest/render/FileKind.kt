@@ -2,7 +2,7 @@ package app.printnest.render
 
 import app.printnest.core.model.OtherPictures
 
-enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, OLD_OFFICE, UNKNOWN;
+enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, RTF, OLD_OFFICE, UNKNOWN;
 
     companion object {
         /** Contents decide first, then the name, then the type another app claims. */
@@ -24,6 +24,7 @@ enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, O
                 OtherPictures.knows(head) -> IMAGE
                 starts(0x42, 0x4D) && head.size > 14 && !looksLikeText(head) -> IMAGE
                 ascii.drop(4).startsWith("ftyp") && listOf("heic", "heix", "mif1", "avif", "hevc").any { ascii.drop(8).startsWith(it) } -> IMAGE
+                ascii.startsWith("{\\rtf") -> RTF
                 starts(0xD0, 0xCF, 0x11, 0xE0) -> OLD_OFFICE
                 starts(0x50, 0x4B) -> when {
                     ascii.contains("word/") -> DOCX
@@ -44,7 +45,8 @@ enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, O
             "docx", "docm", "dotx" -> DOCX
             "xlsx", "xlsm", "xltx" -> XLSX
             "pptx", "pptm", "ppsx", "potx" -> PPTX
-            "doc", "xls", "ppt", "rtf", "odt", "ods", "odp" -> OLD_OFFICE
+            "rtf" -> RTF
+            "doc", "xls", "ppt", "odt", "ods", "odp" -> OLD_OFFICE
             "txt", "log", "json", "xml", "kt", "java", "py", "js", "css", "c", "cpp", "h", "ini", "yaml", "yml" -> TEXT
             else -> null
         }
@@ -59,7 +61,8 @@ enum class FileKind { PDF, IMAGE, TEXT, CSV, MARKDOWN, HTML, DOCX, XLSX, PPTX, O
             mime.endsWith("wordprocessingml.document") -> DOCX
             mime.endsWith("spreadsheetml.sheet") -> XLSX
             mime.endsWith("presentationml.presentation") -> PPTX
-            mime in setOf("application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/rtf", "text/rtf") -> OLD_OFFICE
+            mime == "application/rtf" || mime == "text/rtf" -> RTF
+            mime in setOf("application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint") -> OLD_OFFICE
             mime.startsWith("text/") -> TEXT
             else -> null
         }

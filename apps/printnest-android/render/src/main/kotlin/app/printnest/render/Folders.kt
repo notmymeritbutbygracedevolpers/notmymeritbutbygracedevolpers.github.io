@@ -123,6 +123,6 @@ class OpenFiles : ActivityResultContract<OpenFiles.Request, List<Uri>>() {
             "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/rtf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/csv",
         )
-        val ALL = PDF + OFFICE + listOf("image/*", "text/*", "application/json", "application/xml", "application/octet-stream")
+        val ALL = PDF + OFFICE + listOf("image/*", "text/*", "application/postscript", "application/illustrator", "application/json", "application/xml", "application/octet-stream")
     }
 }

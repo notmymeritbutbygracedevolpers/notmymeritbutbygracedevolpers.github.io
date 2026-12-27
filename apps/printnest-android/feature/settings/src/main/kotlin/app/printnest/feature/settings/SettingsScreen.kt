@@ -4,11 +4,15 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -27,7 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.AppSettings
@@ -35,6 +41,9 @@ import app.printnest.core.data.RecentDao
 import app.printnest.core.data.SettingsRepository
 import app.printnest.core.data.ThemeColor
 import app.printnest.core.data.ThemeMode
+import app.printnest.core.design.Guide
+import app.printnest.core.parts.GuideArt
+import app.printnest.core.parts.start
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
@@ -43,9 +52,13 @@ import app.printnest.core.ui.Line
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SectionTitle
+import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.openAppSettings
 import app.printnest.print.service.PrintJobManager
 import app.printnest.render.DocumentStore
+import app.printnest.render.PhoneFiles
+import app.printnest.render.scan.ScanShelf
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -53,19 +66,48 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.printnest.core.ui.R as Ui
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: SettingsRepository, private val documents: DocumentStore, private val recents: RecentDao, private val manager: PrintJobManager) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    private val repository: SettingsRepository, private val documents: DocumentStore, private val recents: RecentDao, private val manager: PrintJobManager, private val phone: PhoneFiles, private val shelf: ScanShelf,
+) : ViewModel() {
     val settings: StateFlow<AppSettings> = repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
     private val _bytes = MutableStateFlow(0L)
     val bytes: StateFlow<Long> = _bytes.asStateFlow()
+    val learned: StateFlow<Boolean> = repository.printHabits.map { it.isNotEmpty() }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val scans: StateFlow<Int> = shelf.pile.map { it?.pages?.size ?: 0 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    private val _allFiles = MutableStateFlow(phone.allowed)
+    val allFiles: StateFlow<Boolean> = _allFiles.asStateFlow()
 
     init {
         measure()
+        viewModelScope.launch { shelf.open() }
+    }
+
+    /** The user may have changed the switch on Android's own page. */
+    fun refresh() {
+        _allFiles.value = phone.allowed
+    }
+
+    /** Android's page with the switch, or null where a simple question is enough. */
+    fun fileSettings(): Intent? = phone.settings()
+
+    fun answeredFiles() {
+        refresh()
+        viewModelScope.launch { repository.setFilesAsked() }
+    }
+
+    fun forgetHabits() {
+        viewModelScope.launch { repository.forgetHabits() }
+    }
+
+    fun clearScans() {
+        viewModelScope.launch { shelf.clear() }
     }
 
     private fun measure() {
@@ -115,6 +157,7 @@ fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, version: String
                 val colours = ThemeColor.entries.filter { it != ThemeColor.WALLPAPER || android.os.Build.VERSION.SDK_INT >= 31 }
                 Pills(colours, settings.color, viewModel::setColor, { it.label })
             }
+            YourData(viewModel)
             SectionTitle(stringResource(R.string.settings_print_from_other_apps))
             Panel {
                 Text(stringResource(R.string.settings_switch_printnest_once_printers_appear))
@@ -138,8 +181,45 @@ fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, version: String
     }
 }
 
-/** [file] is the full text of a licence among the assets. */
-private class Topic(val title: String, val text: String, val file: String? = null)
+/** What the app keeps and what it may see, with a switch or a button for each. */
+@Composable
+private fun YourData(viewModel: SettingsViewModel) {
+    val context = LocalContext.current
+    val files by viewModel.allFiles.collectAsStateWithLifecycle()
+    val learned by viewModel.learned.collectAsStateWithLifecycle()
+    val scans by viewModel.scans.collectAsStateWithLifecycle()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.answeredFiles() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    SectionTitle(stringResource(R.string.settings_data))
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            GuideArt(Guide.PRIVATE, Modifier.size(136.dp, 85.dp))
+            Text(stringResource(R.string.settings_data_safe_everything_stays_phone), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        }
+        SwitchLine(
+            stringResource(R.string.settings_show_all_files_phone), files,
+            {
+                val page = viewModel.fileSettings()
+                if (page != null) {
+                    viewModel.answeredFiles()
+                    context.start(page)
+                } else if (files) context.openAppSettings() else ask.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+            },
+            subtitle = stringResource(R.string.settings_decide_new_pdfs_then_listed),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.settings_printnest_remembers_how_print_each), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(viewModel::forgetHabits, enabled = learned) { Text(stringResource(R.string.settings_forget)) }
+        }
+        if (scans > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (scans == 1) stringResource(R.string.settings_1_scanned_page_waiting) else stringResource(R.string.settings_scanned_pages_waiting, scans), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(viewModel::clearScans) { Text(stringResource(R.string.settings_delete)) }
+        }
+    }
+}
+
+/** [file] is the full text of a licence among the assets. [art] shows what the words say. */
+private class Topic(val title: String, val text: String, val file: String? = null, val art: Guide? = null)
 
 @Composable
 fun TextPageScreen(page: String, onBack: () -> Unit) {
@@ -153,6 +233,7 @@ fun TextPageScreen(page: String, onBack: () -> Unit) {
             Illustration(art, Modifier.size(220.dp, 156.dp).align(Alignment.CenterHorizontally))
             topics.forEach { t ->
                 Panel {
+                    if (t.art != null) GuideArt(t.art, Modifier.widthIn(max = 300.dp).fillMaxWidth().align(Alignment.CenterHorizontally))
                     Text(t.title, style = MaterialTheme.typography.titleLarge)
                     Text(t.text, style = MaterialTheme.typography.bodyLarge)
                     if (t.file != null) FullText(t.file)
@@ -175,30 +256,45 @@ private fun FullText(file: String) {
 
 @Composable
 private fun guide() = listOf(
-    Topic(stringResource(R.string.settings_print_over_usb_cable), stringResource(R.string.settings_switch_otg_if_phone_has)),
+    Topic(stringResource(R.string.settings_print_over_usb_cable), stringResource(R.string.settings_printer_cable_into_phone_otg), art = Guide.CABLE),
+    Topic(stringResource(R.string.settings_green_or_red), stringResource(R.string.settings_big_lamp_first_page_green), art = Guide.READY),
+    Topic(stringResource(R.string.settings_print_photo_or_file), stringResource(R.string.settings_pick_pdf_photo_or_file), art = Guide.PRINT_COLOR),
+    Topic(stringResource(R.string.settings_colour_black_white_one_go), stringResource(R.string.settings_tap_also_black_white_choose), art = Guide.PAGES),
+    Topic(stringResource(R.string.settings_go_work), stringResource(R.string.settings_printing_goes_by_itself_leave), art = Guide.LEAVE),
+    Topic(stringResource(R.string.settings_policy_its_cover), stringResource(R.string.settings_open_policy_pdf_name_address), art = Guide.POLICY),
+    Topic(stringResource(R.string.settings_put_cover), stringResource(R.string.settings_when_papers_out_printnest_asks), art = Guide.COVER),
+    Topic(stringResource(R.string.settings_scan_camera), stringResource(R.string.settings_hold_phone_above_page_edges), art = Guide.CAMERA),
+    Topic(stringResource(R.string.settings_scan_printer), stringResource(R.string.settings_put_paper_face_down_glass), art = Guide.SCAN_GLASS),
+    Topic(stringResource(R.string.settings_plain_white_paper), stringResource(R.string.settings_filters_take_shadows_colours_out), art = Guide.CLEAN),
+    Topic(stringResource(R.string.settings_crop), stringResource(R.string.settings_pull_dots_tap_find_edges), art = Guide.CROP),
+    Topic(stringResource(R.string.settings_passport_photos), stringResource(R.string.settings_choose_size_how_many_print), art = Guide.PHOTO_SHEET),
+    Topic(stringResource(R.string.settings_write_sign), stringResource(R.string.settings_pdf_tools_or_preview_menu), art = Guide.WRITE),
+    Topic(stringResource(R.string.settings_save_send), stringResource(R.string.settings_every_page_saved_as_pdf), art = Guide.SEND),
+    Topic(stringResource(R.string.settings_new_files_by_themselves), stringResource(R.string.settings_if_like_printnest_lists_newest), art = Guide.FILES),
     Topic(stringResource(R.string.settings_add_printer), stringResource(R.string.settings_usb_printers_add_themselves_wi)),
-    Topic(stringResource(R.string.settings_print_photo_or_file), stringResource(R.string.settings_pdf_opens_downloads_newest_first)),
-    Topic(stringResource(R.string.settings_files_from_whatsapp), stringResource(R.string.settings_open_files_tap_add_folder)),
     Topic(stringResource(R.string.settings_several_photos_one_page), stringResource(R.string.settings_choose_two_or_more_photos)),
     Topic(stringResource(R.string.settings_print_from_chrome_gmail_or), stringResource(R.string.settings_open_settings_printnest_tap_open)),
+    Topic(stringResource(R.string.settings_make_pdf_smaller), stringResource(R.string.settings_type_size_need_first_everything)),
     Topic(stringResource(R.string.settings_two_sided_without_two_sided), stringResource(R.string.settings_under_more_options_choose_odd)),
     Topic(stringResource(R.string.settings_sent_or_printed), stringResource(R.string.settings_printed_means_printer_confirmed_sent)),
     Topic(stringResource(R.string.settings_my_printer_not_supported), stringResource(R.string.settings_some_low_cost_printers_only)),
-    Topic(stringResource(R.string.settings_word_excel_powerpoint), stringResource(R.string.settings_docx_xlsx_pptx_open_directly)),
+    Topic(stringResource(R.string.settings_word_excel_powerpoint), stringResource(R.string.settings_docx_xlsx_pptx_rtf_open)),
 )
 
 @Composable
 private fun privacy() = listOf(
-    Topic(stringResource(R.string.settings_files_stay), stringResource(R.string.settings_printnest_has_no_server_no)),
-    Topic(stringResource(R.string.settings_what_uses_network), stringResource(R.string.settings_finding_using_printers_scanners_network)),
-    Topic(stringResource(R.string.settings_permissions), stringResource(R.string.settings_nearby_devices_asked_when_look)),
-    Topic(stringResource(R.string.settings_copies), stringResource(R.string.settings_opened_files_copied_private_storage)),
+    Topic(stringResource(R.string.settings_files_stay), stringResource(R.string.settings_printnest_has_no_server_no), art = Guide.PRIVATE),
+    Topic(stringResource(R.string.settings_what_uses_network), stringResource(R.string.settings_finding_using_printers_scanners_web)),
+    Topic(stringResource(R.string.settings_permissions), stringResource(R.string.settings_camera_only_while_scan_contacts)),
+    Topic(stringResource(R.string.settings_all_files_phone), stringResource(R.string.settings_choice_off_at_first_when)),
+    Topic(stringResource(R.string.settings_what_kept), stringResource(R.string.settings_copies_opened_files_30_days)),
+    Topic(stringResource(R.string.settings_when_something_breaks), stringResource(R.string.settings_if_app_ever_closes_by)),
 )
 
 @Composable
 private fun licences() = listOf(
-    Topic("Apache License 2.0", "AndroidX and Jetpack Compose, Kotlin and kotlinx.coroutines, Dagger Hilt, PdfBox-Android (Tom Roush, Apache PDFBox), ZXing core, Material Symbols (Google).", "apache-2.0.txt"),
-    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors.", "ofl-1.1.txt"),
-    Topic("ML Kit Terms of Service", "The smart scanner is provided by Google Play services through the ML Kit document scanner library."),
+    Topic("Apache License 2.0", "AndroidX with Jetpack Compose and CameraX, Kotlin and kotlinx.coroutines, Dagger Hilt, PdfBox-Android (Tom Roush, Apache PDFBox), ZXing core, Material Symbols (Google).", "apache-2.0.txt"),
+    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors. For covers and designs: Inter, Anek Malayalam, Baloo Chettan 2, Chilanka, Gayathri, Manjari, Noto Serif Malayalam, Cinzel, Dancing Script, Great Vibes, Montserrat, Oswald and Playfair Display, each copyright its project authors.", "ofl-1.1.txt"),
+    Topic("ML Kit Terms of Service", "The letters on scans are read by the text recognition of ML Kit, copyright Google. It is part of the app and works on the phone alone."),
     Topic("Bouncy Castle Licence", "Bouncy Castle, used by PdfBox-Android for locked PDF files. Copyright 2000-2021 The Legion of the Bouncy Castle Inc.", "bouncy-castle.txt"),
 )

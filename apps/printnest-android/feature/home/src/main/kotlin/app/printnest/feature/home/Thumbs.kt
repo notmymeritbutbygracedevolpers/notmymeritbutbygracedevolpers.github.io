@@ -53,7 +53,7 @@ internal fun lookOf(kind: FileKind): Int = when (kind) {
     FileKind.PDF -> Ui.drawable.ic_picture_as_pdf
     FileKind.IMAGE -> Ui.drawable.ic_image
     FileKind.XLSX, FileKind.CSV -> Ui.drawable.ic_table_chart
-    FileKind.DOCX, FileKind.PPTX, FileKind.OLD_OFFICE -> Ui.drawable.ic_article
+    FileKind.DOCX, FileKind.PPTX, FileKind.RTF, FileKind.OLD_OFFICE -> Ui.drawable.ic_article
     else -> Ui.drawable.ic_description
 }
 

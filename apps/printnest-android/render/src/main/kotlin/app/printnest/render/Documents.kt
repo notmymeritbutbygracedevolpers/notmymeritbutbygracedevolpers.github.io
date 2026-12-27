@@ -13,6 +13,7 @@ import app.printnest.convert.office.MarkdownConverter
 import app.printnest.convert.office.OfficeFormatException
 import app.printnest.convert.office.PageMargins
 import app.printnest.convert.office.PptxConverter
+import app.printnest.convert.office.RtfConverter
 import app.printnest.convert.office.TextDecoder
 import app.printnest.convert.office.XlsxConverter
 import app.printnest.core.model.PrintError
@@ -262,6 +263,7 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
                 FileKind.DOCX -> DocxConverter.convert(f.file)
                 FileKind.XLSX -> XlsxConverter.convert(f.file)
                 FileKind.PPTX -> PptxConverter.convert(f.file)
+                FileKind.RTF -> RtfConverter.convert(f.file.readBytes())
                 FileKind.OLD_OFFICE, FileKind.UNKNOWN -> throw PrintException(PrintError.UnsupportedFile(f.name))
             }
         } catch (e: OfficeFormatException) {
@@ -317,7 +319,7 @@ class DocumentImporter @Inject constructor(@ApplicationContext private val conte
     private fun kindOf(kinds: List<FileKind>): DocumentKind = when {
         kinds.all { it == FileKind.IMAGE } -> DocumentKind.PHOTO
         kinds.all { it == FileKind.PDF } -> DocumentKind.PDF
-        kinds.any { it in setOf(FileKind.DOCX, FileKind.XLSX, FileKind.PPTX) } -> DocumentKind.OFFICE
+        kinds.any { it in setOf(FileKind.DOCX, FileKind.XLSX, FileKind.PPTX, FileKind.RTF) } -> DocumentKind.OFFICE
         kinds.any { it == FileKind.HTML } -> DocumentKind.WEB
         else -> DocumentKind.TEXT
     }

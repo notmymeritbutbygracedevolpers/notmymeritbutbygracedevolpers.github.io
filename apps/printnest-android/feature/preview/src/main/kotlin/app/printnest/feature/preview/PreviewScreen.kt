@@ -159,6 +159,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
         topBar = {
             TopBar(state.document?.title ?: stringResource(R.string.preview_preview), links.back) {
                 if (state.document != null) {
+                    IconButton(share) { Glyph(Ui.drawable.ic_share, label = stringResource(R.string.preview_send_or_save)) }
                     IconButton({ large(0) }) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.preview_full_screen)) }
                     MoreMenu(saveAs, share, { state.document?.let { links.view(it.id) } }) { viewModel.systemPrint(context) }
                 }

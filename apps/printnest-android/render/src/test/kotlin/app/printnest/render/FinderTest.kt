@@ -69,6 +69,8 @@ class FileKindTest {
     fun contentsWinOverNames() {
         assertEquals(FileKind.PDF, kind("photo.jpg", "image/jpeg", "%PDF-1.7"))
         assertEquals(FileKind.IMAGE, kind("file", null, "\u0089PNG\r\n\u001a\n"))
+        assertEquals(FileKind.RTF, kind("letter.doc", "application/msword", "{\\rtf1\\ansi Hello}"))
+        assertEquals(FileKind.IMAGE, kind("fax.tif", null, "II*\u0000\u0008\u0000\u0000\u0000\u0010"))
         assertEquals(FileKind.DOCX, kind("x.bin", null, "PK\u0003\u0004....word/document.xml"))
         assertEquals(FileKind.OLD_OFFICE, kind("a.docx", null, "\u00D0\u00CF\u0011\u00E0"))
         assertEquals(FileKind.XLSX, kind("a.xlsx", null, "PK\u0003\u0004[Content_Types].xml"))

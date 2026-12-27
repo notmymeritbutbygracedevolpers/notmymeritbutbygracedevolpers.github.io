@@ -18,6 +18,7 @@
     <string name="preview_print_all">Print all</string>
     <string name="preview_saved_as_pdf">Saved as PDF</string>
     <string name="preview_preview">Preview</string>
+    <string name="preview_send_or_save">Send or save</string>
     <string name="preview_full_screen">Full screen</string>
     <string name="preview_go_back">Go back</string>
     <string name="preview_layout_may_differ_from_original">The layout may differ from the original.</string>
@@ -27,7 +28,6 @@
     <string name="preview_crop_turn_change_colours_or">Crop, turn, change colours, or put several on one page</string>
     <string name="preview_more">More</string>
     <string name="preview_save_as_pdf">Save as PDF</string>
-    <string name="preview_send_or_save">Send or save</string>
     <string name="preview_read_copy_text_edit">Read, copy text, edit</string>
     <string name="preview_android_print_dialog">Android print dialog</string>
     <string name="preview_1_sheet">1 sheet</string>
