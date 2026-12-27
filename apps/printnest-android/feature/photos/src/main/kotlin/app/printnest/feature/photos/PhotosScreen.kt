@@ -86,6 +86,7 @@ import app.printnest.core.ui.StateView
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import kotlin.math.roundToInt
 import app.printnest.core.ui.R as Ui
 
@@ -198,7 +199,7 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
                         }
                     }
                 }
-                if (maxWidth >= 720.dp) {
+                if (maxWidth >= 720.dp || isSideways()) {
                     Row(Modifier.fillMaxSize()) {
                         canvas(Modifier.weight(1.3f).fillMaxHeight())
                         panel(Modifier.weight(1f).fillMaxHeight())

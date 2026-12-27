@@ -1,6 +1,7 @@
 package app.printnest.feature.scan
 
 import android.content.Context
+import android.content.res.Configuration
 import android.util.Log
 import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -55,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,6 +73,7 @@ import app.printnest.core.ui.Art
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.StateView
+import app.printnest.core.ui.isSideways
 import app.printnest.render.Quad
 import app.printnest.render.QuadFinder
 import java.io.File
@@ -256,14 +260,33 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
             worker.close()
         }
     }
-    Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ viewModel.go(if (pages == 0) ScanPlace.HUB else ScanPlace.PAGES) }) { Glyph(Ui.drawable.ic_close, tint = Color.White, label = stringResource(R.string.scan_close_camera)) }
-            Text(if (trouble == Trouble.USED) stringResource(R.string.scan_another_app_using_camera) else hint(sight, auto, shooting), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Chip(if (auto) stringResource(R.string.scan_auto) else stringResource(R.string.scan_by_hand), auto) { auto = !auto }
-            IconButton({ light = Light.entries[(light.ordinal + 1) % Light.entries.size] }) { Glyph(light.icon, tint = Color.White, label = stringResource(R.string.scan_flash)) }
+    val close: @Composable () -> Unit = { IconButton({ viewModel.go(if (pages == 0) ScanPlace.HUB else ScanPlace.PAGES) }) { Glyph(Ui.drawable.ic_close, tint = Color.White, label = stringResource(R.string.scan_close_camera)) } }
+    val flash: @Composable () -> Unit = { IconButton({ light = Light.entries[(light.ordinal + 1) % Light.entries.size] }) { Glyph(light.icon, tint = Color.White, label = stringResource(R.string.scan_flash)) } }
+    val word: @Composable (Modifier) -> Unit = { m -> Text(if (trouble == Trouble.USED) stringResource(R.string.scan_another_app_using_camera) else hint(sight, auto, shooting), m, color = Color.White, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+    val self: @Composable () -> Unit = { Chip(if (auto) stringResource(R.string.scan_auto) else stringResource(R.string.scan_by_hand), auto) { auto = !auto } }
+    val choose: @Composable () -> Unit = { Round(Ui.drawable.ic_photo_library, stringResource(R.string.scan_choose_pictures), onPick) }
+    val take: @Composable () -> Unit = { Shutter(!shooting && free) { shoot(true) } }
+    val done: @Composable () -> Unit = {
+        // A page that the user has just taken comes first, then all of them are shown.
+        val onPages: () -> Unit = {
+            if (shooting && shot.asked) {
+                shot.last = true
+            } else {
+                viewModel.select(pages - 1)
+                viewModel.go(ScanPlace.PAGES)
+            }
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (pages > 0 && !replacing) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(role = Role.Button, onClick = onPages), contentAlignment = Alignment.Center) {
+                Text("$pages", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
+            }
+        } else {
+            Box(Modifier.size(56.dp))
+        }
+    }
+    val ratio = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) 4f / 3f else 3f / 4f
+    val finder: @Composable (Modifier) -> Unit = { m ->
+        Box(m, contentAlignment = Alignment.Center) {
             if (trouble == Trouble.BROKEN) {
                 Surface(Modifier.padding(16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background) {
                     StateView(
@@ -272,31 +295,45 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
                     )
                 }
             } else {
-                Box(Modifier.aspectRatio(3f / 4f)) {
+                Box(Modifier.aspectRatio(ratio)) {
                     AndroidView({ view }, Modifier.fillMaxSize())
                     Edges(sight)
                 }
             }
         }
-        Modes(state.mode, viewModel::setMode)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Round(Ui.drawable.ic_photo_library, stringResource(R.string.scan_choose_pictures), onPick)
-            Shutter(!shooting && free) { shoot(true) }
-            // A page that the user has just taken comes first, then all of them are shown.
-            val onPages: () -> Unit = {
-                if (shooting && shot.asked) {
-                    shot.last = true
-                } else {
-                    viewModel.select(pages - 1)
-                    viewModel.go(ScanPlace.PAGES)
-                }
+    }
+    if (isSideways()) {
+        Row(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fillMaxHeight(), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+                close()
+                flash()
+                choose()
             }
-            if (pages > 0 && !replacing) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(role = Role.Button, onClick = onPages), contentAlignment = Alignment.Center) {
-                    Text("$pages", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
-                }
-            } else {
-                Box(Modifier.size(56.dp))
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                word(Modifier.fillMaxWidth().padding(4.dp))
+                finder(Modifier.weight(1f).fillMaxWidth())
+                Modes(state.mode, viewModel::setMode)
+            }
+            Column(Modifier.fillMaxHeight(), Arrangement.SpaceBetween, Alignment.CenterHorizontally) {
+                self()
+                take()
+                done()
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                close()
+                word(Modifier.weight(1f))
+                self()
+                flash()
+            }
+            finder(Modifier.weight(1f).fillMaxWidth())
+            Modes(state.mode, viewModel::setMode)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                choose()
+                take()
+                done()
             }
         }
     }

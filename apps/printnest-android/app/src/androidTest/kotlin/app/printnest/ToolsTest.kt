@@ -371,17 +371,17 @@ class ToolsTest {
         val file = Support.hooks.documents().pdf(page.id)
         assertEquals("nothing that was covered can be copied", "Corrected words", PdfText.read(file).first().text.trim())
         assertEquals("the other pages are untouched", PdfText.read(plain)[1].text, PdfText.read(file)[1].text)
-        // Not even somebody who takes the file apart finds the old page.
-        val old = PDDocument.load(plain).use { pdf -> pdf.getPage(0).contents.use { it.readBytes() } }
-        assertTrue("the search itself works", holds(plain, old))
-        assertFalse("the old page is still in the file", holds(file, old))
+        // Not even somebody who takes the file apart finds the title of the old page. This file writes its letters as numbers.
+        val title = "Page 1 of 10".map { "%02x".format(it.code) }.joinToString("")
+        assertTrue("the search itself works", holds(plain, title))
+        assertFalse("the old page is still in the file", holds(file, title))
         assertEquals("the place is covered", 0f, Support.ink(page, saveAs = "corrected-page", rows = 0.35f..0.5f), 0f)
         assertTrue("the words cannot be seen", Support.ink(page, rows = 0.15f..0.3f) > 0.001f)
     }
 
-    /** True when a part of the file has exactly these bytes, also a part that no program shows. */
-    private fun holds(file: File, bytes: ByteArray): Boolean = PDDocument.load(file).use { pdf ->
-        pdf.document.objects.any { o -> (o.`object` as? COSStream)?.takeIf { it.getNameAsString(COSName.SUBTYPE) != "Image" }?.createInputStream()?.use { it.readBytes() }?.contentEquals(bytes) == true }
+    /** True when any part of the file has these letters, also a part that no program shows. */
+    private fun holds(file: File, letters: String): Boolean = PDDocument.load(file).use { pdf ->
+        pdf.document.objects.any { o -> (o.`object` as? COSStream)?.takeIf { it.getNameAsString(COSName.SUBTYPE) != "Image" }?.createInputStream()?.use { it.readBytes() }?.toString(Charsets.ISO_8859_1)?.contains(letters) == true }
     }
 
     /** A form with a line to write on and a choice of two towns. */

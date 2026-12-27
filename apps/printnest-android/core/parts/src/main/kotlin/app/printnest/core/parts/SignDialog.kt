@@ -48,8 +48,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -59,6 +57,7 @@ import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
+import app.printnest.core.ui.isSideways
 import app.printnest.render.share.Signs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -76,8 +75,7 @@ fun SignDialog(signs: Signs, onDismiss: () -> Unit, onPick: (String) -> Unit) {
     var deleting by remember { mutableStateOf(false) }
     if (deleting) AskFirst(stringResource(R.string.parts_delete_saved_signatures), "", stringResource(R.string.parts_delete), { deleting = false }) { scope.launch { saved.forEach { signs.delete(it) }; version++ } }
     val use: () -> Unit = { scope.launch { Mishaps.guard { signs.addSignature(drawn(lines, ink.toArgb())) }?.let(onPick) } }
-    val window = LocalWindowInfo.current.containerSize
-    val sideways = window.width > window.height && with(LocalDensity.current) { window.height.toDp() } < LOW
+    val sideways = isSideways()
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.padding(if (sideways) 8.dp else 16.dp), shape = MaterialTheme.shapes.extraLarge) {
             if (sideways) {
@@ -184,6 +182,4 @@ private const val SHAPE = 2.1f
 /** The thickness of the pen, as a part of the width. */
 private const val PEN = 1 / 150f
 
-/** Below this height the place to sign and the buttons stand next to each other. */
-private val LOW = 520.dp
 private val BLUE = Color(0xFF12308F)

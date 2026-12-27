@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +53,7 @@ import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrintRuns
 import app.printnest.print.service.RunState
@@ -137,7 +139,7 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when (now) {
                     Stage.PRINTING -> Printing(s, viewModel, leave, onQueue)
-                    Stage.COVER -> CoverStep(s?.jobs?.firstOrNull()?.printerName.orEmpty(), viewModel::printCover, { s?.nextCover?.let { onCover(it.document) } }, viewModel::skipCover, Modifier.widthIn(max = 520.dp), enabled = !sending)
+                    Stage.COVER -> CoverStep(s?.jobs?.firstOrNull()?.printerName.orEmpty(), viewModel::printCover, { s?.nextCover?.let { onCover(it.document) } }, viewModel::skipCover, Modifier.widthIn(max = if (isSideways()) 860.dp else 520.dp), enabled = !sending)
                     Stage.DONE -> Done(s?.partly == true, leave) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
                     Stage.STOPPED -> Stopped(viewModel, leave)
                     Stage.PROBLEM -> s?.failed?.let { Problem(it, viewModel, onQueue) }
@@ -152,7 +154,7 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
 private fun Printing(s: RunState?, viewModel: RunViewModel, onHome: () -> Unit, onQueue: () -> Unit) {
     val job = s?.going
     val color = (job ?: s?.jobs?.firstOrNull())?.settings?.color != ColorMode.MONO
-    GuideArt(if (color) Guide.PRINT_COLOR else Guide.PRINT, Modifier.widthIn(max = 420.dp).fillMaxWidth(), seconds = 3f)
+    GuideArt(if (color) Guide.PRINT_COLOR else Guide.PRINT, if (isSideways()) Modifier.height(130.dp) else Modifier.widthIn(max = 420.dp).fillMaxWidth(), seconds = 3f)
     Text(if (job?.state == JobState.NEEDS_ATTENTION) job.errorTitle.ifBlank { stringResource(R.string.preview_printer_needs) } else stringResource(R.string.preview_printer_working), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
     if (job?.state == JobState.NEEDS_ATTENTION && job.errorNextStep.isNotBlank()) Note(job.errorNextStep, warning = true)
     Panel(Modifier.widthIn(max = 520.dp)) {
@@ -196,7 +198,7 @@ private fun Waiting() = Row(verticalAlignment = Alignment.CenterVertically, hori
 
 @Composable
 private fun Done(partly: Boolean, onHome: () -> Unit, onSend: () -> Unit) {
-    GuideArt(Guide.READY, Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 260.dp))
+    GuideArt(Guide.READY, if (isSideways()) Modifier.height(130.dp) else Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 260.dp))
     Text(if (partly) stringResource(R.string.preview_other_papers_printer) else stringResource(R.string.preview_everything_printer), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
     BigButton(stringResource(R.string.preview_next_document), onHome, Modifier.widthIn(max = 520.dp).fillMaxWidth(), icon = Ui.drawable.ic_add)
     BigButton(stringResource(R.string.preview_send_pdf_customer), onSend, Modifier.widthIn(max = 520.dp).fillMaxWidth(), icon = Ui.drawable.ic_chat, tonal = true)

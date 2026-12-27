@@ -95,6 +95,7 @@ import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import app.printnest.render.OpenFiles
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -185,7 +186,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
                 }
                 val add: () -> Unit = { more.launch(OpenFiles.Request(OpenFiles.ALL, downloads = true)) }
                 val room = maxHeight
-                if (maxWidth >= 720.dp) {
+                if (maxWidth >= 720.dp || isSideways()) {
                     Row(Modifier.fillMaxSize()) {
                         Column(Modifier.weight(1.15f).fillMaxHeight()) {
                             DocumentChips(state, viewModel, add) { links.view(document.id) }

@@ -17,17 +17,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,6 +69,7 @@ import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
+import app.printnest.core.ui.isSideways
 import app.printnest.render.MarkKind
 import app.printnest.render.PageMark
 import app.printnest.render.PdfMarks
@@ -92,6 +99,9 @@ class MarkupState(start: List<PageMark>) {
     val color: Int get() = chosen?.color ?: of(tool)
     var width by mutableFloatStateOf(2.5f)
     var selected by mutableStateOf<Long?>(null)
+
+    /** The place to sign is open. It belongs to the page and not to the tools, so that it stays when the phone is turned. */
+    internal var signing by mutableStateOf(false)
     private val past = ArrayDeque<List<PageMark>>()
     private val future = ArrayDeque<List<PageMark>>()
     var steps by mutableIntStateOf(0)
@@ -168,9 +178,36 @@ class MarkupState(start: List<PageMark>) {
 @Composable
 fun rememberMarkup(key: Any?, start: List<PageMark>): MarkupState = remember(key) { MarkupState(start) }
 
+/** A page with its tools below it, or beside it when the phone lies on its side. */
+@Composable
+fun Bench(top: @Composable () -> Unit, tools: @Composable (Modifier) -> Unit, page: @Composable (Modifier) -> Unit) {
+    val sideways = isSideways()
+    val color = MaterialTheme.colorScheme.surfaceContainer
+    Scaffold(
+        topBar = top, bottomBar = { if (!sideways) Surface(color = color, shadowElevation = 12.dp) { tools(Modifier.navigationBarsPadding().padding(vertical = 10.dp)) } },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+    ) { padding ->
+        // The page keeps its place in this row, so that nothing that was begun on it is lost when the phone is turned.
+        Row(Modifier.fillMaxSize().padding(padding)) {
+            page(Modifier.weight(1f).fillMaxHeight())
+            if (sideways) Surface(Modifier.width(300.dp).fillMaxHeight(), color = color) { tools(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp)) }
+        }
+    }
+}
+
+/** Puts a kept picture or signature into the middle of a page. [wide] is a part of its width. */
+private fun MarkupState.put(signs: Signs, page: Int, size: SizePt, name: String, wide: Float) {
+    val picture = signs.load(name) ?: return
+    val h = wide * size.width / size.height * picture.height / picture.width
+    val mark = PageMark(id(), page, MarkKind.PICTURE, listOf(0.5f - wide / 2, 0.5f - h / 2, 0.5f + wide / 2, 0.5f + h / 2), picture = name)
+    add(mark)
+    tool = null
+    selected = mark.id
+}
+
 /** One page with its marks. [size] is its size in points, [background] draws the page itself. */
 @Composable
-fun MarkupPage(state: MarkupState, page: Int, size: SizePt, painter: PdfMarks, modifier: Modifier = Modifier, background: @Composable () -> Unit) {
+fun MarkupPage(state: MarkupState, page: Int, size: SizePt, painter: PdfMarks, signs: Signs, modifier: Modifier = Modifier, background: @Composable () -> Unit) {
     var writing by remember { mutableStateOf<PageMark?>(null) }
     var fresh by remember { mutableStateOf<PageMark?>(null) }
     val touch = Modifier.pointerInput(page, size) { board(state, page, size, painter, { fresh = it }, { writing = it }) }
@@ -195,6 +232,7 @@ fun MarkupPage(state: MarkupState, page: Int, size: SizePt, painter: PdfMarks, m
             }
         }
     }
+    if (state.signing) SignDialog(signs, { state.signing = false }) { name -> state.signing = false; state.put(signs, page, size, name, 0.32f) }
     writing?.let { mark ->
         TextDialog(mark, { writing = null }) { done ->
             writing = null
@@ -332,17 +370,8 @@ private class ToolLook(val kind: MarkKind?, val icon: Int, val label: String)
 @Composable
 fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, size: SizePt, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    var signing by remember { mutableStateOf(false) }
     var pulling by remember { mutableStateOf(false) }
-    fun put(name: String, wide: Float) {
-        val picture = signs.load(name) ?: return
-        val h = wide * size.width / size.height * picture.height / picture.width
-        val mark = PageMark(state.id(), page, MarkKind.PICTURE, listOf(0.5f - wide / 2, 0.5f - h / 2, 0.5f + wide / 2, 0.5f + h / 2), picture = name)
-        state.add(mark)
-        state.tool = null
-        state.selected = mark.id
-    }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { scope.launch { Mishaps.guard { signs.addPicture(it) }?.let { name -> put(name, 0.4f) } } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { scope.launch { Mishaps.guard { signs.addPicture(it) }?.let { name -> state.put(signs, page, size, name, 0.4f) } } } }
     val tools = listOf(
         ToolLook(null, Ui.drawable.ic_open_with, stringResource(R.string.parts_move)), ToolLook(MarkKind.TEXT, Ui.drawable.ic_text_fields, stringResource(R.string.parts_text)), ToolLook(MarkKind.PEN, Ui.drawable.ic_edit, stringResource(R.string.parts_pen)), ToolLook(MarkKind.HIGHLIGHT, Ui.drawable.ic_ink_highlighter, stringResource(R.string.parts_marker)),
         ToolLook(MarkKind.CHECK, Ui.drawable.ic_check, stringResource(R.string.parts_tick)), ToolLook(MarkKind.CROSS, Ui.drawable.ic_close, stringResource(R.string.parts_cross)), ToolLook(MarkKind.COVER, Ui.drawable.ic_ink_eraser, stringResource(R.string.parts_cover_up)), ToolLook(MarkKind.BOX, Ui.drawable.ic_crop_square, stringResource(R.string.parts_box)),
@@ -389,12 +418,11 @@ fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, si
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             ToolButton(Ui.drawable.ic_undo, stringResource(R.string.parts_undo), state::undo, enabled = state.canUndo)
             ToolButton(Ui.drawable.ic_redo, stringResource(R.string.parts_redo), state::redo, enabled = state.canRedo)
-            ToolButton(Ui.drawable.ic_signature, stringResource(R.string.parts_sign), { signing = true })
+            ToolButton(Ui.drawable.ic_signature, stringResource(R.string.parts_sign), { state.signing = true })
             tools.forEach { t -> ToolButton(t.icon, t.label, { state.tool = t.kind; state.selected = null }, selected = state.tool == t.kind) }
             ToolButton(Ui.drawable.ic_image, stringResource(R.string.parts_picture), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) })
         }
     }
-    if (signing) SignDialog(signs, { signing = false }) { name -> signing = false; put(name, 0.32f) }
 }
 
 @Composable

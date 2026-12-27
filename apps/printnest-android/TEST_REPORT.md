@@ -115,6 +115,8 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Share a file before the first start, share while another screen is open, share words and a web link, own private files refused | PASS | PASS | PASS | PASS | PASS |
 | Every main screen opens. Word file from preview to "Printed". The words of the last business card are there again | PASS | PASS | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | NOT RUN | NOT RUN | PASS | NOT RUN |
+| With the phone on its side: every main screen, photo page, policy with its cover, card editor, calendar, signature, scanning with the glass and the camera | PASS | NOT RUN | NOT RUN | PASS | NOT RUN |
+| Turning the phone in the middle of a signature: the strokes and all other marks stay | PASS | PASS | PASS | PASS | PASS |
 | Epson L3150 that the network knows only as "port 9100": recognised, 3 pages of text, borderless photo and black and white | PASS | PASS | PASS | PASS | PASS |
 | Four photos from the share menu: arrangements, spaces, dragging, crop, filter, full screen, preview | PASS | PASS | PASS | PASS | PASS |
 | Whole, turned, mirrored and cropped photos end up on the page that way. A photo page survives a restart of the screen | PASS | PASS | PASS | PASS | PASS |
@@ -171,6 +173,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 | After **Stop**, the page said "Everything is with the printer". After the queue was cleared, the first page said "Printing" until the app was started again. Found by reading the code | The run knows what was stopped, left out and deleted | `RunStateTest`, `aStoppedRunSaysSo` |
 | Whoever went back while a PDF tool was working could find its result on the page of another tool. Found by reading the code | Going back ends the work | `aToolThatWasLeftStaysSilent` |
 | After **Cover up**, words were written in white as well, so nothing could be seen of them. Found by reading the code | The pen, the marker and the cover each keep a colour of their own | `wordsOverACoveredPlaceAreSeen` |
+| Turning the phone threw away what was being written on a page, and closed the place to sign. On its side, the button below that place could not be reached, and the camera page showed its frame in the wrong place. Found by reading the code | Pages go on living when the phone is turned, and tools stand beside the page on a low screen | `marksAndPagesAreKept`, `ScreensTest` and others with the phone on its side |
 | Words that were covered up in a PDF could still be copied out of the file, as in most programs. Found by the test for the fault above | A page with a cover becomes a sharp picture, and nothing else of it stays in the file | `wordsOverACoveredPlaceAreSeen` |
 | **Turn** in the cutting tool showed nothing before **Done**, and a passport photo that was turned there lost its shape. Found by reading the code | The photo turns at once, and the cut keeps its shape | `aPassportSheetGetsItsPhoto`, `CarryTest` |
 | A signature on a scanned page stayed where it was when the page was turned or cut afterwards. Found by reading the code | It goes with the page | `writingStaysOnItsPlace`, `CarryTest` |

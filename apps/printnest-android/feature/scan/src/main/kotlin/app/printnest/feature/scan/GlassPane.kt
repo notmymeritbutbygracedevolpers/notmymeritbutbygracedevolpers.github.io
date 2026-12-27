@@ -53,6 +53,7 @@ import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import app.printnest.print.service.GlassDetails
 import app.printnest.render.Quad
 import kotlin.math.hypot
@@ -81,7 +82,7 @@ internal fun GlassPane(g: GlassState, viewModel: ScanViewModel) {
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            if (maxWidth >= 720.dp) {
+            if (maxWidth >= 720.dp || isSideways()) {
                 Row(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1.1f).fillMaxHeight().padding(16.dp), contentAlignment = Alignment.Center) { Glass(g, viewModel, Modifier.fillMaxSize()) }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Choices(g, details, viewModel) }

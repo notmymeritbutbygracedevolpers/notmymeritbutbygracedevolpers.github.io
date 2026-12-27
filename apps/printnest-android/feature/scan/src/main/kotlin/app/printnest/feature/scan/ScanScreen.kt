@@ -47,6 +47,7 @@ import app.printnest.core.ui.Panel
 import app.printnest.core.ui.PermissionGate
 import app.printnest.core.ui.SectionTitle
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import app.printnest.print.service.ScannerChoice
 import app.printnest.print.service.ScannerWay
 import app.printnest.core.ui.R as Ui
@@ -69,7 +70,7 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit,
                 frame = { page -> Scaffold(topBar = { TopBar(stringResource(R.string.scan_scan), leave) }, containerColor = MaterialTheme.colorScheme.background) { padding -> Box(Modifier.padding(padding)) { page() } } },
             ) {
                 // The camera starts anew when the phone is turned, so that its pictures stand upright.
-                key(LocalConfiguration.current.orientation) { CameraPane(state, pages.size, viewModel, pick) }
+                key(LocalConfiguration.current.orientation, isSideways()) { CameraPane(state, pages.size, viewModel, pick) }
             }
         }
         state.place == ScanPlace.GLASS && state.glass != null -> {

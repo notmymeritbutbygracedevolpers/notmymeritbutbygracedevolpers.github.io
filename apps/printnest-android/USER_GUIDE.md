@@ -89,8 +89,8 @@ In a design everything can be tapped: change the words, the letters, the colours
 | **Split** | Every page, some pages each, your own parts, or by size |
 | **Join, or make a PDF** | From PDFs, photos, Word, Excel, PowerPoint, RTF, text, TIFF, HEIC and PSD |
 | **Convert PDF** | To Word, Excel, PowerPoint, JPG, PNG, text or RTF |
-| **Write and sign** | Text, marker, pen, ticks, boxes, your signature. **Cover up** takes away what is below for good: the page becomes a picture, so nobody can copy the hidden words |
-| **Sort pages** | Move, turn, copy, take out, cut the edges, add pages |
+| **Write and sign** | Text, marker, pen, ticks, boxes, your signature. **Cover up** takes away what is below for good: the page becomes a picture, so nobody can copy the hidden words. Turn the phone on its side for more room to sign |
+| **Sort pages** | Move, turn, copy, take out, cut the edges, add pages. Cut edges are hidden, but still in the file. To take words away for good, use **Cover up** |
 | **Read a scan** | Makes scanned letters searchable. English letters and digits, no Malayalam |
 | **Lock, Unlock** | With a password, or without a known one |
 | **Page numbers, Watermark, Turn** | On all pages |

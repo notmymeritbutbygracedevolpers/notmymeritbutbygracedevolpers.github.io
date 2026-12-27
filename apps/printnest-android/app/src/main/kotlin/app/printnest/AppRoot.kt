@@ -73,6 +73,7 @@ import app.printnest.core.ui.Inks
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.halftone
+import app.printnest.core.ui.isSideways
 import app.printnest.feature.cover.CoverScreen
 import app.printnest.feature.design.EditorScreen
 import app.printnest.feature.design.GalleryScreen
@@ -142,7 +143,7 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         // The keyboard pushes everything up, so that no field and no button is left behind it.
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-            val wide = maxWidth >= 720.dp
+            val wide = maxWidth >= 720.dp || isSideways()
             val bars = WindowInsets.systemBars.asPaddingValues()
             val padding = PaddingValues(top = bars.calculateTopPadding(), bottom = bars.calculateBottomPadding() + if (wide) 0.dp else 84.dp)
             Row(Modifier.fillMaxSize()) {

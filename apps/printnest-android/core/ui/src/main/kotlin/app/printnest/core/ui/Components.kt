@@ -55,7 +55,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -307,6 +309,13 @@ fun StateView(art: Art, title: String, message: String, modifier: Modifier = Mod
 @Composable
 fun ErrorView(error: PrintError, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}, second: String? = null, onSecond: () -> Unit = {}) =
     StateView(Art.PROBLEM, error.title, "${error.message} ${error.nextStep}", modifier, action, onAction, second, onSecond)
+
+/** True for a phone that lies on its side: wide, and too low for tools above and below a page. The tools stand beside it then. */
+@Composable
+fun isSideways(): Boolean {
+    val window = LocalWindowInfo.current.containerSize
+    return window.width > window.height && with(LocalDensity.current) { window.height.toDp() } < 520.dp
+}
 
 /** One wrong tap must not take away what somebody has made. [what] names it, and [yes] is the button that goes on. */
 @Composable

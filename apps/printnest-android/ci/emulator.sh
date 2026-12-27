@@ -92,25 +92,24 @@ run restarted "RestartTest#theInterruptedJobIsExplained"
 run all-files AllFilesTest
 # Android ends an app that loses this right, so the next step waits a moment.
 if [ "$API" -ge 30 ]; then adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE default; sleep 3; fi
+# The phone on its side: every page has to fit, and everything has to be reachable. A large phone and a small one. The tests turn it.
+if [ "$API" = 26 ] || [ "$API" = 34 ]; then
+  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
+  run screens-sideways ScreensTest -e look sideways
+  run photos-sideways PhotoPageTest -e look sideways
+  run agent-sideways AgentTest -e look sideways
+  run designs-sideways DesignsTest#galleriesAndTheEditor -e look sideways
+  run tools-sideways ToolsTest#marksAndPagesAreKept -e look sideways
+  run scanner-sideways ScannerTest -e look sideways
+fi
 if [ "$API" = 34 ]; then
   adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
   adb shell cmd uimode night yes
   run screens-dark ScreensTest -e look dark
   adb shell cmd uimode night no
   adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
-  # The phone on its side: every page has to fit, and everything has to be reachable.
-  adb shell settings put system accelerometer_rotation 0
-  turn() { adb shell settings put system user_rotation 1; sleep 2; }
-  turn; run screens-sideways ScreensTest -e look sideways
-  turn; run photos-sideways PhotoPageTest -e look sideways
-  turn; run agent-sideways AgentTest -e look sideways
-  turn; run designs-sideways DesignsTest#galleriesAndTheEditor -e look sideways
-  turn; run tools-sideways ToolsTest#marksAndPagesAreKept -e look sideways
-  turn; run scanner-sideways ScannerTest#theGlassWithAFinger -e look sideways
-  adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
   adb shell wm size 1600x2560
   adb shell wm density 320
-  adb shell settings put system user_rotation 1
   run screens-tablet ScreensTest -e look tablet
   run photos-tablet PhotoPageTest -e look tablet
 fi
@@ -122,7 +121,6 @@ adb uninstall "$APP.test" > /dev/null; adb uninstall "$APP" > /dev/null
 if [ "$API" = 34 ]; then
   adb shell wm size reset
   adb shell wm density reset
-  adb shell settings put system user_rotation 0
 fi
 if [ -f apks/published.apk ]; then
   timeout 600 python3 ci/update_check.py apks/published.apk apks/app-release.apk "$OUT/shots" || { echo "FAILED: update from the published version"; FAILED=1; }

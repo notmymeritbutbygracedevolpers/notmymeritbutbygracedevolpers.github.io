@@ -77,6 +77,7 @@ import app.printnest.core.ui.ErrorView
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -125,7 +126,7 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
                 }
             }
             val room = maxHeight
-            if (maxWidth >= 720.dp) {
+            if (maxWidth >= 720.dp || isSideways()) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1.2f).fillMaxHeight()) {
                         Board(state, design, viewModel, fitting, Modifier.weight(1f).fillMaxWidth())

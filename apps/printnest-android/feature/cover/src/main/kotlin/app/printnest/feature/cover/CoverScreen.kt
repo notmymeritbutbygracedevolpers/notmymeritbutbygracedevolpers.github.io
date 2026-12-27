@@ -64,6 +64,7 @@ import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.isSideways
 import app.printnest.render.OpenFiles
 import app.printnest.core.ui.R as Ui
 
@@ -141,7 +142,7 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
                 }
             }
             val room = maxHeight
-            if (maxWidth >= 720.dp) {
+            if (maxWidth >= 720.dp || isSideways()) {
                 Row(Modifier.fillMaxSize()) {
                     canvas(Modifier.weight(1f).fillMaxHeight())
                     Column(Modifier.weight(1.1f).fillMaxHeight()) {

@@ -31,8 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -52,6 +50,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.printnest.core.model.PageLook
 import app.printnest.core.model.Tuning
+import app.printnest.core.parts.Bench
 import app.printnest.core.parts.CropScreen
 import app.printnest.core.parts.CropShape
 import app.printnest.core.parts.LookStrip
@@ -95,31 +94,28 @@ internal fun PagesPane(pile: ScanPile, state: ScanState, viewModel: ScanViewMode
         MarkPage(page, viewModel) { tool = Tool.NONE }
         return
     }
-    Scaffold(
-        topBar = {
+    Bench(
+        top = {
             TopBar(stringResource(R.string.scan_page, pager.currentPage + 1, pages.size), { viewModel.go(ScanPlace.HUB) }) {
                 IconButton({ sending = true }) { Glyph(Ui.drawable.ic_share, label = stringResource(R.string.scan_save_or_send)) }
             }
         },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    when (tool) {
-                        Tool.LOOK -> Looks(page, pages.size, viewModel)
-                        Tool.TUNE -> TuningDials(page.tuning, { t -> viewModel.edit(page.id) { it.copy(tuning = t) } }, Modifier.padding(horizontal = 16.dp))
-                        else -> Unit
-                    }
-                    Tools(page, pages, pager.currentPage, tool, viewModel) { tool = if (tool == it) Tool.NONE else it }
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigButton(stringResource(R.string.scan_add_page), { if (state.glass != null) viewModel.go(ScanPlace.GLASS) else viewModel.go(ScanPlace.CAMERA) }, Modifier.weight(1f), icon = Ui.drawable.ic_add, tonal = true)
-                        BigButton(stringResource(R.string.scan_done), { tool = Tool.DONE }, Modifier.weight(1f), icon = Ui.drawable.ic_check, enabled = !state.busy)
-                    }
+        tools = { m ->
+            Column(m.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                when (tool) {
+                    Tool.LOOK -> Looks(page, pages.size, viewModel)
+                    Tool.TUNE -> TuningDials(page.tuning, { t -> viewModel.edit(page.id) { it.copy(tuning = t) } }, Modifier.padding(horizontal = 16.dp))
+                    else -> Unit
+                }
+                Tools(page, pages, pager.currentPage, tool, viewModel) { tool = if (tool == it) Tool.NONE else it }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BigButton(stringResource(R.string.scan_add_page), { if (state.glass != null) viewModel.go(ScanPlace.GLASS) else viewModel.go(ScanPlace.CAMERA) }, Modifier.weight(1f), icon = Ui.drawable.ic_add, tonal = true)
+                    BigButton(stringResource(R.string.scan_done), { tool = Tool.DONE }, Modifier.weight(1f), icon = Ui.drawable.ic_check, enabled = !state.busy)
                 }
             }
         },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+    ) { m ->
+        Column(m) {
             var zoomed by remember { mutableStateOf(false) }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), key = { pages.getOrNull(it)?.id ?: it }, userScrollEnabled = !zoomed) { i -> pages.getOrNull(i)?.let { BigPage(it, i, viewModel, i == pager.currentPage) { z -> zoomed = z } } }
             if (pages.size > 1) Strip(pages, pager.currentPage, viewModel)
@@ -194,16 +190,12 @@ private fun MarkPage(page: ScanPage, viewModel: ScanViewModel, onClose: () -> Un
     val shelf = viewModel.shelf
     val keep = { viewModel.edit(page.id) { it.copy(marks = markup.marks) }; onClose() }
     val leave = leaving(markup.marks != page.marks, keep, onClose)
-    Scaffold(
-        topBar = { TopBar(stringResource(R.string.scan_write_sign_erase), leave) { IconButton(keep) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.scan_done)) } } },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
-                picture?.let { MarkupBar(markup, viewModel.shelf.marks, viewModel.shelf.signs, 0, ScanShelf.markPage(it), Modifier.navigationBarsPadding().padding(vertical = 10.dp)) }
-            }
-        },
-    ) { padding ->
-        ZoomBox(zoom, Modifier.fillMaxSize().padding(padding), oneFinger = false) {
-            picture?.let { b -> MarkupPage(markup, 0, ScanShelf.markPage(b), shelf.marks, Modifier.padding(16.dp).shadow(6.dp)) { Image(b.asImageBitmap(), null, Modifier.fillMaxSize()) } } ?: CircularProgressIndicator()
+    Bench(
+        top = { TopBar(stringResource(R.string.scan_write_sign_erase), leave) { IconButton(keep) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.scan_done)) } } },
+        tools = { m -> picture?.let { MarkupBar(markup, shelf.marks, shelf.signs, 0, ScanShelf.markPage(it), m) } },
+    ) { m ->
+        ZoomBox(zoom, m, oneFinger = false) {
+            picture?.let { b -> MarkupPage(markup, 0, ScanShelf.markPage(b), shelf.marks, shelf.signs, Modifier.padding(16.dp).shadow(6.dp)) { Image(b.asImageBitmap(), null, Modifier.fillMaxSize()) } } ?: CircularProgressIndicator()
         }
     }
 }

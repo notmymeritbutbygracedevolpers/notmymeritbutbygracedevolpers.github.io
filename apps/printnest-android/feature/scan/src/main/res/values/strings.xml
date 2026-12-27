@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_close_camera">Close the camera</string>
+    <string name="scan_flash">Flash</string>
     <string name="scan_another_app_using_camera">Another app is using the camera</string>
     <string name="scan_auto">Auto</string>
     <string name="scan_by_hand">By hand</string>
-    <string name="scan_flash">Flash</string>
+    <string name="scan_choose_pictures">Choose pictures</string>
     <string name="scan_camera_does_not_answer">The camera does not answer</string>
     <string name="scan_another_app_may_using_close">Another app may be using it. Close that app, or take pictures with your camera app and choose them here.</string>
-    <string name="scan_choose_pictures">Choose pictures</string>
     <string name="scan_hold_still">Hold still</string>
     <string name="scan_point_at_page">Point at the page</string>
     <string name="scan_page_found">Page found</string>

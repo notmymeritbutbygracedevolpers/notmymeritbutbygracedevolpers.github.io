@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.printnest.core.parts.Bench
 import app.printnest.core.parts.CropScreen
 import app.printnest.core.parts.MarkupBar
 import app.printnest.core.parts.MarkupPage
@@ -88,19 +89,18 @@ internal fun MarkPane(state: ViewerState, viewModel: ViewerViewModel) {
     val zoom = rememberZoom()
     val image by produceState<Bitmap?>(null, page) { value = viewModel.page(page, 1500) }
     val leave = leaving(markup.marks.isNotEmpty(), { viewModel.saveMarks(markup.marks) }) { viewModel.setMode(ViewerMode.READ) }
-    Scaffold(
-        topBar = {
+    Bench(
+        top = {
             TopBar(stringResource(R.string.viewer_page_2, page + 1, state.sizes.size), leave) {
                 IconButton({ page--; zoom.fit() }, enabled = page > 0) { Glyph(Ui.drawable.ic_arrow_back, label = stringResource(R.string.viewer_page_before)) }
                 IconButton({ page++; zoom.fit() }, enabled = page < state.sizes.size - 1) { Glyph(Ui.drawable.ic_arrow_forward, label = stringResource(R.string.viewer_next_page)) }
                 IconButton({ viewModel.saveMarks(markup.marks) }, enabled = markup.marks.isNotEmpty() && !state.busy) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.viewer_done)) }
             }
         },
-        bottomBar = { Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) { MarkupBar(markup, viewModel.marks, viewModel.signs, page, size, Modifier.navigationBarsPadding().padding(vertical = 10.dp)) } },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) { padding ->
-        ZoomBox(zoom, Modifier.fillMaxSize().padding(padding), oneFinger = false) {
-            MarkupPage(markup, page, size, viewModel.marks, Modifier.padding(12.dp).shadow(6.dp).background(Color.White)) { image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) } ?: CircularProgressIndicator() }
+        tools = { m -> MarkupBar(markup, viewModel.marks, viewModel.signs, page, size, m) },
+    ) { m ->
+        ZoomBox(zoom, m, oneFinger = false) {
+            MarkupPage(markup, page, size, viewModel.marks, viewModel.signs, Modifier.padding(12.dp).shadow(6.dp).background(Color.White)) { image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) } ?: CircularProgressIndicator() }
         }
     }
 }

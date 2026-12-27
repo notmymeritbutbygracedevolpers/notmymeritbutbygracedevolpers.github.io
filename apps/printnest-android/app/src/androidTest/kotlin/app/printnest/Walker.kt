@@ -42,7 +42,8 @@ private const val SIDEWAYS = "sideways"
 /** Finds things on the screen and presses them. The name of the test is the start of the name of every picture that is kept. Only a test about errors [expects] one. */
 class Walker(private val app: ComposeTestRule, name: String, private val expects: Boolean = false) {
     val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-    private val prefix = if (name != SIDEWAYS && InstrumentationRegistry.getArguments().getString("look") == SIDEWAYS) "$SIDEWAYS-$name" else name
+    private val onItsSide = InstrumentationRegistry.getArguments().getString("look") == SIDEWAYS
+    private val prefix = if (name != SIDEWAYS && onItsSide) "$SIDEWAYS-$name" else name
 
     fun shows(text: String): Boolean = app.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     fun names(description: String): Boolean = app.onAllNodes(hasContentDescription(description, substring = true)).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -129,6 +130,7 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
         device.setOrientationLeft()
         settle()
         steps()
+        if (onItsSide) return
         device.setOrientationNatural()
         settle()
     }
@@ -148,6 +150,7 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
     }
 
     fun start() {
+        if (onItsSide) turned {}
         app.waitForIdle()
         if (shows("Start")) {
             shot("00-welcome")
