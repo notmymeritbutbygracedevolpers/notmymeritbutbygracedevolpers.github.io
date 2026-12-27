@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.convert.office.OfficeWriter
 import app.printnest.core.model.PageLook
 import app.printnest.render.ImageTools
+import app.printnest.render.ImportResult
 import app.printnest.render.PdfOutput
 import app.printnest.render.PdfPages
 import app.printnest.render.PdfPagesTool
@@ -28,6 +29,9 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import java.io.File
+import java.util.Random
+import java.util.zip.ZipFile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -35,9 +39,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Random
-import java.util.zip.ZipFile
 
 /** Shrinking, splitting, converting, reading and locking PDF files, and the page that shows a document. */
 @RunWith(AndroidJUnit4::class)
@@ -127,7 +128,7 @@ class ToolsTest {
         assertTrue("quick brown fox" in words && "Page 10 of 10" in words)
         // The app can open what it has written.
         val again = runBlocking { Support.hooks.importer().import(listOf(Support.made("again.docx", out.readBytes()))) }
-        assertTrue(again.toString(), again is app.printnest.render.ImportResult.Ready)
+        assertTrue(again.toString(), again is ImportResult.Ready)
     }
 
     /** The eyes of the app are part of the APK, so they work without Google services and without the internet. */

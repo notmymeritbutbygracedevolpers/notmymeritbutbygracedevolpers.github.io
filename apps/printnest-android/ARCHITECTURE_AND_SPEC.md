@@ -9,7 +9,7 @@ The master prompt asked for six answers first. The project owner asked for a com
 | Minimum Android | 8.0, API 26 | Default |
 | Test printers | Virtual printers, one of them an Epson L3150 on the USB port of the phone | Default. Nothing here was verified on real hardware by the developer |
 | Office files | Built-in light renderer, plus hand-off of old formats | Default. Keeps the app small and files on the phone |
-| Camera scanner | ML Kit document scanner, plus a photo route that works without Google Play services | Default, with a fallback so that no phone is left out |
+| Camera scanner | Its own camera page with CameraX. The page is found by the app's own edge finder | The first versions used the ML Kit document scanner. It belongs to Google Play services, so it is missing on some phones and cannot be tested on an emulator |
 | Look | Material 3 Expressive, light and dark, tonal cards | Default. Wallpaper colours are one of five themes |
 | Distribution | Signed APK on GitHub Releases | Default |
 
@@ -21,7 +21,12 @@ Other decisions:
 - **Own IPP client.** Standard Android HTTP clients cannot run over USB. One small client works over TCP, TLS, USB and Wi-Fi Direct.
 - **A driver for Epson inkjets.** They are the most common home printers in India and take neither PCL nor PostScript. The first version refused them. Their language ESC/P-R is documented by Epson's own open-source driver, so it was added for all 586 models that this driver lists.
 - **The printer on the cable comes first.** Whoever plugs a printer in wants to use it. `UsbCable` follows the port, saves a new printer by itself and makes it the active one while it is plugged in.
-- **No "All files access".** Listing the PDFs of all other apps would need Android's broadest storage permission, which the specification rules out. The Downloads list of Android, connected folders and recent files do the job without it.
+- **"All files access" is a choice of the user.** The first specification ruled it out. The owner then asked for it as a question that each user answers. It is off at first, asked once on Home with a plain explanation, and can be changed in Settings. Everything works without it.
+- **The scanner of an Epson all-in-one** is spoken to in its own language (ESC/I-2), over the cable through a second USB interface, and over the network through port 1865. Epson's small printers offer no driverless scanner over USB. Scanning and printing use different interfaces, so they do not disturb each other.
+- **Policy covers are drawn dot for dot like the owner's web page**: 794 x 1123 dots of 1/96 inch, the same typeface, line heights, letter spacing and turning points. One painter serves the screen, the PDF and the pictures. A test compares it with a picture that Chrome has drawn from that page.
+- **Designs are data, not pictures.** A funeral card or a calendar is a list of texts, photos, ornaments and month grids in millimetres. The same steps are drawn on the screen, into the PDF and into SVG. Ornaments are drawn by code, so they stay sharp on a banner.
+- **Policies are read by position, not by one template.** The reader looks for labels and what stands beside or below them, and checks the amount against the words on the same paper. It never guesses hidden digits of a phone number.
+- **Letters on scans** are read by ML Kit's text recognition, bundled in the APK. It knows Latin letters. There is no model for Malayalam.
 - **No WorkManager.** A print job is something the user started and wants now. A foreground service of type `connectedDevice` fits better.
 - **Network scanning from all-in-one printers is included**, because the owner asked for all features. SMB printers are not.
 
@@ -39,7 +44,8 @@ All versions are pinned in `gradle/libs.versions.toml`. They were read from the 
 | Navigation / Lifecycle | 2.10.2 / 2.11.1 |
 | Coroutines | 1.11.0 |
 | PdfBox-Android | 2.0.27.0 |
-| ML Kit document scanner | 16.0.0 |
+| CameraX | 1.6.1 |
+| ML Kit text recognition (bundled) | 16.0.1 |
 | ZXing core | 3.6.0 |
 
 There is no advertising or tracking library. ML Kit brings Google's `datatransport` library, which would send usage figures. The manifest removes its `TransportBackendDiscovery` entry, so it finds nowhere to send them. CI stops the build if that entry, or a known advertising or analytics library, comes back.
@@ -55,29 +61,37 @@ There is no advertising or tracking library. ML Kit brings Google's `datatranspo
 | ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION | up to 32 | Older Android needs location for Bluetooth and Wi-Fi Direct search | The same moments |
 | FOREGROUND_SERVICE, FOREGROUND_SERVICE_CONNECTED_DEVICE | all, 34 and up | Keeps a running job alive | Granted at install |
 | POST_NOTIFICATIONS | 33 and up | Progress of a job | At the first print |
-| READ_CONTACTS | all | Contact list template | When that template is used |
+| READ_CONTACTS | all | Phone number of a customer, addresses, contact list | When the user asks for contacts |
+| CAMERA | all | Scanning with the camera | When the camera page is opened |
+| MANAGE_EXTERNAL_STORAGE | 30 and up | Lists the newest PDFs, documents and pictures of the phone | Only when the user says yes on Home or in Settings |
+| READ_EXTERNAL_STORAGE | up to 29 | The same | The same |
+| WRITE_EXTERNAL_STORAGE | up to 28 | "Save on this phone" | When something is saved |
 
-There is no storage permission. There is no CAMERA permission either: ML Kit and the phone's own camera app take the pictures. Every permission that is asked for has an explanation, a denied state and a "blocked, open Settings" state.
+Every permission that is asked for has an explanation, a denied state and a "blocked, open Settings" state.
 
 ## 4. Modules
 
 ```
 app                 start-up, navigation, welcome, manifest
-core/model          paper, settings, page ranges, layout, printers, errors, job states   (pure Kotlin)
-core/data           Room, DataStore, repositories
+core/model          paper, settings, page ranges, layout, printers, errors, job states, habits, page filters, TIFF and PSD  (pure Kotlin)
+core/policy         reads insurance policies, addresses, dates, amounts, PIN codes, matches contacts, fills covers          (pure Kotlin)
+core/design         designs, ornaments, templates, calendars, moving guides, SVG                                            (pure Kotlin)
+core/data           Room, DataStore, repositories, crash note
 core/ui             theme, components, illustrations, icons, permission screens
+core/parts          crop, zoom, marks, signature, save and send, contact picker, guides: used by several features
 print/ipp           IPP messages, HTTP client, printer attributes                         (pure Kotlin)
 print/raster        PWG Raster, Apple Raster, PCL 5, PostScript, Epson ESC/P-R             (pure Kotlin)
 print/escpos        ESC/POS, TSPL, ZPL, dithering                                         (pure Kotlin)
 print/net           TCP, pinned TLS, LPD, SNMP, address search, connection check          (pure Kotlin)
-print/transport     Bluetooth, Bluetooth LE, USB, Wi-Fi Direct
+print/transport     Bluetooth, Bluetooth LE, USB for printing and for scanning, Wi-Fi Direct
 print/discovery     mDNS, USB and Bluetooth lists, merging of duplicates
-print/service       USB follower, job queue, print engine, foreground service, Android print service
-render              PDF pages, sheets and bands, import, connected folders, web to PDF, photo pages, templates
-convert/office      DOCX, XLSX, PPTX, CSV and Markdown to HTML                            (pure Kotlin)
-scan/escl           network scanner client                                                (pure Kotlin)
-feature/*           home, photos, preview, printers, scan, web, templates, history, tools, settings
-ci                  virtual printers, test files and checks for GitHub Actions
+print/service       USB follower, job queue, runs of several jobs, scanner gateway, print engine, foreground and Android print service
+render              PDF pages, sheets and bands, import, folders, web to PDF, photo pages, covers, designs, scans, PDF tools, sharing
+convert/office      DOCX, XLSX, PPTX, RTF, CSV, Markdown to HTML, and pages to DOCX, XLSX, PPTX, RTF  (pure Kotlin)
+scan/escl           driverless network scanner client                                     (pure Kotlin)
+scan/epson          Epson scanner client, ESC/I-2                                         (pure Kotlin)
+feature/*           home, photos, preview, viewer, cover, design, printers, scan, web, templates, history, tools, settings
+ci                  virtual printers and scanner, test files and checks for GitHub Actions
 ```
 
 The pure Kotlin modules have no Android imports, so their output is tested byte by byte on a normal computer.
@@ -90,7 +104,7 @@ Room database, version 2. Complex values are stored as JSON. Version 1 (PrintNes
 - **jobs:** `id` (key), `title`, `printer_id`, `printer_name`, `document_path`, `page_count`, `settings` (JSON), `state`, `sheets_done`, `sheets_total`, `error_title`, `error_message`, `error_next_step`, `can_retry` (new in version 2), `format`, `created_at`, `finished_at`
 - **recents:** `document_id` (key), `title`, `kind`, `pages`, `opened_at`
 
-DataStore keeps the light or dark choice, the colour theme, and whether the welcome was shown. Documents live in private cache folders. They are removed after 30 days, or the oldest first when they take up more than 700 MB, unless a job still needs them. Android itself keeps the list of connected folders.
+DataStore keeps the light or dark choice, the colour theme, whether the welcome was shown, the switch for the cable, the usual copies for each kind of paper, and the user's own address for envelopes. Covers and seals are in `covers.json`, designs, signatures and scans in folders of their own, all in the private storage of the app. Documents live in private cache folders. They are removed after 30 days, or the oldest first when they take up more than 700 MB, unless a job still needs them. Android itself keeps the list of connected folders.
 
 ## 6. Interfaces and job states
 
@@ -116,13 +130,15 @@ Every unfinished state can also end in CANCELLED or FAILED.
 Every finished state can go back to QUEUED (Retry, Print again).
 ```
 
+Several jobs that belong together form a **run**: every document once for each way of printing it, then the covers. `PrintRuns` starts them in order and waits with the covers until the user says that the empty cover is in the tray.
+
 A job that was cut off because the app was closed is marked FAILED with "Interrupted" at the next start. It is not repeated by itself, because part of it may already be on paper.
 
 ## 7. Screens
 
 | Screen | Loading | Empty | Error and denied states |
 |---|---|---|---|
-| Home | "Hello" card until printers are read | "Let's find your printer" | Printer on the cable that needs permission or is not understood. Locked, damaged or unsupported file dialogs |
+| Home | Yellow lamp until printers are read | Red lamp, "Add a printer" | Printer on the cable that needs permission or is not understood. Locked, damaged or unsupported file dialogs |
 | Files | Progress bar while folders are read | Invitation to connect a folder | No folder app on this phone |
 | USB cable | "Getting your printer ready" | Steps for this brand of phone | No USB port for devices, OTG off, other device, permission missing, private language |
 | Photo page | Progress circle | "Put photos on a page" | Photo that cannot be opened, not enough memory |
@@ -130,7 +146,12 @@ A job that was cut off because the app was closed is marked FAILED with "Interru
 | Printers | Progress circle | Nest illustration and "Find printers" | Status label on each printer |
 | Add printer | Search animation | Advice on what to check while the search goes on | Bluetooth off, permission denied, permission blocked, wrong address |
 | Printer details | Checking | Not possible | Step-by-step connection check names the step that failed |
-| Scan | Progress while scanning | Three ways to start | Scanner busy or empty, no Google Play services |
+| Scan | "Waking the scanner", progress with the picture growing | Camera, printer and pictures to choose from | Scanner busy, cover open, no camera, permission denied. Pages wait when the app is closed |
+| Policy cover | Progress while a PDF is read | An empty cover with the seal | PDF without a policy: the fields are filled by hand |
+| Viewer | Progress circle | "There are no letters here" for pictures | Locked and damaged files |
+| Printing | Moving picture of what the printer does | Not possible | Reason, next step, Try again. Asks before a cover is printed |
+| Gallery and editor | Samples appear one by one | "Everything you make is kept here" | Photo that cannot be opened, not enough memory |
+| PDF tools | Progress bar | What to choose | A size that cannot be reached, wrong password, wrong page range |
 | Web page | Progress bar | Illustration and address bar | Page did not load, warning on http pages |
 | Create | Not needed | Tiles | Missing photo or text explained on the form |
 | Print queue | Progress bar per job | "Nothing printed yet" | Reason and next step on each failed job |
@@ -150,6 +171,7 @@ Phones have a floating bar at the bottom, wide screens a rail at the side. Touch
 | USB | Class 7: bulk transfer (protocols 1 and 2) and IPP over USB (4), IEEE 1284 device ID, port status for "out of paper" | IPP over USB: yes |
 | Wi-Fi Direct | Joins the group, then IPP or port 9100 | With IPP |
 | eSCL | Scanner capabilities, scan job, pages | Not applicable |
+| Epson ESC/I-2 | Scanner over USB interface 0 or network port 1865: questions about the scanner, settings, picture as JPEG in blocks | Not applicable |
 
 Format chosen for each job, first match wins: PDF, PWG Raster, Apple Raster, JPEG (all over IPP), ESC/P-R, PostScript, PCL 5, ESC/POS, TSPL, ZPL. If nothing matches, nothing is sent.
 
@@ -173,21 +195,30 @@ A page is divided in two again and again until there is one part for each photo.
 | File | Support |
 |---|---|
 | PDF | Full, including locked files when you know the password. A PDF whose author forbids printing is not printed |
-| JPG, PNG, WEBP, BMP, GIF | Full. GIF uses the first frame |
+| JPG, PNG, WEBP, BMP, GIF, HEIC (Android 9 and newer) | Full. GIF uses the first frame |
+| TIFF, PSD | The first page of a TIFF in the usual packings, and the finished picture inside a Photoshop file with 8 bits |
+| AI | When Illustrator has saved it with its PDF inside, which is usual |
 | TXT, CSV, Markdown, HTML | Full, with detection of the text encoding |
-| DOCX, XLSX, PPTX | Text, tables, pictures, basic styles. Shows a notice when something cannot be kept |
+| DOCX, XLSX, PPTX, RTF | Text, tables, pictures, basic styles. Shows a notice when something cannot be kept |
 | DOC, XLS, PPT | Passed on to an Office app |
+| INDD | Not possible. Only InDesign itself can read it |
 
 ## 9. Known limits
 
 - **Not verified on hardware by the developer.** Everything was tested against virtual printers. See `TEST_REPORT.md`.
-- Epson inkjets print colour and black, on paper from the rear feed or cassette. Ink levels, head cleaning and scanning over USB are not supported.
+- Epson inkjets print colour and black, on paper from the rear feed or cassette. Ink levels and head cleaning are not supported.
 - Canon, HP and Brother inkjets that have neither IPP nor PCL 5 cannot be used over USB. They usually work over Wi-Fi.
 - Printers that accept only their maker's private language cannot work. PrintNest detects many of them and says so.
 - Word, Excel and PowerPoint layouts can differ from Microsoft Office. Charts, SmartArt, macros and unusual fonts are not drawn. PowerPoint animations are ignored.
 - "Sent" does not prove that paper came out.
 - Bluetooth LE printers have no common standard. Support is best effort.
-- The smart scanner needs Google Play services and downloads its module on first use.
+- Scanning speaks Epson's ESC/I-2 and the driverless eSCL. Other scanners on the cable are not supported.
+- Reading letters on scans works for Latin letters and digits, not for Malayalam.
+- An app cannot press the OTG switch of a phone. PrintNest opens the settings and switches only its own use of the cable.
+- No file can be made as small as wanted without any loss. PrintNest packs without loss first, then packs photos tighter, and says when a size cannot be reached.
+- PDF to Word or Excel keeps words and tables. Colours, lines and pictures are only kept in the "looks exactly the same" way, where each page is a picture.
+- WhatsApp has no official way to hand a file to one chosen person. PrintNest uses the way that WhatsApp's own shortcut uses, and falls back to WhatsApp's list.
+- Asking others for a signature needs a server. PrintNest has none, so a paper is signed here or sent for signing.
 - Ink levels and tray lists appear only when the printer reports them.
 - Shared Windows (SMB) printers, email printing and vendor clouds are not supported.
 - Error texts are in English only.
@@ -199,6 +230,9 @@ A page is divided in two again and again until there is one part for each photo.
 |---|---|
 | USB | A printer made of software (`ci/usb_printer.py`) is plugged into the test computer with the kernel's USB/IP port and handed on to the emulator. Android's own USB code finds it, asks for permission and prints on it. What arrives is decoded and compared with the file |
 | Epson | A second decoder, written for the tests, checks every command. A network printer that answers like an L3150 on port 9100 |
+| Epson scanner | `ci/epson_scanner.py` answers like the scanner of an L3150, on the USB port and on port 1865. The program `scanimage` of the SANE project scans from it as well, so both sides follow the same language |
+| Covers | Picture by picture comparison with Chrome |
+| Policies | Made-up policies, set like the real ones of four insurers |
 | Protocols and encoders | Exact-byte and malformed-input tests on the computer. Output of every page language is decoded again and compared with the source image |
 | IPP | CUPS `ippeveprinter` as three virtual printers: PDF, PWG only, Apple Raster only |
 | Port 9100, LPD | A capture server. What it receives is decoded and checked |

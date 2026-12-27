@@ -25,18 +25,19 @@ import app.printnest.core.design.Post
 import app.printnest.core.design.PostStyle
 import app.printnest.core.design.Sheet
 import app.printnest.core.design.Sheets
+import app.printnest.core.design.TextItem
 import app.printnest.render.ImageTools
 import app.printnest.render.PdfPages
 import app.printnest.render.design.PictureFormat
+import java.io.File
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.File
-import kotlin.math.ceil
-import kotlin.math.roundToInt
 
 /** Funeral cards, calendars, addresses, copies of cards and passport photos: drawn by the phone, and opened through the screen. */
 @RunWith(AndroidJUnit4::class)
@@ -145,7 +146,7 @@ class DesignsTest {
         walk.wait("Drawing", 60)
         Thread.sleep(2_000)
         walk.shot("09-memorial-editor")
-        val name = Memorials.ALL[0].on(Sheets.CARD_4X6).pages[0].items.filterIsInstance<app.printnest.core.design.TextItem>().first { it.role.contains("name", ignoreCase = true) }
+        val name = Memorials.ALL[0].on(Sheets.CARD_4X6).pages[0].items.filterIsInstance<TextItem>().first { it.role.contains("name", ignoreCase = true) }
         app.onAllNodes(hasText(name.text) and hasSetTextAction()).onFirst().performTextReplacement("THOMAS JOSEPH")
         Espresso.closeSoftKeyboard()
         walk.press("Letters and colour")

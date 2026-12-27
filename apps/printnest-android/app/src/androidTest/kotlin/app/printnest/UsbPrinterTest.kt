@@ -19,6 +19,9 @@ import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
 import app.printnest.core.model.Quality
 import app.printnest.print.service.CableState
+import app.printnest.render.ImageTools
+import java.net.Socket
+import java.util.regex.Pattern
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -30,8 +33,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
-import java.net.Socket
-import java.util.regex.Pattern
 
 /**
  * Prints over the USB port of the phone. ci/usb_printer.py plays an Epson L3150 there: Android sees it as a real device,
@@ -282,7 +283,7 @@ class UsbPrinterTest {
         walk.shot("15-scan-page")
         println("RAN: the scanner was asked for ${printer("scans")}")
         val page = runBlocking { Support.hooks.shelf().open().pages.first() }
-        val scan = app.printnest.render.ImageTools.decode(Support.hooks.shelf().file(page), app.printnest.render.ImageTools.PRINT_PIXELS)
+        val scan = ImageTools.decode(Support.hooks.shelf().file(page), ImageTools.PRINT_PIXELS)
         assertTrue("${scan.width} x ${scan.height}", scan.width > 1500 && scan.height > 1500)
         Support.expect(job(start("photo.jpg", ready()), 120) { it.state.finished }, JobState.SENT)
         println("RAN: ${printer("save usb-after-scan")}")
