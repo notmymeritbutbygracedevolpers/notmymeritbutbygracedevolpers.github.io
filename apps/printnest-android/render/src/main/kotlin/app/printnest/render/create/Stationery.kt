@@ -224,6 +224,9 @@ object Stationery {
     /** False when [text] does not fit this kind of code, for example letters in an EAN-13 number. */
     fun canEncode(text: String, code: CodeKind): Boolean = encode(text, code) != null
 
+    /** The dark and the light fields of a code, row by row. Null when [text] does not fit. */
+    fun pattern(text: String, code: CodeKind): Array<BooleanArray>? = encode(text, code)?.let { m -> Array(m.height) { y -> BooleanArray(m.width) { x -> m[x, y] } } }
+
     private fun encode(text: String, code: CodeKind): BitMatrix? {
         val format = when (code) {
             CodeKind.QR -> BarcodeFormat.QR_CODE

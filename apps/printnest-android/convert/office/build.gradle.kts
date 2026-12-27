@@ -14,5 +14,6 @@ kotlin {
 }
 
 dependencies {
+    api(project(":core:policy"))
     testImplementation(libs.junit)
 }

@@ -18,6 +18,9 @@ rootProject.name = "PrintNest"
 
 include(":app")
 include(":core:model")
+include(":core:policy")
+include(":core:design")
+include(":scan:epson")
 include(":print:ipp")
 include(":print:raster")
 include(":print:escpos")

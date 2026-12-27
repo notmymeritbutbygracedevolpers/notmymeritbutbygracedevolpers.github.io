@@ -148,6 +148,27 @@ object PdfOutput {
         }
     }
 
+    /** Adds a page that is filled by a picture in JPEG format, without packing it a second time. */
+    fun addPicturePage(document: PDDocument, jpeg: ByteArray, size: SizePt) {
+        val page = PDPage(PDRectangle(size.width, size.height))
+        document.addPage(page)
+        val image = JPEGFactory.createFromByteArray(document, jpeg)
+        PDPageContentStream(document, page).use { it.drawImage(image, 0f, 0f, size.width, size.height) }
+    }
+
+    /** JPEG files as pages, each in the size that fits its dots at [dpi]. The files go in as they are, so nothing is lost. */
+    fun fromJpegs(files: List<File>, dpi: Float, out: File) {
+        PDDocument(MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(out.parentFile)).use { document ->
+            for (file in files) {
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+                if (bounds.outWidth <= 0) throw IOException("${file.name} is no picture")
+                addPicturePage(document, file.readBytes(), SizePt((bounds.outWidth * 72 / dpi).coerceIn(MIN_PAGE, MAX_PAGE), (bounds.outHeight * 72 / dpi).coerceIn(MIN_PAGE, MAX_PAGE)))
+            }
+            document.save(out)
+        }
+    }
+
     private fun flatten(bitmap: Bitmap): Bitmap {
         if (!bitmap.hasAlpha()) return bitmap
         val out = Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888)

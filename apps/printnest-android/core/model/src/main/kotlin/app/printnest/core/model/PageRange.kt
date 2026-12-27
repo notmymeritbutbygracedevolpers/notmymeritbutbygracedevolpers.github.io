@@ -72,3 +72,24 @@ object PageRange {
         return out
     }
 }
+
+/** Pages that are ticked one by one, written as a range and back. */
+object PageTicks {
+    /** Zero-based [pages] as text. All pages of the document become a blank text. */
+    fun text(pages: Collection<Int>, pageCount: Int): String {
+        if (pages.size == pageCount && pages.toSet().size == pageCount) return ""
+        return PageRange.toRanges(pages.toList()).joinToString(",") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
+    }
+
+    fun pages(text: String, pageCount: Int): Set<Int> = when (val range = PageRange.parse(text, pageCount)) {
+        is PageRangeResult.Valid -> range.pages.toSet()
+        is PageRangeResult.Invalid -> (0 until pageCount).toSet()
+    }
+
+    /** Takes a page in or out. The last page stays, because a job without pages prints nothing. */
+    fun toggle(text: String, page: Int, pageCount: Int): String {
+        val now = pages(text, pageCount)
+        val next = if (page in now) now - page else now + page
+        return if (next.isEmpty()) text else text(next, pageCount)
+    }
+}

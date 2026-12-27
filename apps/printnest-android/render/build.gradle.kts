@@ -26,6 +26,8 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    api(project(":core:policy"))
+    api(project(":core:design"))
     api(project(":convert:office"))
     api(project(":print:raster"))
     implementation(libs.androidx.core)
@@ -34,6 +36,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.pdfbox)
     implementation(libs.zxing)
+    implementation(libs.mlkit.text)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     testImplementation(libs.junit)

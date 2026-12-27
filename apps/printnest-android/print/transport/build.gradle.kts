@@ -24,6 +24,7 @@ android {
 
 dependencies {
     api(project(":core:model"))
+    api(project(":scan:epson"))
     implementation(libs.androidx.core)
     implementation(libs.coroutines.android)
     testImplementation(libs.junit)
