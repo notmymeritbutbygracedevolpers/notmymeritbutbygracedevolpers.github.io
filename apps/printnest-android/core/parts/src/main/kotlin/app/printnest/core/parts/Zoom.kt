@@ -8,7 +8,9 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -85,3 +87,7 @@ fun ZoomBox(state: ZoomState, modifier: Modifier = Modifier, oneFinger: Boolean 
 }
 
 private const val CLOSER = 2.6f
+
+/** Room for the clock, for bars that are not the usual title bar. */
+@Composable
+fun statusBarHeight(): androidx.compose.ui.unit.Dp = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()

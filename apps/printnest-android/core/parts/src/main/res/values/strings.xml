@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="parts_ready_print_cover">Ready to print the cover?</string>
+    <string name="parts_wait_until_last_page_out">Wait until the last page is out</string>
+    <string name="parts_put_empty_cover_front_paper">Put the empty cover in front of the paper</string>
+    <string name="parts_side_print_faces_end_amount">The side to print faces you, the end for the amount goes in first</string>
+    <string name="parts_print_now">It is in, print now</string>
+    <string name="parts_colour">In colour on %1$s</string>
+    <string name="parts_check_cover_first">Check the cover first</string>
+    <string name="parts_not_now">Not now</string>
     <string name="parts_pull_dots_corners_paper">Pull the dots to the corners of the paper</string>
     <string name="parts_pull_edges_or_corners">Pull the edges or the corners</string>
     <string name="parts_no_clear_edges_here_set">No clear edges here. Set the corners by hand.</string>
@@ -13,7 +21,7 @@
     <string name="parts_got">Got it</string>
     <string name="parts_brightness">Brightness</string>
     <string name="parts_contrast">Contrast</string>
-    <string name="parts_colour">Colour</string>
+    <string name="parts_colour_2">Colour</string>
     <string name="parts_warmth">Warmth</string>
     <string name="parts_marks_page">Marks on this page</string>
     <string name="parts_move">Move</string>

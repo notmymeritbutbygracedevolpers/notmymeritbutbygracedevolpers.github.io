@@ -69,13 +69,16 @@ import app.printnest.core.ui.Illustration
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.halftone
+import app.printnest.feature.cover.CoverScreen
 import app.printnest.feature.history.HistoryScreen
 import app.printnest.feature.home.FilesScreen
 import app.printnest.feature.home.HomeLinks
 import app.printnest.feature.home.HomeScreen
 import app.printnest.feature.home.HomeViewModel
 import app.printnest.feature.photos.PhotosScreen
+import app.printnest.feature.preview.PreviewLinks
 import app.printnest.feature.preview.PreviewScreen
+import app.printnest.feature.preview.RunScreen
 import app.printnest.feature.printers.AddPrinterScreen
 import app.printnest.feature.printers.PrinterDetailsScreen
 import app.printnest.feature.printers.PrintersScreen
@@ -86,6 +89,7 @@ import app.printnest.feature.settings.TextPageScreen
 import app.printnest.feature.templates.CreateScreen
 import app.printnest.feature.templates.MakerScreen
 import app.printnest.feature.tools.ToolsScreen
+import app.printnest.feature.viewer.ViewerScreen
 import app.printnest.feature.web.WebScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.printnest.core.ui.R as Ui
@@ -184,6 +188,8 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
     val back: () -> Unit = { nav.popBackStack() }
     val preview: (String) -> Unit = { nav.navigate("preview/$it") }
     val photos: () -> Unit = { nav.navigate("photos") }
+    val view: (String) -> Unit = { nav.navigate("view/$it") }
+    val cover: (String) -> Unit = { nav.navigate("cover?document=$it") }
     val usb: () -> Unit = { nav.navigate("usb") { launchSingleTop = true } }
     val queue: () -> Unit = {
         nav.popBackStack("home", false)
@@ -220,7 +226,12 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("usb") { UsbScreen(back, { nav.navigate("add") }, queue) }
         composable("printers") { PrintersScreen(padding, { nav.navigate("add") }, { nav.navigate("printer/$it") }) }
         composable("queue") { HistoryScreen(padding, { nav.tab("home") }) }
-        composable("preview/{id}", id) { PreviewScreen(back, { nav.navigate("add") }, { queue() }, photos) }
+        composable("preview/{id}", id) {
+            PreviewScreen(PreviewLinks(back, { nav.navigate("add") }, { nav.popBackStack("home", false); nav.navigate("run") { launchSingleTop = true } }, photos, cover, view))
+        }
+        composable("run") { RunScreen({ nav.popBackStack("home", false) }, queue, cover) }
+        composable("cover?document={document}", listOf(navArgument("document") { type = NavType.StringType; defaultValue = "" })) { CoverScreen(back, preview, { nav.navigate("add") }) }
+        composable("view/{id}?mode={mode}", id + navArgument("mode") { type = NavType.StringType; defaultValue = "" }) { ViewerScreen(back, preview, { next -> nav.popBackStack(); view(next) }, cover) }
         composable("add") { AddPrinterScreen(back, onAdded = { back() }, onUsb = usb) }
         composable("printer/{id}", id) { PrinterDetailsScreen(back, queue, { nav.navigate("scan?scanner=${Uri.encode(it)}") }, usb) }
         composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview, usb) }

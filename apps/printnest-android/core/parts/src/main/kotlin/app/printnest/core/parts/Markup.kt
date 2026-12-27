@@ -292,7 +292,7 @@ fun MarkupBar(state: MarkupState, signs: Signs, page: Int, size: SizePt, modifie
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             COLORS.forEach { c ->
                 val on = state.color == c.toArgb()
-                val name = stringResource(R.string.parts_colour)
+                val name = stringResource(R.string.parts_colour_2)
                 Box(
                     Modifier.size(34.dp).clip(CircleShape).background(c).border(if (on) 4.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape).semantics { contentDescription = name }
                         .clickable(role = Role.Button) {

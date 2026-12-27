@@ -64,6 +64,7 @@ class CoverPainter(private val typefaces: Typefaces) {
         return plain + n * step to if (halfBefore) -step / 2 else 0f
     }
 
+    @android.annotation.SuppressLint("WrongConstant")
     private fun lines(text: String, paint: TextPaint, room: Float): List<String> = text.split('\n').flatMap { part ->
         if (measure(part, paint).first <= room) return@flatMap listOf(part)
         val layout = StaticLayout.Builder.obtain(part, 0, part.length, paint, ceil(room).toInt().coerceAtLeast(1)).setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()

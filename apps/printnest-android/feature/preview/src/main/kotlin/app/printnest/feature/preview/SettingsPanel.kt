@@ -71,12 +71,10 @@ internal fun SettingsPanel(state: PreviewState, viewModel: PreviewViewModel, onA
         )
     }
 
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.preview_copies), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            Stepper(s.copies, { n -> viewModel.change { it.copy(copies = n) } }, 1..PrintSettings.MAX_COPIES, stringResource(R.string.preview_copies))
-        }
-        if (s.copies > 1) SwitchLine(stringResource(R.string.preview_keep_each_copy_together), s.collate, { v -> viewModel.change { it.copy(collate = v) } }, subtitle = stringResource(R.string.preview_pages_1_2_3_then))
+    if (state.policy == null) CopiesPanel(state, viewModel)
+    val several = s.copies > 1 || state.parts.any { it.copies > 1 }
+    if (several || state.pageSizes.size > 1) Panel {
+        if (several) SwitchLine(stringResource(R.string.preview_keep_each_copy_together), s.collate, { v -> viewModel.change { it.copy(collate = v) } }, subtitle = stringResource(R.string.preview_pages_1_2_3_then))
         PageRangeField(state, viewModel)
     }
 
@@ -98,9 +96,6 @@ internal fun SettingsPanel(state: PreviewState, viewModel: PreviewViewModel, onA
             Pills(o.qualities, s.quality, { v -> viewModel.change { it.copy(quality = v) } }, { when (it) { Quality.DRAFT -> stringResource(R.string.preview_draft); Quality.NORMAL -> stringResource(R.string.preview_normal); Quality.HIGH -> stringResource(R.string.preview_best) } })
         }
         if (o.borderless.enabled) SwitchLine(stringResource(R.string.preview_borderless), s.borderless, { v -> viewModel.change { it.copy(borderless = v) } }, subtitle = stringResource(R.string.preview_print_edge_paper))
-        Heading(stringResource(R.string.preview_colour))
-        Pills(ColorMode.entries, s.color, { v -> viewModel.change { it.copy(color = v) } }, { if (it == ColorMode.COLOR) stringResource(R.string.preview_colour) else stringResource(R.string.preview_black_white) }, enabled = { it == ColorMode.MONO || o.color.enabled })
-        Reason(o.color.enabled, o.color.reason)
         Heading(stringResource(R.string.preview_two_sided))
         Pills(
             Duplex.entries, s.duplex, { v -> viewModel.change { it.copy(duplex = v) } },

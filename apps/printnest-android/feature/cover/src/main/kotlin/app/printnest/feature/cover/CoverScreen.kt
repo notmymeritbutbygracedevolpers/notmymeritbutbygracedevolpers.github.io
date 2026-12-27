@@ -1,0 +1,214 @@
+package app.printnest.feature.cover
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.printnest.core.parts.CoverStep
+import app.printnest.core.parts.SendSheet
+import app.printnest.core.parts.ZoomBox
+import app.printnest.core.parts.rememberZoom
+import app.printnest.core.policy.CoverField
+import app.printnest.core.ui.BigButton
+import app.printnest.core.ui.FullScreen
+import app.printnest.core.ui.Glyph
+import app.printnest.core.ui.Pill
+import app.printnest.core.ui.TopBar
+import app.printnest.render.OpenFiles
+import app.printnest.core.ui.R as Ui
+
+private enum class Page { DETAILS, LOOK, SEAL, EARLIER }
+
+/** The policy cover: fill it from a policy, check it, and print it on the envelope. */
+@Composable
+fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: () -> Unit, viewModel: CoverViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val desk by viewModel.desk.collectAsStateWithLifecycle()
+    val printer by viewModel.printer.collectAsStateWithLifecycle()
+    var page by rememberSaveable { mutableStateOf(Page.DETAILS) }
+    var full by rememberSaveable { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var placing by rememberSaveable { mutableStateOf(false) }
+    val files = rememberLauncherForActivityResult(OpenFiles()) { viewModel.import(it) }
+    val open: () -> Unit = { files.launch(OpenFiles.Request(OpenFiles.PDF, downloads = true)) }
+    LaunchedEffect(state.ready) { state.ready?.let { viewModel.shown(); onPreview(it) } }
+    LaunchedEffect(state.printed) { if (state.printed) { placing = false; viewModel.shown() } }
+
+    if (full) {
+        FullCover(state, viewModel) { full = false }
+        return
+    }
+    Scaffold(
+        topBar = {
+            TopBar(stringResource(R.string.cover_policy_cover), onBack) {
+                IconButton(viewModel::undo, enabled = state.steps > 0) { Glyph(Ui.drawable.ic_undo, label = stringResource(R.string.cover_undo)) }
+                IconButton({ sending = true }) { Glyph(Ui.drawable.ic_share, label = stringResource(R.string.cover_save_or_send)) }
+                More(viewModel)
+            }
+        },
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    BigButton(stringResource(R.string.cover_preview), { viewModel.preview(listOf(state.cover)) }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_visibility, tonal = true)
+                    if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, Modifier.weight(1f)) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_print_fill)
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
+            val canvas: @Composable (Modifier) -> Unit = { m ->
+                Box(m.padding(10.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.cover_open_large)) { full = true }, contentAlignment = Alignment.Center) { CoverCanvas(state.cover, viewModel.store.painter, background = state.background, part = state.part) }
+            }
+            val panel: @Composable (Modifier) -> Unit = { m ->
+                Column(m) {
+                    PrimaryScrollableTabRow(page.ordinal, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
+                        Page.entries.forEach { p ->
+                            Tab(page == p, { page = p }, text = { Text(when (p) { Page.DETAILS -> stringResource(R.string.cover_details); Page.LOOK -> stringResource(R.string.cover_places_colours); Page.SEAL -> stringResource(R.string.cover_seal); Page.EARLIER -> stringResource(R.string.cover_earlier_covers) }) })
+                        }
+                    }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (page) {
+                            Page.DETAILS -> Details(state, desk, viewModel, open)
+                            Page.LOOK -> Places(state, viewModel)
+                            Page.SEAL -> Seals(state, desk, viewModel)
+                            Page.EARLIER -> Earlier(desk, viewModel) { page = Page.DETAILS }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                    }
+                }
+            }
+            if (maxWidth >= 720.dp) {
+                Row(Modifier.fillMaxSize()) {
+                    canvas(Modifier.weight(1f).fillMaxHeight())
+                    panel(Modifier.weight(1.1f).fillMaxHeight())
+                }
+            } else {
+                // With the keyboard open the fields need the room more than the picture does.
+                val tall = maxHeight > 420.dp
+                Column(Modifier.fillMaxSize()) {
+                    if (tall) canvas(Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.4f))
+                    panel(Modifier.weight(1f).fillMaxWidth())
+                }
+            }
+            if (state.busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
+        }
+    }
+    if (sending) SendSheet(viewModel.parcel(), { sending = false })
+    if (placing) PlaceSheet(printer?.displayName.orEmpty(), !state.busy, { placing = false }) { printer?.let(viewModel::print) }
+    state.error?.let { e -> AlertDialog(viewModel::shown, confirmButton = { Button(viewModel::shown) { Text(stringResource(R.string.cover_ok)) } }, title = { Text(e.title) }, text = { Text("${e.message}\n\n${e.nextStep}") }) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlaceSheet(printer: String, enabled: Boolean, onDismiss: () -> Unit, onPrint: () -> Unit) = ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp)) { CoverStep(printer, onPrint, null, onDismiss, enabled = enabled) }
+}
+
+@Composable
+private fun More(viewModel: CoverViewModel) {
+    var open by remember { mutableStateOf(false) }
+    IconButton({ open = true }) { Glyph(Ui.drawable.ic_more_vert, label = stringResource(R.string.cover_more)) }
+    DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.medium) {
+        DropdownMenuItem({ Text(stringResource(R.string.cover_new_cover)) }, { open = false; viewModel.startNew() }, leadingIcon = { Glyph(Ui.drawable.ic_add) })
+        DropdownMenuItem({ Text(stringResource(R.string.cover_add_text)) }, { open = false; viewModel.addNote() }, leadingIcon = { Glyph(Ui.drawable.ic_text_fields) })
+        DropdownMenuItem({ Text(stringResource(R.string.cover_put_everything_back_its_place)) }, { open = false; viewModel.resetPlaces() }, leadingIcon = { Glyph(Ui.drawable.ic_restart_alt) })
+        DropdownMenuItem({ Text(stringResource(R.string.cover_use_these_places_every_cover)) }, { open = false; viewModel.keepPlaces() }, leadingIcon = { Glyph(Ui.drawable.ic_save) })
+    }
+}
+
+/** The cover on the whole screen. Two fingers zoom, one finger moves a text. */
+@Composable
+private fun FullCover(state: CoverState, viewModel: CoverViewModel, onClose: () -> Unit) {
+    val zoom = rememberZoom(6f)
+    var moving by rememberSaveable { mutableStateOf(false) }
+    val picture = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(viewModel::setBackground) }
+    FullScreen(true)
+    BackHandler(onBack = onClose)
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Pill(stringResource(R.string.cover_close), false, icon = Ui.drawable.ic_fullscreen_exit, onClick = onClose)
+                Pill(stringResource(R.string.cover_move_texts), moving, icon = Ui.drawable.ic_open_with) { moving = !moving }
+                Pill(stringResource(R.string.cover_outlines), state.outlines, icon = Ui.drawable.ic_border_style) { viewModel.toggleOutlines() }
+                Pill(stringResource(R.string.cover_undo), false, enabled = state.steps > 0, icon = Ui.drawable.ic_undo) { viewModel.undo() }
+                Pill("${(zoom.scale * 100).toInt()} %", zoom.zoomed, icon = Ui.drawable.ic_zoom_out_map) { zoom.fit() }
+                Pill(stringResource(R.string.cover_picture_cover_behind), state.background != null, icon = Ui.drawable.ic_image) { if (state.background == null) picture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) else viewModel.setBackground(null) }
+                if (state.background != null) Pill(stringResource(R.string.cover_print_picture_too), state.printBackground, icon = Ui.drawable.ic_print) { viewModel.setPrintBackground(!state.printBackground) }
+            }
+            ZoomBox(zoom, Modifier.weight(1f).fillMaxWidth(), oneFinger = !moving) {
+                CoverCanvas(
+                    state.cover, viewModel.store.painter, Modifier.padding(14.dp), state.background, state.outlines, state.part, onChoose = viewModel::choose, onStart = viewModel::remember,
+                    onMove = if (moving) { i, dx, dy -> viewModel.restyle(i) { it.copy(left = (it.left + dx).coerceIn(-5f, 105f), top = (it.top + dy).coerceIn(-5f, 105f)) } } else null,
+                )
+            }
+            state.style?.let { style ->
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val name = CoverField.entries.getOrNull(state.part)?.label ?: stringResource(R.string.cover_free_text)
+                        Text(stringResource(R.string.cover_size_angle, name, style.size.toInt(), style.angle.toInt()), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Pill(stringResource(R.string.cover_smaller), false, icon = Ui.drawable.ic_remove) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(size = (it.size - 1).coerceAtLeast(4f)) } }
+                            Pill(stringResource(R.string.cover_larger), false, icon = Ui.drawable.ic_add) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(size = (it.size + 1).coerceAtMost(200f)) } }
+                            Pill(stringResource(R.string.cover_turn), false, icon = Ui.drawable.ic_rotate_right) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(angle = (it.angle + 5f) % 360) } }
+                            Pill(stringResource(R.string.cover_bold), style.bold, icon = Ui.drawable.ic_format_bold) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(bold = !it.bold) } }
+                            Pill(stringResource(R.string.cover_frame), style.border, icon = Ui.drawable.ic_crop_square) { viewModel.remember(); viewModel.restyle(state.part) { it.copy(border = !it.border) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.Gap() = Spacer(Modifier.height(4.dp))
