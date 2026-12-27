@@ -2,6 +2,7 @@ package app.printnest.feature.viewer
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import android.util.LruCache
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -11,13 +12,12 @@ import app.printnest.core.data.RecentEntity
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.SizePt
-import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
 import app.printnest.core.policy.Policy
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -83,21 +83,24 @@ class ViewerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val document = withContext(Dispatchers.IO) { documents.load(id) }
-            if (document == null) {
-                _state.update { it.copy(gone = true, error = PrintError.FileGone) }
-                return@launch
-            }
-            try {
+            val error = troubleOf {
+                val document = withContext(Dispatchers.IO) { documents.load(id) } ?: throw PrintException(PrintError.FileGone)
                 val open = withContext(Dispatchers.IO) { PdfPages.open(documents.pdf(id)) }
                 pages = open
                 _state.update { it.copy(document = document, sizes = open.sizes) }
+            }
+            if (error != null) {
+                _state.update { it.copy(error = error, gone = true) }
+                return@launch
+            }
+            // A page can be read and printed although its form is damaged. It just cannot be filled in then.
+            val damaged = troubleOf {
                 val fields = withContext(Dispatchers.IO) { PdfPagesTool.fields(documents.pdf(id)) }
                 _state.update { it.copy(fields = fields) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(error = e.error, gone = pages == null) }
             }
-            if (pages != null) _state.update { it.copy(policy = policies.policy(id)) }
+            if (damaged != null) Log.w("PrintNest", "The form cannot be read: ${damaged.title}")
+            val policy = policies.policy(id)
+            _state.update { it.copy(policy = policy) }
         }
     }
 
@@ -190,32 +193,32 @@ class ViewerViewModel @Inject constructor(
     /** Puts the pages of other files in front of page [at]. */
     fun insert(uris: List<Uri>, at: Int) {
         if (uris.isEmpty()) return
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
+        work {
             when (val other = importer.import(uris)) {
-                is ImportResult.Ready -> make { source, out -> PdfPagesTool.insert(source, documents.pdf(other.document.id), at, out) }
-                is ImportResult.Failed -> _state.update { it.copy(busy = false, error = other.error) }
-                is ImportResult.Locked -> _state.update { it.copy(busy = false, error = PrintError.PasswordNeeded) }
-                is ImportResult.HandOff -> _state.update { it.copy(busy = false, error = PrintError.UnsupportedFile(other.name)) }
+                is ImportResult.Ready -> create { source, out -> PdfPagesTool.insert(source, documents.pdf(other.document.id), at, out) }
+                is ImportResult.Failed -> throw PrintException(other.error)
+                is ImportResult.Locked -> throw PrintException(PrintError.PasswordNeeded)
+                is ImportResult.HandOff -> throw PrintException(PrintError.UnsupportedFile(other.name))
             }
         }
     }
 
-    private fun make(change: (File, File) -> Unit) {
+    private fun make(change: (File, File) -> Unit) = work { create(change) }
+
+    private suspend fun create(change: (File, File) -> Unit) {
         val document = _state.value.document ?: return
+        val next = documents.create(document.title, DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { change(documents.pdf(id), out) } }
+        recents.save(RecentEntity(next.id, next.title, next.kind.name, next.pageCount, System.currentTimeMillis()))
+        _state.update { it.copy(result = next.id) }
+    }
+
+    /** One thing at a time, so that a quick second tap does not make a second file. */
+    private fun work(block: suspend () -> Unit) {
+        if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            try {
-                val next = explained { documents.create(document.title, DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { change(documents.pdf(id), out) } } }
-                recents.save(RecentEntity(next.id, next.title, next.kind.name, next.pageCount, System.currentTimeMillis()))
-                _state.update { it.copy(busy = false, result = next.id) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = e.asFileError()) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
-            }
+            val error = troubleOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 

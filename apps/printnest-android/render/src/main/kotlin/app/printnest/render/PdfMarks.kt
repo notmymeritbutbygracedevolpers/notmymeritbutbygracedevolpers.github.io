@@ -11,9 +11,9 @@ import android.text.StaticLayout
 import android.text.TextPaint
 import app.printnest.core.design.Bag
 import app.printnest.core.design.Face
-import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.SizePt
+import app.printnest.core.model.asPdfError
 import app.printnest.core.model.shielded
 import app.printnest.render.design.Typefaces
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
@@ -145,7 +145,7 @@ class PdfMarks(private val typefaces: Typefaces, private val picture: (String) -
                 }
             }
         } catch (e: IOException) {
-            throw PrintException(PrintError.CorruptFile(source.name), e)
+            throw PrintException(e.asPdfError(source.name), e)
         } finally {
             layer.delete()
         }

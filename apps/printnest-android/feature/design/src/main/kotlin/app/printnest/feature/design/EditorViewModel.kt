@@ -27,7 +27,7 @@ import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.ImageTools
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.PictureFormat
@@ -272,13 +272,15 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         }
     }
 
-    /** Swaps the photo for a cut or treated one. */
+    /** Swaps the photo for a cut or treated one. That takes a moment, and the photo may be moved or the page be turned meanwhile. */
     fun replacePhoto(make: (Bitmap) -> Bitmap, keepCrop: Boolean) = work {
+        val page = _state.value.page
         val item = _state.value.item as? PhotoItem ?: return@work
         val picture = photo(ImageTools.PRINT_PIXELS) ?: return@work
-        remember()
         val name = store.addPhoto(id, withContext(Dispatchers.Default) { make(picture) })
-        place(item, name, if (keepCrop) item.crop else Crop())
+        val now = _state.value.design?.pages?.getOrNull(page)?.item(item.id) as? PhotoItem ?: return@work
+        remember()
+        design { it.edit(page, now.copy(photo = name, crop = if (keepCrop) now.crop else Crop())) }
     }
 
     fun treat(look: PageLook) = replacePhoto({ ImageTools.treat(it, look) }, keepCrop = true)
@@ -302,12 +304,15 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         }
     }
 
-    fun print() = work {
-        val design = _state.value.design ?: return@work
-        save(design)
-        val document = store.document(id, design)
-        recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
-        _state.update { it.copy(ready = document.id) }
+    fun print() {
+        if (_state.value.busy) return
+        work {
+            val design = _state.value.design ?: return@work
+            save(design)
+            val document = store.document(id, design)
+            recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
+            _state.update { it.copy(ready = document.id) }
+        }
     }
 
     /** All pages, or only the one on the screen. */
@@ -324,16 +329,8 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
     private fun work(block: suspend () -> Unit) {
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            try {
-                explained { block() }
-                _state.update { it.copy(busy = false) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = e.asFileError()) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
-            }
+            val error = troubleOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 

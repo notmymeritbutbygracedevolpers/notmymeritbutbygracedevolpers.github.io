@@ -32,6 +32,9 @@ import java.io.File
 /** The computer that runs the emulator, where the virtual printers live. */
 const val HOST = "10.0.2.2"
 
+/** An address that is kept free for examples, so nobody ever answers there. */
+const val NOBODY = "192.0.2.9"
+
 object Support {
     val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     val hooks: TestHooks by lazy { EntryPointAccessors.fromApplication(context.applicationContext, TestHooks::class.java) }

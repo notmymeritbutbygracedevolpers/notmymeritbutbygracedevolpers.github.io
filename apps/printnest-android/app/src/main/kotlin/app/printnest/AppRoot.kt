@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -172,6 +173,9 @@ private fun NavHostController.tab(route: String) = navigate(route) {
     restoreState = true
 }
 
+/** A quick second tap finds the page on top already, and does not open it twice. */
+private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
+
 @Composable
 private fun FloatingBar(tabs: List<Tab>, current: String?, modifier: Modifier, onPick: (String) -> Unit) {
     Surface(modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).widthIn(max = 460.dp).fillMaxWidth(), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 14.dp) {
@@ -200,13 +204,14 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onPick: (St
 
 @Composable
 private fun Screens(nav: NavHostController, padding: PaddingValues, shared: MutableStateFlow<List<Uri>>, uris: List<Uri>, words: MutableStateFlow<String?>, said: String?) {
-    val back: () -> Unit = { nav.popBackStack() }
-    val preview: (String) -> Unit = { nav.navigate("preview/$it") }
-    val photos: () -> Unit = { nav.navigate("photos") }
-    val view: (String) -> Unit = { nav.navigate("view/$it") }
-    val create: (String) -> Unit = { nav.navigate(if (Kind.entries.any { k -> k.id == it }) "designs/$it" else "make/$it") }
-    val cover: (String) -> Unit = { nav.navigate("cover?document=$it") }
-    val usb: () -> Unit = { nav.navigate("usb") { launchSingleTop = true } }
+    // The arrow works once. A quick second tap would close the page below as well, and in the end leave the app empty.
+    val back: () -> Unit = { if (nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) nav.popBackStack() }
+    val preview: (String) -> Unit = { nav.open("preview/$it") }
+    val photos: () -> Unit = { nav.open("photos") }
+    val view: (String) -> Unit = { nav.open("view/$it") }
+    val create: (String) -> Unit = { nav.open(if (Kind.entries.any { k -> k.id == it }) "designs/$it" else "make/$it") }
+    val cover: (String) -> Unit = { nav.open("cover?document=$it") }
+    val usb: () -> Unit = { nav.open("usb") }
     val queue: () -> Unit = {
         nav.popBackStack("home", false)
         nav.tab("queue")
@@ -227,36 +232,36 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
             LaunchedEffect(said) {
                 said?.let { text ->
                     words.value = null
-                    if (isAddress(text)) nav.navigate("web?address=${Uri.encode(text.trim())}") else home.note(text, NOTE_PT)
+                    if (isAddress(text)) nav.open("web?address=${Uri.encode(text.trim())}") else home.note(text, NOTE_PT)
                 }
             }
             val links = HomeLinks(
-                document = preview, addPrinter = { nav.navigate("add") }, printer = { nav.navigate("printer/$it") }, scan = { nav.navigate("scan") }, web = { nav.navigate("web") },
-                tools = { nav.navigate("tools") }, run = { nav.navigate("run") { launchSingleTop = true } }, cover = { nav.navigate("cover") }, create = create, photos = photos, files = { nav.navigate("files") }, pdfs = { nav.navigate("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
+                document = preview, addPrinter = { nav.open("add") }, printer = { nav.open("printer/$it") }, scan = { nav.open("scan") }, web = { nav.open("web") },
+                tools = { nav.open("tools") }, run = { nav.open("run") }, cover = { nav.open("cover") }, create = create, photos = photos, files = { nav.open("files") }, pdfs = { nav.open("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.open("settings") },
             )
             HomeScreen(links, padding, home)
         }
         composable("create") { CreateScreen(padding, photos, create) }
         composable("photos") { PhotosScreen(back, preview) }
         composable("files?show={show}", listOf(navArgument("show") { type = NavType.StringType; defaultValue = "" })) { FilesScreen(it.arguments?.getString("show") == "pdf", back, preview, photos) }
-        composable("usb") { UsbScreen(back, { nav.navigate("add") }, queue) }
-        composable("printers") { PrintersScreen(padding, { nav.navigate("add") }, { nav.navigate("printer/$it") }) }
+        composable("usb") { UsbScreen(back, { nav.open("add") }, queue) }
+        composable("printers") { PrintersScreen(padding, { nav.open("add") }, { nav.open("printer/$it") }) }
         composable("queue") { HistoryScreen(padding, { nav.tab("home") }) }
         composable("preview/{id}", id) {
-            PreviewScreen(PreviewLinks(back, { nav.navigate("add") }, { nav.popBackStack("home", false); nav.navigate("run") { launchSingleTop = true } }, photos, cover, view))
+            PreviewScreen(PreviewLinks(back, { nav.open("add") }, { nav.popBackStack("home", false); nav.open("run") }, photos, cover, view))
         }
         composable("run") { RunScreen({ nav.popBackStack("home", false) }, queue, cover) }
-        composable("cover?document={document}", listOf(navArgument("document") { type = NavType.StringType; defaultValue = "" })) { CoverScreen(back, preview, { nav.navigate("add") }) }
+        composable("cover?document={document}", listOf(navArgument("document") { type = NavType.StringType; defaultValue = "" })) { CoverScreen(back, preview, { nav.open("add") }) }
         composable("view/{id}?mode={mode}", id + navArgument("mode") { type = NavType.StringType; defaultValue = "" }) { ViewerScreen(back, preview, { next -> nav.popBackStack(); view(next) }, cover) }
-        composable("add") { AddPrinterScreen(back, onAdded = { back() }, onUsb = usb) }
-        composable("printer/{id}", id) { PrinterDetailsScreen(back, queue, { nav.navigate("scan?scanner=${Uri.encode(it)}") }, usb) }
+        composable("add") { AddPrinterScreen(back, onAdded = { nav.popBackStack("add", true) }, onUsb = usb) }
+        composable("printer/{id}", id) { PrinterDetailsScreen(back, { nav.popBackStack("printer/{id}", true) }, queue, { nav.open("scan?scanner=${Uri.encode(it)}") }, usb) }
         composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview, usb) }
         composable("web?address={address}", listOf(navArgument("address") { type = NavType.StringType; defaultValue = "" })) { WebScreen(back, preview, it.arguments?.getString("address").orEmpty()) }
-        composable("tools") { ToolsScreen(back, preview, { id, mode -> nav.navigate("view/$id?mode=$mode") }) }
-        composable("designs/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { GalleryScreen(back, { nav.navigate("design/$it") }) }
+        composable("tools") { ToolsScreen(back, preview, { id, mode -> nav.open("view/$id?mode=$mode") }) }
+        composable("designs/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { GalleryScreen(back, { nav.open("design/$it") }) }
         composable("design/{id}", id) { EditorScreen(back, preview) }
         composable("make/{type}", listOf(navArgument("type") { type = NavType.StringType })) { MakerScreen(back, preview) }
-        composable("settings") { SettingsScreen(back, { nav.navigate("page/$it") }, BuildConfig.VERSION_NAME) }
+        composable("settings") { SettingsScreen(back, { nav.open("page/$it") }, BuildConfig.VERSION_NAME) }
         composable("page/{name}", listOf(navArgument("name") { type = NavType.StringType })) { TextPageScreen(it.arguments?.getString("name").orEmpty(), back) }
     }
 }

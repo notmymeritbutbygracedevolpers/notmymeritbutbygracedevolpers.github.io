@@ -12,12 +12,11 @@ import app.printnest.core.model.PageRange
 import app.printnest.core.model.PageRangeResult
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
-import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -39,9 +38,11 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,46 +72,67 @@ data class ToolsState(
 class ToolsViewModel @Inject constructor(private val importer: DocumentImporter, private val documents: DocumentStore, private val recents: RecentDao, private val outbox: Outbox) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(ToolsState())
     val state: StateFlow<ToolsState> = _state.asStateFlow()
+    private var working: Job? = null
 
-    fun start(tool: Tool) = _state.update { ToolsState(tool) }
-    fun back() = _state.update { if (it.made != null && it.document != null) it.copy(made = null) else ToolsState() }
+    fun start(tool: Tool) = leave(ToolsState(tool))
+
+    /** One step back: from the result or from the middle of the work to the questions, and from there to the list of tools. */
+    fun back() = leave(_state.value.let { if (it.document != null && (it.busy || it.made != null)) it.copy(busy = false, progress = 0f, error = null, made = null) else ToolsState() })
+
     fun shown() = _state.update { ToolsState() }
+
+    /** What is still being worked on is given up. Otherwise its answer would come up later, on a page where it does not belong. */
+    private fun leave(next: ToolsState) {
+        working?.cancel()
+        _state.value = next
+    }
+
+    /** One piece of work at a time. The block hears a function that takes its progress, from 0 to 1. */
+    private fun begin(block: suspend ((Float) -> Unit) -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null, progress = 0f) }
+        working = viewModelScope.launch {
+            val error = troubleOf {
+                block { p ->
+                    // Whoever has gone back meanwhile does not want this any more, so it ends here.
+                    ensureActive()
+                    _state.update { it.copy(progress = p) }
+                }
+            }
+            ensureActive()
+            // The private copy has a name of its own. The message uses the one that the user knows.
+            _state.update { it.copy(busy = false, error = if (error is PrintError.CorruptFile && it.document != null) PrintError.CorruptFile(it.document.title) else error) }
+        }
+    }
 
     // ---- Opening ----
 
     fun open(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            when (val result = importer.import(uris)) {
-                is ImportResult.Ready -> opened(result.document)
-                is ImportResult.Locked -> _state.update { it.copy(busy = false, locked = result) }
-                is ImportResult.HandOff -> _state.update { it.copy(busy = false, error = PrintError.UnsupportedFile(result.name)) }
-                is ImportResult.Failed -> _state.update { it.copy(busy = false, error = result.error) }
-            }
-        }
+        if (uris.isNotEmpty()) begin { opened(importer.import(uris)) }
     }
 
     fun unlock(password: String) {
         val locked = _state.value.locked ?: return
-        _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            when (val result = importer.unlock(locked, password)) {
-                is ImportResult.Ready -> opened(result.document)
-                is ImportResult.Failed -> _state.update { it.copy(busy = false, error = result.error) }
-                else -> _state.update { it.copy(busy = false) }
-            }
-        }
+        begin { opened(importer.unlock(locked, password)) }
     }
 
-    private suspend fun opened(document: PreparedDocument) {
+    private suspend fun opened(result: ImportResult) {
+        val document = when (result) {
+            is ImportResult.Ready -> result.document
+            is ImportResult.HandOff -> throw PrintException(PrintError.UnsupportedFile(result.name))
+            is ImportResult.Failed -> throw PrintException(result.error)
+            is ImportResult.Locked -> {
+                _state.update { it.copy(locked = result) }
+                return
+            }
+        }
         remember(document)
         when (_state.value.tool) {
             // The importer has joined several files into one, or has opened the lock, so these two are done.
-            Tool.JOIN, Tool.UNLOCK -> _state.update { it.copy(busy = false, locked = null, made = Made(document.title, listOf(documents.pdf(document.id)), FileChoice.PDF, document)) }
-            Tool.WRITE -> _state.update { it.copy(busy = false, view = document.id to "MARK") }
-            Tool.PAGES -> _state.update { it.copy(busy = false, view = document.id to "PAGES") }
-            else -> _state.update { it.copy(busy = false, locked = null, document = document, size = documents.pdf(document.id).length()) }
+            Tool.JOIN, Tool.UNLOCK -> _state.update { it.copy(locked = null, made = Made(document.title, listOf(documents.pdf(document.id)), FileChoice.PDF, document)) }
+            Tool.WRITE -> _state.update { it.copy(view = document.id to "MARK") }
+            Tool.PAGES -> _state.update { it.copy(view = document.id to "PAGES") }
+            else -> _state.update { it.copy(locked = null, document = document, size = documents.pdf(document.id).length()) }
         }
     }
 
@@ -119,14 +141,14 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     // ---- Tools ----
 
     /** Makes the file as small as [goal] bytes, or as small as it gets without any loss when there is no goal. */
-    fun shrink(goal: Long?, pictures: Boolean) = work { document, source ->
+    fun shrink(goal: Long?, pictures: Boolean) = work { document, source, progress ->
         var result: Squeezed? = null
-        val small = documents.create(name(document, "small"), DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.Default) { result = PdfSqueeze.run(source, out, goal, pictures) { p -> progress(p) } } }
+        val small = documents.create(name(document, "small"), DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.Default) { result = PdfSqueeze.run(source, out, goal, pictures, progress) } }
         val r = checkNotNull(result)
         Made(small.title, listOf(documents.pdf(small.id)), FileChoice.PDF, small, r.before, r.reached, r.way == SqueezeWay.TIDIED || r.way == SqueezeWay.SAME, r.way == SqueezeWay.PAGES, r.dpi, pictures)
     }
 
-    fun split(way: SplitWay, every: Int, ranges: String, most: Long) = work { document, source ->
+    fun split(way: SplitWay, every: Int, ranges: String, most: Long) = work { document, source, progress ->
         val count = document.pageCount
         val groups = withContext(Dispatchers.IO) {
             when (way) {
@@ -143,16 +165,16 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     }
 
     /** [looks] keeps the exact look and gives up that the text can be changed. */
-    fun convert(choice: FileChoice, looks: Boolean) = work { document, source ->
+    fun convert(choice: FileChoice, looks: Boolean) = work { document, source, progress ->
         val name = base(document)
-        if (choice == FileChoice.JPG || choice == FileChoice.PNG) return@work Made(name, pictures(source, document, choice, name), choice)
+        if (choice == FileChoice.JPG || choice == FileChoice.PNG) return@work Made(name, pictures(source, document, choice, name, progress), choice)
         val out = outbox.target("$name.${choice.extension}")
         withContext(Dispatchers.Default) {
             if (looks && (choice == FileChoice.WORD || choice == FileChoice.SLIDES)) {
-                val pages = pagePictures(source)
+                val pages = pagePictures(source, progress)
                 if (choice == FileChoice.WORD) OfficeWriter.docx(pages, out) else OfficeWriter.pptx(pages, out)
             } else {
-                val text = texts(source)
+                val text = texts(source, progress)
                 when (choice) {
                     FileChoice.WORD -> OfficeWriter.docx(text, out)
                     FileChoice.EXCEL -> OfficeWriter.xlsx(text, out)
@@ -166,7 +188,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     }
 
     /** The letters of every page. Pages that are only pictures are read with the eyes of the app. */
-    private suspend fun texts(source: File): List<PageText> {
+    private suspend fun texts(source: File, progress: (Float) -> Unit): List<PageText> {
         val plain = PdfText.read(source)
         if (plain.none { it.isEmpty }) return plain
         return PdfPages.open(source).use { pages ->
@@ -177,7 +199,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         }
     }
 
-    private fun pagePictures(source: File): List<PagePicture> = PdfPages.open(source).use { pages ->
+    private fun pagePictures(source: File, progress: (Float) -> Unit): List<PagePicture> = PdfPages.open(source).use { pages ->
         pages.sizes.mapIndexed { i, size ->
             progress(i / pages.sizes.size.toFloat())
             val b = SheetRenderer.preview(pages, PdfOutput.wholePage(i, size), (size.width / 72 * LOOK_DPI).toInt().coerceIn(400, MOST_WIDE), PreviewLook.Color)
@@ -185,7 +207,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         }
     }
 
-    private suspend fun pictures(source: File, document: PreparedDocument, choice: FileChoice, name: String): List<File> = withContext(Dispatchers.Default) {
+    private suspend fun pictures(source: File, document: PreparedDocument, choice: FileChoice, name: String, progress: (Float) -> Unit): List<File> = withContext(Dispatchers.Default) {
         val folder = checkNotNull(outbox.target("page.${choice.extension}").parentFile)
         PdfPages.open(source).use { pages ->
             pages.sizes.mapIndexed { i, size ->
@@ -200,7 +222,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     }
 
     /** Lays invisible letters over scanned pages, so that they can be searched and copied. */
-    fun read() = work { document, source ->
+    fun read() = work { document, source, progress ->
         val done = documents.create(name(document, "searchable"), DocumentKind.PDF, own = true) { out ->
             withContext(Dispatchers.Default) {
                 val plain = PdfText.read(source)
@@ -223,7 +245,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         Made(done.title, listOf(documents.pdf(done.id)), FileChoice.PDF, done)
     }
 
-    fun lock(password: String) = work { document, source ->
+    fun lock(password: String) = work { document, source, _ ->
         val out = outbox.target("${base(document)}.pdf")
         withContext(Dispatchers.IO) { PdfPagesTool.protect(source, password, out) }
         Made(base(document), listOf(out), FileChoice.PDF)
@@ -233,7 +255,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     fun stamp(text: String) = change("stamped") { _, source, out -> PdfOutput.watermark(source, text, out) }
     fun number() = change("numbered") { _, source, out -> PdfOutput.pageNumbers(source, out) }
 
-    private fun change(suffix: String, action: (PreparedDocument, File, File) -> Unit) = work { document, source ->
+    private fun change(suffix: String, action: (PreparedDocument, File, File) -> Unit) = work { document, source, _ ->
         val done = documents.create(name(document, suffix), DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { action(document, source, out) } }
         remember(done)
         Made(done.title, listOf(documents.pdf(done.id)), FileChoice.PDF, done)
@@ -241,24 +263,13 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
 
     private fun base(d: PreparedDocument) = DesignStore.safe(d.title.substringBeforeLast('.'))
     private fun name(d: PreparedDocument, suffix: String) = "${base(d)} ($suffix)"
-    private fun progress(value: Float) = _state.update { it.copy(progress = value) }
 
-    private fun work(block: suspend (PreparedDocument, File) -> Made) {
+    private fun work(block: suspend (PreparedDocument, File, (Float) -> Unit) -> Made) {
         val document = _state.value.document ?: return
-        if (_state.value.busy) return
-        _state.update { it.copy(busy = true, error = null, progress = 0f) }
-        viewModelScope.launch {
-            try {
-                val made = explained { block(document, documents.pdf(document.id)) }
-                _state.update { it.copy(busy = false, made = made) }
-            } catch (e: PrintException) {
-                // The private copy has a name of its own. The message uses the one that the user knows.
-                _state.update { it.copy(busy = false, error = if (e.error is PrintError.CorruptFile) PrintError.CorruptFile(document.title) else e.error) }
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = e.asFileError()) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
-            }
+        begin { progress ->
+            val made = block(document, documents.pdf(document.id), progress)
+            currentCoroutineContext().ensureActive()
+            _state.update { it.copy(made = made) }
         }
     }
 

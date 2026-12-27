@@ -63,7 +63,7 @@ internal fun HomeViewModel.pictureOf(r: RecentEntity): Bitmap? {
     return picture
 }
 
-private val shelf = LruCache<String, Bitmap>(160)
+private val shelf = LruCache<String, Bitmap>(90)
 
 /** Photos and PDFs show themselves. Other files have an icon until they are opened. */
 @Composable

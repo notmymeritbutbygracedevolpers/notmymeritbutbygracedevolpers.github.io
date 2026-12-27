@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.Printer
-import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.AgentSeal
@@ -23,7 +22,7 @@ import app.printnest.core.policy.CoverStyle
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.Suggestion
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.PrintRuns
 import app.printnest.render.CanvasPdf
@@ -38,7 +37,6 @@ import app.printnest.render.share.PhoneBook
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -114,25 +112,24 @@ class CoverViewModel @Inject constructor(
     private suspend fun read(document: String) {
         val policy = policies.policy(document)
         if (policy == null) {
-            _state.update { it.copy(busy = false, error = PrintError.ScannerProblem("No policy was recognised in this PDF.", "Type the details, or choose another file.")) }
+            _state.update { it.copy(error = PrintError.ScannerProblem("No policy was recognised in this PDF.", "Type the details, or choose another file.")) }
             return
         }
         remember()
         val cover = policies.cover(policy, document)
-        _state.update { it.copy(cover = cover, policy = policy, document = document, busy = false) }
+        _state.update { it.copy(cover = cover, policy = policy, document = document) }
         suggest()
     }
 
     /** Reads a policy from a file. */
     fun import(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
+        work {
             when (val result = importer.import(uris.take(1))) {
                 is ImportResult.Ready -> read(result.document.id)
-                is ImportResult.Failed -> _state.update { it.copy(busy = false, error = result.error) }
-                is ImportResult.Locked -> _state.update { it.copy(busy = false, error = PrintError.PasswordNeeded) }
-                is ImportResult.HandOff -> _state.update { it.copy(busy = false, error = PrintError.UnsupportedFile(result.name)) }
+                is ImportResult.Failed -> _state.update { it.copy(error = result.error) }
+                is ImportResult.Locked -> _state.update { it.copy(error = PrintError.PasswordNeeded) }
+                is ImportResult.HandOff -> _state.update { it.copy(error = PrintError.UnsupportedFile(result.name)) }
             }
         }
     }
@@ -297,17 +294,13 @@ class CoverViewModel @Inject constructor(
         _state.update { it.copy(ready = document.id) }
     }
 
+    /** One thing at a time, so that a quick second tap does not print a second cover. */
     private fun work(block: suspend () -> Unit) {
+        if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            try {
-                explained { block() }
-                _state.update { it.copy(busy = false) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = e.asFileError()) }
-            }
+            val error = troubleOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 

@@ -35,19 +35,26 @@ data class RunCover(val document: String, val cover: Cover)
 /**
  * Papers that belong together, for example a policy once in colour, twice in black and white, and then its cover. The
  * [covers] are printed last, each one after somebody has put it into the printer. [document] leads back to the first document.
+ * [out] are jobs that did not work and that the user wants to leave out.
  */
-data class PrintRun(val title: String, val document: String, val printerId: String, val jobs: List<Long>, val covers: List<RunCover> = emptyList(), val coverJobs: List<Long> = emptyList())
+data class PrintRun(val title: String, val document: String, val printerId: String, val jobs: List<Long>, val covers: List<RunCover> = emptyList(), val coverJobs: List<Long> = emptyList(), val out: Set<Long> = emptySet())
 
-/** A run together with what its jobs are doing. */
+/** A run together with what its [jobs] are doing. A job that was deleted from the queue is not among them any more, and nobody waits for it. */
 data class RunState(val run: PrintRun, val jobs: List<PrintJob>) {
-    private val papers: List<PrintJob> get() = jobs.filter { it.id in run.jobs }
-    val papersDone: Boolean get() = papers.isNotEmpty() && papers.all { it.state.finished }
-    val failed: PrintJob? get() = jobs.firstOrNull { it.state == JobState.FAILED }
+    private val papers: List<PrintJob> get() = jobs.filter { it.id in run.jobs && it.id !in run.out }
+    private val waiting: Boolean get() = jobs.any { !it.state.finished } || failed != null
+    val failed: PrintJob? get() = jobs.firstOrNull { it.state == JobState.FAILED && it.id !in run.out }
     val going: PrintJob? get() = jobs.firstOrNull { !it.state.finished }
 
+    /** No paper has come out, because the user has stopped or left out all of them. The cover is not asked for then. */
+    val stopped: Boolean get() = !waiting && (papers.isNotEmpty() && papers.all { it.state == JobState.CANCELLED } || run.out.containsAll(run.jobs))
+
+    /** Something is missing on paper, because the user has stopped it or left it out. */
+    val partly: Boolean get() = run.out.isNotEmpty() || jobs.any { it.state == JobState.CANCELLED }
+
     /** The cover whose turn it is, as soon as everything before it is out. */
-    val nextCover: RunCover? get() = if (failed == null && papersDone && going == null) run.covers.getOrNull(run.coverJobs.size) else null
-    val finished: Boolean get() = papersDone && going == null && failed == null && run.coverJobs.size >= run.covers.size
+    val nextCover: RunCover? get() = if (waiting || stopped) null else run.covers.getOrNull(run.coverJobs.size)
+    val finished: Boolean get() = !waiting && (stopped || run.coverJobs.size >= run.covers.size)
 }
 
 /** Prints several papers one after the other and remembers the covers that come last, also when the screen is left meanwhile. */
@@ -61,7 +68,13 @@ class PrintRuns @Inject constructor(private val manager: PrintJobManager, privat
 
     /** Sends every part to the printer. The queue keeps their order. */
     suspend fun start(title: String, printer: Printer, parts: List<RunPart>, covers: List<RunCover>) {
-        val ids = parts.map { p -> manager.submit(p.document.title, printer, documents.pdf(p.document.id), p.document.pageCount, p.settings, p.remember) }
+        val ids = ArrayList<Long>()
+        try {
+            parts.forEach { p -> ids += manager.submit(p.document.title, printer, documents.pdf(p.document.id), p.document.pageCount, p.settings, p.remember) }
+        } finally {
+            // When one of them cannot be handed over, the user prints everything once more. Then the first ones must not come out twice.
+            if (ids.size < parts.size) ids.forEach { manager.cancel(it) }
+        }
         _run.value = PrintRun(title, parts.first().document.id, printer.id, ids, covers)
         // Kept already now, so that a cover is not lost when the phone closes the app before it is printed.
         covers.forEach { this.covers.keep(it.cover, it.document) }
@@ -83,6 +96,11 @@ class PrintRuns @Inject constructor(private val manager: PrintJobManager, privat
         val printer = printers.byId(run.printerId) ?: throw PrintException(PrintError.PrinterRemoved)
         // It may have been corrected in the studio while the papers came out.
         printCover(covers.drafts.value[next.document] ?: next.cover, printer, next.document)
+    }
+
+    /** Goes on without a job that did not work. */
+    fun leaveOut(id: Long) {
+        _run.value = _run.value?.let { it.copy(out = it.out + id) }
     }
 
     /** Leaves out the covers that have not been printed. */

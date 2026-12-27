@@ -21,6 +21,9 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.convert.office.OfficeWriter
 import app.printnest.core.model.PageLook
+import app.printnest.feature.tools.Tool
+import app.printnest.feature.tools.ToolsState
+import app.printnest.feature.tools.ToolsViewModel
 import app.printnest.render.DocumentKind
 import app.printnest.render.ImageTools
 import app.printnest.render.ImportResult
@@ -51,6 +54,7 @@ import java.util.Random
 import java.util.zip.ZipFile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -111,6 +115,24 @@ class ToolsTest {
         assertTrue("nobody can do that", !impossible.reached)
         assertEquals(10, pages(out))
         assertTrue("the text is still text", PdfText.read(out).all { "quick brown fox" in it.text })
+    }
+
+    /** Whoever goes back while a tool is still working must not find its answer on the page of another tool. */
+    @Test
+    fun aToolThatWasLeftStaysSilent() {
+        val hooks = Support.hooks
+        val tools = ToolsViewModel(hooks.importer(), hooks.documents(), hooks.recents(), hooks.outbox())
+        fun wait(what: (ToolsState) -> Boolean) = runBlocking { withTimeout(90_000) { tools.state.first(what) } }
+        tools.start(Tool.SHRINK)
+        tools.open(listOf(Support.made("scans.pdf", scans().readBytes())))
+        wait { it.document != null && !it.busy }
+        tools.shrink(200_000, true)
+        wait { it.busy && it.progress > 0.1f }
+        tools.back()
+        assertTrue("one step back, to the questions", tools.state.value.let { !it.busy && it.made == null && it.document != null })
+        tools.start(Tool.SPLIT)
+        Thread.sleep(15_000)
+        assertEquals(ToolsState(Tool.SPLIT), tools.state.value)
     }
 
     /** The programs of insurers store the same logo several times and pack it badly. All of that goes without changing a dot. */

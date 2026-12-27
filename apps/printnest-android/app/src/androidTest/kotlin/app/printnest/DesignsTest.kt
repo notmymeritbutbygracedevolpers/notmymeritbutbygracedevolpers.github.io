@@ -288,7 +288,8 @@ class DesignsTest {
         val id = runBlocking { store.list().first().id }
         fun Design.places() = pages.flatMap { it.items }.filterIsInstance<PhotoItem>()
         val start = checkNotNull(runBlocking { store.load(id) }).places()
-        assertTrue("every place has the photo", start.size > 3 && start.all { it.photo.isNotEmpty() && it.photo == start[0].photo })
+        assertEquals("a photo card is filled", 8, start.size)
+        assertTrue("every place has the photo", start.all { it.photo.isNotEmpty() && it.photo == start[0].photo })
         app.onAllNodes(hasText("best with", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         step("a border on all of them", id, { press("More: Border, mm") }) { d -> d.places().all { it.borderWidth > 0 } }
         walk.tap("Filters, plain paper")

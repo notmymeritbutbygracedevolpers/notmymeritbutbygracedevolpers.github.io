@@ -19,14 +19,11 @@ import app.printnest.core.design.PostStyle
 import app.printnest.core.design.Sheet
 import app.printnest.core.design.Sheets
 import app.printnest.core.model.PrintError
-import app.printnest.core.model.PrintException
-import app.printnest.core.model.asFileError
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.SavedDesign
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.IOException
 import java.util.Calendar
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -43,9 +40,12 @@ enum class Kind(val id: String) { MEMORIAL("memorial"), CALENDAR("calendar"), PO
 
 data class GalleryState(
     val kind: Kind, val sheet: Sheet = Sheets.A4, val turned: Boolean = false, val plan: CalendarPlan = CalendarPlan(nextYear()), val holidays: Boolean = true, val from: String = "", val to: List<String> = emptyList(), val draft: String = "", val postStyle: PostStyle = PostStyle.CLASSIC,
-    val columns: Int = 0, val pass: PassSize = Passports.SIZES[0], val count: Int = 8, val border: Boolean = false, val caption: String = "", val saved: List<SavedDesign> = emptyList(), val busy: Boolean = false, val error: PrintError? = null, val ready: String? = null,
+    val columns: Int = 0, val pass: PassSize = Passports.SIZES[0], val count: Int = 0, val border: Boolean = false, val caption: String = "", val saved: List<SavedDesign> = emptyList(), val busy: Boolean = false, val error: PrintError? = null, val ready: String? = null,
 ) {
     val paper: Sheet get() = if (turned) sheet.turned else sheet
+
+    /** How many passport photos: the number that was chosen, or else as many as fit on one paper. */
+    val number: Int get() = if (count > 0) count else Passports.room(pass, sheet)
 
     /** Everybody who gets a letter. An address that was typed but not added yet counts too. */
     val everybody: List<String> get() = if (draft.isBlank()) to else to + draft.trim()
@@ -105,7 +105,7 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
 
     fun post(): Design = _state.value.let { s -> if (s.columns > 0) Post.labels(s.everybody, s.columns, s.columns * 4, Sheets.A4) else Post.make(s.from, s.everybody, s.postStyle, s.paper) }
 
-    fun passport(photo: String = ""): Design = _state.value.let { s -> Passports.make(s.pass, s.sheet, s.count, border = if (s.border) 0.25f else 0f, caption = s.caption, photo = photo) }
+    fun passport(photo: String = ""): Design = _state.value.let { s -> Passports.make(s.pass, s.sheet, s.number, border = if (s.border) 0.25f else 0f, caption = s.caption, photo = photo) }
 
     /** Saves a new design, puts [photos] into its empty places one after the other, and opens it. */
     fun create(design: Design, photos: List<Uri> = emptyList()) = work {
@@ -137,19 +137,13 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
         }
     }
 
+    /** One thing at a time, so that a quick second tap does not make a second design. */
     private fun work(block: suspend () -> Unit) {
+        if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            try {
-                explained { block() }
-                _state.update { it.copy(busy = false) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = e.asFileError()) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
-            }
+            val error = troubleOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 

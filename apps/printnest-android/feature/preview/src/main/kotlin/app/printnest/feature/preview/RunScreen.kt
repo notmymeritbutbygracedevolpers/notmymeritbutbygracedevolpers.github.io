@@ -43,12 +43,14 @@ import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.GuideArt
 import app.printnest.core.parts.Parcel
 import app.printnest.core.parts.SendSheet
+import app.printnest.core.ui.Art
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
+import app.printnest.core.ui.StateView
 import app.printnest.core.ui.TopBar
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrintRuns
@@ -87,6 +89,10 @@ class RunViewModel @Inject constructor(private val runs: PrintRuns, private val 
     }
 
     fun skipCover() = runs.skipCovers()
+    fun leaveOut(job: PrintJob) = runs.leaveOut(job.id)
+
+    /** Prints again what the user has stopped. */
+    fun goOn() = state.value?.jobs.orEmpty().filter { it.state == JobState.CANCELLED }.forEach { again(it) }
     fun again(job: PrintJob) = manager.again(job.id)
     fun cancel(job: PrintJob) = manager.cancel(job.id)
     fun done() = runs.forget()
@@ -100,7 +106,7 @@ class RunViewModel @Inject constructor(private val runs: PrintRuns, private val 
     }
 }
 
-private enum class Stage { PRINTING, COVER, DONE, PROBLEM }
+private enum class Stage { PRINTING, COVER, DONE, STOPPED, PROBLEM }
 
 /** What the printer is doing now. Printing goes on by itself, so this page can be left at any time. */
 @Composable
@@ -118,11 +124,12 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
         s == null -> Stage.PRINTING
         s.failed != null -> Stage.PROBLEM
         s.nextCover != null -> Stage.COVER
+        s.stopped -> Stage.STOPPED
         s.finished -> Stage.DONE
         else -> Stage.PRINTING
     }
     val leave: () -> Unit = {
-        if (stage == Stage.DONE) viewModel.done()
+        if (stage == Stage.DONE || stage == Stage.STOPPED) viewModel.done()
         onHome()
     }
     Scaffold(topBar = { TopBar(s?.run?.title.orEmpty(), leave) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -131,7 +138,8 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
                 when (now) {
                     Stage.PRINTING -> Printing(s, viewModel, leave, onQueue)
                     Stage.COVER -> CoverStep(s?.jobs?.firstOrNull()?.printerName.orEmpty(), viewModel::printCover, { s?.nextCover?.let { onCover(it.document) } }, viewModel::skipCover, Modifier.widthIn(max = 520.dp), enabled = !sending)
-                    Stage.DONE -> Done(leave) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
+                    Stage.DONE -> Done(s?.partly == true, leave) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
+                    Stage.STOPPED -> Stopped(viewModel, leave)
                     Stage.PROBLEM -> s?.failed?.let { Problem(it, viewModel, onQueue) }
                 }
             }
@@ -187,14 +195,20 @@ private fun Waiting() = Row(verticalAlignment = Alignment.CenterVertically, hori
 }
 
 @Composable
-private fun Done(onHome: () -> Unit, onSend: () -> Unit) {
+private fun Done(partly: Boolean, onHome: () -> Unit, onSend: () -> Unit) {
     GuideArt(Guide.READY, Modifier.widthIn(max = 420.dp).fillMaxWidth().heightIn(max = 260.dp))
-    Text(stringResource(R.string.preview_everything_printer), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+    Text(if (partly) stringResource(R.string.preview_other_papers_printer) else stringResource(R.string.preview_everything_printer), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
     BigButton(stringResource(R.string.preview_next_document), onHome, Modifier.widthIn(max = 520.dp).fillMaxWidth(), icon = Ui.drawable.ic_add)
     BigButton(stringResource(R.string.preview_send_pdf_customer), onSend, Modifier.widthIn(max = 520.dp).fillMaxWidth(), icon = Ui.drawable.ic_chat, tonal = true)
 }
 
 @Composable
+private fun Stopped(viewModel: RunViewModel, onHome: () -> Unit) {
+    StateView(Art.NO_JOBS, stringResource(R.string.preview_printing_was_stopped), stringResource(R.string.preview_nothing_more_goes_printer_page), action = stringResource(R.string.preview_next_document), onAction = onHome, second = stringResource(R.string.preview_print_after_all), onSecond = viewModel::goOn)
+}
+
+@Composable
 private fun Problem(job: PrintJob, viewModel: RunViewModel, onQueue: () -> Unit) {
-    app.printnest.core.ui.StateView(app.printnest.core.ui.Art.PROBLEM, job.errorTitle.ifBlank { stringResource(R.string.preview_did_not_work) }, "${job.errorMessage} ${job.errorNextStep}", action = if (job.canRetry) stringResource(R.string.preview_try_again) else null, onAction = { viewModel.again(job) }, second = stringResource(R.string.preview_see_queue), onSecond = onQueue)
+    StateView(Art.PROBLEM, job.errorTitle.ifBlank { stringResource(R.string.preview_did_not_work) }, "${job.errorMessage} ${job.errorNextStep}", action = if (job.canRetry) stringResource(R.string.preview_try_again) else null, onAction = { viewModel.again(job) }, second = stringResource(R.string.preview_see_queue), onSecond = onQueue)
+    TextButton({ viewModel.leaveOut(job) }) { Text(stringResource(R.string.preview_go_without)) }
 }

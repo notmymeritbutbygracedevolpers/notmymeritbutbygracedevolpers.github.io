@@ -102,13 +102,13 @@ private fun Glass(g: GlassState, viewModel: ScanViewModel, modifier: Modifier) {
     val shown = if (g.work == GlassWork.SCAN) g.partial else if (g.work == GlassWork.PREVIEW) g.partial else g.preview
     if (d == null || shown == null) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GuideArt(Guide.SCAN_GLASS, Modifier.fillMaxWidth().heightIn(max = 240.dp), moving = g.work != GlassWork.IDLE || true)
+            GuideArt(Guide.SCAN_GLASS, Modifier.fillMaxWidth().heightIn(max = 240.dp))
             Text(
                 when (g.work) {
                     GlassWork.OPENING -> stringResource(R.string.scan_waking_scanner)
                     GlassWork.PREVIEW -> stringResource(R.string.scan_taking_quick_look)
                     GlassWork.SCAN -> stringResource(R.string.scan_scanning_light_moves_along_page)
-                    GlassWork.IDLE -> stringResource(R.string.scan_put_page_face_down_glass)
+                    GlassWork.IDLE -> if (d == null) stringResource(R.string.scan_scanner_has_not_answered_switch) else stringResource(R.string.scan_put_page_face_down_glass)
                 },
                 style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )

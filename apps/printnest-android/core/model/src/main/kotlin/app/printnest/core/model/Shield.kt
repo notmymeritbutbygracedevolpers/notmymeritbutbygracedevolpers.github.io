@@ -23,6 +23,9 @@ val Throwable.isStorageFull: Boolean
 /** What to tell when a file on this phone could not be read or written. */
 fun IOException.asFileError(): PrintError = if (isStorageFull) PrintError.StorageFull else PrintError.Unexpected(message.orEmpty())
 
+/** What to tell when work on the PDF [name] did not end well: the phone is full, or else the PDF is damaged. */
+fun IOException.asPdfError(name: String): PrintError = if (isStorageFull) PrintError.StorageFull else PrintError.CorruptFile(name)
+
 /** What to tell when something goes wrong that nobody has foreseen. */
 fun Throwable.asPrintError(): PrintError = when (this) {
     is PrintException -> error

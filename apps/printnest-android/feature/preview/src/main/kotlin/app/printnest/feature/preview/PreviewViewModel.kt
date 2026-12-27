@@ -27,7 +27,6 @@ import app.printnest.core.model.Printer
 import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SizePt
 import app.printnest.core.model.SupportedOptions
-import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.ContactMatcher
@@ -38,6 +37,7 @@ import app.printnest.core.policy.Policy
 import app.printnest.core.policy.PolicyKind
 import app.printnest.core.policy.Suggestion
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.DocumentActions
 import app.printnest.print.service.PrintRuns
@@ -188,19 +188,23 @@ class PreviewViewModel @Inject constructor(
     // ---- Documents ----
 
     private suspend fun load(id: String) {
-        val document = withContext(Dispatchers.IO) { documents.load(id) }
-        if (document == null) {
-            _state.update { it.copy(error = PrintError.FileGone) }
-            return
-        }
-        try {
-            val pages = withContext(Dispatchers.IO) { PdfPages.open(documents.pdf(id)) }
-            val fresh = Slot(document, pages, withContext(Dispatchers.IO) { documents.photos(id).size })
+        val error = troubleOf {
+            val document = withContext(Dispatchers.IO) { documents.load(id) } ?: throw PrintException(PrintError.FileGone)
+            val fresh = withContext(Dispatchers.IO) { Slot(document, PdfPages.open(documents.pdf(id)), documents.photos(id).size) }
             slots += fresh
             _state.update { s -> s.copy(documents = slots.map { it.document }) }
             viewModelScope.launch { recognise(fresh) }
-        } catch (e: PrintException) {
-            _state.update { it.copy(error = e.error) }
+        }
+        if (error != null) _state.update { it.copy(error = error) }
+    }
+
+    /** One thing at a time. The sign that something is being done always goes away again, and what went wrong is said. */
+    private fun work(block: suspend () -> Unit) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true) }
+        viewModelScope.launch {
+            val error = troubleOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 
@@ -241,8 +245,7 @@ class PreviewViewModel @Inject constructor(
     /** Adds another document to the same job. */
     fun add(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
+        work {
             for (uri in uris) when (val result = importer.import(listOf(uri))) {
                 is ImportResult.Ready -> {
                     load(result.document.id)
@@ -253,7 +256,6 @@ class PreviewViewModel @Inject constructor(
                 is ImportResult.HandOff -> _state.update { it.copy(error = PrintError.UnsupportedFile(result.name)) }
             }
             keepIds()
-            _state.update { it.copy(busy = false) }
             show(slots.lastIndex)
         }
     }
@@ -373,8 +375,7 @@ class PreviewViewModel @Inject constructor(
         val s = _state.value
         val printer = s.printer ?: return
         val document = s.document ?: return
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
+        work {
             val parts = slots.flatMap { slot ->
                 val remember = if (madeHere(slot)) slot.settings.withoutPageSetup(printer.lastSettings) else slot.settings
                 if (slot.parts.isEmpty()) listOf(RunPart(slot.document, slot.settings, remember)) else {
@@ -385,25 +386,16 @@ class PreviewViewModel @Inject constructor(
             slots.forEach { slot ->
                 if (!madeHere(slot)) prefs.learn(kinds(slot.policy, slot.pages.sizes.size), slot.parts.ifEmpty { listOf(PrintPart(slot.settings.copies, slot.settings.color, slot.settings.pageRange)) })
             }
-            _state.update { it.copy(busy = false, sent = true) }
+            _state.update { it.copy(sent = true) }
         }
     }
 
     fun savePdf(target: Uri) {
         val s = _state.value
         val document = s.document ?: return
-        _state.update { it.copy(busy = true) }
-        viewModelScope.launch {
-            try {
-                actions.savePdf(document, s.settings, target)
-                _state.update { it.copy(busy = false, savedPdf = true) }
-            } catch (e: IOException) {
-                _state.update { it.copy(busy = false, error = e.asFileError()) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
-            }
+        work {
+            actions.savePdf(document, s.settings, target)
+            _state.update { it.copy(savedPdf = true) }
         }
     }
 

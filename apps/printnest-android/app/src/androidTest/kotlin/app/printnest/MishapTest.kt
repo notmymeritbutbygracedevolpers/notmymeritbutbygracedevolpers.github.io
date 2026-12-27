@@ -17,16 +17,16 @@ import java.io.IOException
 class MishapTest {
     @get:Rule
     val app = createAndroidComposeRule<MainActivity>()
-    private val walk by lazy { Walker(app, "mishap") }
+    private val walk by lazy { Walker(app, "mishap", expects = true) }
 
     @Test
     fun aPageThatFailsDoesNotCloseTheApp() = walk.follow("page") {
         walk.start()
         Mishaps.scope().launch { throw IllegalStateException("made for this test") }
-        walk.wait("Something went wrong")
+        walk.wait(MISHAP)
         walk.shot("said")
         walk.tap("OK")
-        app.waitUntil(10_000) { !walk.shows("Something went wrong") }
+        app.waitUntil(10_000) { !walk.shows(MISHAP) }
         walk.wait(HOME)
         walk.tap("Printers")
         walk.wait("Printers")

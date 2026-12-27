@@ -58,6 +58,8 @@
     <string name="parts_printer">On your printer</string>
     <string name="parts_save_phone">Save on this phone</string>
     <string name="parts_downloads_or_pictures">In Downloads or Pictures</string>
+    <string name="parts_android_does_not_ask_any">Android does not ask any more. Tap Save again and allow the storage in the settings of the phone.</string>
+    <string name="parts_without_permission_nothing_put_into">Without this permission nothing can be put into Downloads. Sending works without it.</string>
     <string name="parts_whatsapp">WhatsApp</string>
     <string name="parts_straight_right_person">Straight to the right person</string>
     <string name="parts_other_apps">Other apps</string>
@@ -65,6 +67,8 @@
     <string name="parts_choose_whatsapp">Choose in WhatsApp</string>
     <string name="parts_name_or_number">Name or number</string>
     <string name="parts_show_my_contacts">Show my contacts</string>
+    <string name="parts_android_does_not_ask_any_2">Android does not ask any more. Tap here and allow Contacts in the settings of the phone.</string>
+    <string name="parts_also_type_number_above">You can also type the number above.</string>
     <string name="parts_they_stay_phone_nothing_sent">They stay on this phone. Nothing is sent anywhere.</string>
     <string name="parts_use_number">Use this number</string>
     <string name="parts_sign_finger">Sign with your finger</string>

@@ -225,16 +225,16 @@ private fun ColumnScope.PassportQuestions(state: GalleryState, viewModel: Galler
     val context = LocalContext.current
     var uri by remember { mutableStateOf<Uri?>(null) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri = it }
-    val most = Passports.room(state.pass, state.sheet, 2f)
+    val most = Passports.room(state.pass, state.sheet)
     Text(stringResource(R.string.design_size_photo), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Passports.SIZES.forEach { s -> Pill("${s.label} ${s.hint}", s == state.pass) { viewModel.change { it.copy(pass = s) } } } }
     Text(stringResource(R.string.design_paper), style = MaterialTheme.typography.titleMedium)
     PaperChoice(listOf(Sheets.CARD_4X6, Sheets.A4, Sheets.PHOTO_5X7, Sheets.A5), state, viewModel, turn = false)
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.design_how_many_fit_one_paper, most), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-        Stepper(state.count, { v -> viewModel.change { it.copy(count = v) } }, 1..200, stringResource(R.string.design_how_many))
+        Stepper(state.number, { v -> viewModel.change { it.copy(count = v) } }, 1..200, stringResource(R.string.design_how_many))
     }
-    Pill(stringResource(R.string.design_fill_paper), state.count == most, icon = Ui.drawable.ic_grid_view) { viewModel.change { it.copy(count = most) } }
+    Pill(stringResource(R.string.design_fill_paper), state.count == 0, icon = Ui.drawable.ic_grid_view) { viewModel.change { it.copy(count = 0) } }
     SwitchLine(stringResource(R.string.design_thin_line_around_each_photo), state.border, { v -> viewModel.change { it.copy(border = v) } })
     OutlinedTextField(state.caption, { v -> viewModel.change { it.copy(caption = v) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_name_date_below_if_exam)) }, singleLine = true, shape = MaterialTheme.shapes.large)
     BigButton(stringResource(R.string.design_choose_photo_2), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add_a_photo)

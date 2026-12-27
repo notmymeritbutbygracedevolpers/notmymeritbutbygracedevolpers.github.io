@@ -123,10 +123,19 @@ class DesignTest {
 
     @Test fun passportSheetsHoldAsManyAsFit() {
         val passport = Passports.SIZES[0]
-        assertEquals(30, Passports.room(passport, Sheets.A4, 2f))
-        val d = Passports.make(passport, Sheets.CARD_4X6, 8, photo = "p", caption = "NAME")
-        assertEquals(8, d.pages.sumOf { p -> p.items.count { it is PhotoItem } })
-        d.pages.flatMap { it.items }.filterIsInstance<PhotoItem>().forEach { assertEquals(35f to 45f, it.frame.w to it.frame.h) }
+        assertEquals(30, Passports.room(passport, Sheets.A4))
+        assertEquals("the usual eight on a photo card", 8, Passports.room(passport, Sheets.CARD_4X6))
+        for (size in Passports.SIZES) for (paper in listOf(Sheets.CARD_4X6, Sheets.A4, Sheets.PHOTO_5X7, Sheets.A5)) {
+            val most = Passports.room(size, paper)
+            val d = Passports.make(size, paper, most + 1, photo = "p", caption = "NAME")
+            assertEquals("${size.label} on ${paper.label}", listOf(most, 1), d.pages.map { p -> p.items.count { it is PhotoItem } })
+            val photos = d.pages[0].items.filterIsInstance<PhotoItem>().map { it.frame }
+            for (f in photos) {
+                assertEquals(size.width to size.height, f.w to f.h)
+                assertTrue("${size.label} on ${paper.label}: $f", f.x > 2.9f && f.y > 2.9f && f.x + f.w < d.width - 2.9f && f.y + f.h < d.height - 2.9f)
+            }
+            for (a in photos) for (b in photos) assertTrue(a === b || a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y)
+        }
     }
 
     @Test fun copiesChangeTogetherUntilTheyAreSetApart() {

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="scan_close_camera">Close the camera</string>
+    <string name="scan_another_app_using_camera">Another app is using the camera</string>
     <string name="scan_auto">Auto</string>
     <string name="scan_by_hand">By hand</string>
     <string name="scan_flash">Flash</string>
@@ -25,6 +26,7 @@
     <string name="scan_waking_scanner">Waking the scanner</string>
     <string name="scan_taking_quick_look">Taking a quick look</string>
     <string name="scan_scanning_light_moves_along_page">Scanning. The light moves along the page.</string>
+    <string name="scan_scanner_has_not_answered_switch">The scanner has not answered. Switch the printer on, then try again.</string>
     <string name="scan_put_page_face_down_glass">Put the page face down on the glass and close the lid</string>
     <string name="scan_what_lies_glass">What lies on the glass</string>
     <string name="scan_whole_glass">Whole glass</string>

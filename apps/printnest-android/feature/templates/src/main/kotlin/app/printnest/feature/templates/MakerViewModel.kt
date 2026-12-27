@@ -18,7 +18,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -103,14 +103,11 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
     fun choose(uri: Uri) {
         viewModelScope.launch {
             _state.update { it.copy(busy = true) }
-            try {
-                val loaded = explained { withContext(Dispatchers.IO) { ImageTools.decode(context, uri, ImageTools.PRINT_PIXELS / 2) } }
-                _state.update { it.copy(busy = false, picture = loaded) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
+            val error = troubleOf {
+                val loaded = withContext(Dispatchers.IO) { ImageTools.decode(context, uri, ImageTools.PRINT_PIXELS / 2) }
+                _state.update { it.copy(picture = loaded) }
             }
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 
@@ -186,15 +183,12 @@ class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationCo
         if (!s.complete || s.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            try {
-                val document = explained { documents.create(title, DocumentKind.CREATED) { CanvasPdf.write(pages(s), it) } }
+            val error = troubleOf {
+                val document = documents.create(title, DocumentKind.CREATED) { CanvasPdf.write(pages(s), it) }
                 recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
-                _state.update { it.copy(busy = false, ready = document.id) }
-            } catch (e: PrintException) {
-                _state.update { it.copy(busy = false, error = e.error) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(busy = false, error = PrintError.NotEnoughMemory) }
+                _state.update { it.copy(ready = document.id) }
             }
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 

@@ -282,14 +282,14 @@ private fun LanguageDialog(printer: Printer, onChoose: (PageLanguage?) -> Unit, 
 }
 
 @Composable
-fun PrinterDetailsScreen(onBack: () -> Unit, onJob: () -> Unit, onScan: (String) -> Unit, onUsb: () -> Unit, viewModel: PrinterDetailsViewModel = hiltViewModel()) {
+fun PrinterDetailsScreen(onBack: () -> Unit, onRemoved: () -> Unit, onJob: () -> Unit, onScan: (String) -> Unit, onUsb: () -> Unit, viewModel: PrinterDetailsViewModel = hiltViewModel()) {
     val printer by viewModel.printer.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
     var renaming by rememberSaveable { mutableStateOf(false) }
     var removing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(state.removed) { if (state.removed) onBack() }
+    LaunchedEffect(state.removed) { if (state.removed) onRemoved() }
     LaunchedEffect(state.testJob) { if (state.testJob != null) { viewModel.messageShown(); onJob() } }
     LaunchedEffect(state.error) { state.error?.let { snackbar.showSnackbar("${it.message} ${it.nextStep}"); viewModel.messageShown() } }
     val p = printer

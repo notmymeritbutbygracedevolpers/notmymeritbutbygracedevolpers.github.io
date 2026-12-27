@@ -1,7 +1,9 @@
 package app.printnest.render.cover
 
+import android.util.Log
 import android.util.LruCache
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.shielded
 import app.printnest.core.policy.Cover
 import app.printnest.core.policy.CoverFiller
 import app.printnest.core.policy.PageText
@@ -14,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,9 +36,15 @@ class PolicyDesk @Inject constructor(private val documents: DocumentStore, priva
                 // A document without letters, such as a scan, is no policy that can be read.
                 emptyList()
             }
-            val policy = if (texts.isEmpty()) null else PolicyReader(texts, PinDirectory.kerala).read()?.takeIf { it.found >= LEAST }
-            Known(texts, policy)
+            Known(texts, if (texts.isEmpty()) null else read(texts))
         }.also { held.put(id, it) }
+    }
+
+    private fun read(texts: List<PageText>): Policy? = try {
+        shielded({ IOException(it) }) { PolicyReader(texts, PinDirectory.kerala).read()?.takeIf { it.found >= LEAST } }
+    } catch (e: IOException) {
+        Log.w("PrintNest", "This document could not be searched for a policy", e)
+        null
     }
 
     /** What the policy says, or null when this is some other document. */

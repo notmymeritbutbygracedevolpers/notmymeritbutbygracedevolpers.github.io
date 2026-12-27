@@ -39,7 +39,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -71,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.design.Guide
 import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.JobState
 import app.printnest.core.model.PrintJob
 import app.printnest.core.model.Printer
 import app.printnest.core.model.PrinterState
@@ -88,6 +88,7 @@ import app.printnest.core.ui.TabHeader
 import app.printnest.core.ui.Tag
 import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.halftone
+import app.printnest.core.ui.rememberPermit
 import app.printnest.print.service.CableState
 import app.printnest.print.service.RunState
 import app.printnest.render.FileKind
@@ -144,7 +145,6 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
         if (problem != null) wide("problem") { ProblemCard(viewModel) }
         val going = run?.takeIf { !it.finished }
         if (going != null) wide("run") { RunCard(going, links) } else if (active.isNotEmpty()) wide("active") { ActiveJob(active, links.queue) }
-        wide("quick") { QuickGrid(quick) }
         // What was used or has arrived last comes first, because that is what most people print.
         if (recent.isNotEmpty() || near.found.isNotEmpty()) {
             wide("recent-title") {
@@ -155,6 +155,7 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
             }
             wide("recent") { RecentStrip(recent, near.found, viewModel, links.document) }
         }
+        wide("quick") { QuickGrid(quick) }
         if (asking) wide("files") { AskForFiles(viewModel) }
         wide("make-title") { SectionTitle(stringResource(R.string.home_make_something)) }
         wide("make") { Makers(links) { writing = true } }
@@ -223,15 +224,21 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
     Column(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(extras.hero).halftone(lerp(extras.hero, Inks.Cyan, 0.5f)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        // A printer that is known opens from here. A button of its own would push the newest files out of sight.
+        val known = printer?.takeIf { loaded && cable !is CableState.NeedsPermission && cable !is CableState.Connecting && cable !is CableState.NotUnderstood }
+        Row(
+            if (known == null) Modifier else Modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button) { links.printer(known.id) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
             BigLamp(lamp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(when (lamp) { Lamp.GREEN -> stringResource(R.string.home_ready); Lamp.RED -> stringResource(R.string.home_not_ready); Lamp.WAITING -> stringResource(R.string.home_one_moment) }, style = MaterialTheme.typography.displaySmall, color = extras.onHero)
                 if (name.isNotEmpty()) Text(name, style = MaterialTheme.typography.titleMedium, color = extras.onHero, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.bodyMedium, color = extras.onHero.copy(alpha = 0.86f))
             }
+            if (known != null) Glyph(Ui.drawable.ic_chevron_right, tint = extras.onHero, label = stringResource(R.string.home_printer_details))
         }
-        HeroButtons(loaded, printer, cable, links) { viewModel.allowCable() }
+        if (known == null) HeroButtons(loaded, cable, links) { viewModel.allowCable() }
         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(extras.heroSoft).padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val on = cable !is CableState.Off
             Glyph(if (on) Ui.drawable.ic_usb else Ui.drawable.ic_usb_off, tint = extras.onHero)
@@ -258,9 +265,8 @@ private fun BigLamp(lamp: Lamp) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HeroButtons(loaded: Boolean, printer: Printer?, cable: CableState, links: HomeLinks, onAllow: () -> Unit) {
+private fun HeroButtons(loaded: Boolean, cable: CableState, links: HomeLinks, onAllow: () -> Unit) {
     val yellow = ButtonDefaults.buttonColors(containerColor = Inks.Yellow, contentColor = Inks.Key)
-    val quiet = ButtonDefaults.outlinedButtonColors(contentColor = LocalExtras.current.onHero)
     val tall = Modifier.heightIn(min = 48.dp)
     val style = MaterialTheme.typography.titleMedium
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -268,9 +274,7 @@ private fun HeroButtons(loaded: Boolean, printer: Printer?, cable: CableState, l
             cable is CableState.NeedsPermission -> Button(onAllow, tall, colors = yellow) { Text(stringResource(R.string.home_allow_connect), style = style) }
             cable is CableState.Connecting -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = Inks.Yellow)
             cable is CableState.NotUnderstood -> Button(links.addPrinter, tall, colors = yellow) { Text(stringResource(R.string.home_set_up), style = style) }
-            !loaded -> Unit
-            printer == null -> Button(links.addPrinter, tall, colors = yellow) { Text(stringResource(R.string.home_add_printer), style = style) }
-            else -> OutlinedButton({ links.printer(printer.id) }, tall, colors = quiet) { Text(stringResource(R.string.home_printer_details), style = style) }
+            loaded -> Button(links.addPrinter, tall, colors = yellow) { Text(stringResource(R.string.home_add_printer), style = style) }
         }
     }
 }
@@ -279,7 +283,7 @@ private fun HeroButtons(loaded: Boolean, printer: Printer?, cable: CableState, l
 @Composable
 private fun AskForFiles(viewModel: HomeViewModel) {
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.answeredFiles() }
+    val permit = rememberPermit(listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)) { viewModel.answeredFiles() }
     Panel(padding = 14.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             GuideArt(Guide.FILES, Modifier.size(136.dp, 85.dp))
@@ -291,7 +295,7 @@ private fun AskForFiles(viewModel: HomeViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button({
                 val page = viewModel.fileSettings()
-                if (page == null) ask.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) else {
+                if (page == null) permit.ask() else {
                     viewModel.answeredFiles()
                     context.start(page)
                 }
@@ -301,16 +305,21 @@ private fun AskForFiles(viewModel: HomeViewModel) {
     }
 }
 
-/** A cover that waits, or papers that are being printed. */
+/** A cover that waits, papers that are being printed, or what keeps them from it. */
 @Composable
 private fun RunCard(run: RunState, links: HomeLinks) {
     val cover = run.nextCover != null
-    Panel(onClick = links.run, container = if (cover) Inks.Yellow else MaterialTheme.colorScheme.secondaryContainer, padding = 12.dp) {
+    val trouble = run.failed ?: run.going?.takeIf { it.state == JobState.NEEDS_ATTENTION }
+    val (container, ink) = when {
+        trouble != null -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
+        cover -> Inks.Yellow to Inks.Key
+        else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    }
+    Panel(onClick = links.run, container = container, padding = 12.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            GuideArt(if (cover) Guide.COVER else Guide.PRINT, Modifier.size(120.dp, 75.dp))
+            GuideArt(if (cover) Guide.COVER else Guide.PRINT, Modifier.size(120.dp, 75.dp), moving = trouble == null)
             Column(Modifier.weight(1f)) {
-                val ink = if (cover) Inks.Key else MaterialTheme.colorScheme.onSecondaryContainer
-                Text(if (cover) stringResource(R.string.home_cover_next) else stringResource(R.string.home_printing), style = MaterialTheme.typography.titleLarge, color = ink)
+                Text(if (trouble != null) trouble.errorTitle.ifBlank { stringResource(R.string.home_printer_needs) } else if (cover) stringResource(R.string.home_cover_next) else stringResource(R.string.home_printing), style = MaterialTheme.typography.titleLarge, color = ink)
                 Text(run.run.title, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ink)
             }
         }
@@ -393,7 +402,7 @@ private fun RecentStrip(recent: List<RecentEntity>, found: List<FoundFile>, view
 private fun FileCard(title: String, icon: Int, picture: Bitmap?, onClick: () -> Unit) = Column(
     Modifier.width(112.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer).clickable(role = Role.Button, onClick = onClick).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
 ) {
-    Thumb(icon, picture, Modifier.fillMaxWidth().height(96.dp))
+    Thumb(icon, picture, Modifier.fillMaxWidth().height(84.dp))
     Text(title, style = MaterialTheme.typography.labelMedium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis)
 }
 

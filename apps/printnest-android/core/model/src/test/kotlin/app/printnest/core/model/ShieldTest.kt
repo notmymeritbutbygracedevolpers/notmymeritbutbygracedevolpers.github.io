@@ -44,6 +44,8 @@ class ShieldTest {
         assertTrue(IOException("outer", IOException("No space left on device")).isStorageFull)
         assertFalse(IOException("Connection reset").isStorageFull)
         assertEquals(PrintError.StorageFull, IOException("ENOSPC").asFileError())
+        assertEquals("a full phone is no damaged file", PrintError.StorageFull, IOException("The PDF is damaged", IOException("write failed: ENOSPC")).asPdfError("Bill.pdf"))
+        assertTrue(IOException("The PDF is damaged").asPdfError("Bill.pdf") is PrintError.CorruptFile)
         assertEquals("Connection reset", (IOException("Connection reset").asFileError() as PrintError.Unexpected).detail)
         val loop = IOException("a").also { a -> a.initCause(IOException("b", a)) }
         if (loop.isStorageFull) fail("a circle of causes has to end")

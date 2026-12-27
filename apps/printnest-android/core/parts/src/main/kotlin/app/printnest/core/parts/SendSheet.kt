@@ -4,8 +4,6 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +41,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.design.Guide
 import app.printnest.core.model.PrintError
-import app.printnest.core.model.PrintException
-import app.printnest.core.model.asFileError
 import app.printnest.core.policy.ContactMatcher
 import app.printnest.core.policy.PhoneNumbers
 import app.printnest.core.policy.Policy
@@ -57,13 +54,13 @@ import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pills
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.rememberPermit
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.share.Outbox
 import app.printnest.render.share.PhoneBook
 import app.printnest.render.share.WhatsApp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,28 +113,38 @@ class SendViewModel @Inject constructor(private val outbox: Outbox, private val 
     suspend fun search(text: String): List<Suggestion> = ContactMatcher.search(text, book.people(), MOST_FOUND)
 
     fun save(parcel: Parcel, choice: FileChoice) = work(parcel, choice) { files -> _state.update { it.copy(saved = files.map { f -> outbox.save(f, f.name, choice.mime) }.first().substringBeforeLast('/')) } }
-    fun share(parcel: Parcel, choice: FileChoice) = work(parcel, choice) { files -> _state.update { it.copy(open = outbox.share(files, choice.mime, parcel.title)) } }
-    fun whatsApp(parcel: Parcel, choice: FileChoice, app: WhatsApp, number: String) = work(parcel, choice) { files -> _state.update { it.copy(open = outbox.whatsApp(app, files, choice.mime, number)) } }
+    fun share(parcel: Parcel, choice: FileChoice) = work(parcel, choice) { files -> leave(outbox.share(files, choice.mime, parcel.title)) }
+    fun whatsApp(parcel: Parcel, choice: FileChoice, app: WhatsApp, number: String) = work(parcel, choice) { files -> leave(outbox.whatsApp(app, files, choice.mime, number)) }
+
+    /** Large files take a moment. When the sheet was closed meanwhile, no other app opens by surprise. */
+    private fun leave(intent: Intent) {
+        if (open) _state.update { it.copy(open = intent) }
+    }
+
+    /** Whether the sheet is on the screen. */
+    private var open = false
+
+    fun opened() {
+        open = true
+        _state.update { SendState() }
+    }
+
+    /** What is being saved is still finished. */
+    fun closed() {
+        open = false
+        _state.update { it.copy(open = null) }
+    }
 
     private fun work(parcel: Parcel, choice: FileChoice, then: suspend (List<File>) -> Unit) {
         if (_state.value.busy) return
         _state.update { SendState(busy = true) }
         viewModelScope.launch {
-            try {
-                explained { then(parcel.make(choice, outbox::target)) }
-                _state.update { it.copy(busy = false) }
-            } catch (e: PrintException) {
-                _state.update { SendState(error = e.error) }
-            } catch (e: IOException) {
-                _state.update { SendState(error = e.asFileError()) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { SendState(error = PrintError.NotEnoughMemory) }
-            }
+            val error = troubleOf { then(parcel.make(choice, outbox::target)) }
+            _state.update { if (error == null) it.copy(busy = false) else SendState(error = error) }
         }
     }
 
     fun shown() = _state.update { it.copy(open = null) }
-    fun forget() = _state.update { SendState() }
 
     private companion object {
         const val MOST = 8
@@ -148,7 +155,7 @@ class SendViewModel @Inject constructor(private val outbox: Outbox, private val 
 private enum class SendPage { START, WHATSAPP }
 
 /** Android 8 and 9 only open the storage for writing when reading is allowed too. */
-private val SAVING = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+private val SAVING = listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
 
 /** Save, share, or send straight to somebody on WhatsApp. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,8 +165,11 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
     val context = LocalContext.current
     var choice by remember { mutableStateOf(parcel.choices.first()) }
     var page by rememberSaveable { mutableStateOf(SendPage.START) }
-    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { given -> if (given.values.all { it }) viewModel.save(parcel, choice) }
-    LaunchedEffect(Unit) { viewModel.forget() }
+    val storage = rememberPermit(SAVING) { if (it) viewModel.save(parcel, choice) }
+    DisposableEffect(Unit) {
+        viewModel.opened()
+        onDispose { viewModel.closed() }
+    }
     LaunchedEffect(state.open) {
         state.open?.let {
             viewModel.shown()
@@ -180,8 +190,9 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
                     val tiles = LocalExtras.current.tiles
                     if (onPrint != null) Choice(Ui.drawable.ic_print, stringResource(R.string.parts_print), stringResource(R.string.parts_printer), tiles[0]) { onDismiss(); onPrint() }
                     Choice(Ui.drawable.ic_download, stringResource(R.string.parts_save_phone), stringResource(R.string.parts_downloads_or_pictures), tiles[1]) {
-                        if (viewModel.savingNeedsPermission) allow.launch(SAVING) else viewModel.save(parcel, choice)
+                        if (viewModel.savingNeedsPermission && !storage.granted) storage.ask() else viewModel.save(parcel, choice)
                     }
+                    if (viewModel.savingNeedsPermission && storage.refused) Note(if (storage.blocked) stringResource(R.string.parts_android_does_not_ask_any) else stringResource(R.string.parts_without_permission_nothing_put_into), warning = true)
                     if (viewModel.whatsApps.isNotEmpty()) Choice(Ui.drawable.ic_chat, stringResource(R.string.parts_whatsapp), stringResource(R.string.parts_straight_right_person), Inks.Green.copy(alpha = 0.22f) to MaterialTheme.colorScheme.onSurface) { page = SendPage.WHATSAPP }
                     Choice(Ui.drawable.ic_share, stringResource(R.string.parts_other_apps), stringResource(R.string.parts_mail_drive_bluetooth_more), tiles[2]) { viewModel.share(parcel, choice) }
                 }
@@ -219,19 +230,20 @@ private fun People(parcel: Parcel, viewModel: SendViewModel, onSend: (WhatsApp, 
  */
 @Composable
 fun PeopleList(suggest: suspend () -> List<Suggestion>, search: suspend (String) -> List<Suggestion>, onPick: (Suggestion) -> Unit) {
-    val context = LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
-    var allowed by remember { mutableStateOf(androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-    val found by produceState(emptyList<Suggestion>(), text, allowed) { value = if (text.isBlank()) suggest() else search(text) }
+    val contacts = rememberPermit(listOf(Manifest.permission.READ_CONTACTS))
+    val found by produceState(emptyList<Suggestion>(), text, contacts.granted) { value = if (text.isBlank()) suggest() else search(text) }
     OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.parts_name_or_number)) }, singleLine = true, shape = MaterialTheme.shapes.large)
-    if (!allowed) {
-        Panel(onClick = { ask.launch(Manifest.permission.READ_CONTACTS) }, padding = 12.dp) {
+    if (!contacts.granted) {
+        Panel(onClick = contacts::ask, padding = 12.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GuideArt(Guide.PRIVATE, Modifier.size(96.dp, 60.dp))
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.parts_show_my_contacts), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.parts_they_stay_phone_nothing_sent), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        if (contacts.blocked) stringResource(R.string.parts_android_does_not_ask_any_2) else if (contacts.refused) stringResource(R.string.parts_also_type_number_above) else stringResource(R.string.parts_they_stay_phone_nothing_sent),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
         }

@@ -27,6 +27,7 @@
     <string name="tools_pdf_tools">PDF tools</string>
     <string name="tools_all_happens_phone_no_file">All of this happens on your phone. No file is uploaded.</string>
     <string name="tools_working">Working on it</string>
+    <string name="tools_stop">Stop</string>
     <string name="tools_pdf_locked">This PDF is locked</string>
     <string name="tools_open">Open</string>
     <string name="tools_choose_files">Choose files</string>

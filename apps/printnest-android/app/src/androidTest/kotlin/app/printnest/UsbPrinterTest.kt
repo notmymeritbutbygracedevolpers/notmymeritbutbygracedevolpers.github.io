@@ -231,7 +231,7 @@ class UsbPrinterTest {
     fun step8_theHelpPageShowsThePrinterAndPrintsATestPage() = walk.follow("8") {
         walk.start()
         ready()
-        walk.tap("Printer details")
+        walk.press("Printer details")
         walk.wait("Print test page")
         app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Help with the USB cable"))
         walk.tap("Help with the USB cable")

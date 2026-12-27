@@ -11,6 +11,7 @@ import app.printnest.core.data.PrinterRepository
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.data.SettingsRepository
+import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.PrintJob
 import app.printnest.core.model.Printer
 import app.printnest.core.model.PrinterStatus
@@ -29,11 +30,13 @@ import app.printnest.render.WatchedFolders
 import app.printnest.render.share.Outbox
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -76,7 +79,15 @@ class HomeViewModel @Inject constructor(
     val status: StateFlow<PrinterStatus?> = combine(active.printer.map { it?.id }.distinctUntilChanged(), cable.state) { id, _ -> id }.flatMapLatest { id ->
         flow {
             emit(null)
-            printers.list().firstOrNull { it.id == id }?.let { emit(gateway.status(it)) }
+            while (true) {
+                val p = printers.list().firstOrNull { it.id == id } ?: break
+                val now = gateway.status(p)
+                emit(now)
+                // The cable tells by itself when something changes. Only for paper and covers it has to be asked again.
+                if (now.alerts.isEmpty() && (p.endpoint.type == ConnectionType.USB || p.endpoint.type == ConnectionType.USB_IPP)) break
+                // A running job has the printer for itself.
+                do delay(LOOK_AGAIN_MS) while (jobs.unfinished().isNotEmpty())
+            }
         }
     }.stateIn(viewModelScope, WHILE_SHOWN, null)
     val active: StateFlow<List<PrintJob>> = jobs.jobs.map { list -> list.filter { !it.state.finished } }.stateIn(viewModelScope, WHILE_SHOWN, emptyList())
@@ -124,13 +135,16 @@ class HomeViewModel @Inject constructor(
     /** Hands the note on to an app that the user picks. */
     fun shareProblem(): Intent? {
         val text = _problem.value ?: return null
-        val file = outbox.target("PrintNest problem.txt").apply { writeText(text) }
-        return outbox.share(listOf(file), "text/plain", "PrintNest")
+        return try {
+            outbox.share(listOf(outbox.target("PrintNest problem.txt").apply { writeText(text) }), "text/plain", "PrintNest")
+        } catch (e: IOException) {
+            Mishaps.report(e)
+            null
+        }
     }
 
     /** Papers that are being printed, or a cover that still waits for its turn. */
     val run: StateFlow<RunState?> = runs.state.stateIn(viewModelScope, WHILE_SHOWN, null)
-    fun forgetRun() = runs.forget()
 
     fun switchCable(on: Boolean) {
         cable.switch(on)
@@ -167,5 +181,6 @@ class HomeViewModel @Inject constructor(
     private companion object {
         val WHILE_SHOWN = SharingStarted.WhileSubscribed(5_000)
         const val SETTLE_MS = 1_500L
+        const val LOOK_AGAIN_MS = 15_000L
     }
 }

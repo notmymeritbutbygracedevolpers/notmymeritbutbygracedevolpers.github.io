@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -86,13 +87,28 @@ private enum class Light(val icon: Int, val mode: Int) { AUTO(Ui.drawable.ic_fla
 private data class Sight(val quad: Quad? = null, val steady: Float = 0f)
 
 /** Looks for the paper in the running picture and notices when the phone is held still. */
-private class PageWatcher(private val onSight: (Sight) -> Unit, private val onStill: () -> Unit) : ImageAnalysis.Analyzer {
-    private var last: Quad? = null
+private class PageWatcher(private val main: Executor, private val onSight: (Sight) -> Unit) : ImageAnalysis.Analyzer {
+    /** Takes the page, and says whether that was possible just now. */
+    var onStill: () -> Boolean = { false }
+
+    @Volatile private var last: Quad? = null
+
+    @Volatile private var asking = false
     private var since = 0L
     private var lost = 0
 
     /** After a picture the same page is not taken again. The watcher waits until something else lies there. */
-    @Volatile var taken: Quad? = null
+    @Volatile private var taken: Quad? = null
+
+    /** The user has taken the page with the button, so it must not be taken by itself as well. */
+    fun done() {
+        taken = last
+    }
+
+    /** No picture was made after all, so the page is still waiting. */
+    fun again() {
+        taken = null
+    }
 
     override fun analyze(image: ImageProxy) = image.use {
         val quad = find(it)
@@ -103,7 +119,7 @@ private class PageWatcher(private val onSight: (Sight) -> Unit, private val onSt
             if (++lost > MAX_LOST) {
                 last = null
                 taken = null
-                onSight(Sight())
+                main.execute { onSight(Sight()) }
             }
             return@use
         }
@@ -113,10 +129,13 @@ private class PageWatcher(private val onSight: (Sight) -> Unit, private val onSt
         val old = taken
         if (old != null && distance(old, quad) > OTHER) taken = null
         val steady = if (taken != null) 0f else ((now - since) / STEADY_MS.toFloat()).coerceIn(0f, 1f)
-        onSight(Sight(quad, steady))
-        if (steady >= 1f) {
-            taken = quad
-            onStill()
+        main.execute { onSight(Sight(quad, steady)) }
+        if (steady >= 1f && !asking) {
+            asking = true
+            main.execute {
+                if (onStill()) taken = quad
+                asking = false
+            }
         }
     }
 
@@ -157,6 +176,21 @@ private class PageWatcher(private val onSight: (Sight) -> Unit, private val onSt
     }
 }
 
+/** What is known when a picture arrives late. The camera needs a moment for each one, and the user may have gone on already. */
+private class Shot {
+    /** The page with the camera is still open. */
+    var here = true
+
+    /** The user has pressed the button for the picture that is being taken. */
+    var asked = false
+
+    /** The user wants to see the pages as soon as that picture is there. */
+    var last = false
+}
+
+/** Another app can take the camera away for a while. Some errors stay until the app is closed. */
+private enum class Trouble { NONE, USED, BROKEN }
+
 /** The camera of the app. It shows the edges it has found, and takes the page by itself when the phone is held still. */
 @Composable
 internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, onPick: () -> Unit) {
@@ -165,26 +199,46 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
     var sight by remember { mutableStateOf(Sight()) }
     var auto by rememberSaveable { mutableStateOf(true) }
     var light by rememberSaveable { mutableStateOf(Light.OFF) }
-    var broken by remember { mutableStateOf(false) }
+    var trouble by remember { mutableStateOf(Trouble.NONE) }
     var shooting by remember { mutableStateOf(false) }
+    val shot = remember { Shot() }
     val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setResolutionSelector(shape()).build() }
     val worker = remember { CameraThread() }
     val main = remember { ContextCompat.getMainExecutor(context) }
     val replacing = state.replacing != null
-    val shoot: () -> Unit = {
-        if (!shooting && !state.busy) {
+    val watcher = remember { PageWatcher(main) { sight = it } }
+    val finish: (File?, Boolean) -> Unit = { file, closed ->
+        shooting = false
+        if (!shot.here) {
+            // The user has left meanwhile, so nobody waits for this picture any more.
+            file?.delete()
+        } else if (file != null) {
+            viewModel.taken(file, stay = !shot.last)
+        } else if (closed) {
+            watcher.again()
+        } else {
+            viewModel.fail(PrintError.Unexpected("The camera did not give a picture."))
+        }
+        shot.last = false
+    }
+    val shoot: (Boolean) -> Unit = { asked ->
+        if (!shooting) {
             shooting = true
-            shoot(capture, viewModel.shelf.newFile(), worker) { file ->
-                main.execute {
-                    shooting = false
-                    if (file == null) viewModel.fail(PrintError.Unexpected("The camera did not give a picture.")) else viewModel.taken(file, stay = true)
-                }
-            }
+            shot.asked = asked
+            if (asked) watcher.done()
+            shoot(capture, viewModel.shelf.newFile(), worker) { file, closed -> main.execute { finish(file, closed) } }
         }
     }
+    val free = !state.busy && trouble == Trouble.NONE
+    val freeNow by rememberUpdatedState(auto && free)
     val shootNow by rememberUpdatedState(shoot)
-    val autoNow by rememberUpdatedState(auto)
-    val watcher = remember { PageWatcher({ s -> main.execute { sight = s } }) { main.execute { if (autoNow) shootNow() } } }
+    LaunchedEffect(watcher) {
+        watcher.onStill = {
+            val now = freeNow && !shooting
+            if (now) shootNow(false)
+            now
+        }
+    }
     val view = remember {
         PreviewView(context).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -194,9 +248,10 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
     }
     LaunchedEffect(light) { capture.flashMode = light.mode }
     DisposableEffect(owner) {
-        val link = CameraLink(context, owner, view, capture, watcher, worker) { broken = true }
+        val link = CameraLink(context, owner, view, capture, watcher, worker) { trouble = it }
         link.open()
         onDispose {
+            shot.here = false
             link.close()
             worker.close()
         }
@@ -204,12 +259,12 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
     Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ viewModel.go(if (pages == 0) ScanPlace.HUB else ScanPlace.PAGES) }) { Glyph(Ui.drawable.ic_close, tint = Color.White, label = stringResource(R.string.scan_close_camera)) }
-            Text(hint(sight, auto, shooting), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(if (trouble == Trouble.USED) stringResource(R.string.scan_another_app_using_camera) else hint(sight, auto, shooting), Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Chip(if (auto) stringResource(R.string.scan_auto) else stringResource(R.string.scan_by_hand), auto) { auto = !auto }
             IconButton({ light = Light.entries[(light.ordinal + 1) % Light.entries.size] }) { Glyph(light.icon, tint = Color.White, label = stringResource(R.string.scan_flash)) }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (broken) {
+            if (trouble == Trouble.BROKEN) {
                 Surface(Modifier.padding(16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background) {
                     StateView(
                         Art.PROBLEM, stringResource(R.string.scan_camera_does_not_answer), stringResource(R.string.scan_another_app_may_using_close), Modifier.verticalScroll(rememberScrollState()),
@@ -226,9 +281,18 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
         Modes(state.mode, viewModel::setMode)
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Round(Ui.drawable.ic_photo_library, stringResource(R.string.scan_choose_pictures), onPick)
-            Shutter(!shooting && !state.busy && !broken, shoot)
+            Shutter(!shooting && free) { shoot(true) }
+            // A page that the user has just taken comes first, then all of them are shown.
+            val onPages: () -> Unit = {
+                if (shooting && shot.asked) {
+                    shot.last = true
+                } else {
+                    viewModel.select(pages - 1)
+                    viewModel.go(ScanPlace.PAGES)
+                }
+            }
             if (pages > 0 && !replacing) {
-                Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(role = Role.Button) { viewModel.select(pages - 1); viewModel.go(ScanPlace.PAGES) }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).clickable(role = Role.Button, onClick = onPages), contentAlignment = Alignment.Center) {
                     Text("$pages", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleLarge)
                 }
             } else {
@@ -265,7 +329,7 @@ private class CameraThread : Executor {
 }
 
 private class CameraLink(
-    private val context: Context, private val owner: LifecycleOwner, private val view: PreviewView, private val capture: ImageCapture, private val watcher: PageWatcher, private val worker: Executor, private val onBroken: () -> Unit,
+    private val context: Context, private val owner: LifecycleOwner, private val view: PreviewView, private val capture: ImageCapture, private val watcher: PageWatcher, private val worker: Executor, private val onTrouble: (Trouble) -> Unit,
 ) {
     private var provider: ProcessCameraProvider? = null
     private var closed = false
@@ -282,7 +346,7 @@ private class CameraLink(
                     val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(shape()).build().apply { setAnalyzer(worker, watcher) }
                     p.unbindAll()
                     val side = if (p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
-                    camera = p.bindToLifecycle(owner, side, preview, capture, analysis)
+                    camera = p.bindToLifecycle(owner, side, preview, capture, analysis).also { c -> c.cameraInfo.cameraState.observe(owner) { onTrouble(trouble(it)) } }
                 } catch (e: ExecutionException) {
                     broken(e)
                 } catch (e: androidx.camera.core.CameraInfoUnavailableException) {
@@ -298,25 +362,37 @@ private class CameraLink(
 
     private fun broken(e: Exception) {
         Log.w("PrintNest", "The camera cannot be used", e)
-        onBroken()
+        onTrouble(Trouble.BROKEN)
+    }
+
+    private fun trouble(state: CameraState): Trouble {
+        val error = state.error ?: return Trouble.NONE
+        Log.w("PrintNest", "The camera says ${error.code}", error.cause)
+        return when {
+            error.code == CameraState.ERROR_CAMERA_IN_USE || error.code == CameraState.ERROR_MAX_CAMERAS_IN_USE -> Trouble.USED
+            error.type == CameraState.ErrorType.CRITICAL -> Trouble.BROKEN
+            else -> Trouble.NONE
+        }
     }
 
     fun close() {
         closed = true
+        camera?.cameraInfo?.cameraState?.removeObservers(owner)
         provider?.unbindAll()
     }
 }
 
-private fun shoot(capture: ImageCapture, file: File, worker: Executor, onDone: (File?) -> Unit) {
+/** Tells [onDone] the picture, or that there is none and whether only the camera was closed meanwhile. */
+private fun shoot(capture: ImageCapture, file: File, worker: Executor, onDone: (File?, Boolean) -> Unit) {
     capture.takePicture(
         ImageCapture.OutputFileOptions.Builder(file).build(), worker,
         object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(results: ImageCapture.OutputFileResults) = onDone(file.takeIf { it.length() > 0 })
+            override fun onImageSaved(results: ImageCapture.OutputFileResults) = onDone(file.takeIf { it.length() > 0 }, false)
 
             override fun onError(exception: ImageCaptureException) {
                 Log.w("PrintNest", "No picture", exception)
                 file.delete()
-                onDone(null)
+                onDone(null, exception.imageCaptureError == ImageCapture.ERROR_CAMERA_CLOSED)
             }
         },
     )

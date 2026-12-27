@@ -5,8 +5,7 @@ import android.net.Uri
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.model.PrintError
-import app.printnest.core.model.PrintException
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.DocumentActions
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentImporter
@@ -57,14 +56,18 @@ class FileOpener @Inject constructor(
             _state.value = ImportState(photos = true)
             return
         }
+        work(scope) { show(importer.import(uris)) }
+    }
+
+    /** Whatever goes wrong is said, and the sign that something is being done goes away again. */
+    private fun work(scope: CoroutineScope, block: suspend () -> Unit) {
         _state.value = ImportState(busy = true)
-        working = scope.launch { show(importer.import(uris)) }
+        working = scope.launch { troubleOf(block)?.let { _state.value = ImportState(error = it) } }
     }
 
     fun unlock(scope: CoroutineScope, password: String) {
         val locked = _state.value.locked ?: return
-        _state.value = ImportState(busy = true)
-        working = scope.launch {
+        work(scope) {
             when (val result = importer.unlock(locked, password)) {
                 is ImportResult.Failed -> _state.value = if (result.error == PrintError.WrongPassword) ImportState(locked = locked, wrongPassword = true) else ImportState(error = result.error)
                 else -> show(result)
@@ -72,16 +75,9 @@ class FileOpener @Inject constructor(
         }
     }
 
-    fun note(scope: CoroutineScope, text: String, sizePt: Float) {
-        _state.value = ImportState(busy = true)
-        working = scope.launch {
-            try {
-                val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(40) ?: "Note"
-                explained { opened(documents.create(title, DocumentKind.TEXT) { CanvasPdf.write(TextPages.layout(text, TextStyle(sizePt)), it) }) }
-            } catch (e: PrintException) {
-                _state.value = ImportState(error = e.error)
-            }
-        }
+    fun note(scope: CoroutineScope, text: String, sizePt: Float) = work(scope) {
+        val title = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim()?.take(40) ?: "Note"
+        opened(documents.create(title, DocumentKind.TEXT) { CanvasPdf.write(TextPages.layout(text, TextStyle(sizePt)), it) })
     }
 
     private suspend fun show(result: ImportResult) {

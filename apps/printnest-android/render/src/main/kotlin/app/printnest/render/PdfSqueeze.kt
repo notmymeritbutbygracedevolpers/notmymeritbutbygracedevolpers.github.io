@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.asPdfError
 import app.printnest.core.model.shielded
 import com.tom_roush.pdfbox.contentstream.PDFStreamEngine
 import com.tom_roush.pdfbox.contentstream.operator.DrawObject
@@ -57,7 +58,7 @@ object PdfSqueeze {
     } catch (e: StackOverflowError) {
         throw PrintException(PrintError.CorruptFile(source.name), e)
     } catch (e: IOException) {
-        throw PrintException(PrintError.CorruptFile(source.name), e)
+        throw PrintException(e.asPdfError(source.name), e)
     }
 
     private fun squeeze(source: File, out: File, goal: Long?, pages: Boolean, progress: (Float) -> Unit): Squeezed {

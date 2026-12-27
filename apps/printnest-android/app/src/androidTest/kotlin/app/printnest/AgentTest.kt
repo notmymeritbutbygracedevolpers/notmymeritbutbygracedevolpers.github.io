@@ -17,7 +17,9 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.JobState
+import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.policy.AgentSeal
 import app.printnest.core.policy.Cover
@@ -28,6 +30,7 @@ import app.printnest.render.design.Typefaces
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -96,6 +99,39 @@ class AgentTest {
         walk.wait("Policy of MR ANIL K V", 90)
         Thread.sleep(2_000)
         walk.shot("08-next-policy")
+    }
+
+    /** Whoever stops everything is told so. The cover is not asked for then, and the first page does not wait for anything. */
+    @Test
+    fun aStoppedRunSaysSo() = walk.follow("stopped") {
+        val printers = Support.hooks.printers()
+        val usual = runBlocking { printers.default.first() }
+        val far = runBlocking { Support.printer("Far Jet", PrinterEndpoint(ConnectionType.RAW_9100, NOBODY, 9100), DirectCapabilities.of(PageLanguage.PCL, "Far Jet", true)).also { printers.setDefault(it.id) } }
+        try {
+            walk.start()
+            Support.share(app.activity, Support.file("policy.pdf"))
+            walk.wait("Policy of ASHA THOMAS", 90)
+            walk.wait("Far Jet")
+            walk.tap("Print all")
+            walk.allowNotifications { walk.shows(PRINTING) || walk.shows("Go on without it") }
+            val end = System.currentTimeMillis() + 90_000
+            while (!walk.shows("Printing was stopped") && System.currentTimeMillis() < end) {
+                // On a slow phone the first one may have given up already. Then it is left out.
+                for (word in listOf("Go on without it", "Stop")) if (walk.shows(word)) walk.tap(word)
+                Thread.sleep(300)
+            }
+            walk.wait("Printing was stopped")
+            walk.shot("16-stopped")
+            walk.tap("Next document")
+            walk.wait(HOME)
+            Thread.sleep(1_000)
+            assertFalse("nothing is being printed any more", walk.shows("Printing"))
+        } finally {
+            runBlocking {
+                printers.remove(far.id)
+                usual?.let { printers.setDefault(it.id) }
+            }
+        }
     }
 
     /** The insurer shows two digits of the phone number. The contact that fits is offered, and one tap puts it on the cover. */

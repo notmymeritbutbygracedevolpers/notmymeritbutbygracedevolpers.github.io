@@ -62,6 +62,7 @@ import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.ToolButton
 import app.printnest.core.ui.TopBar
 import app.printnest.core.ui.openAppSettings
+import app.printnest.core.ui.rememberPermit
 import app.printnest.render.FileKind
 import app.printnest.render.FoundFile
 import app.printnest.render.OpenFiles
@@ -225,10 +226,10 @@ private const val MAX_PHOTOS = 60
 @Composable
 internal fun AllFiles(on: Boolean, viewModel: HomeViewModel) {
     val context = LocalContext.current
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.answeredFiles() }
+    val permit = rememberPermit(listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)) { viewModel.answeredFiles() }
     val open: () -> Unit = {
         val page = viewModel.fileSettings()
-        if (page == null) ask.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) else {
+        if (page == null) permit.ask() else {
             viewModel.answeredFiles()
             context.start(page)
         }

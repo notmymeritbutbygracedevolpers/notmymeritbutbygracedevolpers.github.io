@@ -28,11 +28,11 @@ From then on the printer connects by itself.
 
 ## Print
 
-1. Tap **PDF** for your newest downloads, **Photos**, or **Files**. You can also share files to PrintNest from WhatsApp and other apps.
+1. Your newest files stand right below the lamp. Tap one, or tap **PDF** for all downloads, **Photos**, or **Files**. You can also share files to PrintNest from WhatsApp and other apps.
 2. Look at the preview. Every page has a **tick**. Tap a tick to leave the page out. **Only this one**, **First two**, **1, 3, 5** and **The others** do it with one tap. Tap a page to see it large, and tick there as well.
 3. Choose colour or black and white, and how many. **Also in black & white** adds a second way: for example 1 in colour and 2 in black and white. Everything comes out in one go.
 4. **Add a document** puts more papers into the same job. Each has its own pages and copies.
-5. Tap **Print**. A small picture shows what the printer is doing. Go back and do something else: nothing stops.
+5. Tap **Print**. A small picture shows what the printer is doing. Go back and do something else: nothing stops. **Stop** ends a job, and if one of them does not work, **Go on without it** leaves it out.
 
 PrintNest remembers how you print each kind of paper and offers it under **Like last time**.
 
@@ -72,7 +72,7 @@ Your pages wait for you, even when the phone closes the app in between.
 | | |
 |---|---|
 | **Photo page** | Many photos next to each other, none cropped. **Another arrangement**, **Spaces** for gaps and margins, and **By hand** to drag, size and turn. Tap a photo twice to edit it |
-| **Passport photos** | Choose the size and how many, crop the head, print with cut lines. Two people on one sheet: tap a photo and switch off **Change all copies together** |
+| **Passport photos** | Choose the size, crop the head, print with cut lines. Eight fit on a photo card of 4 × 6 inches. Two people on one sheet: tap a photo and switch off **Change all copies together** |
 | **Card copies** | Front and back of cards, vehicle papers and bank books in ten layouts |
 | **Funeral cards** | 21 designs in Malayalam and English, for every paper from a photo card to a flex banner |
 | **Calendar** | A whole year or any months, 16 designs, a photo for each month, Malayalam names, your own days with colours and signs |

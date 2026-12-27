@@ -14,11 +14,10 @@ import app.printnest.core.model.PageLook
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.Printer
-import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.ui.Mishaps
-import app.printnest.core.ui.explained
+import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.GlassDetails
 import app.printnest.print.service.GlassJob
@@ -35,14 +34,13 @@ import app.printnest.scan.epson.ScanArea
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -87,7 +85,12 @@ class ScanViewModel @Inject constructor(
         .catch { emit(emptyList()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private var working: Job? = null
 
-    @Volatile private var stop = false
+    /** Ends one piece of work at the scanner. Each has its own, so that an old one cannot go on when the next one begins. */
+    private class Halt {
+        @Volatile var on = false
+    }
+
+    private var halt = Halt()
 
     init {
         viewModelScope.launch {
@@ -127,7 +130,8 @@ class ScanViewModel @Inject constructor(
         val s = _state.value
         val files = if (s.mode == ScanMode.BOOK) halves(file) else listOf(file)
         shelf.add(files, s.mode.look, findEdges = s.mode != ScanMode.BOOK || files.size == 1, card = s.mode.card, instead = s.replacing)
-        if (!stay || s.replacing != null) show(s.replacing)
+        // Whoever has gone on to the pages meanwhile sees the new one there.
+        if (!stay || s.replacing != null || _state.value.place == ScanPlace.PAGES) show(s.replacing)
     }
 
     fun bring(uris: List<Uri>) {
@@ -165,16 +169,8 @@ class ScanViewModel @Inject constructor(
     private fun work(block: suspend () -> Unit) {
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
-            try {
-                explained { block() }
-                _state.update { it.copy(busy = false) }
-            } catch (e: PrintException) {
-                fail(e.error)
-            } catch (e: IOException) {
-                fail(e.asFileError())
-            } catch (_: OutOfMemoryError) {
-                fail(PrintError.NotEnoughMemory)
-            }
+            val error = troubleOf(block)
+            _state.update { it.copy(busy = false, error = error ?: it.error) }
         }
     }
 
@@ -236,10 +232,13 @@ class ScanViewModel @Inject constructor(
 
     private fun title(pile: ScanPile) = pile.name.ifBlank { "Scan ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date())}" }
 
-    fun print() = work {
-        val document = shelf.document(title(shelf.open()))
-        recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
-        _state.update { it.copy(ready = document.id) }
+    fun print() {
+        if (_state.value.busy) return
+        work {
+            val document = shelf.document(title(shelf.open()))
+            recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
+            _state.update { it.copy(ready = document.id) }
+        }
     }
 
     fun parcel(pile: ScanPile): Parcel = Parcel(title(pile), listOf(FileChoice.PDF, FileChoice.JPG, FileChoice.PNG, FileChoice.TEXT)) { choice, target ->
@@ -260,27 +259,41 @@ class ScanViewModel @Inject constructor(
     // ---- The glass of a printer ----
 
     fun openScanner(choice: ScannerChoice) {
-        working?.cancel()
         _state.update { it.copy(glass = GlassState(choice)) }
         go(ScanPlace.GLASS)
-        working = viewModelScope.launch {
-            glass {
-                val scanner = scanners.open(choice)
-                val details = scanner.details
-                scanners.talking(choice) { scanner.close() }
-                val dpi = details.resolutions.minByOrNull { kotlin.math.abs(it - 300) } ?: 300
-                setGlass { it.copy(details = details, work = GlassWork.IDLE, dpi = dpi, color = details.color) }
-            }
+        atTheGlass {
+            val scanner = scanners.open(choice)
+            val details = scanner.details
+            scanners.talking(choice) { scanner.close() }
+            val dpi = details.resolutions.minByOrNull { kotlin.math.abs(it - 300) } ?: 300
+            setGlass { it.copy(details = details, dpi = dpi, color = details.color) }
         }
     }
+
+    /** One thing after the other. What was going on at the scanner is ended, and has no more say. */
+    private fun atTheGlass(block: suspend (Halt) -> Unit) {
+        halt.on = true
+        working?.cancel()
+        val mine = Halt()
+        halt = mine
+        working = viewModelScope.launch {
+            val error = troubleOf { block(mine) }
+            // Whoever has left meanwhile does not want to hear from this one any more.
+            ensureActive()
+            // A scan that the user has stopped is no error.
+            if (error != null && !mine.on) fail(error)
+            setGlass { it.copy(work = GlassWork.IDLE, partial = null) }
+        }
+    }
+
 
     fun setGlass(change: (GlassState) -> GlassState) = _state.update { s -> s.copy(glass = s.glass?.let(change)) }
 
     /** A quick look at the whole glass. What lies on it is found and framed. */
-    fun preview() = scan(GlassWork.PREVIEW) { g, details ->
+    fun preview() = scan(GlassWork.PREVIEW) { g, details, halt ->
         val dpi = details.resolutions.filter { it >= PREVIEW_DPI }.minOrNull() ?: details.resolutions.max()
         val file = File(context.cacheDir, "glass-preview.jpg")
-        run(g, GlassJob(dpi, details.color, ScanArea(0f, 0f, details.widthMm, details.heightMm))) { file }
+        run(g, GlassJob(dpi, details.color, ScanArea(0f, 0f, details.widthMm, details.heightMm)), halt) { file }
         withContext(Dispatchers.Default) {
             val picture = ImageTools.decode(file, ImageTools.SCREEN_PIXELS)
             val found = ImageTools.contentBox(picture)
@@ -288,42 +301,35 @@ class ScanViewModel @Inject constructor(
         }
     }
 
-    fun scanNow() = scan(GlassWork.SCAN) { g, details ->
+    fun scanNow() = scan(GlassWork.SCAN) { g, details, halt ->
         val left = g.area.xs.min()
         val top = g.area.ys.min()
         val area = if (g.feeder) ScanArea(0f, 0f, details.widthMm, details.heightMm) else {
             ScanArea(left * details.widthMm, top * details.heightMm, (g.area.xs.max() - left) * details.widthMm, (g.area.ys.max() - top) * details.heightMm)
         }
-        val files = run(g, GlassJob(g.dpi, g.color, area, g.clean, g.feeder)) { shelf.newFile() }
+        val files = run(g, GlassJob(g.dpi, g.color, area, g.clean, g.feeder), halt) { shelf.newFile() }
         shelf.add(files, PageLook.ORIGINAL, findEdges = false, dpi = g.dpi)
         show(null)
     }
 
-    private fun scan(kind: GlassWork, block: suspend (GlassState, GlassDetails) -> Unit) {
+    private fun scan(kind: GlassWork, block: suspend (GlassState, GlassDetails, Halt) -> Unit) {
         val g = _state.value.glass ?: return
         val details = g.details ?: return
         if (g.work != GlassWork.IDLE) return
-        stop = false
         setGlass { it.copy(work = kind, bytes = 0, partial = null) }
-        working = viewModelScope.launch {
-            glass { block(g, details) }
-            setGlass { it.copy(work = GlassWork.IDLE, partial = null) }
-        }
+        atTheGlass { block(g, details, it) }
     }
 
-    private suspend fun run(g: GlassState, job: GlassJob, next: () -> File): List<File> {
+    private suspend fun run(g: GlassState, job: GlassJob, halt: Halt, next: () -> File): List<File> {
         val scanner = scanners.open(g.scanner)
         var shown = SystemClock.elapsedRealtime()
         try {
             return scanners.talking(g.scanner) {
                 scanner.scan(job, next, { file, bytes ->
-                    setGlass { it.copy(bytes = bytes) }
                     val now = SystemClock.elapsedRealtime()
-                    if (now - shown > PARTIAL_MS) {
-                        shown = now
-                        partial(file)?.let { picture -> setGlass { it.copy(partial = picture) } }
-                    }
-                }) { stop }
+                    val picture = if (now - shown > PARTIAL_MS) partial(file).also { shown = now } else null
+                    if (!halt.on) setGlass { it.copy(bytes = bytes, partial = picture ?: it.partial) }
+                }) { halt.on }
             }
         } finally {
             withContext(NonCancellable) { scanners.talking(g.scanner) { scanner.close() } }
@@ -338,34 +344,19 @@ class ScanViewModel @Inject constructor(
         return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = ImageTools.sampleSize(bounds.outWidth, bounds.outHeight.coerceAtLeast(1), PARTIAL_PIXELS) })
     }
 
-    private suspend fun glass(block: suspend () -> Unit) {
-        try {
-            block()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: PrintException) {
-            // A scan that the user has stopped is no error.
-            if (!stop) fail(e.error)
-        } catch (e: IOException) {
-            fail(e.asFileError())
-        } catch (_: OutOfMemoryError) {
-            fail(PrintError.NotEnoughMemory)
-        }
-    }
-
     fun stopScan() {
-        stop = true
+        halt.on = true
     }
 
     fun leaveGlass() {
-        stop = true
+        halt.on = true
         working?.cancel()
         go(if (shelf.pile.value?.pages.isNullOrEmpty()) ScanPlace.HUB else ScanPlace.PAGES)
         _state.update { it.copy(glass = null) }
     }
 
     override fun onCleared() {
-        stop = true
+        halt.on = true
     }
 
     private companion object {

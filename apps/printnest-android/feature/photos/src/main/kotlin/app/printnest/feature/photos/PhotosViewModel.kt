@@ -18,6 +18,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -30,7 +31,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -85,6 +85,9 @@ class PhotosViewModel @Inject constructor(
     private var lastTime = 0L
     private var saving: Job? = null
 
+    /** The number of the next photo. */
+    private var next = 0
+
     init {
         val photos = inbox.take()
         viewModelScope.launch {
@@ -115,9 +118,11 @@ class PhotosViewModel @Inject constructor(
 
     fun add(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        // The numbers are taken at once, so that photos that arrive meanwhile get others.
+        val first = maxOf(next, (_state.value.project.shapes.keys.maxOrNull() ?: -1) + 1)
+        next = first + uris.size
         _state.update { it.copy(loading = true) }
         viewModelScope.launch {
-            val first = (_state.value.project.shapes.keys.maxOrNull() ?: -1) + 1
             var problem: PrintError? = null
             val files = withContext(Dispatchers.IO) {
                 uris.take(MAX_PHOTOS).mapIndexedNotNull { i, uri ->
@@ -215,10 +220,10 @@ class PhotosViewModel @Inject constructor(
     }
 
     fun redo() {
-        val next = future.removeLastOrNull() ?: return
+        val later = future.removeLastOrNull() ?: return
         past.addLast(_state.value.project)
         lastKey = ""
-        show(next)
+        show(later)
     }
 
     fun select(id: Long?) = _state.update { s ->
@@ -260,17 +265,12 @@ class PhotosViewModel @Inject constructor(
         val pages = (0 until project.pageCount).map { project.page(it) }.filter { it.photos.isNotEmpty() || it.words.isNotEmpty() }
         _state.update { it.copy(making = 1) }
         viewModelScope.launch {
-            try {
+            val error = troubleOf {
                 val document = documents.create(title, DocumentKind.CREATED) { out -> PhotoPainter.write(pages, ::file, out) { i -> _state.update { it.copy(making = i + 1) } } }
                 recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
-                _state.update { it.copy(making = null, ready = document.id) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: PrintException) {
-                _state.update { it.copy(making = null, error = e.error) }
-            } catch (_: OutOfMemoryError) {
-                _state.update { it.copy(making = null, error = PrintError.NotEnoughMemory) }
+                _state.update { it.copy(ready = document.id) }
             }
+            _state.update { it.copy(making = null, error = error ?: it.error) }
         }
     }
 

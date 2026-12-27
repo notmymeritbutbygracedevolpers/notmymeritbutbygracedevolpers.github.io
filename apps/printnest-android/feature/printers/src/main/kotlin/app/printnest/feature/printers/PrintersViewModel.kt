@@ -228,12 +228,23 @@ class PrinterDetailsViewModel @Inject constructor(
         ConnectionCheck(p.endpoint, p.pinnedCertificate).run().collect { r -> _state.update { s -> s.copy(checks = s.checks.map { if (it.step == r.step) r else it }) } }
     }
 
-    fun testPage() = run {
-        val p = repository.byId(id) ?: return@run
-        val page = actions.testPage(p)
-        val paper = p.capabilities.papers.firstOrNull { it.id == "a4" } ?: p.capabilities.papers.firstOrNull() ?: PrintSettings().paper
-        val job = manager.submit(page.title, p, documents.pdf(page.id), page.pageCount, PrintSettings(paper = paper, margins = app.printnest.core.model.Margins.NONE), p.lastSettings ?: PrintSettings(paper = paper))
-        _state.update { it.copy(testJob = job) }
+    private var testing = false
+
+    /** A quick second tap does not print a second page. */
+    fun testPage() {
+        if (testing) return
+        testing = true
+        run {
+            try {
+                val p = repository.byId(id) ?: return@run
+                val page = actions.testPage(p)
+                val paper = p.capabilities.papers.firstOrNull { it.id == "a4" } ?: p.capabilities.papers.firstOrNull() ?: PrintSettings().paper
+                val job = manager.submit(page.title, p, documents.pdf(page.id), page.pageCount, PrintSettings(paper = paper, margins = app.printnest.core.model.Margins.NONE), p.lastSettings ?: PrintSettings(paper = paper))
+                _state.update { it.copy(testJob = job) }
+            } finally {
+                testing = false
+            }
+        }
     }
 
     fun identify() = run { repository.byId(id)?.let { gateway.identify(it) } }

@@ -4,8 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +55,7 @@ import app.printnest.core.ui.SectionTitle
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.TopBar
 import app.printnest.core.ui.openAppSettings
+import app.printnest.core.ui.rememberPermit
 import app.printnest.print.service.PrintJobManager
 import app.printnest.render.DocumentStore
 import app.printnest.render.PhoneFiles
@@ -190,7 +189,7 @@ private fun YourData(viewModel: SettingsViewModel) {
     val files by viewModel.allFiles.collectAsStateWithLifecycle()
     val learned by viewModel.learned.collectAsStateWithLifecycle()
     val scans by viewModel.scans.collectAsStateWithLifecycle()
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.answeredFiles() }
+    val permit = rememberPermit(listOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)) { viewModel.answeredFiles() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     SectionTitle(stringResource(R.string.settings_data))
     Panel {
@@ -205,7 +204,7 @@ private fun YourData(viewModel: SettingsViewModel) {
                 if (page != null) {
                     viewModel.answeredFiles()
                     context.start(page)
-                } else if (files) context.openAppSettings() else ask.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+                } else if (files) context.openAppSettings() else permit.ask()
             },
             subtitle = stringResource(R.string.settings_decide_new_pdfs_then_listed),
         )

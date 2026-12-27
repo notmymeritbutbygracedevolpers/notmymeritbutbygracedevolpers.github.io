@@ -3,6 +3,7 @@ package app.printnest.core.ui
 import android.util.Log
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.asFileError
 import app.printnest.core.model.asPrintError
 import app.printnest.core.model.shielded
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -17,6 +18,18 @@ import java.io.IOException
 
 /** Work of a page. Whatever goes wrong in it comes out as a [PrintException], so the page can say it, take its busy sign away and go on. */
 inline fun <T> explained(block: () -> T): T = shielded({ PrintException(it.asPrintError(), it) }, block)
+
+/** Does the work of a page and gives what went wrong, or null when nothing did. A page that was left meanwhile hears nothing, because then this ends without an answer. */
+suspend fun troubleOf(block: suspend () -> Unit): PrintError? = try {
+    explained { block() }
+    null
+} catch (e: PrintException) {
+    e.error
+} catch (e: IOException) {
+    e.asFileError()
+} catch (_: OutOfMemoryError) {
+    PrintError.NotEnoughMemory
+}
 
 /**
  * What no page has expected. The app says it and stays open, instead of closing in the middle of somebody's work.

@@ -61,6 +61,11 @@ run() {
   if [ "$(play_restarts)" -gt "$before" ]; then
     echo "REPEATED: $1, because Google Play services restarted"
     once "$@" && return
+  # Another app of the emulator came to the front. The test tool says so in these words, and the log tells which one it was.
+  elif grep -q "RootViewWithoutFocusException" "$OUT/$1.txt"; then
+    echo "REPEATED: $1, because something else covered the app:"
+    adb logcat -d -b events | grep -E "wm_set_resumed_activity|input_focus.*entering" | tail -6 | cut -c1-200
+    once "$@" && return
   fi
   echo "FAILED: $1"; FAILED=1
 }

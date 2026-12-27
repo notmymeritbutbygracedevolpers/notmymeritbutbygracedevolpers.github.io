@@ -2,10 +2,14 @@ package app.printnest
 
 import android.content.Intent
 import android.os.Build
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.PageLook
+import app.printnest.core.model.PrinterCapabilities
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.print.service.GlassJob
 import app.printnest.print.service.ScannerChoice
@@ -17,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -61,6 +66,16 @@ class ScannerTest {
             walk.wait("Filters", 30)
             Thread.sleep(2_000)
             walk.shot("04-pages")
+            // One page more. Whoever presses the number while the camera still works on a page sees that page too.
+            walk.tap("Add page")
+            walk.waitForName("Take the page")
+            walk.tap("Auto")
+            Thread.sleep(6_000)
+            app.waitUntil(40_000) { app.onAllNodes(hasContentDescription("Take the page") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+            val before = runBlocking { shelf.open().pages.size }
+            walk.press("Take the page")
+            walk.tap("$before")
+            walk.wait("Page ${before + 1} of ${before + 1}", 60)
         } else {
             walk.wait("The camera does not answer", 40)
             walk.press("Close the camera")
@@ -125,6 +140,37 @@ class ScannerTest {
         walk.tap("Print")
         walk.wait(PREVIEW, 60)
         walk.shot("16-print")
+    }
+
+    /** A scanner that is switched off. The page says so and can try again, and nothing more is heard of it once the page was left. */
+    @Test
+    fun aScannerThatDoesNotAnswer() = walk.follow("silent") {
+        val name = "EPSON L3150 upstairs"
+        val far = runBlocking {
+            shelf.clear()
+            Support.printer(name, PrinterEndpoint(ConnectionType.IPP, NOBODY, 8631, "ipp/print"), PrinterCapabilities(makeAndModel = "EPSON L3150 Series"))
+        }
+        try {
+            walk.start()
+            walk.tap("Scan")
+            walk.wait(name, 40)
+            walk.tap(name)
+            walk.wait("Waking the scanner")
+            app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }
+            walk.wait("Scan with the printer")
+            Thread.sleep(12_000)
+            assertFalse("The user has left, but still hears of it", walk.shows("OK"))
+            walk.tap(name)
+            repeat(2) {
+                walk.wait("OK", 60)
+                walk.shot("20-no-answer")
+                walk.tap("OK")
+                app.waitUntil(10_000) { app.onAllNodes(hasText("Try again") and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+                if (it == 0) walk.tap("Try again")
+            }
+        } finally {
+            runBlocking { Support.hooks.printers().remove(far.id) }
+        }
     }
 
     /** Android may close an app while its pages wait. They have to be there again. */

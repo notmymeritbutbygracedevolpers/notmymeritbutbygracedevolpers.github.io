@@ -110,6 +110,7 @@ private fun ColumnScope.Work(state: ToolsState, tool: Tool, viewModel: ToolsView
             GuideArt(if (tool == Tool.READ) Guide.WRITE else Guide.PAGES, Modifier.fillMaxWidth().heightIn(max = 240.dp))
             Text(stringResource(R.string.tools_working), Modifier.align(Alignment.CenterHorizontally), style = MaterialTheme.typography.titleLarge)
             if (state.progress > 0.01f) LinearProgressIndicator({ state.progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+            BigButton(stringResource(R.string.tools_stop), viewModel::back, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_cancel, tonal = true)
         }
         state.locked != null -> Password(stringResource(R.string.tools_pdf_locked), stringResource(R.string.tools_open), viewModel::unlock)
         document == null -> {

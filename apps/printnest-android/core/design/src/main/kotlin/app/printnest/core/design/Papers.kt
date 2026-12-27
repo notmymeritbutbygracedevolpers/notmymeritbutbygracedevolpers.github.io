@@ -120,22 +120,28 @@ object Passports {
         PassSize("Exam form", 35f, 35f, "35 \u00D7 35 mm"), PassSize("School card", 30f, 40f, "30 \u00D7 40 mm"), PassSize("Wallet", 50f, 70f, "50 \u00D7 70 mm"),
     )
 
-    /** How many photos fit on [sheet]. */
-    fun room(size: PassSize, sheet: Sheet, gap: Float): Int = columns(size, sheet, gap) * rows(size, sheet, gap)
-    private fun columns(size: PassSize, sheet: Sheet, gap: Float) = ((sheet.width - 2 * MARGIN + gap) / (size.width + gap)).toInt().coerceAtLeast(1)
-    private fun rows(size: PassSize, sheet: Sheet, gap: Float) = ((sheet.height - 2 * MARGIN + gap) / (size.height + gap)).toInt().coerceAtLeast(1)
+    /** How many photos fit on [sheet], whichever way round it lies. */
+    fun room(size: PassSize, sheet: Sheet, gap: Float = GAP): Int = paper(size, sheet, gap).let { across(it.width, size.width, gap) * across(it.height, size.height, gap) }
+
+    /** The way round in which more photos fit. A card of 4 x 6 inches takes six upright, and eight sideways. */
+    private fun paper(size: PassSize, sheet: Sheet, gap: Float): Sheet = listOf(sheet, sheet.turned).maxBy { across(it.width, size.width, gap) * across(it.height, size.height, gap) }
+
+    /** How many pieces of [length] have room next to each other. */
+    private fun across(paper: Float, length: Float, gap: Float) = ((paper - 2 * MARGIN + gap) / (length + gap)).toInt().coerceAtLeast(1)
 
     /** [caption] is printed on a white strip at the foot of each photo, as some exams want the name and the day. */
-    fun make(size: PassSize, sheet: Sheet, count: Int, gap: Float = 2f, border: Float = 0f, caption: String = "", photo: String = "", crop: Crop = Crop()): Design {
-        val columns = columns(size, sheet, gap)
-        val most = room(size, sheet, gap)
-        val pages = (0 until count.coerceAtLeast(1)).chunked(most).map { part ->
-            val b = Board(sheet.width, sheet.height)
+    fun make(size: PassSize, sheet: Sheet, count: Int, gap: Float = GAP, border: Float = 0f, caption: String = "", photo: String = "", crop: Crop = Crop()): Design {
+        val on = paper(size, sheet, gap)
+        val columns = across(on.width, size.width, gap)
+        val rows = across(on.height, size.height, gap)
+        val top = (on.height - rows * size.height - (rows - 1) * gap) / 2
+        val pages = (0 until count.coerceAtLeast(1)).chunked(columns * rows).map { part ->
+            val b = Board(on.width, on.height)
             val used = minOf(columns, part.size)
-            val left = (sheet.width - used * size.width - (used - 1) * gap) / 2
+            val left = (on.width - used * size.width - (used - 1) * gap) / 2
             part.indices.forEach { i ->
                 val x = left + i % columns * (size.width + gap)
-                val y = MARGIN + i / columns * (size.height + gap)
+                val y = top + i / columns * (size.height + gap)
                 b.add(PhotoItem(0, Frame(x, y, size.width, size.height), photo, crop, border = Paint(Tint.WHITE), borderWidth = border, role = "Photo", cutLine = true))
                 if (caption.isNotBlank()) {
                     val high = size.height * 0.16f
@@ -145,8 +151,10 @@ object Passports {
             }
             b.page(Paint(Tint.WHITE))
         }
-        return Design("Photos ${size.label}", sheet.width, sheet.height, pages, template = "passport")
+        return Design("Photos ${size.label}", on.width, on.height, pages, template = "passport")
     }
 
-    private const val MARGIN = 5f
+    /** Ink printers leave 3 mm of the paper white. */
+    private const val MARGIN = 3f
+    private const val GAP = 2f
 }

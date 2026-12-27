@@ -13,6 +13,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.SheetSide
 import app.printnest.core.model.SizePt
+import app.printnest.core.model.asPdfError
 import app.printnest.core.model.shielded
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.cos.COSNull
@@ -382,7 +383,7 @@ object PdfOutput {
         } catch (e: InvalidPasswordException) {
             throw PrintException(PrintError.PasswordNeeded, e)
         } catch (e: IOException) {
-            throw PrintException(PrintError.CorruptFile(source.name), e)
+            throw PrintException(e.asPdfError(source.name), e)
         }
     }
 

@@ -5,10 +5,12 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,12 +28,15 @@ import java.util.regex.Pattern
 const val PRINTING = "Your printer is working"
 const val PRINTED = "Everything is with the printer"
 
+/** The title over every error that the app has not foreseen. */
+const val MISHAP = "Something went wrong"
+
 /** Words that are always on the first page, and always in the preview. */
-const val HOME = "Policy cover"
+const val HOME = "USB cable (OTG)"
 const val PREVIEW = "Add a document"
 
-/** Finds things on the screen and presses them. [prefix] is the start of the name of every picture that is kept. */
-class Walker(private val app: ComposeTestRule, private val prefix: String) {
+/** Finds things on the screen and presses them. [prefix] is the start of the name of every picture that is kept. Only a test about errors [expects] one. */
+class Walker(private val app: ComposeTestRule, private val prefix: String, private val expects: Boolean = false) {
     val device: UiDevice = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
     fun shows(text: String): Boolean = app.onAllNodesWithText(text).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
@@ -48,6 +53,15 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
         app.waitForIdle()
         Thread.sleep(700)
         Support.screenshot("$prefix-$name")
+        calm()
+    }
+
+    /** A test could press what is behind an error, but a finger cannot. So an error that nobody expects ends the test. */
+    private fun calm() {
+        if (!expects && shows(MISHAP)) {
+            val words = app.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and hasAnyAncestor(isDialog())).fetchSemanticsNodes(atLeastOneRootRequired = false)
+            throw AssertionError("The app shows an error: ${words.map { it.config[SemanticsProperties.Text] }}")
+        }
     }
 
     fun button(text: String): SemanticsNodeInteraction = app.onAllNodes(hasText(text) and hasClickAction()).onFirst()
@@ -55,26 +69,29 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
     /** The action is called directly, because the floating bar can cover the middle of a tile. */
     fun tap(text: String) {
         find(text)
+        calm()
         button(text).performSemanticsAction(SemanticsActions.OnClick)
         app.waitForIdle()
     }
 
     /** Waits for [text] and scrolls down to it. What is further down on a long page only exists after scrolling there. */
-    fun find(text: String, seconds: Long = 30) {
+    fun find(text: String, seconds: Long = 30) = seek(hasText(text), text, seconds) { shows(text) }
+
+    private fun seek(wanted: SemanticsMatcher, name: String, seconds: Long, there: () -> Boolean) {
         val end = System.currentTimeMillis() + seconds * 1000
-        while (!shows(text)) {
+        while (!there()) {
             app.waitForIdle()
             // Rows of small page pictures also scroll, but sideways, and moving them would change what is picked.
             val pages = app.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             for (i in pages.fetchSemanticsNodes(atLeastOneRootRequired = false).indices) {
                 try {
-                    pages[i].performScrollToNode(hasText(text))
+                    pages[i].performScrollToNode(wanted)
                     return
                 } catch (_: AssertionError) {
                     // It is not in this list. The next one may have it, or it has not come yet.
                 }
             }
-            if (System.currentTimeMillis() > end) throw AssertionError("'$text' is nowhere on the screen")
+            if (System.currentTimeMillis() > end) throw AssertionError("'$name' is nowhere on the screen")
             Thread.sleep(300)
         }
     }
@@ -93,7 +110,11 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
 
     /** Presses a button that has a picture instead of words. */
     fun press(description: String) {
-        waitForName(description)
+        // Most buttons are there or come by themselves. Only after a while the page is moved, because that can change what it shows.
+        val patience = System.currentTimeMillis() + 5_000
+        while (!names(description) && System.currentTimeMillis() < patience) Thread.sleep(100)
+        seek(hasContentDescription(description, substring = true), description, 30) { names(description) }
+        calm()
         app.onAllNodes(hasContentDescription(description, substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         app.waitForIdle()
     }
@@ -137,6 +158,7 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
     /** Runs [steps] and keeps a picture of what a person would have seen when one of them goes wrong. */
     fun follow(name: String, steps: () -> Unit) = try {
         steps()
+        calm()
     } catch (e: Throwable) {
         Support.screenshot("$prefix-failed-$name")
         throw e

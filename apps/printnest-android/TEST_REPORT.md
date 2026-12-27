@@ -19,7 +19,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 204 tests | RAN: PASS |
+| `test testDebugUnitTest`: 208 tests | RAN: PASS |
 | `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -36,9 +36,10 @@ All test files are made up. The policies in them have the layout of real ones, w
 |---|---|
 | Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, unexpected errors, TIFF and Photoshop pictures: 68 tests | RAN: PASS |
 | Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand: 20 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
-| Funeral cards, calendars, addresses, card copies, passport sheets and their SVG files: 16 tests | RAN: PASS |
+| Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, and their SVG files: 16 tests | RAN: PASS |
 | Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
+| What the page of a print run says while papers come out, fail, are stopped, or are deleted from the queue: 4 tests | RAN: PASS |
 | USB transport against a pretend port: long waits, short writes, unplugging, cancelling, answers of the printer: 8 tests | RAN: PASS |
 | IPP messages byte by byte, damaged answers, chunked upload: 13 tests | RAN: PASS |
 | PWG Raster, Apple Raster, PCL 5, PostScript and ESC/P-R, decoded again by the project's own decoders and compared: 16 tests | RAN: PASS |
@@ -102,8 +103,12 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Viewer: search with all places counted, copy all words, the pages for writing and for sorting | PASS | PASS | PASS | PASS | PASS |
 | Epson scanner on the network: quick look, crop frame, page, print | PASS | PASS | PASS | PASS | PASS |
 | Pages of a scan are kept in files at once, and become a PDF | PASS | PASS | PASS | PASS | PASS |
-| Camera: two pages one after the other | says that no camera answers | PASS | says that no camera answers | PASS | says that no camera answers |
-| An error that nobody has foreseen is said in words, and the app stays open | PASS | PASS | PASS | PASS | PASS |
+| Camera: two pages one after the other. Whoever leaves while the app is taking a page by itself hears nothing more of it. A page that was taken with the button is still added | says that no camera answers | PASS | says that no camera answers | PASS | says that no camera answers |
+| A scanner that is switched off: the page says so, **Try again** works, and nothing is heard of it once the page was left | PASS | PASS | PASS | PASS | PASS |
+| An error that nobody has foreseen is said in words, and the app stays open. Every other test stops as soon as such an error is on the screen | PASS | PASS | PASS | PASS | PASS |
+| **Stop** while printing: the page says that it was stopped, the cover is not asked for, and the first page waits for nothing | PASS | PASS | PASS | PASS | PASS |
+| Going back while a PDF tool is still working ends it, and its answer does not come up on another page | PASS | PASS | PASS | PASS | PASS |
+| Two quick taps on a button open one page, and two on the back arrow close one page | PASS | PASS | PASS | PASS | PASS |
 | Share a file before the first start, share while another screen is open, share words and a web link, own private files refused | PASS | PASS | PASS | PASS | PASS |
 | Every main screen opens. Word file from preview to "Printed" | PASS | PASS | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | NOT RUN | NOT RUN | PASS | NOT RUN |
@@ -156,6 +161,13 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Root cause | Fix | Test that catches it |
 |---|---|---|
 | In the finished APK, reading the letters of a scan said that the file is damaged. The build had thrown away a constructor that only a name leads to. The same fault closed version 1.0.51 when its scanner was opened | Such parts are kept, and every finished APK is searched for them | `ci/parts_check.py`, "Read a scan" in `ci/release_check.py` |
+| A scanner that did not answer could not be asked again: **Try again** stayed grey. When the page had been left once before, the second error was not even said, and the page waited forever. Found by reading the code | The page always comes to rest, and every try has a stop sign of its own | `aScannerThatDoesNotAnswer` |
+| Leaving the camera while the app was taking a page by itself brought up "Something went wrong" on the next page. Found on a picture of a test that had passed | A picture that nobody waits for is left out without a word. Every test now ends when an unforeseen error is on the screen | `theCameraTakesPages`, `Walker.calm` |
+| After **Stop**, the page said "Everything is with the printer". After the queue was cleared, the first page said "Printing" until the app was started again. Found by reading the code | The run knows what was stopped, left out and deleted | `RunStateTest`, `aStoppedRunSaysSo` |
+| Whoever went back while a PDF tool was working could find its result on the page of another tool. Found by reading the code | Going back ends the work | `aToolThatWasLeftStaysSilent` |
+| Two quick taps on the back arrow closed the first page too, and the app was empty. Two quick taps on **Print cover** could print two covers. Found by reading the code | Each works once | `everyScreenOpens` |
+| When something failed that a page had not foreseen, its waiting sign stayed, and its buttons stayed grey. A full phone was called a damaged file. Found by reading the code | All pages end their work in the same way, and the reason is said | `ShieldTest` |
+| After the question for the contacts had been refused twice, the button did nothing any more. Found by reading the code | It opens the settings of the phone, and says so | none, Android's question needs a person |
 | In the design editor, changes of size, font, colour, place, border and shape were lost. The parameter of a function had the name of another function, and Kotlin takes the parameter. The tests had only typed into the text fields. Found by reading the code | Another name. The compiler's list of unused results is checked in every build | `everyToolOfTheEditorWorks`, `ci/lost_check.py` |
 | On Android 8 and 9, "Save on this phone" failed with "No such file or directory". The app asked only for the right to write, but Android opens the storage only when reading is allowed too | It asks for both in one question | `aFileIsSavedOnThePhone` on Android 8 |
 | Android refuses the 33rd file with the same name, so "Save" would have stopped working after a month of covers. Found by reading the code | The time becomes a part of the name | `theSameNameCanBeSavedAgainAndAgain` |
@@ -209,7 +221,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 
 ## About the test bench
 
-On a fresh emulator Google Play services restarts itself once, and Android then ends every app that is using it at that moment. This happened to PrintNest in one run on Android 14. The log named the cause: "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". WebView asks that provider for fonts, so no app with a WebView can prevent it. A test is repeated once if, and only if, the log contains that line.
+On a fresh emulator Google Play services restarts itself once, and Android then ends every app that is using it at that moment. This happened to PrintNest in one run on Android 14. The log named the cause: "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". WebView asks that provider for fonts, so no app with a WebView can prevent it. In another run on Android 14 the screen turned black in the middle of a test, because something else on the emulator had come to the front. A test is repeated once if, and only if, the log contains that line, or the test tool reports that another app covers this one. The log of the run says so then.
 
 Two more things that looked like faults of the app came from the test tools:
 
@@ -219,7 +231,7 @@ Two more things that looked like faults of the app came from the test tools:
 ### How you can check it, in ten minutes
 
 1. Install the APK over the old version. Switch OTG on in the phone's Settings if it has that switch, and plug the printer in. The lamp on the first screen should be green within seconds.
-2. Tap **Printer details** and **Print test page**. The ruler on the page should measure exactly.
+2. Tap the name of the printer below **Ready**, then **Print test page**. The ruler on the page should measure exactly.
 3. Tap **Scan**, then your printer. **Look first** should show what lies on the glass.
 4. Open a policy, compare the name, the amount and the dates in the panel with the paper, and print it with its cover.
 5. If something fails, open the printer's page, tap **Run check** and then **Share technical details**.

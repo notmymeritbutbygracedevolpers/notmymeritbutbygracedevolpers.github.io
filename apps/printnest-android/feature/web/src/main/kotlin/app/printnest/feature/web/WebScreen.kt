@@ -54,7 +54,6 @@ import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.PrintError
-import app.printnest.core.model.PrintException
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
@@ -62,6 +61,7 @@ import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.troubleOf
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
 import app.printnest.render.WebPageSetup
@@ -101,17 +101,14 @@ class WebViewModel @Inject constructor(private val documents: DocumentStore, pri
         val title = web.title?.ifBlank { null } ?: web.url ?: "Web page"
         val paper = UsualPaper.here()
         work = viewModelScope.launch {
-            try {
+            val error = troubleOf {
                 val document = documents.create(title, DocumentKind.WEB) { out ->
                     withContext(Dispatchers.Main) { WebPdf.write(web, WebPageSetup(paper.widthMm, paper.heightMm, MARGIN, MARGIN, MARGIN, MARGIN), out) }
                 }
                 recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
                 _state.value = WebState(ready = document.id)
-            } catch (e: PrintException) {
-                _state.value = WebState(error = e.error)
-            } catch (_: OutOfMemoryError) {
-                _state.value = WebState(error = PrintError.NotEnoughMemory)
             }
+            if (error != null) _state.value = WebState(error = error)
         }
     }
 

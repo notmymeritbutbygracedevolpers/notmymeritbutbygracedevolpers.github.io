@@ -63,11 +63,16 @@
     <string name="preview_black_white_3">in black &amp; white</string>
     <string name="preview_stop">Stop</string>
     <string name="preview_then_cover_will_asked_first">Then the cover. You will be asked first.</string>
+    <string name="preview_other_papers_printer">The other papers are with the printer</string>
     <string name="preview_everything_printer">Everything is with the printer</string>
     <string name="preview_next_document">Next document</string>
     <string name="preview_send_pdf_customer">Send the PDF to the customer</string>
+    <string name="preview_printing_was_stopped">Printing was stopped</string>
+    <string name="preview_nothing_more_goes_printer_page">Nothing more goes to the printer. A page that is halfway out may still be finished.</string>
+    <string name="preview_print_after_all">Print it after all</string>
     <string name="preview_did_not_work">That did not work</string>
     <string name="preview_try_again">Try again</string>
+    <string name="preview_go_without">Go on without it</string>
     <string name="preview_choose_printer">Choose a printer</string>
     <string name="preview_also_save_as_pdf_or">You can also save as PDF or share</string>
     <string name="preview_keep_each_copy_together">Keep each copy together</string>

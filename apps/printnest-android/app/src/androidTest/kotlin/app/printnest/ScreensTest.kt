@@ -1,5 +1,9 @@
 package app.printnest
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -9,6 +13,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -72,6 +77,7 @@ class ScreensTest {
             walk.shot(file)
             back()
         }
+        twice()
         walk.press("Settings")
         walk.wait("Look")
         walk.shot("09-settings")
@@ -80,6 +86,22 @@ class ScreensTest {
         walk.shot("10-guide")
         back()
         back()
+    }
+
+    /** Two quick taps, before the page has moved. A tile opens one page, and the arrow does not close Home as well. */
+    private fun twice() {
+        fun quickly(node: SemanticsNodeInteraction) {
+            app.mainClock.autoAdvance = false
+            repeat(2) { node.performSemanticsAction(SemanticsActions.OnClick) }
+            app.mainClock.autoAdvance = true
+            app.waitForIdle()
+        }
+        quickly(walk.button("Files"))
+        walk.wait("Newest in your folders")
+        quickly(app.onAllNodes(hasContentDescription("Back") and hasClickAction()).onFirst())
+        walk.wait(HOME)
+        Thread.sleep(800)
+        check(walk.shows(HOME) && !walk.shows("Newest in your folders")) { "two quick taps on the arrow closed too much or too little" }
     }
 
     /** No printer is plugged into the emulator, so the page explains what to do. */

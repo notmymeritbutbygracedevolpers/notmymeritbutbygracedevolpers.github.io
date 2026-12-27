@@ -1,7 +1,7 @@
 package app.printnest.render
 
-import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
+import app.printnest.core.model.asPdfError
 import app.printnest.core.model.shielded
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -35,7 +35,7 @@ object PdfPagesTool {
     private fun <T> guarded(source: File, block: () -> T): T = try {
         shielded({ IOException("The PDF is damaged", it) }, block)
     } catch (e: IOException) {
-        throw PrintException(PrintError.CorruptFile(source.name), e)
+        throw PrintException(e.asPdfError(source.name), e)
     }
 
     /** Puts pages into a new order, leaves some out, turns them and adds empty ones. */
