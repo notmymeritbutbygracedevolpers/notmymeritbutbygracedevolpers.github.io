@@ -63,7 +63,10 @@ class OtherPicturesTest {
         o.writeShort(if (packed) 1 else 0)
         val rows = listOf(16, 8, 0).flatMap { shift -> (0 until high).map { y -> ByteArray(wide) { x -> (color(x, y) shr shift).toByte() } } }
         if (packed) rows.forEach { _ -> o.writeShort(wide + 1) }
-        rows.forEach { if (packed) o.writeByte(wide - 1); o.write(it) }
+        for (row in rows) {
+            if (packed) o.writeByte(wide - 1)
+            o.write(row)
+        }
     }.toByteArray()
 
     @Test fun photoshopFiles() {
