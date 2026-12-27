@@ -147,6 +147,9 @@ class SendViewModel @Inject constructor(private val outbox: Outbox, private val 
 
 private enum class SendPage { START, WHATSAPP }
 
+/** Android 8 and 9 only open the storage for writing when reading is allowed too. */
+private val SAVING = arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE)
+
 /** Save, share, or send straight to somebody on WhatsApp. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -155,7 +158,7 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
     val context = LocalContext.current
     var choice by remember { mutableStateOf(parcel.choices.first()) }
     var page by rememberSaveable { mutableStateOf(SendPage.START) }
-    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given -> if (given) viewModel.save(parcel, choice) }
+    val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { given -> if (given.values.all { it }) viewModel.save(parcel, choice) }
     LaunchedEffect(Unit) { viewModel.forget() }
     LaunchedEffect(state.open) {
         state.open?.let {
@@ -177,7 +180,7 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
                     val tiles = LocalExtras.current.tiles
                     if (onPrint != null) Choice(Ui.drawable.ic_print, stringResource(R.string.parts_print), stringResource(R.string.parts_printer), tiles[0]) { onDismiss(); onPrint() }
                     Choice(Ui.drawable.ic_download, stringResource(R.string.parts_save_phone), stringResource(R.string.parts_downloads_or_pictures), tiles[1]) {
-                        if (viewModel.savingNeedsPermission) allow.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else viewModel.save(parcel, choice)
+                        if (viewModel.savingNeedsPermission) allow.launch(SAVING) else viewModel.save(parcel, choice)
                     }
                     if (viewModel.whatsApps.isNotEmpty()) Choice(Ui.drawable.ic_chat, stringResource(R.string.parts_whatsapp), stringResource(R.string.parts_straight_right_person), Inks.Green.copy(alpha = 0.22f) to MaterialTheme.colorScheme.onSurface) { page = SendPage.WHATSAPP }
                     Choice(Ui.drawable.ic_share, stringResource(R.string.parts_other_apps), stringResource(R.string.parts_mail_drive_bluetooth_more), tiles[2]) { viewModel.share(parcel, choice) }

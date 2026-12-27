@@ -166,7 +166,7 @@ private fun ColumnScope.CalendarQuestions(state: GalleryState, viewModel: Galler
         Stepper(plan.year, { set(plan.copy(year = it)) }, 1900..2199, stringResource(R.string.design_year))
     }
     Text(stringResource(R.string.design_how_many_months), style = MaterialTheme.typography.titleMedium)
-    Pills(listOf(12, 6, 3, 1, 24), plan.months, { set(plan.copy(months = it)) }, { when (it) { 12 -> stringResource(R.string.design_whole_year); 24 -> stringResource(R.string.design_two_years); 1 -> stringResource(R.string.design_1_month); else -> stringResource(R.string.design_months, it) } })
+    Pills(listOf(12, 6, 3, 1, 24), plan.months, { set(plan.copy(months = it, perPage = minOf(plan.perPage, it))) }, { when (it) { 12 -> stringResource(R.string.design_whole_year); 24 -> stringResource(R.string.design_two_years); 1 -> stringResource(R.string.design_1_month); else -> stringResource(R.string.design_months, it) } })
     Text(stringResource(R.string.design_first_month), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { names.forEachIndexed { i, n -> Pill(n, plan.firstMonth == i + 1) { set(plan.copy(firstMonth = i + 1)) } } }
     Text(stringResource(R.string.design_months_each_page), style = MaterialTheme.typography.titleMedium)
@@ -183,30 +183,29 @@ private fun LazyGridScope.post(state: GalleryState, viewModel: GalleryViewModel)
     if (state.columns == 0) items(PostStyle.entries, key = { it.name }) { style ->
         // Before anything is typed, example words show what each style looks like. They are only in this small picture.
         val from = state.from.ifBlank { stringResource(R.string.design_name_house_street_town_pin) }
-        val to = state.to.firstOrNull() ?: stringResource(R.string.design_name_house_street_town_pin_2)
+        val to = state.everybody.firstOrNull() ?: stringResource(R.string.design_name_house_street_town_pin_2)
         val make = { app.printnest.core.design.Post.make(from, listOf(to), style, state.paper) }
         Sample("post|${style.name}|${state.paper}|$from|$to", style.label, state.paper, viewModel, make) { viewModel.change { it.copy(postStyle = style) }; viewModel.create(viewModel.post().copy(name = "Address")) }
-    } else wide("labels") { BigButton(stringResource(R.string.design_make_labels), { viewModel.create(viewModel.post()) }, Modifier.fillMaxWidth(), enabled = state.to.isNotEmpty(), icon = Ui.drawable.ic_check) }
+    } else wide("labels") { BigButton(stringResource(R.string.design_make_labels), { viewModel.create(viewModel.post()) }, Modifier.fillMaxWidth(), enabled = state.everybody.isNotEmpty(), icon = Ui.drawable.ic_check) }
 }
 
 @Composable
 private fun ColumnScope.PostQuestions(state: GalleryState, viewModel: GalleryViewModel) {
-    var typed by remember { mutableStateOf("") }
     var people by remember { mutableStateOf(false) }
-    fun add(text: String) { if (text.isNotBlank()) viewModel.change { it.copy(to = it.to + text.trim()) } }
+    fun type(text: String) = viewModel.change { it.copy(draft = text) }
     OutlinedTextField(state.from, { v -> viewModel.change { it.copy(from = v) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_from_address_kept_next_time)) }, minLines = 2, shape = MaterialTheme.shapes.large)
     state.to.forEachIndexed { i, t ->
         Line(t.lines().first(), subtitle = t.lines().drop(1).joinToString(", "), leading = { Glyph(Ui.drawable.ic_mail) }, trailing = { IconButton({ viewModel.change { s -> s.copy(to = s.to.filterIndexed { n, _ -> n != i }) } }) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.design_remove)) } })
     }
     OutlinedTextField(
-        typed, { typed = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_name_address)) }, minLines = 3, shape = MaterialTheme.shapes.large,
+        state.draft, ::type, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_name_address)) }, minLines = 3, shape = MaterialTheme.shapes.large,
         trailingIcon = { IconButton({ people = true }) { Glyph(Ui.drawable.ic_contacts, label = stringResource(R.string.design_pick_from_contacts)) } },
     )
-    BigButton(stringResource(R.string.design_add_address), { add(typed); typed = "" }, Modifier.fillMaxWidth(), enabled = typed.isNotBlank(), icon = Ui.drawable.ic_add, tonal = true)
+    BigButton(stringResource(R.string.design_add_address), { viewModel.change { it.copy(to = it.everybody, draft = "") } }, Modifier.fillMaxWidth(), enabled = state.draft.isNotBlank(), icon = Ui.drawable.ic_add, tonal = true)
     Text(stringResource(R.string.design_paper), style = MaterialTheme.typography.titleMedium)
     Pills(listOf(0, 2, 3), state.columns, { v -> viewModel.change { it.copy(columns = v) } }, { if (it == 0) stringResource(R.string.design_one_address_each_paper) else stringResource(R.string.design_labels_side_by_side_a4, it) })
     if (state.columns == 0) PaperChoice(Sheets.POST, state, viewModel)
-    if (people) PeopleSheet(stringResource(R.string.design_whom_do_write), null, { people = false }) { p -> typed = listOf(typed, p.name, tr0(p.number)).filter { it.isNotBlank() }.joinToString("\n"); people = false }
+    if (people) PeopleSheet(stringResource(R.string.design_whom_do_write), null, { people = false }) { p -> type(listOf(state.draft, p.name, tr0(p.number)).filter { it.isNotBlank() }.joinToString("\n")); people = false }
 }
 
 private fun tr0(number: String): String = if (number.isBlank()) "" else "Ph: $number"

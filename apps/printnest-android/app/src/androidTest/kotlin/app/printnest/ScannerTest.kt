@@ -98,9 +98,10 @@ class ScannerTest {
         walk.start()
         walk.tap("Scan")
         walk.wait("Scan with the printer")
-        walk.wait("EPSON L3150 Series", 40)
+        // The same printer can be saved under another name by an earlier test.
+        walk.waitFor("L3150", 40)
         walk.shot("10-hub")
-        walk.tap("EPSON L3150 Series")
+        walk.tap(if (walk.shows("EPSON L3150 Series")) "EPSON L3150 Series" else "Epson L3150")
         walk.wait("Look first", 60)
         walk.shot("11-glass")
         walk.tap("Look first")

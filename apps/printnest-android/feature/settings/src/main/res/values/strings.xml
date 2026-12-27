@@ -81,7 +81,7 @@
     <string name="settings_permissions">Permissions</string>
     <string name="settings_camera_only_while_scan_contacts">Camera: only while you scan. Contacts: to find the phone number of a customer, and to print a contact list. Nearby devices: only when you look for Bluetooth or Wi-Fi Direct printers. Notifications: to show the progress. You can refuse each of them and use the rest.</string>
     <string name="settings_all_files_phone">All files of this phone</string>
-    <string name="settings_choice_off_at_first_when">This is your choice and off at first. When you switch it on, PrintNest lists your newest PDFs, documents and pictures, and opens only what you tap. You can switch it off at any time.</string>
+    <string name="settings_choice_off_at_first_when">This is your choice and off at first. When you switch it on, PrintNest lists your newest PDFs, documents and pictures with small pictures of them, and copies only what you tap. You can switch it off at any time.</string>
     <string name="settings_what_kept">What is kept</string>
     <string name="settings_copies_opened_files_30_days">Copies of opened files, for 30 days at most and at once gone with Clear now. Your covers, seals, signatures, designs and scans, until you delete them. All of it lies in the private storage of the app and goes away with the app.</string>
     <string name="settings_when_something_breaks">When something breaks</string>

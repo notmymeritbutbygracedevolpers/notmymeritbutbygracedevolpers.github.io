@@ -34,13 +34,18 @@ import app.printnest.render.PreviewLook
 import app.printnest.render.SheetRenderer
 import app.printnest.render.SqueezeWay
 import app.printnest.render.TextEyes
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDComboBox
+import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
 import java.io.File
 import java.util.Random
 import java.util.zip.ZipFile
@@ -307,6 +312,52 @@ class ToolsTest {
         assertEquals(9, newest().pageCount)
     }
 
+    /** A form with a line to write on and a choice of two towns. */
+    private fun form(): File {
+        val file = File(File(cache, "shared").apply { mkdirs() }, "form.pdf")
+        PDDocument().use { pdf ->
+            val page = PDPage(PDRectangle.A4)
+            pdf.addPage(page)
+            val form = PDAcroForm(pdf)
+            pdf.documentCatalog.acroForm = form
+            form.defaultResources = PDResources().apply { put(COSName.getPDFName("Helv"), PDType1Font.HELVETICA) }
+            form.defaultAppearance = "/Helv 12 Tf 0 g"
+            val customer = PDTextField(form).apply { partialName = "Customer" }
+            val town = PDComboBox(form).apply { partialName = "Town"; options = listOf("Kottayam", "Pala") }
+            listOf(customer, town).forEachIndexed { i, field ->
+                form.fields.add(field)
+                val box = field.widgets[0]
+                box.rectangle = PDRectangle(60f, 700f - 60 * i, 300f, 24f)
+                box.page = page
+                box.isPrinted = true
+                page.annotations.add(box)
+            }
+            pdf.save(file)
+        }
+        return file
+    }
+
+    @Test
+    fun aFormIsFilledIn() = walk.follow("form") {
+        walk.start()
+        Support.share(app.activity, form())
+        walk.wait(PREVIEW, 60)
+        walk.tap("Read, copy text, edit")
+        walk.wait("Fill in", 60)
+        val empty = newest().id
+        walk.tap("Fill in")
+        walk.wait("Fill in the form")
+        app.onAllNodes(hasText("Customer") and hasSetTextAction()).onFirst().performTextReplacement("ASHA THOMAS")
+        Espresso.closeSoftKeyboard()
+        walk.tap("Pala")
+        walk.tap("Nobody can change the answers")
+        walk.shot("27-form")
+        walk.tap("Done")
+        app.waitUntil(60_000) { newest().id != empty }
+        val words = PdfText.read(Support.hooks.documents().pdf(newest().id)).first().text
+        assertTrue("the answers are not on the page: $words", "ASHA THOMAS" in words && "Pala" in words)
+    }
+
     /** Android ends an app that hands more than a megabyte to the clipboard. */
     @Test
     fun aVeryLongTextIsNotCopied() = walk.follow("long") {
@@ -338,7 +389,6 @@ class ToolsTest {
     /** Through the sheet that every page of the app uses. */
     @Test
     fun aFileIsSavedOnThePhone() = walk.follow("save") {
-        allowSaving()
         walk.start()
         Support.share(app.activity, Support.file("ten.pdf"))
         walk.wait(PREVIEW, 60)
@@ -346,6 +396,8 @@ class ToolsTest {
         walk.wait("Copy all text", 60)
         walk.tap("Send")
         walk.tap("Save on this phone")
+        // Android 9 and older ask, unless the test below was faster.
+        if (Support.hooks.outbox().savingNeedsPermission) walk.outside("allow", 10)?.click()
         walk.waitFor("Saved in Download/PrintNest", 60)
         walk.shot("26-saved")
         val size = Support.hooks.documents().pdf(newest().id).length()
@@ -363,9 +415,9 @@ class ToolsTest {
         Support.shell("rm -r $SAVED")
     }
 
-    /** Android 9 and older ask before an app may save something. */
+    /** What a tap on "Allow" does on Android 9 and older. */
     private fun allowSaving() {
-        if (Support.hooks.outbox().savingNeedsPermission) Support.shell("pm grant ${Support.context.packageName} android.permission.WRITE_EXTERNAL_STORAGE")
+        if (Support.hooks.outbox().savingNeedsPermission) listOf("READ", "WRITE").forEach { Support.shell("pm grant ${Support.context.packageName} android.permission.${it}_EXTERNAL_STORAGE") }
     }
 
     private companion object {

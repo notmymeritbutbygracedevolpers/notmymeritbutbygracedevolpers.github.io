@@ -10,6 +10,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.printnest.core.data.UsualPaper
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PaperSize
+import app.printnest.core.model.PrintError
+import app.printnest.core.model.PrintException
 import app.printnest.core.model.PrintJob
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
@@ -22,6 +24,7 @@ import app.printnest.render.PreparedDocument
 import app.printnest.render.PreviewLook
 import app.printnest.render.SheetRenderer
 import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -77,9 +80,22 @@ object Support {
         else -> error("${names.toList()} did not open: $result")
     }
 
+    /** Sometimes the network between an emulator and its computer stands still for some seconds. That is no fault of the app. */
+    private suspend fun probe(endpoint: PrinterEndpoint): PrinterCapabilities {
+        repeat(2) {
+            try {
+                return hooks.gateway().probe(endpoint).capabilities
+            } catch (e: PrintException) {
+                if (e.error !is PrintError.PrinterUnreachable) throw e
+                println("REPEATED: the pretend printer at port ${endpoint.port} did not answer at first")
+                delay(5_000)
+            }
+        }
+        return hooks.gateway().probe(endpoint).capabilities
+    }
+
     suspend fun printer(name: String, endpoint: PrinterEndpoint, capabilities: PrinterCapabilities? = null): Printer {
-        val probed = capabilities ?: hooks.gateway().probe(endpoint).capabilities
-        return hooks.printers().add(Printer("", name, endpoint = endpoint, capabilities = probed))
+        return hooks.printers().add(Printer("", name, endpoint = endpoint, capabilities = capabilities ?: probe(endpoint)))
     }
 
     suspend fun print(document: PreparedDocument, printer: Printer, settings: PrintSettings = PrintSettings(), seconds: Long = 150): PrintJob {

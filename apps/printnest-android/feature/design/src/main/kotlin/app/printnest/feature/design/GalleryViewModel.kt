@@ -42,10 +42,13 @@ import kotlinx.coroutines.withContext
 enum class Kind(val id: String) { MEMORIAL("memorial"), CALENDAR("calendar"), POST("post"), CARDS("idcard"), PASSPORT("passport"), MINE("mine") }
 
 data class GalleryState(
-    val kind: Kind, val sheet: Sheet = Sheets.A4, val turned: Boolean = false, val plan: CalendarPlan = CalendarPlan(nextYear()), val holidays: Boolean = true, val from: String = "", val to: List<String> = emptyList(), val postStyle: PostStyle = PostStyle.CLASSIC,
+    val kind: Kind, val sheet: Sheet = Sheets.A4, val turned: Boolean = false, val plan: CalendarPlan = CalendarPlan(nextYear()), val holidays: Boolean = true, val from: String = "", val to: List<String> = emptyList(), val draft: String = "", val postStyle: PostStyle = PostStyle.CLASSIC,
     val columns: Int = 0, val pass: PassSize = Passports.SIZES[0], val count: Int = 8, val border: Boolean = false, val caption: String = "", val saved: List<SavedDesign> = emptyList(), val busy: Boolean = false, val error: PrintError? = null, val ready: String? = null,
 ) {
     val paper: Sheet get() = if (turned) sheet.turned else sheet
+
+    /** Everybody who gets a letter. An address that was typed but not added yet counts too. */
+    val everybody: List<String> get() = if (draft.isBlank()) to else to + draft.trim()
 
     companion object {
         /** From autumn on most people want the calendar of the coming year. */
@@ -100,7 +103,7 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
 
     fun calendar(style: CalendarStyle): Design = _state.value.let { s -> Calendars.make(style, s.plan.copy(notes = if (s.holidays) Calendars.usualDays(s.plan.year) + (if (s.plan.firstMonth + s.plan.months > 13) Calendars.usualDays(s.plan.year + 1) else emptyList()) else emptyList()), s.paper) }
 
-    fun post(): Design = _state.value.let { s -> if (s.columns > 0) Post.labels(s.to, s.columns, s.columns * 4, Sheets.A4) else Post.make(s.from, s.to, s.postStyle, s.paper) }
+    fun post(): Design = _state.value.let { s -> if (s.columns > 0) Post.labels(s.everybody, s.columns, s.columns * 4, Sheets.A4) else Post.make(s.from, s.everybody, s.postStyle, s.paper) }
 
     fun passport(photo: String = ""): Design = _state.value.let { s -> Passports.make(s.pass, s.sheet, s.count, border = if (s.border) 0.25f else 0f, caption = s.caption, photo = photo) }
 

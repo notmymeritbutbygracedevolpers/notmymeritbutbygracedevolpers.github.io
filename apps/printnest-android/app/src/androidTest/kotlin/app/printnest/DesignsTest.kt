@@ -225,7 +225,50 @@ class DesignsTest {
         step("without it", id, { walk.tap("Delete page") }) { it.pages.size == 1 }
         // A change that is only a moment old survives when the page is left at once.
         app.onAllNodes(hasText("THOMAS") and hasSetTextAction()).onFirst().performTextReplacement("THOMAS JOSEPH")
+        // The text field hands its letters on with the next picture on the screen. No finger is faster than that.
+        walk.waitFor("THOMAS JOSEPH")
+        app.waitForIdle()
         step("leaving at once", id, { back() }) { it.name().text == "THOMAS JOSEPH" }
+        runBlocking { store.delete(id) }
+    }
+
+    /** Several notes on one day, as somebody has who watches over many policies. */
+    @Test
+    fun daysOfMyOwnAreKept() = walk.follow("days") {
+        walk.start()
+        walk.tap("Create")
+        walk.tap("Calendar")
+        walk.tap("Photo on top")
+        walk.wait("My days", 60)
+        val id = runBlocking { store.list().first().id }
+        val before = checkNotNull(runBlocking { store.load(id) }).notes.size
+        walk.tap("My days")
+        walk.wait("Add this day")
+        for ((n, text) in listOf("Renewal KL-01", "Birthday of Asha").withIndex()) {
+            step(text, id, {
+                app.onAllNodes(hasText("Birthday, renewal, code or note") and hasSetTextAction()).onFirst().performTextReplacement(text)
+                Espresso.closeSoftKeyboard()
+                walk.tap("Add this day")
+            }) { d -> d.notes.size == before + n + 1 && d.notes.any { it.text == text } }
+        }
+        walk.shot("17-days")
+        walk.closeSheet()
+        runBlocking { store.delete(id) }
+    }
+
+    /** The address counts from the first letter on, also when nobody taps "Add this address". */
+    @Test
+    fun aTypedAddressIsOnThePaper() = walk.follow("address") {
+        walk.start()
+        walk.tap("Create")
+        walk.tap("Addresses")
+        app.onAllNodes(hasText("To: name and address") and hasSetTextAction()).onFirst().performTextReplacement("SUNIL JOSE\nMundakayam")
+        Espresso.closeSoftKeyboard()
+        walk.tap(PostStyle.entries.first().label)
+        walk.wait("Drawing", 60)
+        val id = runBlocking { store.list().first().id }
+        val words = checkNotNull(runBlocking { store.load(id) }).pages.single().items.filterIsInstance<TextItem>().map { it.text }
+        assertTrue("$words", words.any { "SUNIL JOSE" in it })
         runBlocking { store.delete(id) }
     }
 

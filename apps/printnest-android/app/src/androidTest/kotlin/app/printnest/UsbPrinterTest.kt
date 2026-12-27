@@ -21,7 +21,6 @@ import app.printnest.core.model.Quality
 import app.printnest.print.service.CableState
 import app.printnest.render.ImageTools
 import java.net.Socket
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -149,8 +148,9 @@ class UsbPrinterTest {
         walk.start()
         val printer = ready()
         val id = start("ten.pdf", printer)
-        job(id, 60) { it.state == JobState.SENDING }
-        delayed(1_500) { printer("unplug") }
+        // In the middle of the job, however fast this computer is.
+        runBlocking { withTimeout(60_000) { Support.hooks.manager().progress.first { (it[id] ?: 0f) > 0.15f } } }
+        printer("unplug")
         val failed = job(id, 30) { it.state.finished }
         Support.expect(failed, JobState.FAILED)
         println("RAN: ${failed.errorTitle}. ${failed.errorMessage} ${failed.errorNextStep}")
@@ -302,10 +302,5 @@ class UsbPrinterTest {
         ready()
         walk.wait("On the USB cable", 20)
         walk.shot("17-cable-on")
-    }
-
-    private fun delayed(ms: Long, action: () -> Unit) = runBlocking {
-        delay(ms)
-        action()
     }
 }
