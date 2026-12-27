@@ -15,6 +15,9 @@
     <string name="preview_no_phone_number_yet">no phone number yet</string>
     <string name="preview_check_cover">Check the cover</string>
     <string name="preview_print_all">Print all</string>
+    <string name="preview_phone_number_hidden_whose_policy">The phone number is hidden. Whose policy is it?</string>
+    <string name="preview_contacts">Contacts</string>
+    <string name="preview_whose_policy">Whose policy is it?</string>
     <string name="preview_saved_as_pdf">Saved as PDF</string>
     <string name="preview_preview">Preview</string>
     <string name="preview_send_or_save">Send or save</string>

@@ -99,8 +99,17 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    BigButton(stringResource(R.string.cover_preview), { viewModel.preview(listOf(state.cover)) }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_visibility, tonal = true)
-                    if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, Modifier.weight(1f)) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, Modifier.weight(1.25f), enabled = !state.busy, icon = Ui.drawable.ic_print_fill)
+                    val print = @Composable { m: Modifier, second: Boolean ->
+                        if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, m, tonal = second) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, m, enabled = !state.busy, icon = Ui.drawable.ic_print_fill, tonal = second)
+                    }
+                    // Whoever only wanted to check the cover goes back, and it is printed after the papers.
+                    if (viewModel.checking) {
+                        print(Modifier.weight(1.25f), true)
+                        BigButton(stringResource(R.string.cover_done), onBack, Modifier.weight(1f), icon = Ui.drawable.ic_check)
+                    } else {
+                        BigButton(stringResource(R.string.cover_preview), { viewModel.preview(listOf(state.cover)) }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_visibility, tonal = true)
+                        print(Modifier.weight(1.25f), false)
+                    }
                 }
             }
         },

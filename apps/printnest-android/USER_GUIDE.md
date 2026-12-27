@@ -41,13 +41,15 @@ Paper, paper type, quality, borderless, two-sided, booklets, posters and more ar
 ## A policy and its cover
 
 1. Open the policy PDF. PrintNest recognises policies of National, New India and United India Insurance and of Star Health, tries it with those of other insurers, and reads the name, the address, the amount, the vehicle and the last day.
-2. The panel on top offers **1 colour + 2 black & white** and then the cover. Change the numbers if you like, then tap **Print all**.
-3. When the papers are with the printer, PrintNest asks **Ready to print the cover?** and shows how to put the empty cover in. Tap **It is in, print now**.
-4. **Send the PDF to the customer** opens WhatsApp with the right person first.
+2. The panel on top offers **1 colour + 2 black & white** and then the cover. Change the numbers if you like.
+3. When the insurer hides the phone number, the panel asks **Whose policy is it?** and shows the likely people from your contacts. One tap puts the number on the cover. PrintNest remembers it for the next time.
+4. Tap **Print all**.
+5. When the papers are with the printer, PrintNest asks **Ready to print the cover?** and shows how to put the empty cover in. Tap **It is in, print now**.
+6. **Send the PDF to the customer** opens WhatsApp with the right person first.
 
-**Check the cover** opens the studio. The page there is the page that is printed, in its true size.
+**Check the cover** opens the studio. The page there is the page that is printed, in its true size. **Done** takes you back, and what you have corrected is printed after the papers.
 
-- **Details**: change any text. The insurer hides the phone number. Tap **Pick from contacts**: people whose name or place stands in the policy come first. **Find the PIN code** knows the post offices of Kerala.
+- **Details**: change any text. **Pick from contacts** finds the phone number: people whose name or place stands in the policy come first. **Find the PIN code** knows the post offices of Kerala.
 - **Your seal** is typed once and is then on every cover. You can keep several seals.
 - **Places and colours**: move, turn, size and colour each text, by numbers or with a finger in the large view. **Use these places for every cover** keeps them.
 - **Earlier covers** are kept, so nothing has to be typed twice. Tick several to print them together.
@@ -93,9 +95,9 @@ In a design everything can be tapped: change the words, the letters, the colours
 | **Lock, Unlock** | With a password, or without a known one |
 | **Page numbers, Watermark, Turn** | On all pages |
 
-**About shrinking.** Everything unneeded is thrown out first, without any loss. If that is not enough, photos are packed tighter, as little as possible. Letters stay sharp. No program can make every file as small as you like without losing something, so PrintNest tells you when a size cannot be reached.
+**About shrinking.** Everything unneeded is thrown out first, without losing a single dot. Many policies hold the same logo five or six times. PrintNest keeps it once, and such a file often shrinks to a third. **No loss at all** does only this. If your size asks for more, photos are packed tighter, as little as possible. Letters stay sharp. No program can make every file as small as you like without losing something, so PrintNest tells you when a size cannot be reached.
 
-**Read, copy text, edit** in the preview menu shows a document like a book: search, mark letters and copy them, fill in forms.
+**Read, copy text, edit** above the preview shows a document like a book: search, mark letters and copy them, fill in forms.
 
 ## Save and send
 

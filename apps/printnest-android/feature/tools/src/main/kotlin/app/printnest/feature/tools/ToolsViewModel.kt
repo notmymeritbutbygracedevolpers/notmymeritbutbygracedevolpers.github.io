@@ -54,7 +54,13 @@ enum class Tool { SHRINK, SPLIT, JOIN, CONVERT, WRITE, PAGES, READ, LOCK, UNLOCK
 enum class SplitWay { EACH, EVERY, RANGES, SIZE }
 
 /** Files that a tool has made. [document] is set when there is one PDF that can be opened and printed. */
-class Made(val title: String, val files: List<File>, val choice: FileChoice, val document: PreparedDocument? = null, val before: Long = 0, val reached: Boolean = true, val lossless: Boolean = false, val asPictures: Boolean = false)
+class Made(
+    val title: String, val files: List<File>, val choice: FileChoice, val document: PreparedDocument? = null, val before: Long = 0, val reached: Boolean = true, val lossless: Boolean = false, val asPictures: Boolean = false,
+    /** Dots per inch of the pictures after shrinking, 0 when they were left alone. */
+    val dpi: Int = 0,
+    /** False when only the user's own choice stands in the way of an even smaller file. */
+    val everything: Boolean = true,
+)
 
 data class ToolsState(
     val tool: Tool? = null, val document: PreparedDocument? = null, val size: Long = 0, val locked: ImportResult.Locked? = null, val busy: Boolean = false, val progress: Float = 0f, val error: PrintError? = null, val made: Made? = null, val view: Pair<String, String>? = null,
@@ -116,7 +122,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
         var result: Squeezed? = null
         val small = documents.create(name(document, "small"), DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.Default) { result = PdfSqueeze.run(source, out, goal, pictures) { p -> progress(p) } } }
         val r = checkNotNull(result)
-        Made(small.title, listOf(documents.pdf(small.id)), FileChoice.PDF, small, r.before, r.reached, r.way == SqueezeWay.TIDIED || r.way == SqueezeWay.SAME, r.way == SqueezeWay.PAGES)
+        Made(small.title, listOf(documents.pdf(small.id)), FileChoice.PDF, small, r.before, r.reached, r.way == SqueezeWay.TIDIED || r.way == SqueezeWay.SAME, r.way == SqueezeWay.PAGES, r.dpi, pictures)
     }
 
     fun split(way: SplitWay, every: Int, ranges: String, most: Long) = work { document, source ->

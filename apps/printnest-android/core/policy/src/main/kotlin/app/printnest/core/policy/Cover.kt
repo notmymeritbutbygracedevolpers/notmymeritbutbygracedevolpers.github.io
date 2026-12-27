@@ -49,6 +49,9 @@ data class Cover(
     fun with(field: CoverField, style: CoverStyle): Cover = copy(styles = styles + (field to style))
     fun with(seal: AgentSeal?): Cover = with(CoverField.AGENT_TITLE, seal?.title.orEmpty()).with(CoverField.AGENT_DETAILS, seal?.details.orEmpty())
 
+    /** True as long as nobody could call the customer: no phone number yet, or one with stars. */
+    val phoneMissing: Boolean get() = text(CoverField.MOBILE).count { it.isDigit() } < 10
+
     /** Everything that is to be drawn. */
     val parts: List<Pair<String, CoverStyle>> get() = CoverField.entries.map { text(it) to style(it) } + notes.map { it.text to it.style }
 
@@ -109,6 +112,18 @@ object CoverFiller {
             CoverField.MOBILE to mobile(policy.mobile),
         )
         return cover.copy(texts = cover.texts + texts)
+    }
+
+    /** The phone number that was picked for the same customer before, when [policy] shows only a part of it or nothing at all. */
+    fun remembered(cover: Cover, policy: Policy, earlier: List<Cover>): Cover {
+        if (!cover.phoneMissing) return cover
+        fun same(old: Cover, field: CoverField) = old.text(field).isNotBlank() && old.text(field) == cover.text(field)
+        val known = earlier.firstOrNull { old ->
+            // Two people can share a name. The digits that are left, or the house or the vehicle, tell them apart.
+            !old.phoneMissing && same(old, CoverField.NAME) && old.text(CoverField.MOBILE).filter { it.isDigit() }.endsWith(policy.mobileEnd) &&
+                (policy.mobileEnd.length >= 2 || same(old, CoverField.ADDRESS1) || policy.vehicle.isNotEmpty() && same(old, CoverField.VEHICLE))
+        } ?: return cover
+        return cover.with(CoverField.MOBILE, known.text(CoverField.MOBILE))
     }
 
     fun region(state: String, pin: String): String = if (state.isEmpty() && pin.isEmpty()) "" else "${state.ifEmpty { "KERALA" }}.${Cover.PIN}. $pin."

@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -51,6 +52,14 @@ class CoverStore @Inject constructor(@ApplicationContext private val context: Co
 
     /** Null until the file has been read. */
     val desk: StateFlow<CoverDesk?> = _desk.asStateFlow()
+    private val _drafts = MutableStateFlow<Map<String, Cover>>(emptyMap())
+
+    /** The covers that are being worked on, by the document that they belong to. The studio, the preview and the printing all use the same one. */
+    val drafts: StateFlow<Map<String, Cover>> = _drafts.asStateFlow()
+
+    fun draft(document: String, cover: Cover) {
+        if (document.isNotEmpty()) _drafts.update { it + (document to cover) }
+    }
 
     suspend fun open(): CoverDesk = door.withLock {
         _desk.value ?: withContext(Dispatchers.IO) { read() }.also { _desk.value = it }

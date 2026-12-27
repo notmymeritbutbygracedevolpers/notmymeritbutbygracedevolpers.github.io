@@ -30,13 +30,18 @@ import app.printnest.core.model.SupportedOptions
 import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
+import app.printnest.core.policy.ContactMatcher
 import app.printnest.core.policy.Cover
+import app.printnest.core.policy.CoverField
+import app.printnest.core.policy.CoverFiller
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.PolicyKind
+import app.printnest.core.policy.Suggestion
 import app.printnest.core.ui.Mishaps
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.DocumentActions
 import app.printnest.print.service.PrintRuns
+import app.printnest.print.service.RunCover
 import app.printnest.print.service.RunPart
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
@@ -50,6 +55,7 @@ import app.printnest.render.PreviewLook
 import app.printnest.render.SheetRenderer
 import app.printnest.render.cover.CoverStore
 import app.printnest.render.cover.PolicyDesk
+import app.printnest.render.share.PhoneBook
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import javax.inject.Inject
@@ -72,6 +78,7 @@ private class Slot(val document: PreparedDocument, val pages: PdfPages, val phot
     var policy: Policy? = null
     var cover: Cover? = null
     var withCover = false
+    var likely: List<Suggestion> = emptyList()
     var ideas: List<List<PrintPart>> = emptyList()
 }
 
@@ -94,6 +101,8 @@ data class PreviewState(
     val policy: Policy? = null,
     val cover: Cover? = null,
     val withCover: Boolean = false,
+    /** Contacts that could be the customer, while the phone number on the cover is not complete. */
+    val likely: List<Suggestion> = emptyList(),
     val busy: Boolean = false,
     /** Set once after the jobs have been queued. */
     val sent: Boolean = false,
@@ -126,6 +135,7 @@ class PreviewViewModel @Inject constructor(
     private val policies: PolicyDesk,
     private val covers: CoverStore,
     private val prefs: SettingsRepository,
+    private val book: PhoneBook,
 ) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(PreviewState())
     val state: StateFlow<PreviewState> = _state.asStateFlow()
@@ -151,6 +161,13 @@ class PreviewViewModel @Inject constructor(
             }
         }
         viewModelScope.launch { combine(printers.printers, active.printer, ::Pair).collect { (list, now) -> follow(list, now) } }
+        // The studio may correct a cover while this page waits below it.
+        viewModelScope.launch {
+            covers.drafts.collect { drafts ->
+                slots.forEach { s -> if (s.policy != null) s.cover = drafts[s.document.id] ?: s.cover }
+                slot?.let { s -> _state.update { it.copy(cover = s.cover) } }
+            }
+        }
     }
 
     /** Uses the printer on the cable, or the default one, until the user picks another one on this screen. */
@@ -194,7 +211,7 @@ class PreviewViewModel @Inject constructor(
         val habits = PrintHabits.suggest(prefs.printHabits.first(), kinds(policy, slot.pages.sizes.size), slot.pages.sizes.size)
         slot.policy = policy
         if (policy != null) {
-            slot.cover = policies.cover(policy)
+            slot.cover = policies.cover(policy, slot.document.id)
             slot.withCover = true
             slot.parts = habits.firstOrNull() ?: USUAL_POLICY
             slot.ideas = (habits + listOf(USUAL_POLICY)).distinct().take(3)
@@ -202,6 +219,21 @@ class PreviewViewModel @Inject constructor(
             slot.ideas = habits.filter { it != listOf(PrintPart(1, ColorMode.COLOR)) }
         }
         if (this.slot === slot) show(_state.value.current)
+        suggest(slot)
+    }
+
+    /** Looks for the customer among the contacts, because insurers hide most digits of the phone number. */
+    private suspend fun suggest(slot: Slot) {
+        val policy = slot.policy ?: return
+        if (slot.cover?.phoneMissing != true) return
+        slot.likely = ContactMatcher.rank(policy, book.people(), LIKELY)
+        if (this.slot === slot) _state.update { it.copy(likely = slot.likely) }
+    }
+
+    /** Puts the phone number of [person] on the cover of the document in front. */
+    fun pick(person: Suggestion) {
+        val s = slot ?: return
+        s.cover?.let { covers.draft(s.document.id, it.with(CoverField.MOBILE, CoverFiller.mobile(ContactMatcher.ten(person.number)))) }
     }
 
     private fun kinds(policy: Policy?, pages: Int) = PrintHabits.kinds(if (policy == null) "" else "${policy.insurer}/${if (policy.kind == PolicyKind.HEALTH) "health policy" else "policy"}", pages)
@@ -241,7 +273,7 @@ class PreviewViewModel @Inject constructor(
     /** Brings a document with everything that is set for it to the front. */
     fun show(index: Int) {
         val s = slots.getOrNull(index) ?: return
-        _state.update { it.copy(current = index, photoCount = s.photoCount, parts = s.parts, ideas = s.ideas, policy = s.policy, cover = s.cover, withCover = s.withCover, pageSizes = s.pages.sizes) }
+        _state.update { it.copy(current = index, photoCount = s.photoCount, parts = s.parts, ideas = s.ideas, policy = s.policy, cover = s.cover, withCover = s.withCover, likely = s.likely, pageSizes = s.pages.sizes) }
         apply(s.settings)
     }
 
@@ -349,7 +381,7 @@ class PreviewViewModel @Inject constructor(
                     slot.parts.map { p -> RunPart(slot.document, SupportedOptions.forPrinter(printer, slot.settings.paper).constrain(p.applyTo(slot.settings).copy(pageRange = p.pages.ifBlank { slot.settings.pageRange })), remember) }
                 }
             }
-            runs.start(document.title, printer, parts, slots.filter { it.withCover }.mapNotNull { it.cover })
+            runs.start(document.title, printer, parts, slots.filter { it.withCover }.mapNotNull { s -> s.cover?.let { RunCover(s.document.id, it) } })
             slots.forEach { slot ->
                 if (!madeHere(slot)) prefs.learn(kinds(slot.policy, slot.pages.sizes.size), slot.parts.ifEmpty { listOf(PrintPart(slot.settings.copies, slot.settings.color, slot.settings.pageRange)) })
             }
@@ -395,6 +427,7 @@ class PreviewViewModel @Inject constructor(
 
     private companion object {
         const val CACHE_KB = 56 * 1024
+        const val LIKELY = 3
 
         /** One for the customer in colour, two in black and white for the files. */
         val USUAL_POLICY = listOf(PrintPart(1, ColorMode.COLOR), PrintPart(2, ColorMode.MONO))

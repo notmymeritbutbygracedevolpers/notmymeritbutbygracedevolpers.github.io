@@ -67,6 +67,27 @@ class PolicyReaderTest {
         assertEquals("\u20B9 12,636/-", health.text(CoverField.AMOUNT))
     }
 
+    /** Insurers hide most digits. What was picked from the contacts once has not to be picked again next year. */
+    @Test fun aPickedPhoneNumberIsRemembered() {
+        val policy = read(Layouts.nationalHealth())
+        val fresh = CoverFiller.fill(Cover(emptyMap()), policy)
+        assertTrue(fresh.phoneMissing)
+        val name = fresh.text(CoverField.NAME)
+        fun old(number: String, who: String = name, house: String = "OTHER HOUSE,") = Cover(mapOf(CoverField.NAME to who, CoverField.ADDRESS1 to house, CoverField.MOBILE to number))
+        val right = old("MOB: 98765 43284")
+        assertEquals("MOB: 98765 43284", CoverFiller.remembered(fresh, policy, listOf(old("MOB: ***** ***84"), old("MOB: 98765 43211"), old("MOB: 91234 56784", "SOMEBODY ELSE,"), right)).text(CoverField.MOBILE))
+        assertEquals(fresh, CoverFiller.remembered(fresh, policy, listOf(old("MOB: 98765 43211"))))
+        // Without a single digit the name alone is not enough, because two people can share it.
+        val blind = policy.copy(mobile = "")
+        val empty = CoverFiller.fill(Cover(emptyMap()), blind)
+        assertEquals(empty, CoverFiller.remembered(empty, blind, listOf(right)))
+        assertEquals("MOB: 98765 43284", CoverFiller.remembered(empty, blind, listOf(old("MOB: 98765 43284", house = empty.text(CoverField.ADDRESS1)))).text(CoverField.MOBILE))
+        // A number that the policy tells is never replaced.
+        val open = read(Layouts.nationalMotor())
+        val whole = CoverFiller.fill(Cover(emptyMap()), open)
+        assertEquals(whole, CoverFiller.remembered(whole, open, listOf(Cover(whole.texts + (CoverField.MOBILE to "MOB: 98765 43210")))))
+    }
+
     @Test fun addressesFindTheirLines() {
         fun lines(text: String, district: String = "IDUKKI") = AddressPieces.lines(AddressPieces.split(text, district, "KERALA"))
         assertEquals(listOf("KUNNEL HOUSE,", "PARATHODE P.O,", "KUMILY,IDUKKI,"), lines("KUNNEL HOUSE PARATHODE PO KUMILY KERALA 685509"))

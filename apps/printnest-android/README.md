@@ -13,16 +13,22 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 | Open-source parts | [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 
 <p>
-<img src="docs/screenshots/home.webp" width="24%" alt="Home screen with an Epson L3150 that is ready on the USB cable">
-<img src="docs/screenshots/photos-other.webp" width="24%" alt="Four photos on one page with nothing cut off">
-<img src="docs/screenshots/photos-by-hand.webp" width="24%" alt="Moving and sizing a photo by hand">
-<img src="docs/screenshots/crop.webp" width="24%" alt="Cropping a photo">
+<img src="docs/screenshots/home.webp" width="24%" alt="First screen with an Epson L3150 that is ready on the USB cable">
+<img src="docs/screenshots/preview.webp" width="24%" alt="Preview of a PDF with a tick on every page">
+<img src="docs/screenshots/policy.webp" width="24%" alt="A policy that was recognised: one copy in colour, two in black and white, then the cover">
+<img src="docs/screenshots/cover.webp" width="24%" alt="The cover studio">
 </p>
 <p>
-<img src="docs/screenshots/files.webp" width="24%" alt="The newest files of a connected folder">
-<img src="docs/screenshots/preview.webp" width="24%" alt="Preview of a PDF with print settings">
-<img src="docs/screenshots/create.webp" width="24%" alt="Templates on the Create screen">
-<img src="docs/screenshots/home-dark.webp" width="24%" alt="Home screen in the dark look">
+<img src="docs/screenshots/cover-step.webp" width="24%" alt="The app asks for the empty cover">
+<img src="docs/screenshots/scan-glass.webp" width="24%" alt="A page on the glass of the printer, with the frame for the scan">
+<img src="docs/screenshots/tools.webp" width="24%" alt="PDF tools">
+<img src="docs/screenshots/write.webp" width="24%" alt="Writing and signing on a page">
+</p>
+<p>
+<img src="docs/screenshots/photos.webp" width="24%" alt="Photos side by side with nothing cut off">
+<img src="docs/screenshots/funeral-cards.webp" width="24%" alt="Funeral cards in Malayalam">
+<img src="docs/screenshots/calendars.webp" width="24%" alt="Calendars of a whole year">
+<img src="docs/screenshots/home-dark.webp" width="24%" alt="First screen in the dark look">
 </p>
 
 ## What it does
@@ -33,13 +39,13 @@ A free Android app that prints, scans and prepares documents. No ads, no account
 
 **Colour and black and white in one go.** Tick the pages you want, choose for example 1 copy in colour and 2 in black and white, add more documents, and tap Print once. The app learns how you print each kind of paper. While it prints, you go on with something else.
 
-**Insurance policies and their covers.** Open a policy PDF: name, address, amount, vehicle and dates are read on the phone and put on the cover, exactly where they belong. The agent's seal is typed once. Phone numbers come from your contacts, with the likely people first. After the papers, the app asks for the empty cover and prints it.
+**Insurance policies and their covers.** Open a policy PDF: name, address, amount, vehicle and dates are read on the phone and put on the cover, exactly where they belong. The agent's seal is typed once. Phone numbers that the insurer hides come from your contacts, with the likely people first, and are remembered. After the papers, the app asks for the empty cover and prints it.
 
 **Scan** with the camera, which finds the page and takes it by itself, or with the glass of an all-in-one printer, over the USB cable or Wi-Fi. Clean white paper, crop, sort, write, sign, save.
 
 **Make** photo pages with nothing cut off, passport photos, copies of cards, funeral cards in Malayalam and English, calendars of a whole year with photos and your own days, addresses on envelopes and labels, business cards, labels with QR codes, postcards, lined paper, banners. Everything can be changed, in any size, and saved as PDF, PNG, JPG, SVG or WebP.
 
-**PDF tools**: make smaller to a size in KB or MB, split, join, convert to and from Word, Excel, PowerPoint, pictures, text and RTF, write and sign, fill in forms, sort and cut pages, read scans, lock and unlock, number, watermark.
+**PDF tools**: make smaller, many policies to a third without losing a dot, or to any size in KB or MB, split, join, convert to and from Word, Excel, PowerPoint, pictures, text and RTF, write and sign, fill in forms, sort and cut pages, read scans, lock and unlock, number, watermark.
 
 **Quick files**: the newest downloads, recent files with small pictures and, only if you allow it, the newest PDFs of the whole phone. Or connect single folders, such as WhatsApp documents.
 

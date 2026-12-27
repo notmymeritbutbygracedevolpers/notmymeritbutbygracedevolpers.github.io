@@ -130,7 +130,7 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when (now) {
                     Stage.PRINTING -> Printing(s, viewModel, leave, onQueue)
-                    Stage.COVER -> CoverStep(s?.jobs?.firstOrNull()?.printerName.orEmpty(), viewModel::printCover, { s?.let { onCover(it.run.document) } }, viewModel::skipCover, Modifier.widthIn(max = 520.dp), enabled = !sending)
+                    Stage.COVER -> CoverStep(s?.jobs?.firstOrNull()?.printerName.orEmpty(), viewModel::printCover, { s?.nextCover?.let { onCover(it.document) } }, viewModel::skipCover, Modifier.widthIn(max = 520.dp), enabled = !sending)
                     Stage.DONE -> Done(leave) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
                     Stage.PROBLEM -> s?.failed?.let { Problem(it, viewModel, onQueue) }
                 }

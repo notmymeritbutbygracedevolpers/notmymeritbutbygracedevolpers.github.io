@@ -44,9 +44,9 @@
     <string name="cover_no_name">No name</string>
     <string name="cover_undo">Undo</string>
     <string name="cover_save_or_send">Save or send</string>
-    <string name="cover_preview">Preview</string>
     <string name="cover_add_printer">Add printer</string>
     <string name="cover_print_cover">Print cover</string>
+    <string name="cover_preview">Preview</string>
     <string name="cover_open_large">Open large</string>
     <string name="cover_details">Details</string>
     <string name="cover_places_colours">Places and colours</string>

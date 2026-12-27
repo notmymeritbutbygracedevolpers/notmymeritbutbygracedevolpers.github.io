@@ -44,8 +44,10 @@ class PolicyDesk @Inject constructor(private val documents: DocumentStore, priva
     /** The letters of the first pages. */
     suspend fun text(id: String): String = known(id).texts.joinToString("\n") { it.text }
 
-    /** A cover for the policy, with the seal and the places that the user has chosen. */
-    suspend fun cover(policy: Policy): Cover = covers.open().let { CoverFiller.fill(it.fresh(), policy, it.amount) }
+    /** The cover for the policy in document [id]: the one that somebody is working on, or a new one with the seal, the places and the numbers that the phone remembers. */
+    suspend fun cover(policy: Policy, id: String): Cover = covers.drafts.value[id] ?: covers.open().let { desk ->
+        CoverFiller.remembered(CoverFiller.fill(desk.fresh(), policy, desk.amount), policy, desk.kept.map { it.cover })
+    }.also { covers.draft(id, it) }
 
     private companion object {
         const val MOST_PAGES = 12

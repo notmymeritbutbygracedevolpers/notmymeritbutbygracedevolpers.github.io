@@ -79,7 +79,7 @@
     <string name="settings_what_uses_network">What uses the network</string>
     <string name="settings_finding_using_printers_scanners_web">Finding and using your printers and scanners, and web pages that you open yourself (words you type are searched on DuckDuckGo). Nothing else. Letters on scans are read on the phone, without the internet.</string>
     <string name="settings_permissions">Permissions</string>
-    <string name="settings_camera_only_while_scan_contacts">Camera: only while you scan. Contacts: only when you look for a phone number or print a contact list. Nearby devices: only when you look for Bluetooth or Wi-Fi Direct printers. Notifications: to show the progress. You can refuse each of them and use the rest.</string>
+    <string name="settings_camera_only_while_scan_contacts">Camera: only while you scan. Contacts: to find the phone number of a customer, and to print a contact list. Nearby devices: only when you look for Bluetooth or Wi-Fi Direct printers. Notifications: to show the progress. You can refuse each of them and use the rest.</string>
     <string name="settings_all_files_phone">All files of this phone</string>
     <string name="settings_choice_off_at_first_when">This is your choice and off at first. When you switch it on, PrintNest lists your newest PDFs, documents and pictures, and opens only what you tap. You can switch it off at any time.</string>
     <string name="settings_what_kept">What is kept</string>

@@ -1,5 +1,6 @@
 package app.printnest
 
+import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
@@ -29,6 +30,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import java.io.File
 import java.util.Random
 import java.util.zip.ZipFile
@@ -93,6 +95,36 @@ class ToolsTest {
         assertTrue("nobody can do that", !impossible.reached)
         assertEquals(10, pages(out))
         assertTrue("the text is still text", PdfText.read(out).all { "quick brown fox" in it.text })
+    }
+
+    /** The programs of insurers store the same logo several times and pack it badly. All of that goes without changing a dot. */
+    @Test
+    fun aFileIsPackedWithoutAnyLoss() {
+        val file = File(cache, "logos.pdf")
+        val logo = ImageTools.decode(Support.file("photo-1.jpg"), 300_000)
+        PDDocument().use { pdf ->
+            repeat(3) {
+                val page = PDPage(PDRectangle.A4)
+                pdf.addPage(page)
+                // Each time the picture is stored anew, as those programs do.
+                PDPageContentStream(pdf, page).use { it.drawImage(LosslessFactory.createFromImage(pdf, logo), 40f, 500f, 400f, 260f) }
+            }
+            pdf.save(file)
+        }
+        for (source in listOf(file, source("ten.pdf"), source("policy.pdf"))) {
+            val out = File(cache, "tidy.pdf")
+            val r = PdfSqueeze.run(source, out, null, pages = false)
+            println("RAN: ${source.length()} bytes became ${out.length()} without loss")
+            assertEquals(SqueezeWay.TIDIED, r.way)
+            assertTrue("${source.length()} ${out.length()}", out.length() < source.length() * 0.45)
+            assertEquals(PdfText.read(source).map { it.text }, PdfText.read(out).map { it.text })
+            PdfPages.open(source).use { a ->
+                PdfPages.open(out).use { b ->
+                    assertEquals(a.sizes, b.sizes)
+                    for (i in 0 until minOf(3, a.count)) assertTrue("page $i", SheetRenderer.preview(a, PdfOutput.wholePage(i, a.sizes[i]), 900, PreviewLook.Color).sameAs(SheetRenderer.preview(b, PdfOutput.wholePage(i, b.sizes[i]), 900, PreviewLook.Color)))
+                }
+            }
+        }
     }
 
     @Test
@@ -201,6 +233,9 @@ class ToolsTest {
         walk.wait("1 of 10", 60)
         walk.shot("21-search")
         walk.press("Close")
+        walk.tap("Copy all text")
+        val clipboard = checkNotNull(Support.context.getSystemService(ClipboardManager::class.java))
+        app.waitUntil(60_000) { clipboard.primaryClip?.getItemAt(0)?.text?.let { "Page 10 of 10" in it && "quick brown fox" in it } == true }
         walk.tap("Write, sign")
         walk.wait("Marker", 30)
         walk.tap("Pen")

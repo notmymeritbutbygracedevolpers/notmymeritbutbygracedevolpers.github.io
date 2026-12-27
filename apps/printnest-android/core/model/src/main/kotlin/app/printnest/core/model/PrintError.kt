@@ -193,7 +193,7 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
     data class Unexpected(val detail: String) : PrintError(
         "Something went wrong",
         detail.ifBlank { "The job could not be finished." },
-        "Try again. If it happens every time, share the diagnostics log from Settings.",
+        "Try again. If it happens every time, close PrintNest and open it again.",
     )
 }
 

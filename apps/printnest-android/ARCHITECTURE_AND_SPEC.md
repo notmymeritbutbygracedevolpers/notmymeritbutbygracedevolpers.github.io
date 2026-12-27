@@ -117,7 +117,7 @@ DataStore keeps the light or dark choice, the colour theme, whether the welcome 
 | CapabilityResolver | `CapabilityResolver` returns an `OutputPlan`: which format, or why none |
 | PrintJobManager | `PrintJobManager`: one job at a time per printer, different printers in parallel |
 
-Every failure is a `PrintError` with a title, a plain explanation, a next step and whether a retry makes sense.
+Every failure is a `PrintError` with a title, a plain explanation, a next step and whether a retry makes sense. Calls into libraries, drivers and other apps go through `shielded`, which turns their unchecked errors into expected ones. What still nobody has foreseen ends in `Mishaps`: every page model works in its scope, so the app says what happened and stays open.
 
 ```
 QUEUED ─> PREPARING ─> SENDING ─> PRINTING ─> PRINTED      the printer confirmed it
@@ -202,6 +202,18 @@ A page is divided in two again and again until there is one part for each photo.
 | DOCX, XLSX, PPTX, RTF | Text, tables, pictures, basic styles. Shows a notice when something cannot be kept |
 | DOC, XLS, PPT | Passed on to an Office app |
 | INDD | Not possible. Only InDesign itself can read it |
+
+### Shrinking PDFs
+
+`PdfTidy` works without any loss. It removes notes of drawing programs, joins the loose pieces of a page, keeps equal pictures and typefaces only once, packs everything anew with the strongest Deflate, and stores pictures row by row as differences, like PNG files do. `PdfSqueeze` runs it first. Only when a wanted size is not reached, it packs the photos as JPEG, with the highest sharpness and quality that fit, found by halving. Whole pages become pictures only when the user allows it.
+
+### Covers
+
+`Cover` holds the texts and places on a canvas of 794 x 1123 points, the same as the owner's web page. One painter draws it for the screen, the PDF and pictures. The studio, the preview and the printing share one `draft` for each document, so a correction made anywhere is the one that is printed. A phone number that was picked once is found again by the name and the digits that the insurer leaves readable.
+
+### The finished APK
+
+The release build strips code that seems unused. Parts that only a name leads to are listed in the keep rules, and `ci/parts_check.py` looks into every finished APK whether they still have their constructors.
 
 ## 9. Known limits
 

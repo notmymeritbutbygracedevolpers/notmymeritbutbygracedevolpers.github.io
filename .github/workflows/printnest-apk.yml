@@ -263,7 +263,7 @@ jobs:
           cd ../../out
           sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
           TAG=printnest-android
-          NOTES="Prints over a USB cable (OTG), Wi-Fi and Bluetooth, with a built-in driver for Epson inkjets. Photo pages, scanning and PDF tools. Free, without ads, accounts or tracking.
+          NOTES="Prints and scans over a USB cable (OTG) and Wi-Fi, with built-in drivers for Epson inkjets and their scanners. Policies with their covers, photo pages, cards, calendars and PDF tools. Free, without ads, accounts or tracking.
 
           **Install:** open this page on your phone, download printnest.apk and open it. Android 8.0 or newer.
 

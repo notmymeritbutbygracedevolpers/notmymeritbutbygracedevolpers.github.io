@@ -74,14 +74,19 @@ class CoverViewModel @Inject constructor(
     val printer: StateFlow<Printer?> = active.printer.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val past = ArrayDeque<Cover>()
 
+    /** The document whose cover is checked here, before it is printed on another page. Empty when the studio was opened by itself. */
+    private val opened = saved.get<String>("document").orEmpty()
+    val checking: Boolean get() = opened.isNotEmpty()
+
     init {
-        val document = saved.get<String>("document").orEmpty()
         viewModelScope.launch {
             val desk = store.open()
             val first = desk.current.takeIf { c -> c.texts.any { it.key != CoverField.TO && it.value.isNotBlank() } } ?: desk.fresh()
             _state.update { it.copy(cover = first) }
-            if (document.isNotBlank()) read(document)
+            if (checking) read(opened)
         }
+        // The page that waits below shows and prints the same cover, so it has to know every change.
+        viewModelScope.launch { _state.map { it.document to it.cover }.distinctUntilChanged().collect { (document, cover) -> store.draft(document, cover) } }
         // What is typed is on the phone a moment later, so nothing has to be typed twice.
         viewModelScope.launch { _state.map { it.cover }.distinctUntilChanged().drop(1).debounce(SAVE_MS).collect { cover -> store.change { it.copy(current = cover) } } }
     }
@@ -96,7 +101,7 @@ class CoverViewModel @Inject constructor(
             return
         }
         remember()
-        val cover = policies.cover(policy)
+        val cover = policies.cover(policy, document)
         _state.update { it.copy(cover = cover, policy = policy, document = document, busy = false) }
         suggest()
     }
@@ -216,7 +221,8 @@ class CoverViewModel @Inject constructor(
 
     fun open(kept: KeptCover) {
         remember()
-        _state.update { it.copy(cover = kept.cover, policy = null, likely = emptyList(), part = -1) }
+        // It belongs to another customer than the document that was open.
+        _state.update { it.copy(cover = kept.cover, policy = null, likely = emptyList(), document = "", part = -1) }
     }
 
     fun forget(kept: KeptCover) {
@@ -248,7 +254,7 @@ class CoverViewModel @Inject constructor(
 
     /** Prints the cover right away, in its exact size and in colour. */
     fun print(printer: Printer) = work {
-        runs.printCover(_state.value.cover, printer)
+        runs.printCover(_state.value.cover, printer, _state.value.document)
         _state.update { it.copy(printed = true) }
     }
 

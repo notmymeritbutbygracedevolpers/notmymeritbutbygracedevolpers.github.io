@@ -16,6 +16,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,7 +33,10 @@ import androidx.compose.ui.unit.sp
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.PrintPart
 import app.printnest.core.model.PrintSettings
+import app.printnest.core.parts.PeopleSheet
 import app.printnest.core.policy.CoverField
+import app.printnest.core.policy.Policy
+import app.printnest.core.policy.Suggestion
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
@@ -121,12 +128,28 @@ internal fun PolicyPanel(state: PreviewState, viewModel: PreviewViewModel, onPri
             }
             Switch(state.withCover, viewModel::setWithCover)
         }
+        if (state.withCover && cover.phoneMissing) Phone(state, policy, viewModel::pick)
         if (state.ideas.size > 1) Ideas(state, viewModel)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton(stringResource(R.string.preview_check_cover), onCover, Modifier.weight(1f), icon = Ui.drawable.ic_policy, tonal = true)
             BigButton(stringResource(R.string.preview_print_all), onPrint, Modifier.weight(1f), icon = Ui.drawable.ic_print_fill, enabled = state.canPrint && state.rangeError == null)
         }
     }
+}
+
+/** The insurer hides the phone number, so the customer is picked from the contacts. The most likely ones need one tap. */
+@Composable
+private fun Phone(state: PreviewState, policy: Policy, onPick: (Suggestion) -> Unit) {
+    var people by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Glyph(Ui.drawable.ic_person_search, size = 26.dp)
+        Text(stringResource(R.string.preview_phone_number_hidden_whose_policy), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+    }
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.likely.forEach { p -> Pill("${p.name} \u00b7 ${p.number}", false, icon = Ui.drawable.ic_person) { onPick(p) } }
+        Pill(stringResource(R.string.preview_contacts), false, icon = Ui.drawable.ic_contacts) { people = true }
+    }
+    if (people) PeopleSheet(stringResource(R.string.preview_whose_policy), policy, { people = false }) { onPick(it); people = false }
 }
 
 private const val MOST_PARTS = 5

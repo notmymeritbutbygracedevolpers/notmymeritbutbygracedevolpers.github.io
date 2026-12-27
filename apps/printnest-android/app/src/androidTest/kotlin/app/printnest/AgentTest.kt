@@ -1,12 +1,18 @@
 package app.printnest
 
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.policy.AgentSeal
+import app.printnest.core.policy.CoverField
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -42,11 +48,15 @@ class AgentTest {
         walk.wait("Print cover", 60)
         Thread.sleep(1_500)
         walk.shot("02-cover")
+        // What is corrected here has to be on the paper later.
+        app.onAllNodes(hasText("\u20B9 14,267./-") and hasSetTextAction()).onFirst().performTextReplacement(CORRECTED)
+        Espresso.closeSoftKeyboard()
         walk.press("Open large")
         Thread.sleep(1_500)
         walk.shot("03-cover-large")
         back()
-        back()
+        walk.tap("Done")
+        walk.waitFor(CORRECTED)
         walk.tap("Print all")
         walk.allowNotifications { walk.shows(PRINTING) || walk.shows("Ready to print the cover?") }
         walk.shot("04-printing")
@@ -61,6 +71,7 @@ class AgentTest {
         val cover = runBlocking { Support.hooks.jobs().jobs.first() }.filter { it.id !in before }.maxBy { it.id }
         assertEquals("PolicyCover_KL-99-J-1234", cover.title.removeSuffix(".pdf"))
         assertEquals(ColorMode.COLOR, cover.settings.color)
+        assertEquals("the correction was printed", CORRECTED, runBlocking { Support.hooks.covers().open() }.kept.first().cover.text(CoverField.AMOUNT))
         walk.tap("Send the PDF to the customer")
         walk.wait("Save on this phone", 30)
         walk.shot("07-send")
@@ -74,6 +85,29 @@ class AgentTest {
         walk.shot("08-next-policy")
     }
 
+    /** The insurer shows two digits of the phone number. The contact that fits is offered, and one tap puts it on the cover. */
+    @Test
+    fun aHiddenNumberComesFromTheContacts() = walk.follow("contact") {
+        Support.contact("Anil_Kumily", "9876543284")
+        Support.contact("Somebody_Else", "9123456789")
+        Support.shell("pm grant ${Support.context.packageName} android.permission.READ_CONTACTS")
+        walk.start()
+        Support.share(app.activity, Support.file("policy-health.pdf"))
+        walk.wait("Policy of MR ANIL K V", 90)
+        walk.wait("Anil_Kumily \u00b7 9876543284")
+        Thread.sleep(1_500)
+        walk.shot("20-hidden-number")
+        walk.tap("Anil_Kumily \u00b7 9876543284")
+        walk.waitFor("MOB: 98765 43284")
+        walk.shot("21-picked-number")
+        walk.tap("Check the cover")
+        walk.wait("Print cover", 60)
+        walk.waitFor("MOB: 98765 43284")
+        walk.tap("Done")
+        walk.wait("Check the cover")
+        walk.waitFor("MOB: 98765 43284")
+    }
+
     @Test
     fun aCoverWithoutAPolicy() = walk.follow("cover") {
         walk.start()
@@ -85,5 +119,9 @@ class AgentTest {
         walk.shot("11-seal")
         walk.tap("Earlier covers")
         walk.shot("12-earlier")
+    }
+
+    private companion object {
+        const val CORRECTED = "\u20B9 14,300./-"
     }
 }

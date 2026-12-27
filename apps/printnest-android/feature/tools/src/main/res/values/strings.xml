@@ -71,7 +71,9 @@
     <string name="tools_used_phone_only_not_kept">It is used on this phone only and is not kept. Without it nobody can open the file.</string>
     <string name="tools_files_together">%1$d files, together %2$s</string>
     <string name="tools_from">From %1$s to %2$s</string>
-    <string name="tools_does_not_get_smaller_than">It does not get smaller than this. Allow pages as pictures, or split the file.</string>
+    <string name="tools_does_not_get_smaller_than">It does not get smaller than this. Split the file into parts instead.</string>
+    <string name="tools_does_not_get_smaller_than_2">It does not get smaller than this. Allow pages as pictures, or split the file.</string>
+    <string name="tools_letters_hard_read_at_size">The letters are hard to read at this size. Look at the pages before you send them.</string>
     <string name="tools_nothing_was_lost_every_letter">Nothing was lost: every letter and photo is as before.</string>
     <string name="tools_pages_pictures_now">The pages are pictures now.</string>
     <string name="tools_letters_as_sharp_as_before">Letters are as sharp as before, photos are packed tighter.</string>

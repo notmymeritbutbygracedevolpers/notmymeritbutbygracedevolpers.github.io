@@ -29,7 +29,7 @@ Every one of them can be refused. The rest of the app goes on working.
 | Permission | Asked when | Without it |
 |---|---|---|
 | Camera | You tap **Scan with the camera** | Take pictures with your camera app and choose them |
-| Contacts | You look for the phone number of a customer, pick an address, or print a contact list | Type the number yourself |
+| Contacts | You look for the phone number of a customer, pick an address, or print a contact list. Once you have allowed it, PrintNest also looks by itself for the customer of a policy that hides the number | Type the number yourself |
 | All files (Android 11 and newer), Files (older versions) | Only if you say yes to **Show new PDFs here by themselves**, or switch it on in Settings. It is off at first | Pick files in Android's own list, or connect single folders |
 | Nearby devices (Android 12 and newer) | You look for Bluetooth or Wi-Fi Direct printers | Every other connection still works |
 | Location (Android 12 and older) | The same. Android ties nearby devices to location there. PrintNest never reads your position | The same |

@@ -60,6 +60,18 @@ object Support {
     /** Hands files to the open app the way another app's share menu does. */
     fun share(activity: MainActivity, vararg files: File) = activity.runOnUiThread { ViewModelProvider(activity)[AppViewModel::class.java].shared.value = files.map(::address) }
 
+    /** What a command of Android's shell answers. Its parts are separated by spaces, so none of them can hold one. */
+    fun shell(command: String): String = ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }
+
+    /** Puts somebody into the contacts of the test phone. */
+    fun contact(name: String, number: String) {
+        val people = "content://com.android.contacts"
+        shell("content insert --uri $people/raw_contacts --bind starred:i:0")
+        val id = Regex("_id=(\\d+)").findAll(shell("content query --uri $people/raw_contacts --projection _id")).maxOf { it.groupValues[1].toLong() }
+        shell("content insert --uri $people/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:$name")
+        shell("content insert --uri $people/data --bind raw_contact_id:i:$id --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:$number --bind data2:i:2")
+    }
+
     suspend fun open(vararg names: String): PreparedDocument = when (val result = hooks.importer().import(names.map(::asset))) {
         is ImportResult.Ready -> result.document
         else -> error("${names.toList()} did not open: $result")

@@ -13,11 +13,8 @@ import com.tom_roush.pdfbox.contentstream.operator.state.Restore
 import com.tom_roush.pdfbox.contentstream.operator.state.Save
 import com.tom_roush.pdfbox.contentstream.operator.state.SetGraphicsStateParameters
 import com.tom_roush.pdfbox.contentstream.operator.state.SetMatrix
-import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
-import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -28,7 +25,6 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.security.MessageDigest
 import java.util.IdentityHashMap
 import kotlin.math.hypot
 import kotlin.math.max
@@ -69,7 +65,8 @@ object PdfSqueeze {
         progress(0.02f)
         var step: Step? = null
         load(source).use { document ->
-            tidy(document)
+            // Whoever wants no loss at all has the time to have large scans packed anew as well.
+            PdfTidy(document).run(if (goal == null) PATIENT else HASTY) { progress(0.02f + it * if (goal == null) 0.9f else 0.13f) }
             document.save(out)
             progress(0.15f)
             val tidied = out.length()
@@ -94,69 +91,6 @@ object PdfSqueeze {
     }
 
     private fun load(file: File): PDDocument = PDDocument.load(file, "", MemoryUsageSetting.setupMixed(HEAP, -1).setTempDir(file.parentFile)).apply { if (isEncrypted) isAllSecurityToBeRemoved = true }
-
-    // ---- Without loss ----
-
-    private fun streams(document: PDDocument): List<COSStream> = document.document.objects.mapNotNull { it.getObject() as? COSStream }
-
-    private fun tidy(document: PDDocument) {
-        for (page in document.pages) {
-            page.cosObject.removeItem(COSName.getPDFName("PieceInfo"))
-            page.cosObject.removeItem(COSName.getPDFName("Thumb"))
-        }
-        document.documentCatalog.cosObject.removeItem(COSName.getPDFName("PieceInfo"))
-        for (stream in streams(document)) {
-            stream.removeItem(COSName.getPDFName("PieceInfo"))
-            if (stream.filters == null && stream.length > SMALL) {
-                val data = stream.createRawInputStream().use { it.readBytes() }
-                stream.createOutputStream(COSName.FLATE_DECODE).use { it.write(data) }
-            }
-        }
-        shareTwins(document)
-    }
-
-    /** The same photo or typeface is often stored again for every page. One copy is enough. */
-    private fun shareTwins(document: PDDocument) {
-        val first = HashMap<String, COSObject>()
-        val twins = IdentityHashMap<COSObject, COSObject>()
-        for (o in document.document.objects) {
-            val stream = o.getObject() as? COSStream ?: continue
-            if (stream.length < SMALL) continue
-            val digest = MessageDigest.getInstance("SHA-256")
-            stream.createRawInputStream().use { input ->
-                val buffer = ByteArray(BUFFER)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    digest.update(buffer, 0, n)
-                }
-            }
-            // Everything that belongs to the stream has to be the same, too. Parts elsewhere are compared by their number.
-            val words = stream.entrySet().sortedBy { it.key.name }.joinToString("|") { (k, v) -> k.name + "=" + if (v is COSObject) "${v.objectNumber}R" else v.toString() }
-            val key = digest.digest().joinToString("") { "%02x".format(it) } + words
-            val known = first.putIfAbsent(key, o)
-            if (known != null) twins[o] = known
-        }
-        if (twins.isEmpty()) return
-        for (o in document.document.objects) redirect(o.getObject(), twins, 0)
-    }
-
-    private fun redirect(base: COSBase?, twins: IdentityHashMap<COSObject, COSObject>, depth: Int) {
-        if (depth > DEPTH) return
-        when (base) {
-            is COSDictionary -> for (key in base.keySet().toList()) {
-                val item = base.getItem(key)
-                val other = twins[item]
-                if (other != null) base.setItem(key, other) else if (item !is COSObject) redirect(item, twins, depth + 1)
-            }
-            is COSArray -> for (i in 0 until base.size()) {
-                val item = base.get(i)
-                val other = twins[item]
-                if (other != null) base.set(i, other) else if (item !is COSObject) redirect(item, twins, depth + 1)
-            }
-            else -> Unit
-        }
-    }
 
     // ---- Photos ----
 
@@ -372,10 +306,9 @@ object PdfSqueeze {
     }
 
     private const val HEAP = 48L * 1024 * 1024
-    private const val SMALL = 200L
+    private const val PATIENT = 600L * 1024 * 1024
+    private const val HASTY = 60L * 1024 * 1024
     private const val LEAST = 6_000L
-    private const val BUFFER = 64 * 1024
-    private const val DEPTH = 60
     private const val AIM = 0.985
     private const val FINER = 3
 }

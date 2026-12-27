@@ -235,7 +235,8 @@ private fun ColumnScope.Result(made: Made, viewModel: ToolsViewModel, onReady: (
         val now = Formatter.formatShortFileSize(context, size)
         Text(if (made.files.size > 1) stringResource(R.string.tools_files_together, made.files.size, now) else if (made.before > 0) stringResource(R.string.tools_from, Formatter.formatShortFileSize(context, made.before), now) else now, style = MaterialTheme.typography.headlineSmall)
         if (made.before > 0 && made.files.size == 1) {
-            if (!made.reached) Note(stringResource(R.string.tools_does_not_get_smaller_than), warning = true)
+            if (!made.reached) Note(if (made.everything) stringResource(R.string.tools_does_not_get_smaller_than) else stringResource(R.string.tools_does_not_get_smaller_than_2), warning = true)
+            else if (made.asPictures && made.dpi < READABLE) Note(stringResource(R.string.tools_letters_hard_read_at_size), warning = true)
             Text(if (made.lossless) stringResource(R.string.tools_nothing_was_lost_every_letter) else if (made.asPictures) stringResource(R.string.tools_pages_pictures_now) else stringResource(R.string.tools_letters_as_sharp_as_before), style = MaterialTheme.typography.bodyMedium)
         }
         made.files.take(MOST_SHOWN).takeIf { it.size > 1 }?.forEach { Line(it.name, subtitle = Formatter.formatShortFileSize(context, it.length())) }
@@ -246,3 +247,6 @@ private fun ColumnScope.Result(made: Made, viewModel: ToolsViewModel, onReady: (
 }
 
 private const val MOST_SHOWN = 12
+
+/** Below this many dots per inch small print turns grey. */
+private const val READABLE = 110

@@ -4,10 +4,11 @@ from PIL import Image
 
 results, folder = sys.argv[1:3]
 WANTED = {
-    "home": "usb-10-next-time", "usb-plugged-in": "usb-01-home-plugged-in", "usb-question": "usb-02-android-asks", "usb-help": "usb-11-help", "usb-no-paper": "usb-07-no-paper", "preview": "usb-05-preview",
-    "photos": "light-20-photos", "photos-other": "light-20-photos-other", "photos-by-hand": "light-23-photo-tools", "photos-moving": "light-22-photos-dragging", "photos-spaces": "light-21-photos-spaces",
-    "crop": "light-24-crop", "filters": "light-25-filters", "words": "light-28-words", "files": "light-33-files-folder", "home-files": "light-34-home-files", "downloads": "30-android-downloads",
-    "create": "light-03-create", "calendar": "light-05-make-calendar", "home-dark": "dark-17-home-recent", "tablet": "tablet-20-photos-other", "system-dialog": "system-dialog",
+    "home": "usb-10-next-time", "preview": "usb-05-preview", "policy": "agent-01-policy", "cover": "agent-02-cover",
+    "cover-step": "agent-05-place-the-cover", "scan-glass": "usb-14-scan-looked", "tools": "tools-01-all", "write": "tools-22-write",
+    "photos": "light-20-photos-other", "funeral-cards": "design-08-memorials", "calendars": "design-05-calendar-styles", "home-dark": "dark-17-home-recent",
+    "photos-by-hand": "light-22-photos-dragging", "files": "light-33-files-folder", "create": "light-03-create", "hidden-number": "agent-20-hidden-number", "calendar-editor": "design-06-calendar-editor",
+    "card-editor": "design-09-memorial-editor", "viewer": "tools-20-viewer", "printing": "agent-04-printing", "tablet": "tablet-20-photos-other", "usb-question": "usb-02-android-asks", "usb-no-paper": "usb-07-no-paper",
 }
 for name, picture in WANTED.items():
     # The newest Android version that has this picture. Those of Android 14 have the most.

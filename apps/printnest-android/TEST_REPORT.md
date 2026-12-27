@@ -1,41 +1,49 @@
 # PrintNest test report
 
-Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer by the developer.** The owner of an Epson L3150 tried version 1.0.21 on the real printer, and it failed. This is what was wrong:
+Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer or scanner by the developer.** The owner of an Epson L3150 tried two earlier versions on the real device. This is what was wrong with them:
 
 | What the owner saw | Cause | Fix | Test that would have caught it |
 |---|---|---|---|
-| "This printer needs its own driver. It only accepts a private language (ESCPL2)" | Epson's inkjet language ESC/P-R was missing, and the printer was on the list of printers that cannot work | A driver for ESC/P-R and a list of 586 Epson models. Printers saved by the old version are repaired by themselves | `printsOnAnEpsonL3150ByItsAddress` |
-| Printing over USB did nothing | The same missing language. Besides, the app did not register for USB printers, so Android never offered it, a block was given up after 10 seconds and sent again, colour was switched off for every USB printer, and nothing explained the OTG switch of the phone | New USB transport, a follower that saves and selects a printer when it is plugged in, and a help page that shows what the phone sees | `UsbPrinterTest`, 10 steps |
-| The collage left wide gaps, or cut the photos | It only knew equal boxes | Photo pages that keep every photo whole | `wholePhotosStandNextToEachOther`, `mixedPhotosFillThePageLikeAMosaic` |
+| 1.0.51: "The scanner does not work, and the whole app closes" | The finished app is stripped of code that seems unused. Since version 9, Android's build tool also throws away constructors that are only called by their names. Google's scanner is started that way, so in the finished APK a part of it was missing, and a tap on it closed the app. The version for the tests is not stripped, so every test passed. Besides, PrintNest did not know the language in which Epson's all-in-ones scan | A scanner of its own with the camera, and a driver for Epson's scan language, over the cable and over Wi-Fi. Parts that are only found by name are kept | `ci/parts_check.py` looks into every finished APK. It refuses 1.0.51. `ci/release_check.py` uses the camera, the letter reader and a locked PDF in the finished APK, `ci/release_usb.py` scans with it |
+| 1.0.51: "Compression is not working" | Every page became a picture of high quality. A normal PDF grew by that, and its letters were no longer sharp | The size can be chosen in KB or MB. First everything unneeded is thrown out without any loss, then only photos are packed tighter, as far as the size asks for. What cannot be reached is said | `aFileBecomesAsSmallAsWanted` |
+| 1.0.21: "This printer needs its own driver. It only accepts a private language (ESCPL2)" | Epson's inkjet language ESC/P-R was missing, and the printer was on the list of printers that cannot work | A driver for ESC/P-R and a list of 586 Epson models. Printers saved by the old version are repaired by themselves | `printsOnAnEpsonL3150ByItsAddress` |
+| 1.0.21: Printing over USB did nothing | The same missing language. Besides, the app did not register for USB printers, so Android never offered it, a block was given up after 10 seconds and sent again, colour was switched off for every USB printer, and nothing explained the OTG switch of the phone | New USB transport, a follower that saves and selects a printer when it is plugged in, and a help page that shows what the phone sees | `UsbPrinterTest`, 12 steps |
+| 1.0.21: The collage left wide gaps, or cut the photos | It only knew equal boxes | Photo pages that keep every photo whole | `wholePhotosStandNextToEachOther`, `mixedPhotosFillThePageLikeAMosaic` |
 
 The results belong to the [GitHub Actions run](https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/actions/workflows/printnest-apk.yml) of the newest commit. All Android versions have to pass every check marked PASS, or the run is red. When the branch is merged into `main`, the same workflow repeats the checks on Android 8, 14 and 16 and then publishes the release. The version and commit of a release are on its page.
+
+All test files are made up. The policies in them have the layout of real ones, with invented names, numbers and amounts.
 
 ## Build
 
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 143 tests | RAN: PASS |
-| `lintDebug` | RAN: PASS. 0 errors, 79 warnings. They were read one by one. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
+| `test testDebugUnitTest`: 203 tests | RAN: PASS |
+| `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
 | `zipalign -c -P 16`: aligned for 16 KB memory pages | RAN: PASS |
 | Only one class in the finished APK decides about certificates: the app's own check, which knows each printer by its fingerprint. `ci/trust_check.py` | RAN: PASS |
-| Known advertising, analytics or tracking libraries among all 335 dependencies | RAN: PASS, none found |
+| Every part of the finished APK that is only made by its name still has its constructor. `ci/parts_check.py` | RAN: PASS. The same check refuses the APK of version 1.0.51 |
+| Known advertising, analytics or tracking libraries among all 384 dependencies | RAN: PASS, none found |
 | Google's usage logging, which ML Kit brings along, has nowhere to send to | RAN: PASS. The code is in the APK, but its sender is removed from the manifest |
 
 ## Protocols and page languages, on the computer
 
 | Check | Result |
 |---|---|
-| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, unexpected errors: 63 tests | RAN: PASS |
+| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, unexpected errors, TIFF and Photoshop pictures: 68 tests | RAN: PASS |
+| Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand: 20 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
+| Funeral cards, calendars, addresses, card copies, passport sheets and their SVG files: 15 tests | RAN: PASS |
+| Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
 | USB transport against a pretend port: long waits, short writes, unplugging, cancelling, answers of the printer: 8 tests | RAN: PASS |
 | IPP messages byte by byte, damaged answers, chunked upload: 13 tests | RAN: PASS |
 | PWG Raster, Apple Raster, PCL 5, PostScript and ESC/P-R, decoded again by the project's own decoders and compared: 16 tests | RAN: PASS |
 | ESC/POS, TSPL and ZPL, decoded again: 4 tests | RAN: PASS |
 | LPD, SNMP, address search, connection check, changed certificate refused: 10 tests | RAN: PASS |
-| Word, Excel, PowerPoint, CSV, Markdown: 12 tests | RAN: PASS |
+| Word, Excel, PowerPoint, CSV, Markdown and RTF are read, and Word, Excel, PowerPoint and RTF files are written: 22 tests | RAN: PASS |
 | Network scanner client, damaged answers: 4 tests | RAN: PASS |
 | Random damage: 22,000 changed Word, Excel and PowerPoint files, 14,000 PDFs cut off at every place, and over a million changed answers of printers and scanners, number formats, texts and page ranges. Run by hand, not part of CI | RAN: PASS. It found three errors that would have ended the app. They are fixed, and each has a test of its own now |
 | Discovery records, page edge finder, file types, damaged ends of PDFs: 13 tests | RAN: PASS |
@@ -43,7 +51,7 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 
 ## Printing over the USB port, on Android 11, 13, 14 and 16
 
-`ci/usb_printer.py` is a USB printer made of software. It describes itself field by field like a real Epson L3150: a scanner, the printer and "EPSON Utility" on one cable. The description comes from [an owner who published it](https://forums.freebsd.org/goto/post?id=526615). Linux takes it for a real device, and the emulator hands it on to Android. Everything between the app and the cable is the real thing: Android's USB system, its permission question, and the transfers. Only the printer behind it is made of software. What it receives is decoded by a second program and compared with the file.
+`ci/usb_printer.py` is a USB printer made of software. It describes itself field by field like a real Epson L3150: a scanner, the printer and "EPSON Utility" on one cable. The scanner answers in Epson's scan language and delivers a page of its own. The description comes from [an owner who published it](https://forums.freebsd.org/goto/post?id=526615). Linux takes it for a real device, and the emulator hands it on to Android. Everything between the app and the cable is the real thing: Android's USB system, its permission question, and the transfers. Only the printer behind it is made of software. What it receives is decoded by a second program and compared with the file.
 
 | Step | 11 | 13 | 14 | 16 |
 |---|---|---|---|---|
@@ -58,7 +66,9 @@ The results belong to the [GitHub Actions run](https://github.com/notmymeritbutb
 | Another app is holding the printer: PrintNest takes it over and prints | PASS | PASS | PASS | PASS |
 | Help page, test page | PASS | PASS | PASS | PASS |
 | Photo page with four photos: a margin of 5 mm measures 5.01 mm on the paper | PASS | PASS | PASS | PASS |
-| **Release APK:** plug in, allow, print the test page | PASS | PASS | PASS | PASS |
+| **Scanning over the same cable:** quick look, part of the glass, page with the right colours and size | PASS | PASS | PASS | PASS |
+| Cable printing switched off in the app: the lamp is red and says why, and a print is refused with the reason. Switched on again: green | PASS | PASS | PASS | PASS |
+| **Release APK:** plug in, allow, print the test page, scan a page | PASS | PASS | PASS | PASS |
 | Android 10 | NOT RUN (its emulator does not hand the USB port on to Android) | | | |
 | Android 8, 9, 12 and 15 | NOT RUN (not tried) | | | |
 
@@ -68,6 +78,23 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 
 | Check | 8.0 | 11 | 13 | 14 | 16 |
 |---|---|---|---|---|---|
+| **Policy cover** drawn by the app against the owner's web page drawn by Chrome, with the same invented words: no part is off by more than 0.4 mm | PASS | PASS | PASS | PASS | PASS |
+| The cover in the PDF has its true size, 210 x 297 mm | PASS | PASS | PASS | PASS | PASS |
+| A policy PDF is recognised, its cover is filled in, then: once in colour, twice in black and white, "Ready to print the cover?", the cover in colour | PASS | PASS | PASS | PASS | PASS |
+| An amount that was corrected in the cover studio is on the printed cover | PASS | PASS | PASS | PASS | PASS |
+| The phone number is hidden in the policy: the contact that fits is offered, and one tap puts it on the cover | PASS | PASS | PASS | PASS | PASS |
+| 21 funeral cards upright and sideways, 16 calendars for a month and for a whole year, 10 sheets for card copies and 5 kinds of address are drawn and not empty | PASS | PASS | PASS | PASS | PASS |
+| A calendar of 12 pages as PDF in true size, SVG, PNG, JPG and WebP | PASS | PASS | PASS | PASS | PASS |
+| Galleries, card editor and "My days" of the calendar, used through the screen | PASS | PASS | PASS | PASS | PASS |
+| A scan of three pages is shrunk to 1 MB, 500 kB and 200 kB. What cannot be reached is said | PASS | PASS | PASS | PASS | PASS |
+| Files with repeated logos, loose pieces and a policy lose more than half of their size without loss: the same words, and pages that are equal to the last dot | PASS | PASS | PASS | PASS | PASS |
+| Split by pages, by own parts and by size. Lock with a password. A Word file from a PDF, which the app can open again | PASS | PASS | PASS | PASS | PASS |
+| Letters of a scanned page are read | PASS | PASS | PASS | PASS | PASS |
+| Viewer: search, copy all words, the pages for writing and for sorting | PASS | PASS | PASS | PASS | PASS |
+| Epson scanner on the network: quick look, crop frame, page, print | PASS | PASS | PASS | PASS | PASS |
+| Pages of a scan are kept in files at once, and become a PDF | PASS | PASS | PASS | PASS | PASS |
+| Camera: two pages one after the other | says that no camera answers | PASS | says that no camera answers | PASS | says that no camera answers |
+| An error that nobody has foreseen is said in words, and the app stays open | PASS | PASS | PASS | PASS | PASS |
 | Share a file before the first start, share while another screen is open, share words and a web link, own private files refused | PASS | PASS | PASS | PASS | PASS |
 | Every main screen opens. Word file from preview to "Printed" | PASS | PASS | PASS | PASS | PASS |
 | The same in dark, and on a tablet screen | NOT RUN | NOT RUN | NOT RUN | PASS | NOT RUN |
@@ -85,11 +112,10 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Locked, damaged and wrong-password PDF give a clear message, and good files still open afterwards | PASS | PASS | PASS | PASS | PASS |
 | 17 damaged files, among them half downloads, empty files and PDFs without pages: each is repaired or named in a message, the app never closes, and a good file opens after each of them | PASS | PASS | PASS | PASS | PASS |
 | 60 jobs in quick succession | PASS | PASS | PASS | PASS | PASS |
-| Passport photo, card, label and ID card sizes in the PDF | PASS | PASS | PASS | PASS | PASS |
+| Card and label sizes in the PDF | PASS | PASS | PASS | PASS | PASS |
 | A web page gets exactly the chosen margins | PASS | PASS | PASS | PASS | PASS |
 | When WebView cannot print, the app draws the pages itself, with right margins and no line cut in two | PASS | PASS | PASS | PASS | PASS |
 | Android ends WebView's drawing process while a Word file is being opened: the file still opens, and the app keeps running | PASS | PASS | PASS | PASS | PASS |
-| Tapping Smart scanner always gives an answer: the scanner, or a hint with the other way to scan | PASS | PASS | PASS | PASS | PASS |
 | Page drawn in bands equals the page drawn at once | PASS | PASS | PASS | PASS | PASS |
 | PDF tools keep pages, order and rotation | PASS | PASS | PASS | PASS | PASS |
 | PDF, PWG Raster and Apple Raster to CUPS `ippeveprinter` | PASS | PASS | PASS | PASS | PASS |
@@ -98,6 +124,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | PCL, PostScript, ESC/POS and TSPL to port 9100, PCL over LPD, decoded on the other side | PASS | PASS | PASS | PASS | PASS |
 | Printing from another app through Android's Print dialog | PASS | PASS | PASS | PASS | PASS |
 | Release APK: start, make a calendar, open the photo page, add a printer by address, print a test page, and print a download (from Android 10) | PASS | PASS | PASS | PASS | PASS |
+| Release APK: read a policy and fill in its cover, open a PDF with a password, set a password, read the letters of a scan, open the camera | NOT RUN | NOT RUN | PASS | PASS | PASS |
 
 All rows marked PASS or FAIL were run (`RAN`).
 
@@ -118,6 +145,16 @@ All rows marked PASS or FAIL were run (`RAN`).
 
 | Root cause | Fix | Test that catches it |
 |---|---|---|
+| In the finished APK, reading the letters of a scan said that the file is damaged. The build had thrown away a constructor that only a name leads to. The same fault closed version 1.0.51 when its scanner was opened | Such parts are kept, and every finished APK is searched for them | `ci/parts_check.py`, "Read a scan" in `ci/release_check.py` |
+| A cover that was corrected in the studio was printed uncorrected after the papers, because the preview and the print run held copies of their own. Found by reading the code | One draft for each document, which all pages show and print | `aPolicyAndItsCover` |
+| Android closed the whole app when the work of a page ended with an error that nobody had foreseen, for example a damaged picture for a signature | Every page works in a scope that says the error in words | `MishapTest` |
+| One photo with exactly the shape of its frame stopped the drawing of a whole page. Rounding made the room for moving it smaller than nothing | The room is never below zero | `roundingNeverStopsAPhoto` |
+| Shrinking a PDF stopped with "recycled bitmap", because the PDF library keeps a picture that it has unpacked | Pictures are unpacked into a copy of the app's own | `aFileBecomesAsSmallAsWanted` |
+| A PDF that is written in hundreds of short pieces did not shrink at all, although most of it was air | The pieces of a page are joined first. Such a file shrinks to a tenth without loss | `aFileIsPackedWithoutAnyLoss` |
+| With the cable switched off in the app, the lamp still said "Ready" for a printer on the cable | The lamp looks at the kind of connection | `step9c_theCableCanBeSwitchedOffAndOn` |
+| On a small phone the page in the preview was as small as a stamp, and labels were cut off | One long page with a large picture, and labels that break only between words | `ScreensTest` and `AgentTest` on a screen of 360 x 640 |
+| Searching for "Line 7" also marked "Line 17" | Only the first word may begin and only the last may end in the middle of a word | `wordsAreFoundWhereTheyStand` |
+| On sideways cards, names ran into the wreath around the photo | The words start where the flowers end | `namesStayClearOfTheWreath` |
 | The app closed when a job began at the very moment when the print service ended itself. Version 1.0.21 had this too | The service only ends the start that it knows of | `jobsInQuickSuccessionDoNotEndTheApp` |
 | A PDF that was cut off spoiled Android 8's own PDF renderer: from then on it refused every good file until the app was started again. Half a page could also have been printed without a word | The end of every PDF is checked first. Half downloads are refused, and a file that only lost its table is written anew | `damagedFilesNeverEndTheApp`, `PdfShapeTest` |
 | Half a download, or an odd answer of a printer, could close the app, because libraries report such things with errors that nobody had announced. Found by random damage and by reading the code | Every call into a library, a driver or another app goes through one shield, which turns these errors into messages | `damagedFilesNeverEndTheApp`, `ShieldTest` |
@@ -139,16 +176,17 @@ All rows marked PASS or FAIL were run (`RAN`).
 | ML Kit's library contained an uploader for usage figures, against the rule of no tracking | Its entry is removed from the manifest, and CI checks every release APK for it | `usageLoggingHasNowhereToGo` |
 | While a job waited for paper, the question "is there paper?" had to wait for the job. Found by reading the code | The status has a lock of its own | `step4_anEmptyPaperTrayIsWaitedFor` |
 | Pages made in the app, such as passport photos, were shrunk a little to fit into the margins of the last document | They keep their own size now | `step9_aPhotoPageIsPrintedInItsTrueSize` |
-| Nothing on screen explained a smart scanner that is slow, missing or broken | Progress line and hints | `smartScannerOpensOrExplains` |
 | A file shared before the first start was lost, because the welcome screen came back over it | The welcome waits | `aFileSharedBeforeTheWelcomeOpens` |
 | A file shared while another screen was open waited until Home was opened | The app goes to Home first | `aFileSharedWhileAnotherScreenIsOpenReplacesIt` |
 
 ## Not verified
 
-- Wi-Fi, Bluetooth, Bluetooth LE, USB and Wi-Fi Direct on real devices: **not verified on hardware**. That includes the new Epson driver: no real printer has printed its data yet. The data is the same as that of Epson's own Linux driver, and the owner above prints with that driver on a real L3150 over USB
+- Printing and scanning over USB, Wi-Fi, Bluetooth, Bluetooth LE and Wi-Fi Direct on real devices: **not verified on hardware by the developer**. The print data is the same as that of Epson's own Linux driver for the L3150. The scan driver was tested against a scanner made of software, and the free scanner software SANE understands that scanner as well. A real one can still behave differently
 - The OTG switches of different phone brands. The help page names them from the makers' own descriptions
 - Automatic discovery on a real network, because the emulator has no access to one
-- Scanning a page with the smart scanner: on the emulators Google Play services did not start it. Network scanners were only tested against recorded and made-up answers
+- Handing a file to a chosen person in WhatsApp, because WhatsApp is not on the emulators
+- The list of all files of the phone. Its switch was only tested as far as Android's own page
+- How well the camera finds real papers. The emulator's camera shows a drawn room. The search for the edges was tested with drawn photos of pages
 - TalkBack and 200% font size with a person
 
 ## About the test bench
@@ -160,19 +198,19 @@ Two more things that looked like faults of the app came from the test tools:
 - **"Detected multithreaded access to SnapshotStateObserver"**, once in many runs. The older test rule of Compose lets work that comes back from the background go on right there, and when its clock moves at that very moment, it measures the whole screen on the wrong thread. In the app itself this work always returns to the main thread. All tests use Compose's newer rule now, which does the same.
 - **Tapping a file in Android 11's own list did nothing.** The tool that taps does not say on Android 11 that its taps come from a finger, and that list ignores all others. The test touches the glass of the emulator instead. A person's finger was never affected.
 
-### How you can check it, in five minutes
+### How you can check it, in ten minutes
 
-1. Install the APK over the old version. Switch OTG on in the phone's Settings if it has that switch, and plug the printer in. It should be on the first screen within seconds.
-2. Tap **Allow and connect**, then **Details** and **Print test page**. The ruler on the page should measure exactly.
-3. Print a photo and a Word file.
-4. In Chrome, choose Share, Print, and pick your printer.
+1. Install the APK over the old version. Switch OTG on in the phone's Settings if it has that switch, and plug the printer in. The lamp on the first screen should be green within seconds.
+2. Tap **Printer details** and **Print test page**. The ruler on the page should measure exactly.
+3. Tap **Scan**, then your printer. **Look first** should show what lies on the glass.
+4. Open a policy, compare the name, the amount and the dates in the panel with the paper, and print it with its cover.
 5. If something fails, open the printer's page, tap **Run check** and then **Share technical details**.
 
 ## Hardware table
 
 | Brand and model | Connection | Result |
 |---|---|---|
-| Epson L3150 | USB cable, port 9100 | version 1.0.21 FAILED (tried by the owner). This version: untested |
+| Epson L3150 | USB cable | tried by the owner: 1.0.21 did not print. With 1.0.51 the scanner closed the app, about printing nothing was reported. This version: untested |
 | any Wi-Fi inkjet or laser | IPP | untested |
 | any network laser | Port 9100, LPD | untested |
 | any USB printer | USB, IPP over USB | untested |
