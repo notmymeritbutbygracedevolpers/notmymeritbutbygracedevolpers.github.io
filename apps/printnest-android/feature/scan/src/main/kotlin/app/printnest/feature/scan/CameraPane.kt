@@ -33,8 +33,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -208,7 +210,12 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (broken) {
-                StateView(Art.PROBLEM, stringResource(R.string.scan_camera_does_not_answer), stringResource(R.string.scan_another_app_may_using_close), action = stringResource(R.string.scan_choose_pictures), onAction = onPick)
+                Surface(Modifier.padding(16.dp), shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.background) {
+                    StateView(
+                        Art.PROBLEM, stringResource(R.string.scan_camera_does_not_answer), stringResource(R.string.scan_another_app_may_using_close), Modifier.verticalScroll(rememberScrollState()),
+                        action = stringResource(R.string.scan_choose_pictures), onAction = onPick,
+                    )
+                }
             } else {
                 Box(Modifier.aspectRatio(3f / 4f)) {
                     AndroidView({ view }, Modifier.fillMaxSize())

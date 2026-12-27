@@ -20,6 +20,7 @@ import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.model.PrinterState
 import app.printnest.core.model.PrinterStatus
 import app.printnest.core.model.shielded
+import app.printnest.core.ui.Mishaps
 import app.printnest.print.discovery.DiscoveryManager
 import app.printnest.print.net.CheckResult
 import app.printnest.print.net.CheckStep
@@ -50,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 
 @HiltViewModel
-class PrintersViewModel @Inject constructor(private val repository: PrinterRepository, private val gateway: PrinterGateway) : ViewModel() {
+class PrintersViewModel @Inject constructor(private val repository: PrinterRepository, private val gateway: PrinterGateway) : ViewModel(Mishaps.scope()) {
     /** Null while loading. */
     val printers: StateFlow<List<Printer>?> = repository.printers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val _status = MutableStateFlow<Map<String, PrinterStatus>>(emptyMap())
@@ -80,7 +81,7 @@ data class AddState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryManager, private val gateway: PrinterGateway, private val repository: PrinterRepository, private val cable: UsbCable) : ViewModel() {
+class AddPrinterViewModel @Inject constructor(private val discovery: DiscoveryManager, private val gateway: PrinterGateway, private val repository: PrinterRepository, private val cable: UsbCable) : ViewModel(Mishaps.scope()) {
     private val bluetooth = MutableStateFlow(false)
     private val scanned = MutableStateFlow<List<DiscoveredPrinter>>(emptyList())
     val found: StateFlow<List<DiscoveredPrinter>> = combine(bluetooth.flatMapLatest { discovery.printers(it) }, scanned) { a, b -> DiscoveredPrinter.merge(a + b) }
@@ -200,7 +201,7 @@ class PrinterDetailsViewModel @Inject constructor(
     private val actions: DocumentActions,
     private val documents: DocumentStore,
     private val manager: PrintJobManager,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     private val id: String = checkNotNull(saved["id"])
     val printer: StateFlow<Printer?> = repository.printers.combine(MutableStateFlow(Unit)) { list, _ -> list.firstOrNull { it.id == id } }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val _state = MutableStateFlow(DetailState())

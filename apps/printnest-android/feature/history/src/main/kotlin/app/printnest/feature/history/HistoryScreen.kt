@@ -31,6 +31,7 @@ import app.printnest.core.ui.Art
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.SectionTitle
@@ -51,7 +52,7 @@ import kotlinx.coroutines.launch
 import app.printnest.core.ui.R as Ui
 
 @HiltViewModel
-class HistoryViewModel @Inject constructor(private val repository: JobRepository, private val manager: PrintJobManager) : ViewModel() {
+class HistoryViewModel @Inject constructor(private val repository: JobRepository, private val manager: PrintJobManager) : ViewModel(Mishaps.scope()) {
     /** Null while loading. */
     val jobs: StateFlow<List<PrintJob>?> = repository.jobs.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 

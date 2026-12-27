@@ -72,6 +72,7 @@ run screens-light ScreensTest -e look light
 run photos PhotoPageTest -e look light
 run files FilesTest -e look light
 run keyboard KeyboardTest
+run mishap MishapTest
 run update UpdateTest
 run pipeline PipelineTest
 run system-print SystemPrintTest

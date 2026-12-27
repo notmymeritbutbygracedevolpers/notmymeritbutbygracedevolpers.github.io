@@ -90,6 +90,7 @@ import app.printnest.core.ui.ErrorView
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Line
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
@@ -149,7 +150,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
         }
     }
 
-    val share: () -> Unit = { scope.launch { parcel = viewModel.parcel() } }
+    val share: () -> Unit = { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
     val saveAs: () -> Unit = { save.launch(fileName) }
     val large: (Int) -> Unit = { page -> first = page; full = true }
     if (full && state.pageSizes.isNotEmpty()) {

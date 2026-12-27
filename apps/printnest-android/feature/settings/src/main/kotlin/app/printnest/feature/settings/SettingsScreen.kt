@@ -50,6 +50,7 @@ import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Illustration
 import app.printnest.core.ui.Line
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.SectionTitle
@@ -76,7 +77,7 @@ import app.printnest.core.ui.R as Ui
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository, private val documents: DocumentStore, private val recents: RecentDao, private val manager: PrintJobManager, private val phone: PhoneFiles, private val shelf: ScanShelf,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     val settings: StateFlow<AppSettings> = repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
     private val _bytes = MutableStateFlow(0L)
     val bytes: StateFlow<Long> = _bytes.asStateFlow()

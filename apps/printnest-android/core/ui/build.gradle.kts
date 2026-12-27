@@ -37,5 +37,6 @@ dependencies {
     api(libs.androidx.activity.compose)
     api(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.core)
+    implementation(libs.coroutines.android)
     testImplementation(libs.junit)
 }

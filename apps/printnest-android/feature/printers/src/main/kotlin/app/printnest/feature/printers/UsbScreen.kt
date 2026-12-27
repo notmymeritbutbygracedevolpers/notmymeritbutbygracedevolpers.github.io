@@ -46,6 +46,7 @@ import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.SwitchLine
@@ -75,7 +76,7 @@ import app.printnest.core.ui.R as Ui
 @HiltViewModel
 class UsbViewModel @Inject constructor(
     discovery: DiscoveryManager, private val cable: UsbCable, private val printers: PrinterRepository, private val actions: DocumentActions, private val documents: DocumentStore, private val manager: PrintJobManager,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     val state: StateFlow<CableState> = cable.state
 
     /** The port is looked at again and again, because the OTG switch of a phone does not tell anybody when it is turned. */

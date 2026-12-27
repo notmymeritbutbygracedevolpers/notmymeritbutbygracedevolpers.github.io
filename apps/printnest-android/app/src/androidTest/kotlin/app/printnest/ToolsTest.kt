@@ -209,7 +209,7 @@ class ToolsTest {
         back()
         walk.wait("Sort pages")
         walk.tap("Sort pages")
-        walk.wait("Pick all")
+        walk.waitForName("Pick all")
         Thread.sleep(2_000)
         walk.shot("23-pages")
     }

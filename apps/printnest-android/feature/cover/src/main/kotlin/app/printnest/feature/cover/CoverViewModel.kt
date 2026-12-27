@@ -21,6 +21,7 @@ import app.printnest.core.policy.CoverNote
 import app.printnest.core.policy.CoverStyle
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.Suggestion
+import app.printnest.core.ui.Mishaps
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.PrintRuns
 import app.printnest.render.CanvasPdf
@@ -66,7 +67,7 @@ data class CoverState(
 class CoverViewModel @Inject constructor(
     saved: SavedStateHandle, @ApplicationContext private val context: android.content.Context, val store: CoverStore, private val policies: PolicyDesk, private val importer: DocumentImporter, private val book: PhoneBook,
     private val runs: PrintRuns, active: ActivePrinter,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(CoverState())
     val state: StateFlow<CoverState> = _state.asStateFlow()
     val desk: StateFlow<CoverDesk?> = store.desk

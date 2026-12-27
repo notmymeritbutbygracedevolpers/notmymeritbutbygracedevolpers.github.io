@@ -53,6 +53,7 @@ import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.Line
 import app.printnest.core.ui.LocalExtras
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pills
@@ -95,7 +96,7 @@ class Parcel(val title: String, val choices: List<FileChoice>, val policy: Polic
 data class SendState(val busy: Boolean = false, val saved: String = "", val error: PrintError? = null, val open: Intent? = null)
 
 @HiltViewModel
-class SendViewModel @Inject constructor(private val outbox: Outbox, private val book: PhoneBook) : ViewModel() {
+class SendViewModel @Inject constructor(private val outbox: Outbox, private val book: PhoneBook) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(SendState())
     val state: StateFlow<SendState> = _state.asStateFlow()
     val whatsApps: List<WhatsApp> = outbox.installed()

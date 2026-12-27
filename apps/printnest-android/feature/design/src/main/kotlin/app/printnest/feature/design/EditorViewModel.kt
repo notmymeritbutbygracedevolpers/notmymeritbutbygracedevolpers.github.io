@@ -25,6 +25,7 @@ import app.printnest.core.model.PrintException
 import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
+import app.printnest.core.ui.Mishaps
 import app.printnest.render.ImageTools
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.PictureFormat
@@ -55,7 +56,7 @@ data class EditorState(
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
-class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val recents: RecentDao) : ViewModel() {
+class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val recents: RecentDao) : ViewModel(Mishaps.scope()) {
     val id: String = checkNotNull(saved["id"])
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()

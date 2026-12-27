@@ -23,5 +23,13 @@ val Throwable.isStorageFull: Boolean
 /** What to tell when a file on this phone could not be read or written. */
 fun IOException.asFileError(): PrintError = if (isStorageFull) PrintError.StorageFull else PrintError.Unexpected(message.orEmpty())
 
+/** What to tell when something goes wrong that nobody has foreseen. */
+fun Throwable.asPrintError(): PrintError = when (this) {
+    is PrintException -> error
+    is IOException -> asFileError()
+    is OutOfMemoryError -> PrintError.NotEnoughMemory
+    else -> PrintError.Unexpected(message.orEmpty())
+}
+
 private const val MAX_CAUSES = 8
 private val FULL = listOf("ENOSPC", "No space left", "EDQUOT")

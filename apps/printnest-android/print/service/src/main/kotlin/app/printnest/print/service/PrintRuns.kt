@@ -5,6 +5,8 @@ import app.printnest.core.data.PrinterRepository
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.Duplex
 import app.printnest.core.model.JobState
+import app.printnest.core.model.PrintError
+import app.printnest.core.model.PrintException
 import app.printnest.core.model.PrintJob
 import app.printnest.core.model.PrintSettings
 import app.printnest.core.model.Printer
@@ -74,7 +76,7 @@ class PrintRuns @Inject constructor(private val manager: PrintJobManager, privat
     suspend fun printNextCover() {
         val run = _run.value ?: return
         val cover = run.covers.getOrNull(run.coverJobs.size) ?: return
-        val printer = printers.byId(run.printerId) ?: return
+        val printer = printers.byId(run.printerId) ?: throw PrintException(PrintError.PrinterRemoved)
         val job = printCover(cover, printer)
         _run.value = run.copy(coverJobs = run.coverJobs + job)
     }

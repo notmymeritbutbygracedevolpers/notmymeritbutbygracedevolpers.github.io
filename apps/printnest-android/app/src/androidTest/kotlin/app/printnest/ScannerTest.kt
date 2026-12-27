@@ -119,6 +119,8 @@ class ScannerTest {
         walk.wait("Save on this phone")
         walk.shot("15-send")
         walk.closeSheet()
+        walk.tap("Done")
+        walk.wait("Your scan is ready")
         walk.tap("Print")
         walk.wait(PREVIEW, 60)
         walk.shot("16-print")

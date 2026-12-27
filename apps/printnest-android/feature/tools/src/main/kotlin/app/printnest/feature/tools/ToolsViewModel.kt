@@ -16,6 +16,7 @@ import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
+import app.printnest.core.ui.Mishaps
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -60,7 +61,7 @@ data class ToolsState(
 )
 
 @HiltViewModel
-class ToolsViewModel @Inject constructor(private val importer: DocumentImporter, private val documents: DocumentStore, private val recents: RecentDao, private val outbox: Outbox) : ViewModel() {
+class ToolsViewModel @Inject constructor(private val importer: DocumentImporter, private val documents: DocumentStore, private val recents: RecentDao, private val outbox: Outbox) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(ToolsState())
     val state: StateFlow<ToolsState> = _state.asStateFlow()
 

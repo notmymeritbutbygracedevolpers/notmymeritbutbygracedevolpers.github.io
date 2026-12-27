@@ -19,6 +19,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import app.printnest.core.parts.SendSheet
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.TopBar
@@ -64,17 +66,23 @@ import kotlinx.coroutines.launch
 import app.printnest.core.ui.R as Ui
 
 @HiltViewModel
-class RunViewModel @Inject constructor(private val runs: PrintRuns, private val manager: PrintJobManager, private val documents: DocumentStore, private val policies: PolicyDesk) : ViewModel() {
+class RunViewModel @Inject constructor(private val runs: PrintRuns, private val manager: PrintJobManager, private val documents: DocumentStore, private val policies: PolicyDesk) : ViewModel(Mishaps.scope()) {
     val state: StateFlow<RunState?> = runs.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     private val _sending = MutableStateFlow(false)
     val sending: StateFlow<Boolean> = _sending.asStateFlow()
+
+    /** False when Android has closed the app since, so that there is nothing to show here any more. */
+    val going: Boolean get() = runs.run.value != null
 
     fun printCover() {
         if (_sending.value) return
         _sending.value = true
         viewModelScope.launch {
-            runs.printNextCover()
-            _sending.value = false
+            try {
+                runs.printNextCover()
+            } finally {
+                _sending.value = false
+            }
         }
     }
 
@@ -101,7 +109,11 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
     val sending by viewModel.sending.collectAsStateWithLifecycle()
     var parcel by remember { mutableStateOf<Parcel?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val s = state
+    LaunchedEffect(Unit) { if (!viewModel.going) onHome() }
+    // The last picture stays while the page slides away.
+    var last by remember { mutableStateOf<RunState?>(null) }
+    if (state != null) last = state
+    val s = last
     val stage = when {
         s == null -> Stage.PRINTING
         s.failed != null -> Stage.PROBLEM
@@ -119,7 +131,7 @@ fun RunScreen(onHome: () -> Unit, onQueue: () -> Unit, onCover: (String) -> Unit
                 when (now) {
                     Stage.PRINTING -> Printing(s, viewModel, leave, onQueue)
                     Stage.COVER -> CoverStep(s?.jobs?.firstOrNull()?.printerName.orEmpty(), viewModel::printCover, { s?.let { onCover(it.run.document) } }, viewModel::skipCover, Modifier.widthIn(max = 520.dp), enabled = !sending)
-                    Stage.DONE -> Done(leave) { scope.launch { parcel = viewModel.parcel() } }
+                    Stage.DONE -> Done(leave) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
                     Stage.PROBLEM -> s?.failed?.let { Problem(it, viewModel, onQueue) }
                 }
             }

@@ -48,4 +48,13 @@ class ShieldTest {
         val loop = IOException("a").also { a -> a.initCause(IOException("b", a)) }
         if (loop.isStorageFull) fail("a circle of causes has to end")
     }
+
+    @Test
+    fun whateverHappensHasAnExplanation() {
+        assertEquals(PrintError.PasswordNeeded, PrintException(PrintError.PasswordNeeded).asPrintError())
+        assertEquals(PrintError.StorageFull, IOException("write failed: ENOSPC").asPrintError())
+        assertEquals(PrintError.NotEnoughMemory, OutOfMemoryError().asPrintError())
+        assertEquals("odd", (IllegalStateException("odd").asPrintError() as PrintError.Unexpected).detail)
+        for (e in listOf(NullPointerException(), IOException(), StackOverflowError())) assertTrue(e.toString(), e.asPrintError().let { it.title.isNotBlank() && it.message.isNotBlank() && it.nextStep.isNotBlank() })
+    }
 }

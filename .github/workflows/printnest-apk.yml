@@ -70,6 +70,7 @@ jobs:
           "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|application-label:"
           "$TOOLS/aapt2" dump permissions "$APK"
           python3 ci/trust_check.py "$APK"
+          python3 ci/parts_check.py "$APK"
           ls -l "$APK"
           echo "Native libraries:"; unzip -l "$APK" | grep "\.so$" || echo none
           echo "Parts of the app that Android can start:"

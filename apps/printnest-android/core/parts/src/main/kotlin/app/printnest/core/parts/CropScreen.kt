@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Inks
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Pill
 import app.printnest.render.Quad
@@ -96,7 +97,7 @@ fun CropScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    onFind?.let { find -> Pill(stringResource(R.string.parts_find_edges), false, icon = Ui.drawable.ic_document_scanner) { scope.launch { val found = find(); nothing = found == null; found?.let { quad = it; free = true; shape = null } } } }
+                    onFind?.let { find -> Pill(stringResource(R.string.parts_find_edges), false, icon = Ui.drawable.ic_document_scanner) { scope.launch { val found = Mishaps.guard { find() }; nothing = found == null; found?.let { quad = it; free = true; shape = null } } } }
                     Pill(stringResource(R.string.parts_whole_picture), quad == Quad.FULL, icon = Ui.drawable.ic_zoom_out_map) { quad = Quad.FULL; shape = null }
                     Pill(stringResource(R.string.parts_turn), turns % 4 != 0, icon = Ui.drawable.ic_rotate_right) { turns++ }
                     if (canSlant) Pill(stringResource(R.string.parts_each_corner), free, icon = Ui.drawable.ic_crop) { free = !free; if (free) shape = null else quad = quad.box() }

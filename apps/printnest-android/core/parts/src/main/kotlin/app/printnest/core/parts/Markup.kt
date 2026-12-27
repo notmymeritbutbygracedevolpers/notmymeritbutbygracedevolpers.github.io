@@ -58,6 +58,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.printnest.core.model.SizePt
 import app.printnest.core.ui.Inks
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
 import app.printnest.render.MarkKind
@@ -280,7 +281,7 @@ fun MarkupBar(state: MarkupState, signs: Signs, page: Int, size: SizePt, modifie
         state.tool = null
         state.selected = mark.id
     }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { scope.launch { put(signs.addPicture(it), 0.4f) } } }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let { scope.launch { Mishaps.guard { signs.addPicture(it) }?.let { name -> put(name, 0.4f) } } } }
     val tools = listOf(
         ToolLook(null, Ui.drawable.ic_open_with, stringResource(R.string.parts_move)), ToolLook(MarkKind.TEXT, Ui.drawable.ic_text_fields, stringResource(R.string.parts_text)), ToolLook(MarkKind.PEN, Ui.drawable.ic_edit, stringResource(R.string.parts_pen)), ToolLook(MarkKind.HIGHLIGHT, Ui.drawable.ic_ink_highlighter, stringResource(R.string.parts_marker)),
         ToolLook(MarkKind.CHECK, Ui.drawable.ic_check, stringResource(R.string.parts_tick)), ToolLook(MarkKind.CROSS, Ui.drawable.ic_close, stringResource(R.string.parts_cross)), ToolLook(MarkKind.COVER, Ui.drawable.ic_ink_eraser, stringResource(R.string.parts_cover_up)), ToolLook(MarkKind.BOX, Ui.drawable.ic_crop_square, stringResource(R.string.parts_box)),

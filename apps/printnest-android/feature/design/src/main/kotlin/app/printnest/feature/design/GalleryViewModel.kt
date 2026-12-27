@@ -21,6 +21,7 @@ import app.printnest.core.design.Sheets
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.asFileError
+import app.printnest.core.ui.Mishaps
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.SavedDesign
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -52,7 +53,7 @@ data class GalleryState(
 }
 
 @HiltViewModel
-class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val prefs: SettingsRepository) : ViewModel() {
+class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val prefs: SettingsRepository) : ViewModel(Mishaps.scope()) {
     private val kind = Kind.entries.firstOrNull { it.id == saved.get<String>("kind") } ?: Kind.MINE
     private val _state = MutableStateFlow(
         GalleryState(kind, sheet = when (kind) { Kind.MEMORIAL -> Sheets.CARD_4X6; Kind.POST -> Sheets.NO10; Kind.PASSPORT -> Sheets.CARD_4X6; else -> Sheets.A4 }, turned = kind == Kind.POST),

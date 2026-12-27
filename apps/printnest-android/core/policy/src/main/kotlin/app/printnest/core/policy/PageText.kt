@@ -36,6 +36,18 @@ class PageText(val width: Float, val height: Float, val lines: List<TextLine>) {
     val text: String get() = lines.joinToString("\n") { it.text }
     val isEmpty: Boolean get() = lines.isEmpty()
 
+    /** Where [query] stands, as the numbers of its first and last word on the page. Spaces and capital letters make no difference. */
+    fun find(query: String): List<IntRange> {
+        val wanted = query.lowercase().split(' ', '\n', '\t').filter { it.isNotEmpty() }
+        if (wanted.isEmpty()) return emptyList()
+        val all = lines.flatMap { it.words }.map { it.text.lowercase() }
+        return all.indices.map { it..it + wanted.lastIndex }.filter { it.last <= all.lastIndex && fits(all.slice(it), wanted) }
+    }
+
+    /** One word may stand inside a longer one. Of several, only the first may begin and only the last may end in the middle of a word. */
+    private fun fits(words: List<String>, wanted: List<String>): Boolean = if (wanted.size == 1) wanted[0] in words[0] else
+        words[0].endsWith(wanted[0]) && words.last().startsWith(wanted.last()) && (1 until wanted.lastIndex).all { words[it] == wanted[it] }
+
     companion object {
         /** Puts loose characters together to words, runs and lines. PDF files keep no spaces and no lines of their own. */
         fun of(width: Float, height: Float, glyphs: List<Glyph>): PageText {

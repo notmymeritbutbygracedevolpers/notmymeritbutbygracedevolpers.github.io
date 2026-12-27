@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.printnest.core.ui.BigButton
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
 import app.printnest.render.share.Signs
 import kotlin.math.roundToInt
@@ -104,7 +105,7 @@ fun SignDialog(signs: Signs, onDismiss: () -> Unit, onPick: (String) -> Unit) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigButton(stringResource(R.string.parts_cancel), onDismiss, Modifier.weight(1f), tonal = true)
-                    BigButton(stringResource(R.string.parts_use), { scope.launch { onPick(signs.addSignature(drawn(lines, room, ink.toArgb()))) } }, Modifier.weight(1f), enabled = lines.any { it.size > 2 })
+                    BigButton(stringResource(R.string.parts_use), { scope.launch { Mishaps.guard { signs.addSignature(drawn(lines, room, ink.toArgb())) }?.let(onPick) } }, Modifier.weight(1f), enabled = lines.any { it.size > 2 })
                 }
             }
         }

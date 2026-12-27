@@ -14,6 +14,7 @@ import app.printnest.core.data.SettingsRepository
 import app.printnest.core.model.PrintJob
 import app.printnest.core.model.Printer
 import app.printnest.core.model.PrinterStatus
+import app.printnest.core.ui.Mishaps
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.CableState
 import app.printnest.print.service.PrintRuns
@@ -67,7 +68,7 @@ class HomeViewModel @Inject constructor(
     private val outbox: Outbox,
     @ApplicationContext private val context: Context,
     val opener: FileOpener,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     /** Null while the database is still being read, and when there is no printer. */
     val printer: StateFlow<Printer?> = active.printer.stateIn(viewModelScope, WHILE_SHOWN, null)
     val loaded: StateFlow<Boolean> = printers.printers.map { true }.stateIn(viewModelScope, WHILE_SHOWN, false)

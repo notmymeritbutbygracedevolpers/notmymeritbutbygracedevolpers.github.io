@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -63,11 +64,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.printnest.core.model.PrintError
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Illustration
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.LocalExtras
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.halftone
 import app.printnest.feature.cover.CoverScreen
 import app.printnest.feature.design.EditorScreen
@@ -152,7 +155,16 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
             if (!wide && onTab) FloatingBar(tabs, route, Modifier.align(Alignment.BottomCenter)) { nav.tab(it) }
         }
     }
+    val mishap by Mishaps.last.collectAsStateWithLifecycle()
+    mishap?.let { Mishap(it, Mishaps::seen) }
 }
+
+/** Something that no page has foreseen. The page below is still there. */
+@Composable
+private fun Mishap(error: PrintError, onSeen: () -> Unit) = AlertDialog(
+    onSeen, confirmButton = { Button(onSeen) { Text(stringResource(R.string.app_ok)) } }, icon = { Glyph(Ui.drawable.ic_info) }, title = { Text(error.title) },
+    text = { Text("${error.message}\n\n${error.nextStep}") },
+)
 
 private fun NavHostController.tab(route: String) = navigate(route) {
     popUpTo("home") { saveState = true }

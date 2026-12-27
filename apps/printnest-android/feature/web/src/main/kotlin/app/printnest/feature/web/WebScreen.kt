@@ -58,6 +58,7 @@ import app.printnest.core.model.PrintException
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.TopBar
@@ -81,7 +82,7 @@ import app.printnest.core.ui.R as Ui
 data class WebState(val busy: Boolean = false, val error: PrintError? = null, val ready: String? = null)
 
 @HiltViewModel
-class WebViewModel @Inject constructor(private val documents: DocumentStore, private val recents: RecentDao) : ViewModel() {
+class WebViewModel @Inject constructor(private val documents: DocumentStore, private val recents: RecentDao) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(WebState())
     val state: StateFlow<WebState> = _state.asStateFlow()
 

@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.AppSettings
 import app.printnest.core.data.SettingsRepository
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.PrintNestTheme
 import app.printnest.print.service.UsbCable
 import dagger.hilt.android.AndroidEntryPoint
@@ -27,7 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 @HiltViewModel
-class AppViewModel @Inject constructor(private val repository: SettingsRepository) : ViewModel() {
+class AppViewModel @Inject constructor(private val repository: SettingsRepository) : ViewModel(Mishaps.scope()) {
     /** Null until the saved settings are read. The splash screen waits for that. */
     val settings: StateFlow<AppSettings?> = repository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 

@@ -33,6 +33,7 @@ import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.Cover
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.PolicyKind
+import app.printnest.core.ui.Mishaps
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.DocumentActions
 import app.printnest.print.service.PrintRuns
@@ -125,7 +126,7 @@ class PreviewViewModel @Inject constructor(
     private val policies: PolicyDesk,
     private val covers: CoverStore,
     private val prefs: SettingsRepository,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(PreviewState())
     val state: StateFlow<PreviewState> = _state.asStateFlow()
     private val slots = ArrayList<Slot>()

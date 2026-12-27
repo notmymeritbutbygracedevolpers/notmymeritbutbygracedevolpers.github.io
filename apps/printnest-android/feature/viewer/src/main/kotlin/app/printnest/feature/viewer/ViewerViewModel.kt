@@ -16,6 +16,7 @@ import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.policy.PageText
 import app.printnest.core.policy.Policy
+import app.printnest.core.ui.Mishaps
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -66,7 +67,7 @@ data class ViewerState(
 @HiltViewModel
 class ViewerViewModel @Inject constructor(
     saved: SavedStateHandle, private val documents: DocumentStore, private val importer: DocumentImporter, private val recents: RecentDao, private val policies: PolicyDesk, designs: DesignStore, val signs: Signs,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     private val id: String = checkNotNull(saved["id"])
     private val _state = MutableStateFlow(ViewerState(mode = ViewerMode.entries.firstOrNull { it.name == saved.get<String>("mode") } ?: ViewerMode.READ))
     val state: StateFlow<ViewerState> = _state.asStateFlow()
@@ -164,13 +165,11 @@ class ViewerViewModel @Inject constructor(
     fun search(query: String) {
         _state.update { it.copy(query = query, hits = emptyList(), hit = 0) }
         searching?.cancel()
-        val words = query.trim().lowercase().split(' ').filter { it.isNotEmpty() }
-        if (words.isEmpty()) return
+        if (query.isBlank()) return
         searching = viewModelScope.launch {
             delay(TYPING_MS)
             for (i in _state.value.sizes.indices) {
-                val all = text(i)?.lines.orEmpty().flatMap { it.words }.map { it.text.lowercase() }
-                val found = all.indices.filter { at -> words.indices.all { w -> all.getOrNull(at + w)?.let { if (w == words.lastIndex) words[w] in it else it.endsWith(words[w]) || words[w] == it } == true } }.map { TextSpan(i, it, it + words.lastIndex) }
+                val found = text(i)?.find(query).orEmpty().map { TextSpan(i, it.first, it.last) }
                 if (found.isNotEmpty()) _state.update { it.copy(hits = it.hits + found) }
             }
         }

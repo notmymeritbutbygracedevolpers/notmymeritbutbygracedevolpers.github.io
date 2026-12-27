@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,7 +32,9 @@ import app.printnest.core.ui.R as Ui
 fun CoverStep(printer: String, onPrint: () -> Unit, onCheck: (() -> Unit)?, onLater: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(stringResource(R.string.parts_ready_print_cover), style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-        GuideArt(Guide.COVER, Modifier.fillMaxWidth().heightIn(max = 260.dp))
+        // On a short screen the button has to be there without scrolling.
+        val short = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT
+        GuideArt(Guide.COVER, if (short) Modifier.height(132.dp) else Modifier.fillMaxWidth().heightIn(max = 260.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row1(1, stringResource(R.string.parts_wait_until_last_page_out))
             Row1(2, stringResource(R.string.parts_put_empty_cover_front_paper))
@@ -49,3 +54,5 @@ private fun Row1(number: Int, text: String) = Row(Modifier.fillMaxWidth(), verti
     Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) { Text("$number", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.titleMedium) }
     Text(text, style = MaterialTheme.typography.titleMedium)
 }
+
+private val SHORT = 700.dp

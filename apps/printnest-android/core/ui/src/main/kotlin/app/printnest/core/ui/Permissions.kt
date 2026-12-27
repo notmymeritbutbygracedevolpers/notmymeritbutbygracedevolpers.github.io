@@ -41,9 +41,10 @@ fun Context.openAppSettings() {
 /**
  * Explains why a permission is needed, asks for it, and covers "denied" and "blocked".
  * [content] only shows once everything is allowed. The rest of the app never depends on it.
+ * [frame] goes around the explanation where [content] fills the whole screen and brings its own way back.
  */
 @Composable
-fun PermissionGate(permissions: List<String>, title: String, reason: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun PermissionGate(permissions: List<String>, title: String, reason: String, modifier: Modifier = Modifier, frame: @Composable (@Composable () -> Unit) -> Unit = { it() }, content: @Composable () -> Unit) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(context.hasAll(permissions)) }
     var asked by rememberSaveable { mutableStateOf(false) }
@@ -56,10 +57,11 @@ fun PermissionGate(permissions: List<String>, title: String, reason: String, mod
         blocked = !granted && activity != null && permissions.none { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = context.hasAll(permissions) }
-    when {
-        granted -> content()
-        blocked -> StateView(Art.PERMISSION, title, stringResource(R.string.ui_permission_blocked, reason), modifier, stringResource(R.string.ui_open_settings), context::openAppSettings)
-        asked -> StateView(Art.PERMISSION, title, stringResource(R.string.ui_permission_denied, reason), modifier, stringResource(R.string.ui_ask_again), { launcher.launch(permissions.toTypedArray()) })
-        else -> StateView(Art.PERMISSION, title, reason, modifier, stringResource(R.string.ui_continue), { launcher.launch(permissions.toTypedArray()) })
+    if (granted) content() else frame {
+        when {
+            blocked -> StateView(Art.PERMISSION, title, stringResource(R.string.ui_permission_blocked, reason), modifier, stringResource(R.string.ui_open_settings), context::openAppSettings)
+            asked -> StateView(Art.PERMISSION, title, stringResource(R.string.ui_permission_denied, reason), modifier, stringResource(R.string.ui_ask_again), { launcher.launch(permissions.toTypedArray()) })
+            else -> StateView(Art.PERMISSION, title, reason, modifier, stringResource(R.string.ui_continue), { launcher.launch(permissions.toTypedArray()) })
+        }
     }
 }

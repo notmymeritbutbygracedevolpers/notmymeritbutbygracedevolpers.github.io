@@ -1,6 +1,7 @@
 package app.printnest.render
 
 import android.graphics.Bitmap
+import app.printnest.core.model.shielded
 import app.printnest.core.policy.PageText
 import app.printnest.core.policy.Run
 import app.printnest.core.policy.TextLine
@@ -22,7 +23,9 @@ import kotlin.coroutines.resumeWithException
 /** Reads the letters in pictures. The reader is part of the app, so it works without the internet. It knows Latin letters and digits only. */
 object TextEyes {
     /** The text of a picture of a page that is [width] points wide. */
-    suspend fun read(picture: Bitmap, width: Float): PageText {
+    suspend fun read(picture: Bitmap, width: Float): PageText = shielded({ IOException("The text could not be read", it) }) { look(picture, width) }
+
+    private suspend fun look(picture: Bitmap, width: Float): PageText {
         val scale = width / picture.width
         val reader = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         val found = try {

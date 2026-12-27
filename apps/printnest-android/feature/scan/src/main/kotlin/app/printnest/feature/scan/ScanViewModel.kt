@@ -17,6 +17,7 @@ import app.printnest.core.model.Printer
 import app.printnest.core.model.asFileError
 import app.printnest.core.parts.FileChoice
 import app.printnest.core.parts.Parcel
+import app.printnest.core.ui.Mishaps
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.GlassDetails
 import app.printnest.print.service.GlassJob
@@ -74,7 +75,7 @@ data class ScanState(
 @HiltViewModel
 class ScanViewModel @Inject constructor(
     private val saved: SavedStateHandle, @ApplicationContext private val context: Context, val shelf: ScanShelf, private val scanners: ScannerGateway, private val recents: RecentDao, active: ActivePrinter,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(ScanState(place = place(saved["place"])))
     val state: StateFlow<ScanState> = _state.asStateFlow()
     val pile: StateFlow<ScanPile?> = shelf.pile

@@ -72,6 +72,7 @@ import app.printnest.core.policy.Word
 import app.printnest.core.ui.ErrorView
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.ToolButton
 import app.printnest.core.ui.TopBar
@@ -100,7 +101,7 @@ fun ViewerScreen(onBack: () -> Unit, onPrint: (String) -> Unit, onOpen: (String)
             BackHandler { viewModel.setMode(ViewerMode.READ) }
             PagesPane(state, viewModel)
         }
-        else -> Reader(state, viewModel, onBack, { onPrint(document.id) }, { onCover(document.id) }, { forms = true }) { scope.launch { parcel = viewModel.parcel() } }
+        else -> Reader(state, viewModel, onBack, { onPrint(document.id) }, { onCover(document.id) }, { forms = true }) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
     }
     if (state.busy) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
     parcel?.let { SendSheet(it, { parcel = null }, onPrint = { document?.let { d -> onPrint(d.id) } }) }
@@ -145,7 +146,7 @@ private fun Reader(state: ViewerState, viewModel: ViewerViewModel, onBack: () ->
                     Row(Modifier.fillMaxWidth().navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
                         ToolButton(Ui.drawable.ic_print, stringResource(R.string.viewer_print), onPrint)
                         ToolButton(Ui.drawable.ic_draw, stringResource(R.string.viewer_write_sign), { viewModel.setMode(ViewerMode.MARK) })
-                        ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy_all_text), { scope.launch { copy(viewModel.allText()) } })
+                        ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.viewer_copy_all_text), { scope.launch { Mishaps.guard { viewModel.allText() }?.let(::copy) } })
                         ToolButton(Ui.drawable.ic_grid_view, stringResource(R.string.viewer_sort_pages), { viewModel.setMode(ViewerMode.PAGES) })
                         if (state.fields.isNotEmpty()) ToolButton(Ui.drawable.ic_edit_note, stringResource(R.string.viewer_fill), onForm)
                         if (state.policy != null) ToolButton(Ui.drawable.ic_policy, stringResource(R.string.viewer_make_cover), onCover)

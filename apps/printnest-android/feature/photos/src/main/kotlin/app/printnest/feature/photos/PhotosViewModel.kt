@@ -17,6 +17,7 @@ import app.printnest.core.model.Place
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
+import app.printnest.core.ui.Mishaps
 import app.printnest.print.service.ActivePrinter
 import app.printnest.render.DocumentKind
 import app.printnest.render.DocumentStore
@@ -70,7 +71,7 @@ class PhotosViewModel @Inject constructor(
     private val documents: DocumentStore,
     private val recents: RecentDao,
     active: ActivePrinter,
-) : ViewModel() {
+) : ViewModel(Mishaps.scope()) {
     private val folder: File = saved.get<String>(FOLDER)?.let(documents::folder)?.takeIf { it.isDirectory } ?: documents.newFolder().also { saved[FOLDER] = it.name }
     private val _state = MutableStateFlow(PhotosState())
     val state: StateFlow<PhotosState> = _state.asStateFlow()

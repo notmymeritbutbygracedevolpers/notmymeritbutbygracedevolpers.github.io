@@ -17,6 +17,7 @@ import app.printnest.core.model.Papers
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
+import app.printnest.core.ui.Mishaps
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentKind
@@ -89,7 +90,7 @@ data class MakerState(
 }
 
 @HiltViewModel
-class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao) : ViewModel() {
+class MakerViewModel @Inject constructor(saved: SavedStateHandle, @ApplicationContext private val context: Context, private val documents: DocumentStore, private val recents: RecentDao) : ViewModel(Mishaps.scope()) {
     private val maker = Maker.entries.firstOrNull { it.id == saved.get<String>("type") } ?: Maker.CARDS
     private val _state = MutableStateFlow(
         MakerState(maker, paper = if (maker == Maker.POSTCARD) Papers.POSTCARD else UsualPaper.here(), copies = if (maker == Maker.CARDS) 10 else 8),

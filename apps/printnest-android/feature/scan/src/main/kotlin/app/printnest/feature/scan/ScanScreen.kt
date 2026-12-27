@@ -56,8 +56,12 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit,
 
     when {
         state.place == ScanPlace.CAMERA -> {
-            BackHandler { viewModel.go(if (pages.isEmpty()) ScanPlace.HUB else ScanPlace.PAGES) }
-            PermissionGate(listOf(Manifest.permission.CAMERA), stringResource(R.string.scan_camera), stringResource(R.string.scan_camera_used_only_while_page)) {
+            val leave: () -> Unit = { viewModel.go(if (pages.isEmpty()) ScanPlace.HUB else ScanPlace.PAGES) }
+            BackHandler(onBack = leave)
+            PermissionGate(
+                listOf(Manifest.permission.CAMERA), stringResource(R.string.scan_camera), stringResource(R.string.scan_camera_used_only_while_page),
+                frame = { page -> Scaffold(topBar = { TopBar(stringResource(R.string.scan_scan), leave) }, containerColor = MaterialTheme.colorScheme.background) { padding -> Box(Modifier.padding(padding)) { page() } } },
+            ) {
                 CameraPane(state, pages.size, viewModel, pick)
             }
         }
