@@ -37,6 +37,8 @@ data class ScanRequest(
     val dpi: Int,
     val widthMm: Float,
     val heightMm: Float,
+    val leftMm: Float = 0f,
+    val topMm: Float = 0f,
     val format: String = "image/jpeg",
 )
 
@@ -132,12 +134,14 @@ class EsclClient(links: LinkFactory, hostHeader: String, resource: String = "eSC
 
         fun settingsXml(capabilities: ScannerCapabilities, request: ScanRequest): String {
             val limits = capabilities.sources[request.source] ?: throw EsclException("This scanner has no ${request.source.label.lowercase()}")
-            val width = (request.widthMm * UNITS_PER_MM).toInt().coerceIn(1, limits.maxWidth)
-            val height = (request.heightMm * UNITS_PER_MM).toInt().coerceIn(1, limits.maxHeight)
+            val left = (request.leftMm * UNITS_PER_MM).toInt().coerceIn(0, limits.maxWidth - 1)
+            val top = (request.topMm * UNITS_PER_MM).toInt().coerceIn(0, limits.maxHeight - 1)
+            val width = (request.widthMm * UNITS_PER_MM).toInt().coerceIn(1, limits.maxWidth - left)
+            val height = (request.heightMm * UNITS_PER_MM).toInt().coerceIn(1, limits.maxHeight - top)
             return """<?xml version="1.0" encoding="UTF-8"?>
 <scan:ScanSettings xmlns:scan="http://schemas.hp.com/imaging/escl/2011/05/03" xmlns:pwg="http://www.pwg.org/schemas/2010/12/sm">
 <pwg:Version>${capabilities.version.filter { it.isDigit() || it == '.' }}</pwg:Version>
-<pwg:ScanRegions><pwg:ScanRegion><pwg:Height>$height</pwg:Height><pwg:Width>$width</pwg:Width><pwg:XOffset>0</pwg:XOffset><pwg:YOffset>0</pwg:YOffset><pwg:ContentRegionUnits>escl:ThreeHundredthsOfInches</pwg:ContentRegionUnits></pwg:ScanRegion></pwg:ScanRegions>
+<pwg:ScanRegions><pwg:ScanRegion><pwg:Height>$height</pwg:Height><pwg:Width>$width</pwg:Width><pwg:XOffset>$left</pwg:XOffset><pwg:YOffset>$top</pwg:YOffset><pwg:ContentRegionUnits>escl:ThreeHundredthsOfInches</pwg:ContentRegionUnits></pwg:ScanRegion></pwg:ScanRegions>
 <pwg:InputSource>${request.source.wire}</pwg:InputSource>
 <scan:ColorMode>${request.color.wire}</scan:ColorMode>
 <scan:XResolution>${request.dpi}</scan:XResolution><scan:YResolution>${request.dpi}</scan:YResolution>

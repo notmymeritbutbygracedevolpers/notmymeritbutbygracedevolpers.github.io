@@ -34,7 +34,6 @@ dependencies {
     implementation(project(":core:ui"))
     implementation(project(":render"))
     implementation(project(":print:service"))
-    implementation(project(":scan:escl"))
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
     api(libs.compose.foundation)

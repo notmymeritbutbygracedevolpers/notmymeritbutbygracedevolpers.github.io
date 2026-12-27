@@ -66,6 +66,8 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         "Check its lights, the paper and the ink. The job goes on by itself when the printer is ready.",
     )
 
+    data class ScannerProblem(val problem: String, val help: String) : PrintError("The scan did not work", problem, help)
+
     data object PasswordNeeded : PrintError(
         "This PDF is locked",
         "The file needs a password before it can be opened.",

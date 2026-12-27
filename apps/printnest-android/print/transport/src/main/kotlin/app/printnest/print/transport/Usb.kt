@@ -23,6 +23,8 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.PrinterAlert
 import app.printnest.core.model.PrinterEndpoint
+import app.printnest.scan.epson.CableWire
+import app.printnest.scan.epson.ScanWire
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -183,6 +185,30 @@ class UsbPrinters(private val context: Context) {
         UsbLink(port)
     }
 
+    /** The all-in-one on the cable whose scanner this app can talk to. */
+    fun scanner(): UsbDevice? = manager?.deviceList.orEmpty().values.firstOrNull { scannerInterface(it) != null }
+
+    /** Opens the scanner half. It has a line of its own, so the printer half can go on with its work. */
+    fun scanWire(device: UsbDevice): ScanWire {
+        val usb = manager ?: throw PrintException(PrintError.UsbUnplugged)
+        if (!usb.hasPermission(device)) throw PrintException(PrintError.UsbPermissionDenied)
+        val target = scannerInterface(device) ?: throw PrintException(PrintError.UsbUnplugged)
+        val connection = usb.openDevice(device) ?: throw PrintException(PrintError.UsbUnplugged)
+        if (!connection.claimInterface(target, true)) {
+            connection.close()
+            throw PrintException(PrintError.UsbInUse)
+        }
+        val port = AndroidUsbPort(
+            connection, target, checkNotNull(bulk(target, UsbConstants.USB_DIR_OUT)), bulk(target, UsbConstants.USB_DIR_IN), classic = false,
+            present = { usb.deviceList.containsKey(device.deviceName) }, onClosed = {},
+        )
+        val scrap = ByteArray(UsbLink.BLOCK)
+        return CableWire(UsbLink(port)) {
+            var reads = 0
+            while (reads < MOST_OLD_BLOCKS && port.receive(scrap, QUIET_MS) > 0) reads++
+        }
+    }
+
     fun state(): UsbPortState {
         val mode = ContextCompat.registerReceiver(context, null, IntentFilter(USB_STATE), ContextCompat.RECEIVER_NOT_EXPORTED)
         return UsbPortState(
@@ -206,6 +232,9 @@ class UsbPrinters(private val context: Context) {
         private const val ID_LEAST = 2
         private const val STATUS_PAPER_EMPTY = 0x20
         private const val STATUS_NOT_ERROR = 0x08
+        private const val EPSON = 0x04B8
+        private const val QUIET_MS = 150L
+        private const val MOST_OLD_BLOCKS = 256
         internal const val FROM_PRINTER = 0xA1
         internal const val TO_PRINTER = 0x21
         internal const val CONTROL_TIMEOUT_MS = 1_000
@@ -215,6 +244,12 @@ class UsbPrinters(private val context: Context) {
 
         fun printerInterfaces(device: UsbDevice): List<UsbInterface> = (0 until device.interfaceCount).map { device.getInterface(it) }
             .filter { it.interfaceClass == UsbConstants.USB_CLASS_PRINTER }.sortedBy { i -> PREFERRED.indexOf(i.interfaceProtocol).let { if (it < 0) PREFERRED.size else it } }
+
+        /** Epson scanners have an interface that belongs to no official class. The third one on the cable is for ink tools only. */
+        fun scannerInterface(device: UsbDevice): UsbInterface? = if (device.vendorId != EPSON) null else (0 until device.interfaceCount).map { device.getInterface(it) }.firstOrNull {
+            it.interfaceClass == UsbConstants.USB_CLASS_VENDOR_SPEC && it.interfaceSubclass == UsbConstants.USB_CLASS_VENDOR_SPEC && it.interfaceProtocol == UsbConstants.USB_CLASS_VENDOR_SPEC &&
+                bulk(it, UsbConstants.USB_DIR_OUT) != null && bulk(it, UsbConstants.USB_DIR_IN) != null
+        }
 
         private fun bulk(i: UsbInterface, direction: Int): UsbEndpoint? =
             (0 until i.endpointCount).map { i.getEndpoint(it) }.firstOrNull { it.type == UsbConstants.USB_ENDPOINT_XFER_BULK && it.direction == direction }

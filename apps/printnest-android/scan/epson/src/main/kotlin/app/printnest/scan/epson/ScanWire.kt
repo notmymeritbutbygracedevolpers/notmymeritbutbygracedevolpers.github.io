@@ -22,6 +22,34 @@ interface ScanWire : Closeable {
 }
 
 /**
+ * The version for a USB cable. The words go out as they are, and an answer is read until it is complete. [drain] throws
+ * away what the scanner still wants to send.
+ */
+class CableWire(private val link: ByteLink, private val drain: () -> Unit = {}) : ScanWire {
+    override fun send(data: ByteArray, answer: Int) {
+        if (data.isEmpty()) return
+        link.output.write(data)
+        link.output.flush()
+    }
+
+    override fun receive(count: Int): ByteArray = fetch(count)
+
+    override fun fetch(count: Int): ByteArray {
+        val out = ByteArray(count)
+        var done = 0
+        while (done < count) {
+            val n = link.input.read(out, done, count - done)
+            if (n < 0) throw EOFException("The scanner ended the conversation")
+            done += n
+        }
+        return out
+    }
+
+    override fun freshen() = drain()
+    override fun close() = link.close()
+}
+
+/**
  * The network version, on port 1865. Every message is a packet with a small header, and the scanner confirms each one.
  * The numbers in the header are written with the largest part first.
  */

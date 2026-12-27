@@ -1,5 +1,6 @@
 package app.printnest.scan.epson
 
+import app.printnest.core.model.ByteLink
 import app.printnest.core.model.StreamLink
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -10,6 +11,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /** A scanner made of a list of answers. It notes everything it is told. */
 private class Glass(private val busy: Int = 0, private val ending: String = "#peni0002480i0003504", private val parts: List<ByteArray> = listOf(byteArrayOf(1, 2, 3), byteArrayOf(4, 5)), private val able: String = CAPA) : ScanWire {
@@ -128,5 +132,42 @@ class EpsonScannerTest {
         assertEquals(ScannedSize(50, 80), JpegHead.size(head))
         assertFalse(JpegHead.correct(head, 80))
         assertNull(JpegHead.size(byteArrayOf(1, 2, 3, 4)))
+    }
+
+    /** A scanner that still waits in the middle of an earlier conversation. */
+    private class OldVisit : ByteLink {
+        val asked = ArrayList<String>()
+        private val answers = ArrayDeque<ByteArray>()
+        private var inside = true
+
+        override val output = object : OutputStream() {
+            override fun write(b: Int) = throw IOException("One byte at a time")
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                val text = String(b, off, len, Charsets.ISO_8859_1)
+                asked += text.trim()
+                if (text.startsWith("FIN ")) inside = false
+                answers += if (text.length > 2) block(text.take(4)) else if (inside) block("UNKN") else byteArrayOf(6)
+            }
+        }
+        override val input = object : InputStream() {
+            override fun read(): Int = throw IOException("One byte at a time")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                val first = answers.removeFirst()
+                val n = minOf(len, first.size)
+                first.copyInto(b, off, 0, n)
+                if (n < first.size) answers.addFirst(first.copyOfRange(n, first.size))
+                return n
+            }
+        }
+
+        fun forget() = answers.clear()
+        override fun close() = Unit
+        private fun block(word: String) = "%-4sx0000000".format(word).toByteArray(Charsets.ISO_8859_1).copyOf(64)
+    }
+
+    @Test fun aVisitThatWasCutOffIsEndedFirst() {
+        val link = OldVisit()
+        EpsonScanner(CableWire(link, link::forget)) {}.use { it.open() }
+        assertEquals(listOf("X", "FIN x0000000", "X", "INFOx0000000", "CAPAx0000000", "FIN x0000000"), link.asked)
     }
 }

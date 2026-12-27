@@ -1,5 +1,8 @@
 package app.printnest.scan.epson
 
+import java.io.File
+import java.io.RandomAccessFile
+
 /** Looks into the first bytes of a JPEG picture. */
 object JpegHead {
     /** Where the height is written, or null when this is no JPEG. */
@@ -37,4 +40,15 @@ object JpegHead {
         data[at + 1] = height.toByte()
         return true
     }
+
+    /** The same for a picture on the disk, where only the first bytes are looked at. */
+    fun correct(file: File, height: Int): Boolean = RandomAccessFile(file, "rw").use { f ->
+        val head = ByteArray(minOf(f.length(), HEAD).toInt()).also { f.readFully(it) }
+        if (!correct(head, height)) return false
+        f.seek(0)
+        f.write(head)
+        true
+    }
+
+    private const val HEAD = 65_536L
 }

@@ -11,7 +11,7 @@ object DesignCodec {
 
     fun read(text: String): Design? {
         val b = Bag.of(text) ?: return null
-        val pages = b.bags("pages").map { p -> DesignPage(p.bags("items").mapNotNull(::item), paint(p.bag("paper"))) }
+        val pages = b.bags("pages").map { p -> DesignPage(p.bags("items").mapNotNull(::item), paint(p.inner("paper"))) }
         if (pages.isEmpty() || b.num("w") <= 0 || b.num("h") <= 0) return null
         return Design(b.text("name"), b.num("w"), b.num("h"), pages, b.bags("notes").map { DayNote(it.int("m", 1), it.int("d", 1), it.text("text"), it.int("color"), it.int("y"), it.choice("mark", DayMark.CIRCLE)) }, b.text("template"))
     }
@@ -25,7 +25,7 @@ object DesignCodec {
     )
 
     private fun look(b: Bag?): TextLook = if (b == null) TextLook() else TextLook(
-        b.choice("face", Face.INTER), b.num("size", 5f), paint(b.bag("paint")), b.choice("align", Side.MIDDLE), b.choice("vertical", Side.MIDDLE), b.num("line", 1.25f), b.num("spacing"), b.flag("wrap", true),
+        b.choice("face", Face.INTER), b.num("size", 5f), paint(b.inner("paint")), b.choice("align", Side.MIDDLE), b.choice("vertical", Side.MIDDLE), b.num("line", 1.25f), b.num("spacing"), b.flag("wrap", true),
         b.int("outline"), b.num("outlineWidth"), b.int("shade"), b.flag("capitals"),
     )
 
@@ -62,13 +62,13 @@ object DesignCodec {
         val see = b.num("see", 1f)
         val fixed = b.flag("fixed")
         return when (b.text("is")) {
-            "text" -> TextItem(id, frame, b.text("text"), look(b.bag("look")), role, see, fixed)
-            "photo" -> PhotoItem(id, frame, b.text("photo"), Crop(b.num("zoom", 1f), b.num("dx"), b.num("dy")), b.choice("shape", PhotoShape.BOX), b.num("radius"), paint(b.bag("border")), b.num("borderWidth"), role, see, fixed, b.text("look"), b.flag("cut"))
-            "form" -> FormItem(id, frame, b.choice("form", FormShape.BOX), b.bag("paint")?.let { paint(it) }, b.int("line"), b.num("lineWidth"), b.num("radius"), b.flag("dashed"), role, see, fixed)
+            "text" -> TextItem(id, frame, b.text("text"), look(b.inner("look")), role, see, fixed)
+            "photo" -> PhotoItem(id, frame, b.text("photo"), Crop(b.num("zoom", 1f), b.num("dx"), b.num("dy")), b.choice("shape", PhotoShape.BOX), b.num("radius"), paint(b.inner("border")), b.num("borderWidth"), role, see, fixed, b.text("look"), b.flag("cut"))
+            "form" -> FormItem(id, frame, b.choice("form", FormShape.BOX), b.inner("paint")?.let { paint(it) }, b.int("line"), b.num("lineWidth"), b.num("radius"), b.flag("dashed"), role, see, fixed)
             "art" -> Ornament.entries.firstOrNull { it.name == b.text("art") }?.let { ArtItem(id, frame, it, b.ints("colors"), role, see, fixed) }
             "code" -> CodeItem(id, frame, b.text("text"), b.choice("code", CodeShape.QR), b.int("color"), role, see, fixed)
-            "month" -> MonthItem(id, frame, b.int("y", 2027), b.int("m", 1), month(b.bag("look")), b.int("start", 7), role, see, fixed)
-            "legend" -> LegendItem(id, frame, b.int("y", 2027), b.int("m", 1), look(b.bag("look")), role, see, fixed)
+            "month" -> MonthItem(id, frame, b.int("y", 2027), b.int("m", 1), month(b.inner("look")), b.int("start", 7), role, see, fixed)
+            "legend" -> LegendItem(id, frame, b.int("y", 2027), b.int("m", 1), look(b.inner("look")), role, see, fixed)
             else -> null
         }
     }

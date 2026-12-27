@@ -85,10 +85,10 @@ class CoverStore @Inject constructor(@ApplicationContext private val context: Co
             // Without the file the studio starts empty.
             null
         } ?: return CoverDesk()
-        val styles = Cover.STYLES + styles(bag.bag("styles"))
+        val styles = Cover.STYLES + styles(bag.inner("styles"))
         return CoverDesk(
-            bag.bag("current")?.let(::cover) ?: Cover.EMPTY, bag.bags("seals").map { AgentSeal(it.text("id"), it.text("title"), it.text("details")) }, bag.text("seal"), bag.choice("amount", AmountStyle.POINT), styles,
-            bag.bags("kept").mapNotNull { b -> b.bag("cover")?.let { KeptCover(b.text("id"), cover(it), b.long("made"), b.text("document")) } },
+            bag.inner("current")?.let(::cover) ?: Cover.EMPTY, bag.bags("seals").map { AgentSeal(it.text("id"), it.text("title"), it.text("details")) }, bag.text("seal"), bag.choice("amount", AmountStyle.POINT), styles,
+            bag.bags("kept").mapNotNull { b -> b.inner("cover")?.let { KeptCover(b.text("id"), cover(it), b.long("made"), b.text("document")) } },
         )
     }
 
@@ -114,10 +114,10 @@ class CoverStore @Inject constructor(@ApplicationContext private val context: Co
     private fun map(s: CoverStyle): Map<String, Any?> = mapOf("left" to s.left, "top" to s.top, "size" to s.size, "bold" to s.bold, "angle" to s.angle, "color" to s.color, "border" to s.border, "align" to s.align.name, "line" to s.lineHeight)
 
     private fun cover(b: Bag): Cover {
-        val texts = b.bag("texts")
+        val texts = b.inner("texts")
         return Cover(
-            CoverField.entries.mapNotNull { f -> texts?.text(f.key)?.takeIf { it.isNotEmpty() }?.let { f to it } }.toMap(), Cover.STYLES + styles(b.bag("styles")),
-            b.bags("notes").mapNotNull { n -> n.bag("style")?.let { CoverNote(n.text("id"), n.text("text"), style(it)) } },
+            CoverField.entries.mapNotNull { f -> texts?.text(f.key)?.takeIf { it.isNotEmpty() }?.let { f to it } }.toMap(), Cover.STYLES + styles(b.inner("styles")),
+            b.bags("notes").mapNotNull { n -> n.inner("style")?.let { CoverNote(n.text("id"), n.text("text"), style(it)) } },
         )
     }
 

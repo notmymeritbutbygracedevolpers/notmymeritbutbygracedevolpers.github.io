@@ -1,5 +1,6 @@
 package app.printnest.scan.epson
 
+import app.printnest.core.model.PrintException
 import java.io.Closeable
 import java.io.IOException
 import java.io.OutputStream
@@ -59,10 +60,17 @@ class EpsonScanner(private val wire: ScanWire, private val pause: (Long) -> Unit
                 }
                 REFUSAL -> pause(BUSY_MS)
                 // The scanner is still in the conversation of an earlier visit, so that one is ended first.
-                else -> if (attempt == 0) wire.freshen() else throw EpsonScanException(EpsonScanException.Kind.CONFUSED)
+                else -> if (attempt < 2) endOldVisit() else throw EpsonScanException(EpsonScanException.Kind.CONFUSED)
             }
         }
         throw EpsonScanException(EpsonScanException.Kind.BUSY)
+    }
+
+    private fun endOldVisit() {
+        wire.freshen()
+        wire.send(Esci2.command("FIN ", 0), Esci2.BLOCK)
+        wire.receive(1)
+        wire.freshen()
     }
 
     private fun resolutions(able: List<Fact>): List<Int> {
@@ -175,7 +183,9 @@ class EpsonScanner(private val wire: ScanWire, private val pause: (Long) -> Unit
             if (sending) quit()
             if (reserved) exchange("FIN ", ByteArray(0))
         } catch (_: IOException) {
-            // The cable is out or the scanner is off. There is nobody left to say goodbye to.
+            // The scanner is off. There is nobody left to say goodbye to.
+        } catch (_: PrintException) {
+            // The cable is out.
         } finally {
             wire.close()
         }

@@ -8,8 +8,11 @@ identity and its paper, and keeps what it is sent. Port 9200 takes one command o
   pause / resume    stop taking data because the paper is out, and go on
   save NAME         write everything received since the last save to FOLDER/NAME.prn
   state             tells how many bytes have arrived and how often the printer was reset
+  scans             what the scanner half was asked for since the last time
 """
 import os, socket, struct, sys, threading, time
+
+from epson_scanner import Scanner
 
 VENDOR, PRODUCT = 0x04B8, 0x1143
 IDENTITY = ("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR1;MDL:L3150 Series;CLS:PRINTER;DES:EPSON L3150 Series;CID:EpsonRGB;"
@@ -37,7 +40,7 @@ PARTS = [
     interface(2, 0xFF, 0xAA, 0x01, 8, (0x07, BULK, 512, 0), (0x88, BULK, 512, 0)),
 ]
 CONFIG = descriptor(2, struct.pack("<HBBBBB", 9 + sum(map(len, PARTS)), len(PARTS), 1, 4, 0xC0, 1)) + b"".join(PARTS)
-PRINT_OUT = 4
+PRINT_OUT, SCAN_OUT, SCAN_IN = 4, 1, 2
 
 
 class Printer:
@@ -47,6 +50,8 @@ class Printer:
         self.folder, self.data, self.total, self.resets = folder, bytearray(), 0, 0
         self.paper = True
         self.lock = threading.Condition()
+        self.scans = []
+        self.scanner = Scanner(self.scans.append)
 
     def take(self, block):
         with self.lock:
@@ -106,6 +111,7 @@ class Cable:
         self.sending = threading.Lock()
         threading.Thread(target=self.listen, daemon=True).start()
         threading.Thread(target=self.print_blocks, daemon=True).start()
+        threading.Thread(target=self.scan, daemon=True).start()
 
     def exactly(self, size):
         data = bytearray()
@@ -142,14 +148,14 @@ class Cable:
             return
         # A printer with nothing to say lets a question wait. It only ends when Android takes it back.
         with self.lock:
-            self.waiting[seq] = (ep, inward, data)
+            self.waiting[seq] = (ep, inward, data, length)
             self.lock.notify_all()
 
     def print_blocks(self):
         """Takes the blocks one after the other. A block counts as sent when the printer has really taken it."""
         while not self.done.is_set():
             with self.lock:
-                ready = [s for s, (ep, inward, _) in self.waiting.items() if ep == PRINT_OUT and not inward]
+                ready = [s for s, (ep, inward, _, _) in self.waiting.items() if ep == PRINT_OUT and not inward]
                 if not ready:
                     self.lock.wait(0.5)
                     continue
@@ -163,6 +169,28 @@ class Cable:
                     continue
             self.printer.take(data)
             self.reply(seq, 0, len(data), b"")
+
+    def scan(self):
+        """The scanner half. Each answer is a transfer of its own: a block of 64 bytes first, then what it has announced."""
+        answers = []
+        while not self.done.is_set():
+            with self.lock:
+                order = [s for s, (ep, inward, _, _) in self.waiting.items() if ep == SCAN_OUT and not inward or ep == SCAN_IN and inward and answers]
+                if not order:
+                    self.lock.wait(0.5)
+                    continue
+                ep, _, data, length = self.waiting.pop(order[0])
+            if ep == SCAN_OUT:
+                self.printer.scanner.write(data)
+                fresh = self.printer.scanner.read(1 << 30)
+                answers += [part for part in (fresh[:64], fresh[64:]) if part]
+                self.reply(order[0], 0, len(data), b"")
+            else:
+                part = answers[0][:length]
+                answers[0] = answers[0][length:]
+                if not answers[0]:
+                    answers.pop(0)
+                self.reply(order[0], 0, len(part), part)
 
     def unlink(self, seq, target):
         with self.lock:
@@ -238,6 +266,9 @@ def answer_to(words, printer, port):
             return "paper is back"
         case ["save", name]:
             return printer.save(name)
+        case ["scans"]:
+            said, printer.scans[:] = " / ".join(printer.scans), []
+            return said or "nothing"
         case ["state"]:
             return f"{printer.total} bytes, {printer.resets} resets"
         case _:

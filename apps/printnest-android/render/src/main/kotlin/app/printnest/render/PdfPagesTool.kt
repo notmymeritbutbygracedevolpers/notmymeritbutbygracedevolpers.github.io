@@ -33,7 +33,7 @@ object PdfPagesTool {
     private fun fresh(out: File) = PDDocument(MemoryUsageSetting.setupMixed(HEAP, -1).setTempDir(out.parentFile))
 
     private fun <T> guarded(source: File, block: () -> T): T = try {
-        shielded({ if (it is PrintException) it else IOException("The PDF is damaged", it) }, block)
+        shielded({ IOException("The PDF is damaged", it) }, block)
     } catch (e: IOException) {
         throw PrintException(PrintError.CorruptFile(source.name), e)
     }

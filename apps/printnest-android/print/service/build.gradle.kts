@@ -29,6 +29,7 @@ dependencies {
     api(project(":print:discovery"))
     api(project(":render"))
     api(project(":print:escpos"))
+    api(project(":scan:escl"))
     implementation(libs.androidx.core)
     implementation(libs.coroutines.android)
     implementation(libs.hilt.android)

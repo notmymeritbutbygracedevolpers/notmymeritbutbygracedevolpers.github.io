@@ -23,7 +23,10 @@ object Json {
             }
             is Iterable<*> -> {
                 out.append('[')
-                v.forEachIndexed { i, x -> if (i > 0) out.append(','); put(x, out) }
+                v.forEachIndexed { i, x ->
+                    if (i > 0) out.append(',')
+                    put(x, out)
+                }
                 out.append(']')
             }
             is Boolean, is Int, is Long -> out.append(v.toString())
@@ -158,7 +161,7 @@ class Bag(private val map: Map<*, *>) {
     fun int(key: String, or: Int = 0): Int = (map[key] as? Number)?.toLong()?.toInt() ?: or
     fun long(key: String, or: Long = 0): Long = (map[key] as? Number)?.toLong() ?: or
     fun flag(key: String, or: Boolean = false): Boolean = map[key] as? Boolean ?: or
-    fun bag(key: String): Bag? = (map[key] as? Map<*, *>)?.let(::Bag)
+    fun inner(key: String): Bag? = (map[key] as? Map<*, *>)?.let(::Bag)
     fun list(key: String): List<Any?> = map[key] as? List<*> ?: emptyList<Any?>()
     fun bags(key: String): List<Bag> = list(key).mapNotNull { (it as? Map<*, *>)?.let(::Bag) }
     fun ints(key: String): List<Int> = list(key).mapNotNull { (it as? Number)?.toLong()?.toInt() }
