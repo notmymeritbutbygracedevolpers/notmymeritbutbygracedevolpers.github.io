@@ -85,14 +85,14 @@ private fun Show.fits(kind: String): Boolean = when (this) {
     Show.DOCUMENTS -> kind != "PDF" && kind != "PHOTO"
 }
 
-/** Every file that can be reached quickly: Android's own lists, the newest files of connected folders, and what was opened before. */
+/** Every file that can be reached quickly: Android's own lists, the newest files of connected folders, and what was opened before. With [pdfs] it starts with those alone. */
 @Composable
-fun FilesScreen(onBack: () -> Unit, onDocument: (String) -> Unit, onPhotos: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
+fun FilesScreen(pdfs: Boolean, onBack: () -> Unit, onDocument: (String) -> Unit, onPhotos: () -> Unit, viewModel: HomeViewModel = hiltViewModel()) {
     val recent by viewModel.recent.collectAsStateWithLifecycle()
     val near by viewModel.near.collectAsStateWithLifecycle()
     val import by viewModel.opener.state.collectAsStateWithLifecycle()
     var search by rememberSaveable { mutableStateOf("") }
-    var show by rememberSaveable { mutableStateOf(Show.ALL) }
+    var show by rememberSaveable { mutableStateOf(if (pdfs) Show.PDF else Show.ALL) }
     var chosen by remember { mutableStateOf<Set<Uri>>(emptySet()) }
     var adding by rememberSaveable { mutableStateOf(false) }
     val files = rememberLauncherForActivityResult(OpenFiles()) { viewModel.open(it) }

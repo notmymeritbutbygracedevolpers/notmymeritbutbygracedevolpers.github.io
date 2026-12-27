@@ -74,13 +74,17 @@ internal fun pictureOf(f: FoundFile): Bitmap? {
     return picture
 }
 
-private suspend fun small(context: Context, f: FoundFile): Bitmap? = withContext(Dispatchers.IO) {
+/** A quick swipe through the list must not open dozens of files at the same time. */
+private val DRAWING = Dispatchers.IO.limitedParallelism(3)
+
+private suspend fun small(context: Context, f: FoundFile): Bitmap? = withContext(DRAWING) {
     try {
         shielded({ IOException(it) }) {
             val file = f.uri.takeIf { it.scheme == "file" }?.path?.let(::File)
             when {
                 file == null -> DocumentsContract.getDocumentThumbnail(context.contentResolver, f.uri, Point(THUMB_PX, THUMB_PX), null)
                 f.kind == FileKind.IMAGE -> ImageTools.decode(file, THUMB_PX * THUMB_PX)
+                !PdfOutput.isSafe(file, context.cacheDir) -> null
                 else -> PdfPages.open(file).use { p -> p.sizes.firstOrNull()?.let { SheetRenderer.preview(p, PdfOutput.wholePage(0, it), THUMB_PX, PreviewLook.Color) } }
             }
         }

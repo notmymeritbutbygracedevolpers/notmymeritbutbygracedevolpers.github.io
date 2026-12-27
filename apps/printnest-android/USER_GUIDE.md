@@ -105,7 +105,7 @@ In a design everything can be tapped: change the words, the letters, the colours
 
 ## Files
 
-- **Show new PDFs here by themselves?** Your choice. If you say yes, the newest PDFs, documents and pictures of the phone are listed on the first screen. Your data is safe: nothing leaves the phone, and you can switch it off again.
+- **Show new PDFs here by themselves?** Your choice. If you say yes, the newest PDFs, documents and pictures of the phone are listed on the first screen, and the **PDF** button opens a list with small pictures and the newest PDF on top. New downloads show up in it by themselves. Your data is safe: nothing leaves the phone, and you can switch it off again.
 - **Or connect a folder:** open **Files**, tap **Add a folder** and choose WhatsApp documents or another folder. PrintNest then sees only that one.
 
 ## Add your printer another way

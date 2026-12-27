@@ -230,11 +230,15 @@ class ToolsTest {
         walk.press("Search")
         app.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("Line 7")
         Espresso.closeSoftKeyboard()
-        walk.wait("1 of 10", 60)
+        walk.waitFor("1/10", 60)
+        walk.press("Next")
+        walk.waitFor("2/10")
+        walk.waitFor("2 of 10")
         walk.shot("21-search")
         walk.press("Close")
         walk.tap("Copy all text")
-        val clipboard = checkNotNull(Support.context.getSystemService(ClipboardManager::class.java))
+        // Android 8 can only make its clipboard on the main thread.
+        val clipboard = checkNotNull(app.runOnUiThread { Support.context.getSystemService(ClipboardManager::class.java) })
         app.waitUntil(60_000) { clipboard.primaryClip?.getItemAt(0)?.text?.let { "Page 10 of 10" in it && "quick brown fox" in it } == true }
         walk.tap("Write, sign")
         walk.wait("Marker", 30)

@@ -10,6 +10,7 @@ import app.printnest.print.service.ScannerGateway
 import app.printnest.print.service.UsbCable
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentStore
+import app.printnest.render.PhoneFiles
 import app.printnest.render.cover.CoverStore
 import app.printnest.render.cover.PolicyDesk
 import app.printnest.render.design.DesignStore
@@ -37,5 +38,6 @@ interface TestHooks {
     fun scanners(): ScannerGateway
     fun shelf(): ScanShelf
     fun outbox(): Outbox
+    fun phone(): PhoneFiles
     fun settings(): SettingsRepository
 }

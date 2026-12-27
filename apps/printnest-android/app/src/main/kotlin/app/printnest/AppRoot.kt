@@ -232,13 +232,13 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
             }
             val links = HomeLinks(
                 document = preview, addPrinter = { nav.navigate("add") }, printer = { nav.navigate("printer/$it") }, scan = { nav.navigate("scan") }, web = { nav.navigate("web") },
-                tools = { nav.navigate("tools") }, run = { nav.navigate("run") { launchSingleTop = true } }, cover = { nav.navigate("cover") }, create = create, photos = photos, files = { nav.navigate("files") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
+                tools = { nav.navigate("tools") }, run = { nav.navigate("run") { launchSingleTop = true } }, cover = { nav.navigate("cover") }, create = create, photos = photos, files = { nav.navigate("files") }, pdfs = { nav.navigate("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.navigate("settings") },
             )
             HomeScreen(links, padding, home)
         }
         composable("create") { CreateScreen(padding, photos, create) }
         composable("photos") { PhotosScreen(back, preview) }
-        composable("files") { FilesScreen(back, preview, photos) }
+        composable("files?show={show}", listOf(navArgument("show") { type = NavType.StringType; defaultValue = "" })) { FilesScreen(it.arguments?.getString("show") == "pdf", back, preview, photos) }
         composable("usb") { UsbScreen(back, { nav.navigate("add") }, queue) }
         composable("printers") { PrintersScreen(padding, { nav.navigate("add") }, { nav.navigate("printer/$it") }) }
         composable("queue") { HistoryScreen(padding, { nav.tab("home") }) }

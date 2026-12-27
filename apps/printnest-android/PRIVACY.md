@@ -35,7 +35,7 @@ Every one of them can be refused. The rest of the app goes on working.
 | Location (Android 12 and older) | The same. Android ties nearby devices to location there. PrintNest never reads your position | The same |
 | Notifications (Android 13 and newer) | You print for the first time | Jobs still print, without a progress message |
 
-**All files** is your decision. When it is on, PrintNest lists the newest PDFs, documents and pictures of the phone, and opens only the ones you tap. Nothing of it leaves the phone. You can switch it off at any time in Settings, or in Android's own settings.
+**All files** is your decision. When it is on, PrintNest lists the newest PDFs, documents and pictures of the phone, draws small pictures of those on the screen, and copies only the ones you tap. Nothing of it leaves the phone. You can switch it off at any time in Settings, or in Android's own settings.
 
 A USB printer needs your permission as well. Android asks for it when you plug the printer in.
 

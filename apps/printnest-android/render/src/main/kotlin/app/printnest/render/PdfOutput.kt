@@ -40,8 +40,8 @@ import kotlin.math.abs
 object PdfOutput {
     fun init(context: Context) = PDFBoxResourceLoader.init(context.applicationContext)
 
-    private fun load(file: File, password: String = ""): PDDocument =
-        PDDocument.load(file, password, MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(file.parentFile))
+    private fun load(file: File, password: String = "", scratch: File? = file.parentFile): PDDocument =
+        PDDocument.load(file, password, MemoryUsageSetting.setupMixed(MAX_HEAP, -1).setTempDir(scratch))
 
     /** The PDF library answers some damaged files, such as half a download, with unchecked errors. Here they count as unreadable files, like all others. */
     private inline fun <T> reading(block: () -> T): T = try {
@@ -218,6 +218,21 @@ object PdfOutput {
         }
     }
 
+    /**
+     * True when Android's renderer may have [file] as it is, without the copy that [prepare] makes. This is for small
+     * pictures of files that nobody has opened yet. One half download among them would spoil the renderer for all files.
+     */
+    fun isSafe(file: File, scratch: File): Boolean = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> true
+        file.length() > MOST_CHECKED -> false
+        else -> try {
+            reading { PdfShape.of(file) == PdfShape.TIDY && load(file, scratch = scratch).use { !it.isEncrypted && it.numberOfPages > 0 && present(it) == it.numberOfPages } }
+        } catch (_: IOException) {
+            // It is locked or damaged, and says so when it is opened.
+            false
+        }
+    }
+
     /** True when something refers to an object that never arrived, because the download stopped before it. */
     private fun isMissingParts(document: PDDocument): Boolean = document.document.objects.any { it.getObject().let { o -> o == null || o is COSNull } }
 
@@ -373,6 +388,7 @@ object PdfOutput {
 
     private const val PICTURE_QUALITY = 0.95f
     private const val MAX_HEAP = 32L * 1024 * 1024
+    private const val MOST_CHECKED = 60L * 1024 * 1024
     private const val MIN_PAGE = 36f
     private const val MAX_PAGE = 14_000f
     private const val WATERMARK_PX = 1400

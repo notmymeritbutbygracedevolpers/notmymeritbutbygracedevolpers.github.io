@@ -84,6 +84,9 @@ run tools ToolsTest
 run killed "RestartTest#startsAJobThatNeverEnds"
 adb shell am force-stop "$APP"
 run restarted "RestartTest#theInterruptedJobIsExplained"
+run all-files AllFilesTest
+# Android ends an app that loses this right, so the next step waits a moment.
+if [ "$API" -ge 30 ]; then adb shell appops set --uid "$APP" MANAGE_EXTERNAL_STORAGE default; sleep 3; fi
 if [ "$API" = 34 ]; then
   adb pull "/sdcard/Android/data/$APP/files/shots" "$OUT/"; adb shell pm clear "$APP"
   adb shell cmd uimode night yes

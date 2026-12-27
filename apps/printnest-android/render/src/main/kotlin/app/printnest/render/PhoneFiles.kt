@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -47,13 +48,17 @@ class PhoneFiles @Inject constructor(@ApplicationContext private val context: Co
         if (own.resolveActivity(context.packageManager) != null) own else Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
     }
 
-    /** The newest files first. Folders where new files arrive are read directly, because Android's own list is often late. */
+    /**
+     * The newest files first, up to [limit] papers and as many photos. A day with hundreds of photos would otherwise push
+     * last week's papers off the list. Folders where new files arrive are read directly, because Android's own list is often late.
+     */
     suspend fun newest(limit: Int = MAX_SHOWN): List<FoundFile> = withContext(Dispatchers.IO) {
         if (!allowed) return@withContext emptyList()
         val found = LinkedHashMap<String, FoundFile>()
         for ((path, name) in FOLDERS) walk(File(home, path), name, if (path.isEmpty()) 0 else MAX_DEPTH, found)
         for (file in listed()) found.putIfAbsent(file.uri.path.orEmpty(), file)
-        found.values.sortedByDescending { it.modified }.take(limit)
+        val (photos, papers) = found.values.sortedByDescending { it.modified }.partition { it.kind == FileKind.IMAGE }
+        (photos.take(limit) + papers.take(limit)).sortedByDescending { it.modified }
     }
 
     private suspend fun walk(folder: File, name: String, depth: Int, found: MutableMap<String, FoundFile>) {
@@ -72,21 +77,25 @@ class PhoneFiles @Inject constructor(@ApplicationContext private val context: Co
     /** What Android itself knows, for files in all other folders. */
     private fun listed(): List<FoundFile> = try {
         shielded({ IOException(it) }) {
-            val c = MediaStore.Files.FileColumns.DATA
-            val columns = arrayOf(c, MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.DATE_MODIFIED)
-            context.contentResolver.query(MediaStore.Files.getContentUri("external"), columns, "${MediaStore.Files.FileColumns.SIZE} > 0", null, "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC")?.use { q ->
-                buildList {
-                    while (q.moveToNext() && size < MAX_LISTED) {
-                        val file = File(q.getString(0) ?: continue)
-                        val kind = FileKind.guess(file.name, "")
-                        if (kind != FileKind.UNKNOWN && "/." !in file.path && "/Android/data/" !in file.path) add(FoundFile(Uri.fromFile(file), file.name, kind, "", q.getLong(1), q.getLong(2) * 1000, file.parentFile?.name.orEmpty()))
-                    }
-                }
-            }.orEmpty()
+            val columns = arrayOf(MediaStore.Files.FileColumns.DATA, MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.DATE_MODIFIED)
+            context.contentResolver.query(MediaStore.Files.getContentUri("external"), columns, "${MediaStore.Files.FileColumns.SIZE} > 0", null, "${MediaStore.Files.FileColumns.DATE_MODIFIED} DESC")?.use(::pick).orEmpty()
         }
     } catch (_: IOException) {
         // Android's list is being rebuilt. The folders that were read directly are enough for now.
         emptyList()
+    }
+
+    /** Goes through the list, newest first, until there are enough papers and enough photos. */
+    private fun pick(rows: Cursor): List<FoundFile> = buildList {
+        var photos = 0
+        var papers = 0
+        while (rows.moveToNext() && (photos < MAX_SHOWN || papers < MAX_SHOWN)) {
+            val file = File(rows.getString(0) ?: continue)
+            val kind = FileKind.guess(file.name, "")
+            if (kind == FileKind.UNKNOWN || "/." in file.path || "/Android/data/" in file.path) continue
+            if ((if (kind == FileKind.IMAGE) photos++ else papers++) >= MAX_SHOWN) continue
+            add(FoundFile(Uri.fromFile(file), file.name, kind, "", rows.getLong(1), rows.getLong(2) * 1000, file.parentFile?.name.orEmpty()))
+        }
     }
 
     /** Tells when files have come or gone. */
@@ -101,8 +110,7 @@ class PhoneFiles @Inject constructor(@ApplicationContext private val context: Co
     }.conflate()
 
     private companion object {
-        const val MAX_SHOWN = 600
-        const val MAX_LISTED = 900
+        const val MAX_SHOWN = 400
         const val MAX_DEPTH = 3
         const val WA = "WhatsApp/Media/WhatsApp Documents"
         const val WB = "WhatsApp Business/Media/WhatsApp Business Documents"

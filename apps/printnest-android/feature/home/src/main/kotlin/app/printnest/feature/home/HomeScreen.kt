@@ -90,6 +90,7 @@ import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.halftone
 import app.printnest.print.service.CableState
 import app.printnest.print.service.RunState
+import app.printnest.render.FileKind
 import app.printnest.render.FoundFile
 import app.printnest.render.OpenFiles
 import app.printnest.core.ui.R as Ui
@@ -97,7 +98,7 @@ import app.printnest.core.ui.R as Ui
 /** Where Home can send the user. */
 class HomeLinks(
     val document: (String) -> Unit, val addPrinter: () -> Unit, val printer: (String) -> Unit, val scan: () -> Unit, val web: () -> Unit,
-    val tools: () -> Unit, val run: () -> Unit, val cover: () -> Unit, val create: (String) -> Unit, val photos: () -> Unit, val files: () -> Unit, val usb: () -> Unit, val queue: () -> Unit, val settings: () -> Unit,
+    val tools: () -> Unit, val run: () -> Unit, val cover: () -> Unit, val create: (String) -> Unit, val photos: () -> Unit, val files: () -> Unit, val pdfs: () -> Unit, val usb: () -> Unit, val queue: () -> Unit, val settings: () -> Unit,
 )
 
 private class Maker(val id: String, val icon: Int, val title: String)
@@ -123,7 +124,7 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
     GoOn(import, viewModel.opener, links.document, links.photos)
 
     val quick = listOf(
-        TileSpec(Ui.drawable.ic_picture_as_pdf, stringResource(R.string.home_pdf), "") { files.launch(OpenFiles.Request(OpenFiles.PDF, downloads = true)) },
+        TileSpec(Ui.drawable.ic_picture_as_pdf, stringResource(R.string.home_pdf), "") { if (near.all) links.pdfs() else files.launch(OpenFiles.Request(OpenFiles.PDF, downloads = true)) },
         TileSpec(Ui.drawable.ic_photo_library, stringResource(R.string.home_photos), "") { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
         TileSpec(Ui.drawable.ic_folder_open, stringResource(R.string.home_files), "", links.files),
         TileSpec(Ui.drawable.ic_document_scanner, stringResource(R.string.home_scan), "") { links.scan() },
@@ -371,7 +372,9 @@ private fun ActiveJob(jobs: List<PrintJob>, onClick: () -> Unit) {
 /** The newest things first, whether they were opened before or have just arrived in a connected folder. */
 @Composable
 private fun RecentStrip(recent: List<RecentEntity>, found: List<FoundFile>, viewModel: HomeViewModel, onOpen: (String) -> Unit) {
-    val cards = (recent.map { it.openedAt to it } + found.map { it.modified to it }).sortedByDescending { it.first }.take(MAX_CARDS).map { it.second }
+    // Photos arrive by the dozen, and must not push the papers out of sight. What was opened since it came is there already.
+    val (pictures, papers) = found.filter { f -> recent.none { it.title == f.name && it.openedAt >= f.modified } }.partition { it.kind == FileKind.IMAGE }
+    val cards = (recent.map { it.openedAt to it } + (papers.take(MAX_CARDS) + pictures.take(MAX_PICTURES)).map { it.modified to it }).sortedByDescending { it.first }.take(MAX_CARDS).map { it.second }
     fun keyOf(card: Any): String = if (card is RecentEntity) card.documentId else (card as FoundFile).uri.toString()
     // The list keeps its place when something is added at the front. A file that has just arrived would then wait out of sight.
     val row = rememberLazyListState()
@@ -396,5 +399,6 @@ private fun FileCard(title: String, icon: Int, picture: Bitmap?, onClick: () -> 
 
 private const val MAX_PHOTOS = 60
 private const val MAX_CARDS = 20
+private const val MAX_PICTURES = 5
 private const val PHOTO_PAGE = "photo-page"
 private const val NOTE = "note"

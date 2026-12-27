@@ -90,7 +90,8 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Files with repeated logos, loose pieces and a policy lose more than half of their size without loss: the same words, and pages that are equal to the last dot | PASS | PASS | PASS | PASS | PASS |
 | Split by pages, by own parts and by size. Lock with a password. A Word file from a PDF, which the app can open again | PASS | PASS | PASS | PASS | PASS |
 | Letters of a scanned page are read | PASS | PASS | PASS | PASS | PASS |
-| Viewer: search, copy all words, the pages for writing and for sorting | PASS | PASS | PASS | PASS | PASS |
+| The same tools used through the screen: a download is made smaller, split into parts and turned into a Word file | NOT RUN (the list of Android 8 only knows files that a browser downloaded) | PASS | PASS | PASS | PASS |
+| Viewer: search with all places counted, copy all words, the pages for writing and for sorting | PASS | PASS | PASS | PASS | PASS |
 | Epson scanner on the network: quick look, crop frame, page, print | PASS | PASS | PASS | PASS | PASS |
 | Pages of a scan are kept in files at once, and become a PDF | PASS | PASS | PASS | PASS | PASS |
 | Camera: two pages one after the other | says that no camera answers | PASS | says that no camera answers | PASS | says that no camera answers |
@@ -123,6 +124,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | 100-page PDF and 50-megapixel photo without running out of memory | PASS | PASS | PASS | PASS | PASS |
 | PCL, PostScript, ESC/POS and TSPL to port 9100, PCL over LPD, decoded on the other side | PASS | PASS | PASS | PASS | PASS |
 | Printing from another app through Android's Print dialog | PASS | PASS | PASS | PASS | PASS |
+| The list of all files of the phone: newest PDFs on Home and behind the **PDF** button, a new download shows up by itself and opens as a policy, although half a download and a locked file are in the list | PASS | PASS | PASS | PASS | PASS |
 | Release APK: start, make a calendar, open the photo page, add a printer by address, print a test page, and print a download (from Android 10) | PASS | PASS | PASS | PASS | PASS |
 | Release APK: read a policy and fill in its cover, open a PDF with a password, set a password, read the letters of a scan, open the camera | NOT RUN | NOT RUN | PASS | PASS | PASS |
 
@@ -146,6 +148,8 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Root cause | Fix | Test that catches it |
 |---|---|---|
 | In the finished APK, reading the letters of a scan said that the file is damaged. The build had thrown away a constructor that only a name leads to. The same fault closed version 1.0.51 when its scanner was opened | Such parts are kept, and every finished APK is searched for them | `ci/parts_check.py`, "Read a scan" in `ci/release_check.py` |
+| The list of all files drew small pictures of PDFs that nobody had checked yet. On old versions of Android, one download that was cut off would have made the app refuse every PDF until it was started again. Found by reading the code | Only files that are whole and not locked are drawn, all others get an icon | `newFilesComeByThemselves` |
+| Hundreds of new photos would have pushed older papers off that list. Found by reading the code | Papers and photos have places of their own | `papersAndPhotosHaveTheirOwnPlaces` |
 | A cover that was corrected in the studio was printed uncorrected after the papers, because the preview and the print run held copies of their own. Found by reading the code | One draft for each document, which all pages show and print | `aPolicyAndItsCover` |
 | Android closed the whole app when the work of a page ended with an error that nobody had foreseen, for example a damaged picture for a signature | Every page works in a scope that says the error in words | `MishapTest` |
 | One photo with exactly the shape of its frame stopped the drawing of a whole page. Rounding made the room for moving it smaller than nothing | The room is never below zero | `roundingNeverStopsAPhoto` |
@@ -185,7 +189,7 @@ All rows marked PASS or FAIL were run (`RAN`).
 - The OTG switches of different phone brands. The help page names them from the makers' own descriptions
 - Automatic discovery on a real network, because the emulator has no access to one
 - Handing a file to a chosen person in WhatsApp, because WhatsApp is not on the emulators
-- The list of all files of the phone. Its switch was only tested as far as Android's own page
+- Android's own switch for all files. In the test a command moves it, not a finger
 - How well the camera finds real papers. The emulator's camera shows a drawn room. The search for the edges was tested with drawn photos of pages
 - TalkBack and 200% font size with a person
 
