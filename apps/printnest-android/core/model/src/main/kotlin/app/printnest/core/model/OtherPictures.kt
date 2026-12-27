@@ -17,10 +17,8 @@ object OtherPictures {
     private fun isTiff(b: ByteArray) = b.size > 8 && (b[0] == 'I'.code.toByte() && b[1] == 'I'.code.toByte() && b[2] == 42.toByte() && b[3] == 0.toByte() || b[0] == 'M'.code.toByte() && b[1] == 'M'.code.toByte() && b[2] == 0.toByte() && b[3] == 42.toByte())
 
     /** Throws an [IOException] when the file is damaged or uses a kind of packing that is not supported. */
-    fun read(data: ByteArray): Dots = try {
+    fun read(data: ByteArray): Dots = shielded({ IOException("The picture is cut off or damaged", it) }) {
         if (isPsd(data)) Psd(data).read() else if (isTiff(data)) Tiff(data).read() else throw IOException("Unknown picture")
-    } catch (e: IndexOutOfBoundsException) {
-        throw IOException("The picture is cut off", e)
     }
 
     private const val MOST = 120_000_000L

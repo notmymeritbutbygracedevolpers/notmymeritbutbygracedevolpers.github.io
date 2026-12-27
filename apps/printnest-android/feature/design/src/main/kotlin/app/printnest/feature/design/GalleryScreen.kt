@@ -109,7 +109,7 @@ fun GalleryScreen(onBack: () -> Unit, onOpen: (String) -> Unit, viewModel: Galle
                 Kind.MEMORIAL -> memorials(state, viewModel)
                 Kind.CALENDAR -> calendars(state, viewModel)
                 Kind.POST -> post(state, viewModel)
-                Kind.CARDS -> cards(state, viewModel)
+                Kind.CARDS -> cards(viewModel)
                 Kind.PASSPORT -> passport(state, viewModel)
                 Kind.MINE -> Unit
             }
@@ -208,7 +208,7 @@ private fun ColumnScope.PostQuestions(state: GalleryState, viewModel: GalleryVie
 
 private fun tr0(number: String): String = if (number.isBlank()) "" else "Ph: $number"
 
-private fun LazyGridScope.cards(state: GalleryState, viewModel: GalleryViewModel) {
+private fun LazyGridScope.cards(viewModel: GalleryViewModel) {
     wide("steps") { Steps(listOf(Step(Guide.CAMERA, stringResource(R.string.design_pick_layout_then_take_or)), Step(Guide.CROP, stringResource(R.string.design_cut_each_one_edge_card)), Step(Guide.CLEAN, stringResource(R.string.design_make_paper_white_letters_dark)), Step(Guide.PRINT, stringResource(R.string.design_print_or_save_as_pdf)))) }
     items(CardSheets.ALL, key = { it.id }) { t -> Sample(t.id, t.label, Sheets.A4, viewModel, { t.on(Sheets.A4) }) { viewModel.create(t.on(Sheets.A4).copy(name = t.label)) } }
 }

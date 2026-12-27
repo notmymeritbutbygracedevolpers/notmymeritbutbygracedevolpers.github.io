@@ -124,6 +124,7 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
                     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { Tools(state, design, viewModel, fitting) { fitting = it } }
                 }
             }
+            val room = maxHeight
             if (maxWidth >= 720.dp) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1.2f).fillMaxHeight()) {
@@ -135,8 +136,8 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
             } else {
                 Column(Modifier.fillMaxSize()) {
                     Board(state, design, viewModel, fitting, Modifier.weight(1f).fillMaxWidth())
-                    if (design.pages.size > 1 && maxHeight > 460.dp) Strip(state, design, viewModel)
-                    tools(Modifier.fillMaxWidth().heightIn(max = this@BoxWithConstraints.maxHeight * 0.46f))
+                    if (design.pages.size > 1 && room > 460.dp) Strip(state, design, viewModel)
+                    tools(Modifier.fillMaxWidth().heightIn(max = room * 0.46f))
                 }
             }
             if (state.busy) CircularProgressIndicator(Modifier.align(Alignment.Center))

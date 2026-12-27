@@ -91,7 +91,7 @@ internal fun ColumnScope.Tools(state: EditorState, design: Design, viewModel: Ed
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (item) {
             is TextItem -> TextTools(item, viewModel)
-            is PhotoItem -> PhotoTools(item, design, viewModel, fitting, onFit)
+            is PhotoItem -> PhotoTools(item, viewModel, fitting, onFit)
             is ArtItem -> Colors(item.colors.firstOrNull() ?: 0) { c -> viewModel.remember(); viewModel.change { (it as ArtItem).copy(colors = listOf(c) + (item.colors.ifEmpty { item.art.colors }).drop(1)) } }
             is FormItem -> Colors(item.paint?.colors?.firstOrNull() ?: item.line) { c -> viewModel.remember(); viewModel.change { val f = it as FormItem; if (f.paint != null) f.copy(paint = Coat(c)) else f.copy(line = c) } }
             is CodeItem -> OutlinedTextField(item.text, { v -> viewModel.change { (it as CodeItem).copy(text = v) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_text_code)) }, shape = MaterialTheme.shapes.large)
@@ -177,7 +177,7 @@ private fun ColumnScope.TextTools(item: TextItem, viewModel: EditorViewModel) {
 }
 
 @Composable
-private fun ColumnScope.PhotoTools(item: PhotoItem, design: Design, viewModel: EditorViewModel, fitting: Boolean, onFit: (Boolean) -> Unit) {
+private fun ColumnScope.PhotoTools(item: PhotoItem, viewModel: EditorViewModel, fitting: Boolean, onFit: (Boolean) -> Unit) {
     var cutting by remember { mutableStateOf(false) }
     var looks by remember { mutableStateOf(false) }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MOST_PHOTOS)) { viewModel.setPhotos(it) }
