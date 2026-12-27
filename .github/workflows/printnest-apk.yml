@@ -59,7 +59,9 @@ jobs:
           chmod +x gradlew
           python3 ci/texts_check.py
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          ./gradlew assembleDebug assembleDebugAndroidTest test testDebugUnitTest lintDebug detekt assembleRelease --continue --console=plain
+          set -o pipefail
+          ./gradlew assembleDebug assembleDebugAndroidTest test testDebugUnitTest lintDebug detekt assembleRelease --continue --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
+          python3 ci/lost_check.py "$RUNNER_TEMP/build.log"
 
       - name: Check the release APK
         run: |

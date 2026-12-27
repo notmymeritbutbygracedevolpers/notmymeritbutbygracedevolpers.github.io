@@ -128,6 +128,30 @@ data class Design(val name: String, val width: Float, val height: Float, val pag
     val photos: Set<String> get() = pages.flatMap { p -> p.items.filterIsInstance<PhotoItem>().map { it.photo } }.filter { it.isNotEmpty() }.toSet()
 
     fun edit(page: Int, change: (DesignPage) -> DesignPage): Design = copy(pages = pages.mapIndexed { i, p -> if (i == page) change(p) else p })
+
+    /** Passport photos and copies of cards: parts with the same name are the same thing several times. */
+    val hasCopies: Boolean get() = template.removeSuffix(ALONE).let { it == "passport" || it.startsWith("card-") }
+
+    /** Whether a change of one copy changes all of them. Two people can share a sheet when it is off. */
+    val inStep: Boolean get() = hasCopies && !template.endsWith(ALONE)
+
+    fun inStep(on: Boolean): Design = if (hasCopies) copy(template = template.removeSuffix(ALONE) + if (on) "" else ALONE) else this
+
+    /** Puts the changed [item] on a page. Copies that are in step take over everything but its place. */
+    fun edit(page: Int, item: Item): Design {
+        val own = edit(page) { it.with(item) }
+        return if (!inStep || item.role.isEmpty()) own else own.copy(pages = own.pages.map { p -> p.copy(items = p.items.map { if (it.role == item.role) follow(it, item) else it }) })
+    }
+
+    private fun follow(copy: Item, item: Item): Item = when {
+        copy is TextItem && item is TextItem -> copy.copy(text = item.text, look = item.look)
+        copy is PhotoItem && item is PhotoItem -> copy.copy(photo = item.photo, crop = item.crop, shape = item.shape, border = item.border, borderWidth = item.borderWidth)
+        else -> copy
+    }
+
+    private companion object {
+        const val ALONE = "-alone"
+    }
 }
 
 /** A sheet of paper or a card. */

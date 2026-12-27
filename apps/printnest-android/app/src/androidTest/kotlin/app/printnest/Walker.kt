@@ -104,6 +104,16 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
     /** Something in a window that belongs to Android or another app. */
     fun outside(pattern: String, seconds: Long = 20): UiObject2? = device.wait(Until.findObject(By.text(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE))), seconds * 1000)
 
+    /** Takes [count] pictures from Android's own photo page. When only one is wanted, a tap on it is enough. */
+    fun takePhotos(count: Int, picture: String = "") {
+        val photo = By.desc(Pattern.compile("photo.* taken.*", Pattern.CASE_INSENSITIVE))
+        val there = device.wait(Until.hasObject(photo), 40_000)
+        if (picture.isNotEmpty()) Support.screenshot(picture)
+        check(there == true) { "Android shows no photos" }
+        device.findObjects(photo).take(count).forEach { it.click() }
+        if (count > 1) checkNotNull(outside("(add|done|select).*", 20)) { "no button to take the photos" }.click()
+    }
+
     /** Android's question can take a while to appear, and covers the app until it is answered. */
     fun allowNotifications(done: () -> Boolean) {
         val end = System.currentTimeMillis() + 60_000

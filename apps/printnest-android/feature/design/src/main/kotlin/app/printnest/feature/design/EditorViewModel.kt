@@ -2,6 +2,7 @@ package app.printnest.feature.design
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -64,9 +65,13 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
     private val future = ArrayDeque<Design>()
     private val shelf = store.shelf(id)
 
+    /** What the phone has kept so far. */
+    private var kept: Design? = null
+
     init {
         viewModelScope.launch {
             val design = store.load(id)
+            kept = design
             _state.update { it.copy(design = design, gone = design == null) }
         }
         viewModelScope.launch { _state.map { it.design }.filterNotNull().distinctUntilChanged().drop(1).debounce(SAVE_MS).collect { save(it) } }
@@ -75,9 +80,16 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
     private suspend fun save(design: Design) {
         try {
             store.save(id, design)
+            kept = design
         } catch (e: IOException) {
             _state.update { it.copy(error = e.asFileError()) }
         }
+    }
+
+    /** The last change can be younger than the pause before it is saved. */
+    override fun onCleared() {
+        val design = _state.value.design
+        if (design != null && design != kept) Mishaps.finish { store.save(id, design) }
     }
 
     // ---- Steps ----
@@ -111,12 +123,24 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
     fun rename(name: String) = design { it.copy(name = name) }
     private fun design(change: (Design) -> Design) = _state.update { s -> s.copy(design = s.design?.let(change)) }
 
-    fun edit(item: Item) = design { d -> d.edit(_state.value.page) { it.with(item) } }
+    fun edit(item: Item) = design { d -> d.edit(_state.value.page, item) }
 
-    /** Changes the picked part. */
-    fun change(edit: (Item) -> Item) {
+    fun inStep(on: Boolean) {
+        remember()
+        design { it.inStep(on) }
+    }
+
+    private var lastItem = 0
+    private var lastTime = 0L
+
+    /** Changes the picked part. Many small changes in a row, as from a slider, are a single step back. */
+    fun change(how: (Item) -> Item) {
         val item = _state.value.item ?: return
-        edit(edit(item))
+        val now = SystemClock.uptimeMillis()
+        if (item.id != lastItem || now - lastTime > SAME_STEP_MS) remember()
+        lastItem = item.id
+        lastTime = now
+        edit(how(item))
     }
 
     /** Texts with the same name on other pages, for example the family name on a calendar, can follow. */
@@ -227,11 +251,7 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         }
     }
 
-    /** On a sheet of copies all places with the same name change together. */
-    private fun place(item: PhotoItem, photo: String, crop: Crop) = design { d ->
-        fun same(other: Item) = other is PhotoItem && other.role == item.role
-        if (d.template.isCopySheet) d.copy(pages = d.pages.map { p -> p.copy(items = p.items.map { if (same(it)) (it as PhotoItem).copy(photo = photo, crop = crop) else it }) }) else d.edit(_state.value.page) { p -> p.with(item.copy(photo = photo, crop = crop)) }
-    }
+    private fun place(item: PhotoItem, photo: String, crop: Crop) = edit(item.copy(photo = photo, crop = crop))
 
     fun crop(change: (Crop) -> Crop) {
         val item = _state.value.item as? PhotoItem ?: return
@@ -321,6 +341,7 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
     private companion object {
         const val SAVE_MS = 500L
         const val MOST_STEPS = 60
+        const val SAME_STEP_MS = 1_000L
         const val EXPORT_DPI = 300
     }
 }

@@ -72,7 +72,7 @@ Your pages wait for you, even when the phone closes the app in between.
 | | |
 |---|---|
 | **Photo page** | Many photos next to each other, none cropped. **Another arrangement**, **Spaces** for gaps and margins, and **By hand** to drag, size and turn. Tap a photo twice to edit it |
-| **Passport photos** | Choose the size and how many, crop the head, print with cut lines |
+| **Passport photos** | Choose the size and how many, crop the head, print with cut lines. Two people on one sheet: tap a photo and switch off **Change all copies together** |
 | **Card copies** | Front and back of cards, vehicle papers and bank books in ten layouts |
 | **Funeral cards** | 21 designs in Malayalam and English, for every paper from a photo card to a flex banner |
 | **Calendar** | A whole year or any months, 16 designs, a photo for each month, Malayalam names, your own days with colours and signs |

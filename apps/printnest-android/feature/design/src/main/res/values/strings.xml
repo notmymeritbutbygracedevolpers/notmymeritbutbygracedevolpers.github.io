@@ -10,6 +10,8 @@
     <string name="design_page">Page %1$d</string>
     <string name="design_text_code">Text in the code</string>
     <string name="design_size_numbers">Size of the numbers</string>
+    <string name="design_change_all_copies_together">Change all copies together</string>
+    <string name="design_switch_off_two_people_one">Switch it off for two people on one sheet</string>
     <string name="design_done">Done</string>
     <string name="design_delete">Delete</string>
     <string name="design_copy">Copy</string>

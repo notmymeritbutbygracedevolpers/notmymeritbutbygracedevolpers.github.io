@@ -106,6 +106,9 @@ internal fun ColumnScope.Tools(state: EditorState, design: Design, viewModel: Ed
             }
             else -> Unit
         }
+        if (design.hasCopies && item.role.isNotEmpty() && design.pages.sumOf { p -> p.items.count { it.role == item.role } } > 1) {
+            SwitchLine(stringResource(R.string.design_change_all_copies_together), design.inStep, viewModel::inStep, subtitle = stringResource(R.string.design_switch_off_two_people_one))
+        }
     }
 }
 
@@ -151,7 +154,7 @@ private fun ColumnScope.Overview(state: EditorState, design: Design, viewModel: 
     }
     Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (paper) Colors(page.paper.colors.firstOrNull() ?: 0) { viewModel.paper(Coat(it)) }
-        page.items.filter { it.role.isNotEmpty() && (it is TextItem || it is PhotoItem) }.forEach { item ->
+        page.items.filter { it.role.isNotEmpty() && (it is TextItem || it is PhotoItem) }.let { all -> if (design.inStep) all.distinctBy { it.role } else all }.forEach { item ->
             if (item is TextItem) {
                 OutlinedTextField(
                     item.text, { v -> viewModel.edit(item.copy(text = v)) }, Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) viewModel.remember() }, label = { Text(item.role) }, shape = MaterialTheme.shapes.large,

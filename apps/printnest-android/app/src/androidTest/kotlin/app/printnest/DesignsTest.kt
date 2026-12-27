@@ -4,35 +4,55 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Build
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.printnest.core.design.ArtItem
 import app.printnest.core.design.CalendarPlan
 import app.printnest.core.design.CalendarStyle
 import app.printnest.core.design.Calendars
 import app.printnest.core.design.CardSheets
+import app.printnest.core.design.CodeItem
+import app.printnest.core.design.CodeShape
 import app.printnest.core.design.Design
+import app.printnest.core.design.Face
 import app.printnest.core.design.Memorials
 import app.printnest.core.design.MonthWords
+import app.printnest.core.design.Ornament
 import app.printnest.core.design.PhotoItem
+import app.printnest.core.design.PhotoShape
 import app.printnest.core.design.Post
 import app.printnest.core.design.PostStyle
 import app.printnest.core.design.Sheet
 import app.printnest.core.design.Sheets
+import app.printnest.core.design.Side
 import app.printnest.core.design.TextItem
+import app.printnest.core.model.PageLook
 import app.printnest.render.ImageTools
 import app.printnest.render.PdfPages
 import app.printnest.render.design.PictureFormat
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -112,6 +132,132 @@ class DesignsTest {
         walk.find(words)
         Thread.sleep(3_000)
         walk.shot(picture)
+    }
+
+    /** Does something on the screen and waits until it has reached the design that the phone keeps. */
+    private fun step(what: String, id: String, act: () -> Unit, arrived: (Design) -> Boolean) {
+        act()
+        fun now(): Design? = runBlocking { store.load(id) }
+        try {
+            app.waitUntil(15_000) { now()?.let(arrived) == true }
+        } catch (e: ComposeTimeoutException) {
+            Support.screenshot("design-failed-step")
+            throw AssertionError("'$what' has not changed the design. Its first page: ${now()?.pages?.first()}", e)
+        }
+    }
+
+    private fun press(description: String, nth: Int = 0) = app.onAllNodes(hasContentDescription(description, substring = true) and hasClickAction())[nth].performSemanticsAction(SemanticsActions.OnClick).also { app.waitForIdle() }
+
+    /** Pulls a finger over the page, from one place in millimetres to another. */
+    private fun pull(d: Design, fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        app.onAllNodes(hasContentDescription("Page 1")).onFirst().performTouchInput { swipe(Offset(fromX / d.width * width, fromY / d.height * height), Offset(toX / d.width * width, toY / d.height * height), 600) }
+        app.waitForIdle()
+    }
+
+    /** Every tool has to change the design. Version 1.0.75 had tools that looked right and did nothing. */
+    @Test
+    fun everyToolOfTheEditorWorks() = walk.follow("tools") {
+        walk.start()
+        walk.tap("Create")
+        walk.tap("Funeral cards")
+        walk.tap(Memorials.ALL[0].label)
+        walk.wait("Drawing", 60)
+        // The newest one in the list is the one on the screen.
+        val id = runBlocking { store.list().first().id }
+        val start = checkNotNull(runBlocking { store.load(id) })
+        val first = start.pages[0].items.filterIsInstance<TextItem>().first { it.role.contains("name", ignoreCase = true) }
+        fun Design.name() = pages[0].items.first { it.id == first.id } as TextItem
+        fun Design.count() = pages[0].items.size
+        val more = start.count()
+
+        app.onAllNodes(hasText(first.text) and hasSetTextAction()).onFirst().performTextReplacement("THOMAS")
+        Espresso.closeSoftKeyboard()
+        val row = start.pages[0].items.filter { it is TextItem && it.role.isNotEmpty() }.indexOfFirst { it.id == first.id }
+        step("the text", id, { press("Letters and colour", row) }) { it.name().text == "THOMAS" }
+        step("another font", id, { walk.tap(Face.OSWALD.label) }) { it.name().look.face == Face.OSWALD }
+        step("a larger size", id, { press("More: Size, mm") }) { it.name().look.size > first.look.size }
+        step("another colour", id, { press("Colour", 5) }) { it.name().look.paint != first.look.paint }
+        step("to the left", id, { walk.tap("Left") }) { it.name().look.align == Side.START }
+        step("more room between the lines", id, { press("More: Between the lines, %") }) { it.name().look.line > first.look.line }
+        step("capital letters", id, { walk.tap("Capital letters") }) { it.name().look.capitals != first.look.capitals }
+        step("a copy", id, { walk.tap("Copy") }) { it.count() == more + 1 }
+        step("deleting the copy", id, { walk.tap("Delete") }) { it.count() == more }
+        step("back", id, { press("Undo") }) { it.count() == more + 1 }
+        step("forward", id, { press("Redo") }) { it.count() == more }
+
+        // With the finger: moved, made narrower, turned.
+        val still = checkNotNull(runBlocking { store.load(id) })
+        val f = still.name().frame
+        press("Letters and colour", row)
+        step("moving", id, { pull(still, f.cx, f.cy, f.cx - 6f, f.cy - 9f) }) { abs(it.name().frame.y - (f.y - 9f)) < 2f && abs(it.name().frame.x - (f.x - 6f)) < 2f }
+        val moved = checkNotNull(runBlocking { store.load(id) }).name().frame
+        step("a new size", id, { pull(still, moved.x + moved.w, moved.y + moved.h, moved.x + moved.w - 14f, moved.y + moved.h + 5f) }) { it.name().frame.w < moved.w - 8f && it.name().frame.h > moved.h + 2f }
+        val small = checkNotNull(runBlocking { store.load(id) }).name().frame
+        step("turning", id, {
+            app.onAllNodes(hasContentDescription("Page 1")).onFirst().performTouchInput {
+                val scale = width / still.width
+                swipe(Offset(small.cx * scale, small.y * scale - 19.dp.toPx()), Offset((small.cx + 25f) * scale, small.cy * scale), 600)
+            }
+            app.waitForIdle()
+        }) { it.name().frame.angle in 80f..100f }
+        walk.shot("12-pulled")
+        step("straight again", id, { walk.tap("Straight") }) { it.name().frame.angle == 0f }
+        step("the middle", id, { walk.tap("Middle") }) { abs(it.name().frame.cx - it.width / 2) < 0.1f }
+        walk.tap("Done")
+        // A tap on the page picks what is there.
+        pull(still, f.cx, small.cy, f.cx, small.cy)
+        walk.wait("To the front")
+        walk.tap("Done")
+
+        step("another background", id, { walk.tap("Background"); press("Colour", 4) }) { it.pages[0].paper != start.pages[0].paper }
+        walk.tap("Background")
+        step("a new text", id, { walk.tap("Text") }) { it.count() == more + 1 }
+        walk.tap("Done")
+        step("a drawing", id, { walk.tap("Drawing"); walk.wait("Add a drawing"); walk.tap(Ornament.entries.first().label) }) { it.count() == more + 2 && it.pages[0].items.last() is ArtItem }
+        step("behind the others", id, { walk.tap("To the back") }) { it.pages[0].items.last() !is ArtItem }
+        walk.tap("Done")
+        step("a code", id, { walk.tap("Code") }) { it.pages[0].items.last() is CodeItem }
+        step("what the code says", id, { app.onAllNodes(hasText("https://") and hasSetTextAction()).onFirst().performTextReplacement("PRINTNEST"); Espresso.closeSoftKeyboard() }) { (it.pages[0].items.last() as CodeItem).text == "PRINTNEST" }
+        step("a barcode", id, { walk.tap(CodeShape.entries.last().label) }) { (it.pages[0].items.last() as CodeItem).code == CodeShape.entries.last() }
+        walk.shot("13-with-everything")
+        walk.tap("Done")
+        step("a second page", id, { walk.tap("Copy page") }) { it.pages.size == 2 }
+        step("without it", id, { walk.tap("Delete page") }) { it.pages.size == 1 }
+        // A change that is only a moment old survives when the page is left at once.
+        app.onAllNodes(hasText("THOMAS") and hasSetTextAction()).onFirst().performTextReplacement("THOMAS JOSEPH")
+        step("leaving at once", id, { back() }) { it.name().text == "THOMAS JOSEPH" }
+        runBlocking { store.delete(id) }
+    }
+
+    /** From the phone's own photos to a sheet of passport photos: choose, cut, clean, look at it. */
+    @Test
+    fun aPassportSheetGetsItsPhoto() = walk.follow("passport") {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+        walk.start()
+        walk.tap("Create")
+        walk.tap("Passport photos")
+        walk.tap("Choose the photo")
+        walk.takePhotos(1)
+        walk.wait("Pull the edges or the corners", 60)
+        walk.shot("14-passport-cut")
+        walk.tap("Done")
+        walk.wait("Drawing", 60)
+        val id = runBlocking { store.list().first().id }
+        fun Design.places() = pages.flatMap { it.items }.filterIsInstance<PhotoItem>()
+        val start = checkNotNull(runBlocking { store.load(id) }).places()
+        assertTrue("every place has the photo", start.size > 3 && start.all { it.photo.isNotEmpty() && it.photo == start[0].photo })
+        app.onAllNodes(hasText("best with", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        step("a border on all of them", id, { press("More: Border, mm") }) { d -> d.places().all { it.borderWidth > 0 } }
+        walk.tap("Filters, plain paper")
+        step("another look", id, { walk.tap(PageLook.AUTO.label) }) { d -> d.places().all { it.photo != start[0].photo } }
+        walk.tap("Change all copies together")
+        step("one of them alone", id, { walk.tap(PhotoShape.ROUND.label) }) { d -> d.places().count { it.shape != start[0].shape } == 1 }
+        walk.shot("15-passport-sheet")
+        walk.tap("Print")
+        walk.wait(PREVIEW, 60)
+        Thread.sleep(2_000)
+        walk.shot("16-passport-preview")
+        runBlocking { store.delete(id) }
     }
 
     @Test

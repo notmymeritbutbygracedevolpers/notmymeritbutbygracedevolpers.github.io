@@ -12,6 +12,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.io.IOException
 
 /**
@@ -35,6 +36,11 @@ object Mishaps {
 
     /** Where a page does its work. It ends together with the page. */
     fun scope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, cause -> report(cause) })
+
+    /** Finishes something small although its page is closed already, such as saving the last change. */
+    fun finish(work: suspend () -> Unit) {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { guard(work) }
+    }
 
     /** Runs what a button starts. The answer is null when it did not work, and the reason is on the screen then. */
     suspend fun <T> guard(block: suspend () -> T): T? = try {

@@ -93,14 +93,8 @@ fun ViewerScreen(onBack: () -> Unit, onPrint: (String) -> Unit, onOpen: (String)
     when {
         state.gone -> Scaffold(topBar = { TopBar("", onBack) }) { p -> state.error?.let { ErrorView(it, Modifier.padding(p), stringResource(R.string.viewer_go_back), onBack) } }
         document == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        state.mode == ViewerMode.MARK -> {
-            BackHandler { viewModel.setMode(ViewerMode.READ) }
-            MarkPane(state, viewModel)
-        }
-        state.mode == ViewerMode.PAGES -> {
-            BackHandler { viewModel.setMode(ViewerMode.READ) }
-            PagesPane(state, viewModel)
-        }
+        state.mode == ViewerMode.MARK -> MarkPane(state, viewModel)
+        state.mode == ViewerMode.PAGES -> PagesPane(state, viewModel)
         else -> Reader(state, viewModel, onBack, { onPrint(document.id) }, { onCover(document.id) }, { forms = true }) { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
     }
     if (state.busy) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -118,9 +112,11 @@ private fun Reader(state: ViewerState, viewModel: ViewerViewModel, onBack: () ->
     var searching by rememberSaveable { mutableStateOf(false) }
     val copied = stringResource(R.string.viewer_copied)
     val nothing = stringResource(R.string.viewer_there_no_letters_here)
+    val tooLong = stringResource(R.string.viewer_too_long_copy_tap_send)
     fun copy(text: String) {
-        if (text.isNotBlank()) context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("PrintNest", text))
-        scope.launch { snackbar.showSnackbar(if (text.isBlank()) nothing else copied) }
+        val fits = text.length <= MOST_COPIED
+        if (text.isNotBlank() && fits) context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("PrintNest", text))
+        scope.launch { snackbar.showSnackbar(if (text.isBlank()) nothing else if (fits) copied else tooLong) }
     }
     LaunchedEffect(state.hit, state.hits.isNotEmpty()) { state.hits.getOrNull(state.hit)?.let { list.animateScrollToItem(it.page) } }
     if (searching) BackHandler { searching = false; viewModel.search("") }
@@ -241,3 +237,5 @@ private fun PageView(state: ViewerState, viewModel: ViewerViewModel, index: Int,
     }
 }
 
+/** Android closes an app that hands more than about a million bytes to the clipboard. */
+private const val MOST_COPIED = 200_000

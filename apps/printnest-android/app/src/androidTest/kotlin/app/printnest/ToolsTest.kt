@@ -4,16 +4,24 @@ import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.convert.office.OfficeWriter
 import app.printnest.core.model.PageLook
+import app.printnest.render.DocumentKind
 import app.printnest.render.ImageTools
 import app.printnest.render.ImportResult
 import app.printnest.render.PdfOutput
@@ -21,6 +29,7 @@ import app.printnest.render.PdfPages
 import app.printnest.render.PdfPagesTool
 import app.printnest.render.PdfSqueeze
 import app.printnest.render.PdfText
+import app.printnest.render.PreparedDocument
 import app.printnest.render.PreviewLook
 import app.printnest.render.SheetRenderer
 import app.printnest.render.SqueezeWay
@@ -29,11 +38,13 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import java.io.File
 import java.util.Random
 import java.util.zip.ZipFile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -251,5 +262,115 @@ class ToolsTest {
         walk.waitForName("Pick all")
         Thread.sleep(2_000)
         walk.shot("23-pages")
+    }
+
+    /** The document that was made or opened last. */
+    private fun newest(): PreparedDocument = runBlocking { Support.hooks.recents().latest().first().first() }.let { PreparedDocument(it.documentId, it.title, DocumentKind.PDF, it.pages) }
+
+    private fun touch(name: String, block: TouchInjectionScope.() -> Unit) = app.onAllNodes(hasContentDescription(name)).onFirst().performTouchInput(block).also { app.waitForIdle() }
+
+    /** A stroke and a signature are on the page afterwards, even when somebody goes back without saving. Pages that are taken out stay away. */
+    @Test
+    fun marksAndPagesAreKept() = walk.follow("marks") {
+        walk.start()
+        Support.share(app.activity, Support.file("ten.pdf"))
+        walk.wait(PREVIEW, 60)
+        walk.tap("Read, copy text, edit")
+        walk.wait("Copy all text", 60)
+        val plain = Support.ink(newest())
+        walk.tap("Write, sign")
+        walk.waitForName(PAPER)
+        walk.tap("Pen")
+        touch(PAPER) { swipe(Offset(width * 0.2f, height * 0.75f), Offset(width * 0.8f, height * 0.8f), 400) }
+        walk.tap("Sign")
+        walk.waitForName(PAD)
+        touch(PAD) { swipe(Offset(width * 0.1f, height * 0.7f), Offset(width * 0.5f, height * 0.2f), 300) }
+        touch(PAD) { swipe(Offset(width * 0.5f, height * 0.2f), Offset(width * 0.9f, height * 0.7f), 300) }
+        walk.shot("24-sign")
+        walk.tap("Use it")
+        app.waitUntil(20_000) { !walk.names(PAD) }
+        walk.shot("25-signed")
+        back()
+        walk.wait("Keep your changes?")
+        walk.tap("Keep them")
+        walk.wait("Copy all text", 60)
+        val signed = newest()
+        val ink = Support.ink(signed, saveAs = "signed-page")
+        assertTrue("the stroke and the signature are missing: $plain, then $ink", ink > plain + 0.002f)
+        assertEquals("the words are still words", true, PdfText.read(Support.hooks.documents().pdf(signed.id)).first().text.contains("quick brown fox"))
+        walk.tap("Sort pages")
+        walk.waitForName("Page 2")
+        app.onAllNodes(hasContentDescription("Page 2")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        walk.tap("Take out")
+        walk.press("Done")
+        walk.wait("Copy all text", 60)
+        assertEquals(9, newest().pageCount)
+    }
+
+    /** Android ends an app that hands more than a megabyte to the clipboard. */
+    @Test
+    fun aVeryLongTextIsNotCopied() = walk.follow("long") {
+        val file = File(File(cache, "shared").apply { mkdirs() }, "long.pdf")
+        PDDocument().use { pdf ->
+            repeat(70) {
+                val page = PDPage(PDRectangle.A4)
+                pdf.addPage(page)
+                PDPageContentStream(pdf, page).use { s ->
+                    s.beginText()
+                    s.setFont(PDType1Font.HELVETICA, 9f)
+                    s.setLeading(12f)
+                    s.newLineAtOffset(40f, 800f)
+                    repeat(62) { s.showText("The quick brown fox jumps over the lazy dog and runs home again, 0123456789"); s.newLine() }
+                    s.endText()
+                }
+            }
+            pdf.save(file)
+        }
+        walk.start()
+        Support.share(app.activity, file)
+        walk.wait(PREVIEW, 90)
+        walk.tap("Read, copy text, edit")
+        walk.wait("Copy all text", 60)
+        walk.tap("Copy all text")
+        walk.wait("Too long to copy. Tap Send and choose Text", 120)
+    }
+
+    /** Through the sheet that every page of the app uses. */
+    @Test
+    fun aFileIsSavedOnThePhone() = walk.follow("save") {
+        allowSaving()
+        walk.start()
+        Support.share(app.activity, Support.file("ten.pdf"))
+        walk.wait(PREVIEW, 60)
+        walk.tap("Read, copy text, edit")
+        walk.wait("Copy all text", 60)
+        walk.tap("Send")
+        walk.tap("Save on this phone")
+        walk.waitFor("Saved in Download/PrintNest", 60)
+        walk.shot("26-saved")
+        val size = Support.hooks.documents().pdf(newest().id).length()
+        assertTrue("the file is not in Downloads: ${Support.shell("ls -l $SAVED")}", Support.shell("ls -l $SAVED").lines().any { "ten" in it && " $size " in it })
+        Support.shell("rm -r $SAVED")
+    }
+
+    /** Android itself refuses the 33rd file with the same name. An agent has that many covers after a month. */
+    @Test
+    fun theSameNameCanBeSavedAgainAndAgain() = runBlocking<Unit> {
+        allowSaving()
+        val file = File(cache, "bill.txt").apply { writeText("Paid") }
+        repeat(36) { Support.hooks.outbox().save(file, "Same bill.txt", "text/plain") }
+        assertEquals(36, Support.shell("ls $SAVED").lines().count { it.startsWith("Same bill") })
+        Support.shell("rm -r $SAVED")
+    }
+
+    /** Android 9 and older ask before an app may save something. */
+    private fun allowSaving() {
+        if (Support.hooks.outbox().savingNeedsPermission) Support.shell("pm grant ${Support.context.packageName} android.permission.WRITE_EXTERNAL_STORAGE")
+    }
+
+    private companion object {
+        const val PAPER = "Marks on this page"
+        const val PAD = "Place to sign"
+        const val SAVED = "/sdcard/Download/PrintNest"
     }
 }

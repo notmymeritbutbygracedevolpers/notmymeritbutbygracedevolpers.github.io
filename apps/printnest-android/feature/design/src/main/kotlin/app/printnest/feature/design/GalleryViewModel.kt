@@ -157,12 +157,12 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
 
 private fun nextYear() = GalleryState.nextYear()
 
-/** Puts photos into the places that are still empty, page by page. Places with the same name on one page get the same photo when it is a sheet of copies. */
+/** Puts photos into the places that are still empty, page by page. Places with the same name get the same photo when the copies are in step. */
 internal fun Design.filled(photos: List<String>): Design {
     if (photos.isEmpty()) return this
     var next = 0
     val byRole = HashMap<String, String>()
-    val same = template.isCopySheet
+    val same = inStep
     return copy(
         pages = pages.map { p ->
             p.copy(
@@ -177,5 +177,3 @@ internal fun Design.filled(photos: List<String>): Design {
     )
 }
 
-/** Sheets where the same picture comes several times, so changing one changes all of them. */
-internal val String.isCopySheet: Boolean get() = this == "passport" || startsWith("card-")

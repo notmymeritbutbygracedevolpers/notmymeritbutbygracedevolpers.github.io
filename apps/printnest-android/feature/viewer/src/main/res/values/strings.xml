@@ -4,6 +4,7 @@
     <string name="viewer_ok">OK</string>
     <string name="viewer_copied">Copied</string>
     <string name="viewer_there_no_letters_here">There are no letters here</string>
+    <string name="viewer_too_long_copy_tap_send">Too long to copy. Tap Send and choose Text</string>
     <string name="viewer_search">Search</string>
     <string name="viewer_send_or_save">Send or save</string>
     <string name="viewer_copy">Copy</string>
@@ -22,6 +23,10 @@
     <string name="viewer_next">Next</string>
     <string name="viewer_close">Close</string>
     <string name="viewer_page">Page %1$d</string>
+    <string name="viewer_keep_changes">Keep your changes?</string>
+    <string name="viewer_they_not_saved_yet">They are not saved yet.</string>
+    <string name="viewer_keep_them">Keep them</string>
+    <string name="viewer_throw_away">Throw away</string>
     <string name="viewer_page_2">Page %1$d of %2$d</string>
     <string name="viewer_page_before">Page before</string>
     <string name="viewer_next_page">Next page</string>

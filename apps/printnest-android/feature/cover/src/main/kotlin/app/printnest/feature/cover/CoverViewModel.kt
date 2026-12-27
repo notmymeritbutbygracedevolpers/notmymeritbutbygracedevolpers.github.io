@@ -2,6 +2,7 @@ package app.printnest.feature.cover
 
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -78,17 +79,32 @@ class CoverViewModel @Inject constructor(
     private val opened = saved.get<String>("document").orEmpty()
     val checking: Boolean get() = opened.isNotEmpty()
 
+    /** What the phone has kept so far. Null until it was read. */
+    private var kept: Cover? = null
+
     init {
         viewModelScope.launch {
             val desk = store.open()
             val first = desk.current.takeIf { c -> c.texts.any { it.key != CoverField.TO && it.value.isNotBlank() } } ?: desk.fresh()
+            kept = first
             _state.update { it.copy(cover = first) }
             if (checking) read(opened)
         }
         // The page that waits below shows and prints the same cover, so it has to know every change.
         viewModelScope.launch { _state.map { it.document to it.cover }.distinctUntilChanged().collect { (document, cover) -> store.draft(document, cover) } }
         // What is typed is on the phone a moment later, so nothing has to be typed twice.
-        viewModelScope.launch { _state.map { it.cover }.distinctUntilChanged().drop(1).debounce(SAVE_MS).collect { cover -> store.change { it.copy(current = cover) } } }
+        viewModelScope.launch { _state.map { it.cover }.distinctUntilChanged().drop(1).debounce(SAVE_MS).collect { keep(it) } }
+    }
+
+    private suspend fun keep(cover: Cover) {
+        store.change { it.copy(current = cover) }
+        kept = cover
+    }
+
+    /** The last letters can be younger than the pause before they are saved. */
+    override fun onCleared() {
+        val cover = _state.value.cover
+        if (kept != null && cover != kept) Mishaps.finish { keep(cover) }
     }
 
     // ---- Filling in ----
@@ -135,6 +151,7 @@ class CoverViewModel @Inject constructor(
 
     /** Call before a change that can be taken back. */
     fun remember() {
+        if (past.lastOrNull() == _state.value.cover) return
         past.addLast(_state.value.cover)
         if (past.size > MOST_STEPS) past.removeFirst()
         _state.update { it.copy(steps = past.size) }
@@ -163,11 +180,25 @@ class CoverViewModel @Inject constructor(
 
     fun choose(part: Int) = _state.update { it.copy(part = part) }
 
-    fun restyle(part: Int, change: (CoverStyle) -> CoverStyle) = _state.update { s ->
-        val fields = CoverField.entries
-        s.copy(
-            cover = if (part in fields.indices) s.cover.with(fields[part], change(s.cover.style(fields[part]))) else s.cover.copy(notes = s.cover.notes.mapIndexed { i, n -> if (i == part - fields.size) n.copy(style = change(n.style)) else n }),
-        )
+    fun restyle(part: Int, change: (CoverStyle) -> CoverStyle) {
+        rememberOnce(part)
+        _state.update { s ->
+            val fields = CoverField.entries
+            s.copy(
+                cover = if (part in fields.indices) s.cover.with(fields[part], change(s.cover.style(fields[part]))) else s.cover.copy(notes = s.cover.notes.mapIndexed { i, n -> if (i == part - fields.size) n.copy(style = change(n.style)) else n }),
+            )
+        }
+    }
+
+    private var lastPart = -1
+    private var lastTime = 0L
+
+    /** Many small changes to one part, as from a slider or a finger, are a single step back. */
+    private fun rememberOnce(part: Int) {
+        val now = SystemClock.uptimeMillis()
+        if (part != lastPart || now - lastTime > SAME_STEP_MS) remember()
+        lastPart = part
+        lastTime = now
     }
 
     /** Puts every part back to the place it has on the printed envelope. */
@@ -298,6 +329,7 @@ class CoverViewModel @Inject constructor(
     private companion object {
         const val SAVE_MS = 350L
         const val MOST_STEPS = 50
+        const val SAME_STEP_MS = 1_000L
 
         /** Three times the dots of the page, as the web version makes it. */
         const val PICTURE_WIDTH = 2382

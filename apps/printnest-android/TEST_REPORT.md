@@ -19,13 +19,14 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 203 tests | RAN: PASS |
+| `test testDebugUnitTest`: 204 tests | RAN: PASS |
 | `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
 | `zipalign -c -P 16`: aligned for 16 KB memory pages | RAN: PASS |
 | Only one class in the finished APK decides about certificates: the app's own check, which knows each printer by its fingerprint. `ci/trust_check.py` | RAN: PASS |
 | Every part of the finished APK that is only made by its name still has its constructor. `ci/parts_check.py` | RAN: PASS. The same check refuses the APK of version 1.0.51 |
+| Nothing is worked out and then dropped: the compiler lists every unused result, and `ci/lost_check.py` refuses those that must arrive somewhere | RAN: PASS |
 | Known advertising, analytics or tracking libraries among all 384 dependencies | RAN: PASS, none found |
 | Google's usage logging, which ML Kit brings along, has nowhere to send to | RAN: PASS. The code is in the APK, but its sender is removed from the manifest |
 
@@ -35,7 +36,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 |---|---|
 | Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, unexpected errors, TIFF and Photoshop pictures: 68 tests | RAN: PASS |
 | Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand: 20 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
-| Funeral cards, calendars, addresses, card copies, passport sheets and their SVG files: 15 tests | RAN: PASS |
+| Funeral cards, calendars, addresses, card copies, passport sheets and their SVG files: 16 tests | RAN: PASS |
 | Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
 | USB transport against a pretend port: long waits, short writes, unplugging, cancelling, answers of the printer: 8 tests | RAN: PASS |
@@ -86,6 +87,11 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | 21 funeral cards upright and sideways, 16 calendars for a month and for a whole year, 10 sheets for card copies and 5 kinds of address are drawn and not empty | PASS | PASS | PASS | PASS | PASS |
 | A calendar of 12 pages as PDF in true size, SVG, PNG, JPG and WebP | PASS | PASS | PASS | PASS | PASS |
 | Galleries, card editor and "My days" of the calendar, used through the screen | PASS | PASS | PASS | PASS | PASS |
+| **Every tool of the design editor** changes the saved design: text, font, size, colour, side, spaces, copy, delete, undo, moving, resizing and turning with a finger, layers, drawing, QR code, barcode, background, pages. A change that is a moment old survives leaving the page | PASS | PASS | PASS | PASS | PASS |
+| **Every control of the cover studio** changes the saved cover: texts, free texts, place, size, angle, colour, frame, side, own places for all covers, seals, undo | PASS | PASS | PASS | PASS | PASS |
+| Passport photos: a photo from Android's own photo page is cut, put on the whole sheet, gets a border and another look, and one copy is changed alone | NOT RUN | NOT RUN | PASS | PASS | PASS |
+| Pen stroke and signature are on the page of the new file, and its words are still words. A page that was taken out stays away. Going back with unsaved marks asks first | PASS | PASS | PASS | PASS | PASS |
+| Save on this phone: the file lies in Downloads with the right size, and the same name can be saved 36 times | PASS | PASS | PASS | PASS | PASS |
 | A scan of three pages is shrunk to 1 MB, 500 kB and 200 kB. What cannot be reached is said | PASS | PASS | PASS | PASS | PASS |
 | Files with repeated logos, loose pieces and a policy lose more than half of their size without loss: the same words, and pages that are equal to the last dot | PASS | PASS | PASS | PASS | PASS |
 | Split by pages, by own parts and by size. Lock with a password. A Word file from a PDF, which the app can open again | PASS | PASS | PASS | PASS | PASS |
@@ -148,6 +154,10 @@ All rows marked PASS or FAIL were run (`RAN`).
 | Root cause | Fix | Test that catches it |
 |---|---|---|
 | In the finished APK, reading the letters of a scan said that the file is damaged. The build had thrown away a constructor that only a name leads to. The same fault closed version 1.0.51 when its scanner was opened | Such parts are kept, and every finished APK is searched for them | `ci/parts_check.py`, "Read a scan" in `ci/release_check.py` |
+| In the design editor, changes of size, font, colour, place, border and shape were lost. The parameter of a function had the name of another function, and Kotlin takes the parameter. The tests had only typed into the text fields. Found by reading the code | Another name. The compiler's list of unused results is checked in every build | `everyToolOfTheEditorWorks`, `ci/lost_check.py` |
+| Android refuses the 33rd file with the same name, so "Save" would have stopped working after a month of covers. Found by reading the code | The time becomes a part of the name | `theSameNameCanBeSavedAgainAndAgain` |
+| Copying the text of a very long document would have closed the app, because Android's clipboard takes about one megabyte. Found by reading the code | Long texts are not copied. The app says so and offers a text file | `aVeryLongTextIsNotCopied` |
+| Pen strokes were lost without a question when somebody went back. The last half second of changes in the design editor and the cover studio was lost when the page was left at once. Found by reading the code | A question, and a last save | `marksAndPagesAreKept`, `everyToolOfTheEditorWorks` |
 | The list of all files drew small pictures of PDFs that nobody had checked yet. On old versions of Android, one download that was cut off would have made the app refuse every PDF until it was started again. Found by reading the code | Only files that are whole and not locked are drawn, all others get an icon | `newFilesComeByThemselves` |
 | Hundreds of new photos would have pushed older papers off that list. Found by reading the code | Papers and photos have places of their own | `papersAndPhotosHaveTheirOwnPlaces` |
 | A cover that was corrected in the studio was printed uncorrected after the papers, because the preview and the print run held copies of their own. Found by reading the code | One draft for each document, which all pages show and print | `aPolicyAndItsCover` |

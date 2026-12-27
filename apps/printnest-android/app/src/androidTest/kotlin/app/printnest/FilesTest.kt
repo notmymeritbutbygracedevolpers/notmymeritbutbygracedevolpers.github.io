@@ -7,13 +7,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Until
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.regex.Pattern
 
 /** Picking files through Android's own screens. emulator.sh has put Ward-report.pdf into Downloads, Timetable.pdf into Documents and two photos into Pictures. */
 @RunWith(AndroidJUnit4::class)
@@ -71,15 +68,7 @@ class FilesTest {
         walk.wait("Choose photos")
         walk.shot("35-photo-page-empty")
         walk.tap("Choose photos")
-        val first = walk.device.wait(Until.hasObject(By.desc(PHOTO)), 40_000)
-        Support.screenshot("36-android-photos")
-        check(first == true) { "Android shows no photos" }
-        walk.device.findObjects(By.desc(PHOTO)).take(2).forEach { it.click() }
-        checkNotNull(walk.outside("(add|done|select).*", 20)) { "no button to take the photos" }.click()
+        walk.takePhotos(2, "36-android-photos")
         walk.waitForName("Page 1 of 1, 2 photos", 60)
-    }
-
-    private companion object {
-        val PHOTO: Pattern = Pattern.compile("photo.* taken.*", Pattern.CASE_INSENSITIVE)
     }
 }

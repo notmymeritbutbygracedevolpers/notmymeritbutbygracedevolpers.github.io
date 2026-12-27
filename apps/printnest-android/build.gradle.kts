@@ -13,6 +13,13 @@ dependencies {
     detektCli(libs.detekt.cli)
 }
 
+/** The compiler tells when a result is dropped. ci/lost_check.py looks for the ones that must not be. */
+subprojects {
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().matching { "Test" !in it.name }.configureEach {
+        compilerOptions.freeCompilerArgs.add("-Xreturn-value-checker=full")
+    }
+}
+
 /** Static analysis for every module. The command line tool is used because it does not depend on the Android plugin's version. */
 tasks.register<JavaExec>("detekt") {
     group = "verification"

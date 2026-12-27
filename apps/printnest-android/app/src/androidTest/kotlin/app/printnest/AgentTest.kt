@@ -1,9 +1,14 @@
 package app.printnest
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +17,8 @@ import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.JobState
 import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.policy.AgentSeal
+import app.printnest.core.policy.Cover
+import app.printnest.core.policy.CoverAlign
 import app.printnest.core.policy.CoverField
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -119,6 +126,57 @@ class AgentTest {
         walk.shot("11-seal")
         walk.tap("Earlier covers")
         walk.shot("12-earlier")
+    }
+
+    /** Every control has to change the cover that the phone keeps. */
+    @Test
+    fun everyControlOfTheCoverWorks() = walk.follow("controls") {
+        val covers = Support.hooks.covers()
+        fun desk() = runBlocking { covers.open() }
+        fun amount() = desk().current.style(CoverField.AMOUNT)
+        fun press(name: String, nth: Int = 0) = app.onAllNodes(hasContentDescription(name, substring = true) and hasClickAction())[nth].performSemanticsAction(SemanticsActions.OnClick).also { app.waitForIdle() }
+        fun type(label: String, text: String) = app.onAllNodes(hasText(label) and hasSetTextAction()).onFirst().performTextReplacement(text)
+        fun step(what: String, act: () -> Unit, arrived: () -> Boolean) {
+            act()
+            try {
+                app.waitUntil(15_000) { arrived() }
+            } catch (e: ComposeTimeoutException) {
+                throw AssertionError("'$what' has not changed the cover: ${desk().current}", e)
+            }
+        }
+        val before = desk()
+        walk.start()
+        walk.tap("Policy cover")
+        walk.wait("Print cover", 60)
+        step("a text", { type("Vehicle number", "KL-01-A-1") }) { desk().current.text(CoverField.VEHICLE) == "KL-01-A-1" }
+        Espresso.closeSoftKeyboard()
+        val notes = desk().current.notes.size
+        step("a text of one's own", { walk.tap("Add a text"); type("Free text", "VIP") }) { desk().current.notes.lastOrNull()?.text == "VIP" }
+        Espresso.closeSoftKeyboard()
+        step("without it", { press("Delete", notes) }) { desk().current.notes.size == notes }
+
+        walk.tap("Places and colours")
+        walk.tap("Amount")
+        val first = amount()
+        step("to the right", { press("More: From the left, %") }) { amount().left > first.left }
+        step("down", { press("More: From the top, %") }) { amount().top > first.top }
+        step("larger", { press("More: Size") }) { amount().size > first.size }
+        step("turned", { press("More: Angle") }) { amount().angle > first.angle }
+        step("more room", { press("More: Line height, %") }) { amount().lineHeight > first.lineHeight }
+        step("bold", { walk.tap("Bold") }) { amount().bold != first.bold }
+        step("a frame", { walk.tap("Frame around it") }) { amount().border != first.border }
+        step("on the right side", { walk.tap("Right") }) { amount().align == CoverAlign.RIGHT }
+        step("another colour", { press("Colour", 4) }) { amount().color != first.color }
+        walk.shot("13-changed-places")
+        step("these places for every cover", { walk.tap("Use these places for every cover") }) { desk().styles[CoverField.AMOUNT] == amount() && desk().styles != before.styles }
+        step("everything back", { walk.tap("Put everything back to its place") }) { amount() == Cover.STYLES[CoverField.AMOUNT] && desk().styles == Cover.STYLES }
+        step("undone", { press("Undo") }) { amount().align == CoverAlign.RIGHT }
+
+        walk.tap("Your seal")
+        step("a new seal", { walk.tap("New seal"); type("Top lines, for example Insurance Advisor", "Second seal"); type("Name, place and phone numbers", "AGENT TWO"); walk.tap("Save") }) { desk().chosen?.title == "Second seal" && desk().current.text(CoverField.AGENT_DETAILS) == "AGENT TWO" }
+        walk.shot("14-second-seal")
+        step("without the new seal", { press("Delete", desk().seals.lastIndex) }) { desk().seals == before.seals }
+        runBlocking { covers.change { before } }
     }
 
     private companion object {

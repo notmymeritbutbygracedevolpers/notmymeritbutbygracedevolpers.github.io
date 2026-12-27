@@ -129,6 +129,23 @@ class DesignTest {
         d.pages.flatMap { it.items }.filterIsInstance<PhotoItem>().forEach { assertEquals(35f to 45f, it.frame.w to it.frame.h) }
     }
 
+    @Test fun copiesChangeTogetherUntilTheyAreSetApart() {
+        val sheet = Passports.make(Passports.SIZES[0], Sheets.CARD_4X6, 8, photo = "a", caption = "ASHA")
+        fun texts(d: Design) = d.pages.flatMap { it.items }.filterIsInstance<TextItem>().map { it.text }
+        fun photos(d: Design) = d.pages.flatMap { it.items }.filterIsInstance<PhotoItem>()
+        val text = sheet.pages[0].items.filterIsInstance<TextItem>()[2]
+        assertEquals(List(8) { "SUNIL" }, texts(sheet.edit(0, text.copy(text = "SUNIL"))))
+        val photo = sheet.pages[0].items.filterIsInstance<PhotoItem>()[3]
+        val framed = photos(sheet.edit(0, photo.copy(borderWidth = 2f, frame = photo.frame.moved(1f, 0f))))
+        assertEquals(List(8) { 2f }, framed.map { it.borderWidth })
+        assertEquals("only one was moved", 1, framed.zip(photos(sheet)).count { (now, before) -> now.frame != before.frame })
+        val apart = sheet.inStep(false)
+        assertEquals(1, photos(apart.edit(0, photo.copy(photo = "b"))).count { it.photo == "b" })
+        assertTrue(apart.hasCopies && !apart.inStep && apart.inStep(true) == sheet)
+        val card = Memorials.ALL[0].on(Sheets.CARD_4X6)
+        assertFalse(card.hasCopies || card.inStep(false).inStep)
+    }
+
     @Test fun addressesGetAPageEach() {
         val d = Post.make("ME", listOf("A\nB", "C"), PostStyle.STRIPE, Sheets.DL.turned)
         assertEquals(2, d.pages.size)

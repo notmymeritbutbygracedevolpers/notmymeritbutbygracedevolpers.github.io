@@ -2,6 +2,7 @@ package app.printnest
 
 import app.printnest.core.data.JobRepository
 import app.printnest.core.data.PrinterRepository
+import app.printnest.core.data.RecentDao
 import app.printnest.core.data.SettingsRepository
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrintRuns
@@ -39,5 +40,6 @@ interface TestHooks {
     fun shelf(): ScanShelf
     fun outbox(): Outbox
     fun phone(): PhoneFiles
+    fun recents(): RecentDao
     fun settings(): SettingsRepository
 }

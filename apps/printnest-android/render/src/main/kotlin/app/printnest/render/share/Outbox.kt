@@ -20,6 +20,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -96,14 +99,26 @@ class Outbox @Inject constructor(@ApplicationContext private val context: Contex
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val place = context.contentResolver.insert(shelf, values) ?: throw IOException("Android gave no place for the file")
+        val place = named(name, values) { context.contentResolver.insert(shelf, it) } ?: throw IOException("Android gave no place for the file")
         try {
-            (context.contentResolver.openOutputStream(place) ?: throw IOException("The place cannot be written to")).use { out -> file.inputStream().use { it.copyTo(out) } }
-            context.contentResolver.update(place, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+            shielded({ IOException("Android did not keep the file", it) }) {
+                (context.contentResolver.openOutputStream(place) ?: throw IOException("The place cannot be written to")).use { out -> file.inputStream().use { it.copyTo(out) } }
+                named(name, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }) { context.contentResolver.update(place, it, null, null) }
+            }
         } catch (e: IOException) {
             context.contentResolver.delete(place, null, null)
             throw e
         }
+    }
+
+    /** Android refuses the 33rd file with the same [name], some versions at the start and others at the end. Then the time becomes a part of it. */
+    private fun <T> named(name: String, values: ContentValues, action: (ContentValues) -> T): T = try {
+        action(values)
+    } catch (_: IllegalStateException) {
+        // "Failed to build unique file"
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val time = SimpleDateFormat(" yyyy-MM-dd HH-mm-ss", Locale.ROOT).format(Date())
+        action(values.apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name.substring(0, dot) + time + name.substring(dot)) })
     }
 
     @Suppress("DEPRECATION")

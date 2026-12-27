@@ -1,6 +1,7 @@
 package app.printnest.feature.viewer
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,6 +25,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +37,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +57,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.printnest.core.parts.CropScreen
 import app.printnest.core.parts.MarkupBar
@@ -75,6 +82,21 @@ import app.printnest.render.PagePlace
 import app.printnest.render.Quad
 import app.printnest.core.ui.R as Ui
 
+/** Goes back to reading. When there is [work] that has not been saved yet, it asks first. */
+@Composable
+private fun leaving(viewModel: ViewerViewModel, work: Boolean, onKeep: () -> Unit): () -> Unit {
+    var asking by remember { mutableStateOf(false) }
+    val leave: () -> Unit = { if (work) asking = true else viewModel.setMode(ViewerMode.READ) }
+    BackHandler(onBack = leave)
+    if (asking) {
+        AlertDialog(
+            { asking = false }, title = { Text(stringResource(R.string.viewer_keep_changes)) }, text = { Text(stringResource(R.string.viewer_they_not_saved_yet)) },
+            confirmButton = { Button({ asking = false; onKeep() }) { Text(stringResource(R.string.viewer_keep_them)) } }, dismissButton = { TextButton({ asking = false; viewModel.setMode(ViewerMode.READ) }) { Text(stringResource(R.string.viewer_throw_away)) } },
+        )
+    }
+    return leave
+}
+
 /** Writing on the pages: text, pen, marker, ticks, signatures, pictures, and covering things up. */
 @Composable
 internal fun MarkPane(state: ViewerState, viewModel: ViewerViewModel) {
@@ -83,9 +105,10 @@ internal fun MarkPane(state: ViewerState, viewModel: ViewerViewModel) {
     val size = state.sizes.getOrNull(page) ?: return
     val zoom = rememberZoom()
     val image by produceState<Bitmap?>(null, page) { value = viewModel.page(page, 1500) }
+    val leave = leaving(viewModel, markup.marks.isNotEmpty()) { viewModel.saveMarks(markup.marks) }
     Scaffold(
         topBar = {
-            TopBar(stringResource(R.string.viewer_page_2, page + 1, state.sizes.size), { viewModel.setMode(ViewerMode.READ) }) {
+            TopBar(stringResource(R.string.viewer_page_2, page + 1, state.sizes.size), leave) {
                 IconButton({ page--; zoom.fit() }, enabled = page > 0) { Glyph(Ui.drawable.ic_arrow_back, label = stringResource(R.string.viewer_page_before)) }
                 IconButton({ page++; zoom.fit() }, enabled = page < state.sizes.size - 1) { Glyph(Ui.drawable.ic_arrow_forward, label = stringResource(R.string.viewer_next_page)) }
                 IconButton({ viewModel.saveMarks(markup.marks) }, enabled = markup.marks.isNotEmpty() && !state.busy) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.viewer_done)) }
@@ -109,9 +132,10 @@ internal fun PagesPane(state: ViewerState, viewModel: ViewerViewModel) {
     val changed = places != state.sizes.indices.map { PagePlace(it) }
     val files = rememberLauncherForActivityResult(OpenFiles()) { viewModel.insert(it, picked.maxOrNull()?.plus(1) ?: state.sizes.size) }
     fun edit(change: (List<PagePlace>) -> List<PagePlace>) { places = change(places); picked = emptySet() }
+    val leave = leaving(viewModel, changed && places.isNotEmpty()) { viewModel.arrange(places) }
     Scaffold(
         topBar = {
-            TopBar(if (picked.isEmpty()) stringResource(R.string.viewer_sort_pages) else stringResource(R.string.viewer_picked, picked.size), { viewModel.setMode(ViewerMode.READ) }) {
+            TopBar(if (picked.isEmpty()) stringResource(R.string.viewer_sort_pages) else stringResource(R.string.viewer_picked, picked.size), leave) {
                 IconButton({ picked = if (picked.size == places.size) emptySet() else places.indices.toSet() }) { Glyph(Ui.drawable.ic_select_all, label = stringResource(R.string.viewer_pick_all)) }
                 IconButton({ viewModel.arrange(places) }, enabled = changed && places.isNotEmpty() && !state.busy) { Glyph(Ui.drawable.ic_check, label = stringResource(R.string.viewer_done)) }
             }
@@ -138,8 +162,9 @@ internal fun PagesPane(state: ViewerState, viewModel: ViewerViewModel) {
             itemsIndexed(places) { i, p ->
                 val on = i in picked
                 val shape = MaterialTheme.shapes.small
+                val name = stringResource(R.string.viewer_page, i + 1)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.fillMaxWidth().aspectRatio(0.76f).clip(shape).background(Color.White).border(if (on) 4.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape).clickable(role = Role.Checkbox) { picked = if (on) picked - i else picked + i }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(0.76f).clip(shape).background(Color.White).border(if (on) 4.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape).clickable(role = Role.Checkbox) { picked = if (on) picked - i else picked + i }.semantics { contentDescription = name; selected = on }, contentAlignment = Alignment.Center) {
                         val image by produceState<Bitmap?>(null, p.index) { value = if (p.index >= 0) viewModel.page(p.index, 260) else null }
                         image?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().padding(4.dp).rotate(p.turns * 90f)) }
                         if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(26.dp).clip(CircleShape).background(Inks.Green), contentAlignment = Alignment.Center) { Glyph(Ui.drawable.ic_check, size = 18.dp, tint = Color.White) }
