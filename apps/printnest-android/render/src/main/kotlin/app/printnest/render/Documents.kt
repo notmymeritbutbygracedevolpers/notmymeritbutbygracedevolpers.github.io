@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import app.printnest.convert.office.CsvConverter
 import app.printnest.convert.office.DocxConverter
 import app.printnest.convert.office.HtmlDocument
@@ -88,12 +89,17 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
 
     fun newFolder(): File = folder(UUID.randomUUID().toString()).apply { mkdirs() }
 
-    /** Runs [write] to create the PDF, checks that it opens, and records it. */
-    suspend fun create(title: String, kind: DocumentKind, notices: Set<LayoutNotice> = emptySet(), folder: File = newFolder(), write: suspend (File) -> Unit): PreparedDocument =
+    /**
+     * Runs [write] to create the PDF, checks that it opens, and records it.
+     * [own] means that the app makes it out of something that has opened before, so a failure is not the fault of the user's file.
+     */
+    suspend fun create(
+        title: String, kind: DocumentKind, notices: Set<LayoutNotice> = emptySet(), folder: File = newFolder(), own: Boolean = kind == DocumentKind.CREATED, write: suspend (File) -> Unit,
+    ): PreparedDocument =
         withContext(Dispatchers.IO) {
             val file = File(folder, "document.pdf")
             try {
-                shielded({ PrintException(if (kind == DocumentKind.CREATED) PrintError.Unexpected(it.message.orEmpty()) else PrintError.CorruptFile(title), it) }) {
+                shielded({ unmade(title, own, it) }) {
                     write(file)
                     val pages = naming(title) { PdfPages.open(file).use { it.count } }
                     if (pages == 0) throw PrintException(PrintError.CorruptFile(title))
@@ -104,6 +110,11 @@ class DocumentStore @Inject constructor(@ApplicationContext private val context:
                 throw PrintException(e.asFileError(), e)
             }
         }
+
+    private fun unmade(title: String, own: Boolean, cause: Throwable): PrintException {
+        Log.w("PrintNest", "A document could not be made", cause)
+        return PrintException(if (own) PrintError.Unexpected(cause.message.orEmpty()) else PrintError.CorruptFile(title), cause)
+    }
 
     private fun save(d: PreparedDocument) {
         val json = JSONObject().put("title", d.title).put("kind", d.kind.name).put("pages", d.pageCount).put("notices", JSONArray(d.notices.map { it.name }))

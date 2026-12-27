@@ -64,7 +64,7 @@ class AgentTest {
         walk.tap("Send the PDF to the customer")
         walk.wait("Save on this phone", 30)
         walk.shot("07-send")
-        back()
+        walk.closeSheet()
         walk.tap("Next document")
         walk.wait(HOME)
         // The next policy is offered the same way, because the app has learned it.

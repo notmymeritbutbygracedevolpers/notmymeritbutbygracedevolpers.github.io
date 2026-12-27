@@ -139,12 +139,12 @@ private fun ColumnScope.Overview(state: EditorState, design: Design, viewModel: 
     val places = design.pages.sumOf { p -> p.items.count { it is PhotoItem && it.photo.isEmpty() } }
     val calendar = design.pages.any { p -> p.items.any { it is MonthItem } }
     Bar {
+        if (calendar) ToolButton(Ui.drawable.ic_event_note, stringResource(R.string.design_my_days), { days = true })
         if (places > 0) ToolButton(Ui.drawable.ic_photo_library, stringResource(R.string.design_fill_photos), { many.launch(images) })
         ToolButton(Ui.drawable.ic_text_fields, stringResource(R.string.design_text), viewModel::addText)
         ToolButton(Ui.drawable.ic_add_a_photo, stringResource(R.string.design_photo), { photo.launch(images) })
         ToolButton(Ui.drawable.ic_local_florist, stringResource(R.string.design_drawing), { art = true })
         ToolButton(Ui.drawable.ic_qr_code_2, stringResource(R.string.design_code), viewModel::addCode)
-        if (calendar) ToolButton(Ui.drawable.ic_event_note, stringResource(R.string.design_my_days), { days = true })
         ToolButton(Ui.drawable.ic_palette, stringResource(R.string.design_background), { paper = !paper }, selected = paper)
         ToolButton(Ui.drawable.ic_content_copy, stringResource(R.string.design_copy_page), viewModel::copyPage)
         if (design.pages.size > 1) ToolButton(Ui.drawable.ic_delete, stringResource(R.string.design_delete_page), viewModel::deletePage)

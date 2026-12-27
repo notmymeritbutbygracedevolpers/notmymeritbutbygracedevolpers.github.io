@@ -53,8 +53,8 @@ class FilesTest {
         walk.wait("Timetable.pdf", 40)
         walk.shot("33-files-folder")
         app.runOnUiThread { app.activity.onBackPressedDispatcher.onBackPressed() }
-        walk.wait("Recent files")
-        walk.wait("Timetable.pdf")
+        walk.find("Recent files")
+        walk.find("Timetable.pdf")
         walk.shot("34-home-files")
         app.onAllNodesWithText("Timetable.pdf").onFirst().assertIsDisplayed()
         walk.tap("Timetable.pdf")

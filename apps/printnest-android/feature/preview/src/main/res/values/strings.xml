@@ -23,11 +23,11 @@
     <string name="preview_layout_may_differ_from_original">The layout may differ from the original.</string>
     <string name="preview_leave_out">Leave out</string>
     <string name="preview_add_document">Add a document</string>
+    <string name="preview_read_copy_text_edit">Read, copy text, edit</string>
     <string name="preview_edit_photos">Edit photos</string>
     <string name="preview_crop_turn_change_colours_or">Crop, turn, change colours, or put several on one page</string>
     <string name="preview_more">More</string>
     <string name="preview_save_as_pdf">Save as PDF</string>
-    <string name="preview_read_copy_text_edit">Read, copy text, edit</string>
     <string name="preview_android_print_dialog">Android print dialog</string>
     <string name="preview_1_sheet">1 sheet</string>
     <string name="preview_sheets">%1$d sheets</string>

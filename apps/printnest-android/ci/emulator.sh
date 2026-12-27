@@ -13,6 +13,8 @@ adb logcat -c
 # Crashes and hangs of the app itself are still found in the log at the end.
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure show_first_crash_dialog 0
+# Android explains once how to leave the full screen. The explanation would cover the pictures.
+adb shell settings put secure immersive_mode_confirmations confirmed
 # The emulator has a keyboard of its own, which would keep the one on the screen away.
 adb shell settings put secure show_ime_with_hard_keyboard 1
 # Android reads that setting only when something about the screen changes.
@@ -41,6 +43,7 @@ adb push app/src/androidTest/assets/photo-1.jpg /sdcard/Pictures/
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Download/Ward-report.pdf
 adb push app/src/androidTest/assets/policy.pdf /sdcard/Download/Car-policy.pdf
 adb push app/src/androidTest/assets/old-letter.pdf /sdcard/Download/Old-letter.pdf
+adb push app/src/androidTest/assets/locked.pdf /sdcard/Download/Locked-policy.pdf
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Documents/Timetable.pdf
 if [ "$API" -ge 29 ]; then
   adb shell content call --uri content://media --method scan_volume --arg external_primary
@@ -114,6 +117,8 @@ grep "ANR in $APP" "$OUT/logcat.txt" && { echo "FAILED: the app stopped answerin
 if [ "$FAILED" = 1 ]; then
   echo "---- around crashes"
   grep -nE -B25 -A5 "Process crashed|crash wasn.t handled|Fatal signal|>>> $APP <<<" "$OUT/logcat.txt" | tail -n 120 | cut -c1-240
+  echo "---- what the app and the reader of letters have noted"
+  grep -E -A12 "(W|E)/(PrintNest|ComponentDiscovery|ComponentRuntime|MlKit|DynamiteModule|LibraryLoader|native)" "$OUT/logcat.txt" | tail -n 160 | cut -c1-240
   echo "---- log of the app"
   grep -E "AndroidRuntime|TestRunner|WebView|chromium|cr_|ActivityManager.*(ANR|died|Killing).*printnest|PrintSpooler|PrintManager|Choreographer|JavaBinder|System.err" "$OUT/logcat.txt" | grep -v "InputDispatcher\|WindowManager" | tail -n 250 | cut -c1-260
 fi

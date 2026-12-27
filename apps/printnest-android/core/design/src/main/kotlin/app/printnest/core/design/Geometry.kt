@@ -223,9 +223,9 @@ data class Crop(val zoom: Float = 1f, val dx: Float = 0f, val dy: Float = 0f) {
     fun place(box: Box, aspect: Float): Box {
         val scale = maxOf(box.w / aspect, box.h) * zoom.coerceIn(1f, 8f)
         val w = scale * aspect
-        // The photo may be moved only as far as it covers the frame.
-        val spareX = (w - box.w) / 2
-        val spareY = (scale - box.h) / 2
+        // The photo may be moved only as far as it covers the frame. Rounding can make a photo that just fits a hair too small.
+        val spareX = ((w - box.w) / 2).coerceAtLeast(0f)
+        val spareY = ((scale - box.h) / 2).coerceAtLeast(0f)
         return Box(box.cx - w / 2 + (dx * box.w).coerceIn(-spareX, spareX), box.cy - scale / 2 + (dy * box.h).coerceIn(-spareY, spareY), w, scale)
     }
 }

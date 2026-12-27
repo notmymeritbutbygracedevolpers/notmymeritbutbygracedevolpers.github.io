@@ -89,6 +89,31 @@ class DesignTest {
         }
     }
 
+    /** A photo of exactly the shape of its frame is a hair smaller after rounding. That stopped the drawing of a whole page once. */
+    @Test fun roundingNeverStopsAPhoto() {
+        for (n in 1..4_000) {
+            val box = Box(n * 0.37f, n * 0.11f, 3f + n * 0.0713f, 2f + n * 0.0531f)
+            for (zoom in listOf(1f, 1.0000001f, 3f)) for (aspect in listOf(box.w / box.h, 4f / 3, 0.7071f)) {
+                val p = Crop(zoom, 0.3f, -0.3f).place(box, aspect)
+                assertTrue("$box $aspect $p", p.x <= box.x + 0.01f && p.right >= box.right - 0.01f && p.y <= box.y + 0.01f && p.bottom >= box.bottom - 0.01f)
+            }
+        }
+    }
+
+    @Test fun namesStayClearOfTheWreath() {
+        var seen = 0
+        for (t in Memorials.ALL) for (sheet in listOf(Sheets.A4.turned, Sheets.CARD_4X6.turned)) {
+            val items = t.on(sheet).pages[0].items
+            val name = items.filterIsInstance<TextItem>().first { it.role.contains("Name") }.frame
+            for (wreath in items.filterIsInstance<ArtItem>().filter { it.art == Ornament.WREATH || it.art == Ornament.LAUREL }) {
+                assertTrue("${t.id}: ${name.x} ${wreath.frame}", name.x >= wreath.frame.x + wreath.frame.w - 0.5f)
+                seen++
+            }
+            for (photo in items.filterIsInstance<PhotoItem>()) if (photo.frame.y < name.y + name.h && name.y < photo.frame.y + photo.frame.h) assertTrue(t.id, name.x >= photo.frame.x + photo.frame.w)
+        }
+        assertTrue("$seen", seen >= 6)
+    }
+
     @Test fun turnedPartsAreFoundWithAFinger() {
         val f = Frame(10f, 10f, 40f, 10f, 90f)
         assertTrue(f.holds(30f, 30f))

@@ -18,12 +18,12 @@
     <string name="design_middle">Middle</string>
     <string name="design_straight">Straight</string>
     <string name="design_all_pages">On all pages</string>
+    <string name="design_my_days">My days</string>
     <string name="design_fill_photos">Fill in photos</string>
     <string name="design_text">Text</string>
     <string name="design_photo">Photo</string>
     <string name="design_drawing">Drawing</string>
     <string name="design_code">Code</string>
-    <string name="design_my_days">My days</string>
     <string name="design_background">Background</string>
     <string name="design_copy_page">Copy page</string>
     <string name="design_delete_page">Delete page</string>
@@ -72,6 +72,8 @@
     <string name="design_week_starts_sunday">Week starts on Sunday</string>
     <string name="design_week_starts_monday">Week starts on Monday</string>
     <string name="design_republic_day_christmas_others_add">Republic Day, Christmas and others. Add your own days later.</string>
+    <string name="design_name_house_street_town_pin">Your name\nHouse and street\nTown, PIN code</string>
+    <string name="design_name_house_street_town_pin_2">Name\nHouse and street\nTown, PIN code</string>
     <string name="design_make_labels">Make the labels</string>
     <string name="design_from_address_kept_next_time">From: your address. It is kept for next time.</string>
     <string name="design_remove">Remove</string>

@@ -113,7 +113,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     /** Makes the file as small as [goal] bytes, or as small as it gets without any loss when there is no goal. */
     fun shrink(goal: Long?, pictures: Boolean) = work { document, source ->
         var result: Squeezed? = null
-        val small = documents.create(name(document, "small"), DocumentKind.PDF) { out -> withContext(Dispatchers.Default) { result = PdfSqueeze.run(source, out, goal, pictures) { p -> progress(p) } } }
+        val small = documents.create(name(document, "small"), DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.Default) { result = PdfSqueeze.run(source, out, goal, pictures) { p -> progress(p) } } }
         val r = checkNotNull(result)
         Made(small.title, listOf(documents.pdf(small.id)), FileChoice.PDF, small, r.before, r.reached, r.way == SqueezeWay.TIDIED || r.way == SqueezeWay.SAME, r.way == SqueezeWay.PAGES)
     }
@@ -193,7 +193,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
 
     /** Lays invisible letters over scanned pages, so that they can be searched and copied. */
     fun read() = work { document, source ->
-        val done = documents.create(name(document, "searchable"), DocumentKind.PDF) { out ->
+        val done = documents.create(name(document, "searchable"), DocumentKind.PDF, own = true) { out ->
             withContext(Dispatchers.Default) {
                 val plain = PdfText.read(source)
                 PDDocument.load(source).use { pdf ->
@@ -226,7 +226,7 @@ class ToolsViewModel @Inject constructor(private val importer: DocumentImporter,
     fun number() = change("numbered") { _, source, out -> PdfOutput.pageNumbers(source, out) }
 
     private fun change(suffix: String, action: (PreparedDocument, File, File) -> Unit) = work { document, source ->
-        val done = documents.create(name(document, suffix), DocumentKind.PDF) { out -> withContext(Dispatchers.IO) { action(document, source, out) } }
+        val done = documents.create(name(document, suffix), DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { action(document, source, out) } }
         remember(done)
         Made(done.title, listOf(documents.pdf(done.id)), FileChoice.PDF, done)
     }

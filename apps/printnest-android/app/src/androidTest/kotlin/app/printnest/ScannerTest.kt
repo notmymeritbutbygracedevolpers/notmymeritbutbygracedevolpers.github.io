@@ -45,7 +45,9 @@ class ScannerTest {
         walk.wait("Scan with the camera")
         walk.shot("01-hub")
         walk.tap("Scan with the camera")
-        // Android asks once whether the app may use the camera.
+        // The app says first what the camera is for. Then Android asks once.
+        walk.waitForOne("Continue", "Close the camera")
+        if (walk.shows("Continue")) walk.tap("Continue")
         val end = System.currentTimeMillis() + 60_000
         while (!walk.names("Close the camera") && System.currentTimeMillis() < end) walk.outside("(while using the app|allow|only this time)", 2)?.click()
         walk.waitForName("Close the camera")
@@ -118,7 +120,7 @@ class ScannerTest {
         walk.tap("Save or send")
         walk.wait("Save on this phone")
         walk.shot("15-send")
-        back()
+        walk.closeSheet()
         walk.tap("Print")
         walk.wait(PREVIEW, 60)
         walk.shot("16-print")

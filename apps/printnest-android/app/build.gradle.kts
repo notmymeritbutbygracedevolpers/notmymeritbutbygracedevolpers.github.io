@@ -31,6 +31,10 @@ android {
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Reading scans needs machine code for each kind of processor. Phones have the first two, the test phones the third.
+        ndk {
+            abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -81,6 +85,10 @@ android {
     }
 
     packaging {
+        jniLibs {
+            // Packed, the app is half as large to download and to send on.
+            useLegacyPackaging = true
+        }
         resources {
             excludes += setOf("META-INF/AL2.0", "META-INF/LGPL2.1", "META-INF/*.version", "META-INF/versions/9/OSGI-INF/**")
         }

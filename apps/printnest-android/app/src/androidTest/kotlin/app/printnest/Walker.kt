@@ -1,6 +1,8 @@
 package app.printnest
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -37,6 +39,9 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
     fun wait(text: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { shows(text) }
     fun waitForName(description: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { names(description) }
 
+    /** The first of these that is a text or the name of a picture. */
+    fun waitForOne(vararg words: String, seconds: Long = 30) = app.waitUntil(seconds * 1000) { words.any { shows(it) || names(it) } }
+
     fun shot(name: String) {
         app.waitForIdle()
         Thread.sleep(700)
@@ -47,17 +52,18 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
 
     /** The action is called directly, because the floating bar can cover the middle of a tile. */
     fun tap(text: String) {
-        reach(text)
+        find(text)
         button(text).performSemanticsAction(SemanticsActions.OnClick)
         app.waitForIdle()
     }
 
-    /** What is further down on a long page only exists after scrolling there, as for a person. */
-    private fun reach(text: String) {
-        val end = System.currentTimeMillis() + 30_000
+    /** Waits for [text] and scrolls down to it. What is further down on a long page only exists after scrolling there. */
+    fun find(text: String, seconds: Long = 30) {
+        val end = System.currentTimeMillis() + seconds * 1000
         while (!shows(text)) {
             app.waitForIdle()
-            val pages = app.onAllNodes(hasScrollToNodeAction())
+            // Rows of small page pictures also scroll, but sideways, and moving them would change what is picked.
+            val pages = app.onAllNodes(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
             for (i in pages.fetchSemanticsNodes(atLeastOneRootRequired = false).indices) {
                 try {
                     pages[i].performScrollToNode(hasText(text))
@@ -75,6 +81,14 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
     fun press(description: String) {
         waitForName(description)
         app.onAllNodes(hasContentDescription(description, substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        app.waitForIdle()
+    }
+
+    /** A sheet or a menu is a window of its own, so it is Android's Back that closes it, not the page below. */
+    fun closeSheet() {
+        device.pressBack()
+        app.waitForIdle()
+        Thread.sleep(600)
         app.waitForIdle()
     }
 

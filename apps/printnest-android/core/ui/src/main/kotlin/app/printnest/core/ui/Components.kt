@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -329,10 +330,13 @@ fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             Glyph(icon)
             Spacer(Modifier.width(10.dp))
         }
-        Text(text, style = MaterialTheme.typography.titleMedium)
+        // One word stays in one piece. Only between words a new line may begin.
+        val words = ' ' in text
+        Text(text, style = MaterialTheme.typography.titleMedium, softWrap = words, maxLines = if (words) 2 else 1)
     }
     val m = modifier.heightIn(min = 56.dp)
-    if (tonal) FilledTonalButton(onClick, m, enabled, content = content) else Button(onClick, m, enabled, content = content)
+    val inside = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+    if (tonal) FilledTonalButton(onClick, m, enabled, contentPadding = inside, content = content) else Button(onClick, m, enabled, contentPadding = inside, content = content)
 }
 
 /** A small coloured state label. */

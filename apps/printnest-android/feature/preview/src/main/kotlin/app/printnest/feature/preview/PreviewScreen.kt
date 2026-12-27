@@ -187,7 +187,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
                 if (maxWidth >= 720.dp) {
                     Row(Modifier.fillMaxSize()) {
                         Column(Modifier.weight(1.15f).fillMaxHeight()) {
-                            DocumentChips(state, viewModel, add)
+                            DocumentChips(state, viewModel, add) { links.view(document.id) }
                             Pages(state, viewModel, pager, Modifier.weight(1f).fillMaxWidth(), large)
                         }
                         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -198,7 +198,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
                 } else {
                     // One long page. The picture of the paper is large, and what a policy needs stands above it.
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DocumentChips(state, viewModel, add)
+                        DocumentChips(state, viewModel, add) { links.view(document.id) }
                         if (state.policy != null) Box(Modifier.padding(horizontal = 16.dp)) { policy() }
                         val extra = if (state.pageSizes.size > 1) 150.dp else 24.dp
                         Pages(state, viewModel, pager, Modifier.fillMaxWidth().height((room * 0.5f).coerceIn(240.dp, 460.dp) + extra), large)
@@ -213,7 +213,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
 
 /** The documents of this job. Another one can be added, and each has settings of its own. */
 @Composable
-private fun DocumentChips(state: PreviewState, viewModel: PreviewViewModel, onAdd: () -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun DocumentChips(state: PreviewState, viewModel: PreviewViewModel, onAdd: () -> Unit, onView: () -> Unit) = Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     if (state.documents.size > 1) state.documents.forEachIndexed { i, d ->
         InputChip(
             i == state.current, { viewModel.show(i) }, { Text(d.title, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 150.dp)) }, leadingIcon = { Glyph(Ui.drawable.ic_description, size = 18.dp) },
@@ -221,6 +221,7 @@ private fun DocumentChips(state: PreviewState, viewModel: PreviewViewModel, onAd
         )
     }
     AssistChip(onAdd, { Text(stringResource(R.string.preview_add_document)) }, leadingIcon = { Glyph(Ui.drawable.ic_add, size = 18.dp) }, shape = CircleShape)
+    AssistChip(onView, { Text(stringResource(R.string.preview_read_copy_text_edit)) }, leadingIcon = { Glyph(Ui.drawable.ic_edit_document, size = 18.dp) }, shape = CircleShape)
 }
 
 @Composable

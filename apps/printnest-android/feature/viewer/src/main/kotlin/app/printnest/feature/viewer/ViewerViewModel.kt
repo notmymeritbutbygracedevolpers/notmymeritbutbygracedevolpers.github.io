@@ -204,7 +204,7 @@ class ViewerViewModel @Inject constructor(
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             try {
-                val next = documents.create(document.title, DocumentKind.PDF) { out -> withContext(Dispatchers.IO) { change(documents.pdf(id), out) } }
+                val next = documents.create(document.title, DocumentKind.PDF, own = true) { out -> withContext(Dispatchers.IO) { change(documents.pdf(id), out) } }
                 recents.save(RecentEntity(next.id, next.title, next.kind.name, next.pageCount, System.currentTimeMillis()))
                 _state.update { it.copy(busy = false, result = next.id) }
             } catch (e: PrintException) {

@@ -4,12 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -110,9 +108,8 @@ class DesignsTest {
 
     private fun gallery(tile: String, words: String, picture: String) {
         walk.tap("Create")
-        app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(tile))
         walk.tap(tile)
-        walk.wait(words)
+        walk.find(words)
         Thread.sleep(3_000)
         walk.shot(picture)
     }
@@ -127,7 +124,7 @@ class DesignsTest {
         gallery("Addresses", "Classic", "03-addresses")
         back()
         gallery("Calendar", "Whole year", "04-calendar")
-        app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Modern shapes"))
+        walk.find("Modern shapes")
         Thread.sleep(3_000)
         walk.shot("05-calendar-styles")
         walk.tap("Photo on top")
@@ -137,11 +134,10 @@ class DesignsTest {
         walk.tap("My days")
         walk.wait("Add this day")
         walk.shot("07-my-days")
-        back()
+        walk.closeSheet()
         back()
         back()
         gallery("Funeral cards", "Upright", "08-memorials")
-        app.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText(Memorials.ALL[0].label))
         walk.tap(Memorials.ALL[0].label)
         walk.wait("Drawing", 60)
         Thread.sleep(2_000)

@@ -21,7 +21,6 @@ import app.printnest.core.model.Quality
 import app.printnest.print.service.CableState
 import app.printnest.render.ImageTools
 import java.net.Socket
-import java.util.regex.Pattern
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.printnest.core.model.ColorMode
 import app.printnest.core.model.PrintPart
 import app.printnest.core.model.PrintSettings
@@ -89,7 +90,7 @@ private fun PartLine(part: PrintPart, canColor: Boolean, onChange: (PrintPart) -
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Drop(color)
-        Text(if (color) stringResource(R.string.preview_colour_2) else stringResource(R.string.preview_black_white_2), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(if (color) stringResource(R.string.preview_colour_2) else stringResource(R.string.preview_black_white_2), style = MaterialTheme.typography.labelLarge, maxLines = 2, lineHeight = 16.sp, modifier = Modifier.weight(1f))
         if (canColor) Glyph(Ui.drawable.ic_swap_horiz, size = 18.dp, label = stringResource(R.string.preview_change))
     }
     Stepper(part.copies, { onChange(part.copy(copies = it)) }, 1..PrintSettings.MAX_COPIES, stringResource(R.string.preview_copies), onRemove = onRemove)

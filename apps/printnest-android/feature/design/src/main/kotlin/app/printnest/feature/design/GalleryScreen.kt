@@ -181,8 +181,11 @@ private fun ColumnScope.CalendarQuestions(state: GalleryState, viewModel: Galler
 private fun LazyGridScope.post(state: GalleryState, viewModel: GalleryViewModel) {
     wide("post") { Panel { PostQuestions(state, viewModel) } }
     if (state.columns == 0) items(PostStyle.entries, key = { it.name }) { style ->
-        val make = { app.printnest.core.design.Post.make(state.from, state.to.take(1), style, state.paper) }
-        Sample("post|${style.name}|${state.paper}|${state.from}|${state.to.take(1)}", style.label, state.paper, viewModel, make) { viewModel.change { it.copy(postStyle = style) }; viewModel.create(viewModel.post().copy(name = "Address")) }
+        // Before anything is typed, example words show what each style looks like. They are only in this small picture.
+        val from = state.from.ifBlank { stringResource(R.string.design_name_house_street_town_pin) }
+        val to = state.to.firstOrNull() ?: stringResource(R.string.design_name_house_street_town_pin_2)
+        val make = { app.printnest.core.design.Post.make(from, listOf(to), style, state.paper) }
+        Sample("post|${style.name}|${state.paper}|$from|$to", style.label, state.paper, viewModel, make) { viewModel.change { it.copy(postStyle = style) }; viewModel.create(viewModel.post().copy(name = "Address")) }
     } else wide("labels") { BigButton(stringResource(R.string.design_make_labels), { viewModel.create(viewModel.post()) }, Modifier.fillMaxWidth(), enabled = state.to.isNotEmpty(), icon = Ui.drawable.ic_check) }
 }
 

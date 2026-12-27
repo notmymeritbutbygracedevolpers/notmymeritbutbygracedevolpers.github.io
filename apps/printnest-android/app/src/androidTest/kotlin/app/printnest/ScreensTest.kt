@@ -129,7 +129,7 @@ class ScreensTest {
 
     private fun fullScreen() {
         walk.press("Full screen")
-        walk.wait("1 of 2")
+        walk.waitFor("1 of 2")
         Thread.sleep(1_500)
         walk.shot("14-preview-full")
         walk.press("Leave full screen")

@@ -16,8 +16,11 @@ object Memorials {
     private const val FUNERAL = "\u0D38\u0D02\u0D38\u0D4D\u0D15\u0D3E\u0D30\u0D02: \u0D24\u0D40\u0D2F\u0D24\u0D3F, \u0D26\u0D3F\u0D35\u0D38\u0D02, \u0D38\u0D2E\u0D2F\u0D02\n\u0D38\u0D4D\u0D25\u0D32\u0D02"
     private const val GRIEF = "\u0D26\u0D41\u0D03\u0D16\u0D3E\u0D7C\u0D24\u0D4D\u0D24\u0D30\u0D3E\u0D2F \u0D15\u0D41\u0D1F\u0D41\u0D02\u0D2C\u0D3E\u0D02\u0D17\u0D19\u0D4D\u0D19\u0D7E"
 
-    /** The places of a card. They follow its shape: tall cards are set one below the other, wide ones side by side. */
-    private class Places(b: Board, photoShare: Float = 1f) {
+    /**
+     * The places of a card. They follow its shape: tall cards are set one below the other, wide ones side by side.
+     * [rim] says how much wider the flowers around the photo are than the photo, and [start] where the words of a wide card begin at the earliest.
+     */
+    private class Places(b: Board, photoShare: Float = 1f, rim: Float = 1f, start: Float = 0f) {
         val wide = b.w > b.h * 1.18f
         val u = b.unit
         val photo: Box
@@ -35,7 +38,8 @@ object Memorials {
                 val pw = ph * 0.8f
                 val left = w * 0.06f + (w * 0.36f - pw).coerceAtLeast(0f) / 2
                 photo = Box(left, h * 0.42f - ph / 2, pw, ph)
-                val x = photo.right + w * 0.035f
+                // The words keep clear of the photo and of the flowers around it.
+                val x = maxOf(photo.right + if (rim > 1f) pw * (rim - 1f) / 2 + w * 0.012f else w * 0.035f, w * start)
                 val room = w * 0.96f - x
                 title = Box(x, h * 0.07f, room, h * 0.2f)
                 name = Box(x, h * 0.3f, room, h * 0.17f)
@@ -92,7 +96,7 @@ object Memorials {
 
     val ALL: List<Template> = listOf(
         card("roses", "Roses", Paint(listOf(Tint.WHITE, Tint.of(0xFBF1F3)))) {
-            val p = Places(this, 0.92f)
+            val p = Places(this, 0.92f, rim = 1.36f)
             around(p, Ornament.WREATH, 1.36f)
             portrait(p)
             around(p, Ornament.RING, 1.045f)
@@ -131,7 +135,7 @@ object Memorials {
             words(p, Colors(listOf(Tint.of(0xFFE082), Tint.of(0xFFB300)), Tint.WHITE, Tint.of(0xE4DCF2), listOf(Tint.of(0xB8860B), Tint.of(0xE0B040)), Tint.of(0x1B1200)), outline = 0)
         },
         card("classic", "Black and white", Paint(Tint.WHITE)) {
-            val p = Places(this, 0.94f)
+            val p = Places(this, 0.94f, rim = 1.32f)
             val m = unit * 0.03f
             form(m, m, w - 2 * m, h - 2 * m, null, unit * 0.02f, Tint.BLACK, unit * 0.008f)
             form(m * 1.5f, m * 1.5f, w - 3 * m, h - 3 * m, null, unit * 0.014f, Tint.BLACK, unit * 0.0025f)
@@ -192,7 +196,7 @@ object Memorials {
             words(p, Colors(listOf(Tint.WHITE), if (p.wide) Tint.WHITE else Tint.of(0x2B1238), if (p.wide) Tint.WHITE else Tint.of(0x3A1838), listOf(Tint.of(0x2B1238), Tint.of(0x5A2350))), outline = 0)
         },
         card("laurel", "Quiet leaves", Paint(Tint.WHITE)) {
-            val p = Places(this, 0.88f)
+            val p = Places(this, 0.88f, rim = 1.4f)
             art(Ornament.LEAVES, w - unit * 0.45f, h * 0.0f, unit * 0.45f, unit * 0.6f, Tint.of(0xA5B68D), Tint.of(0xD6E0C6), angle = 180f, opacity = 0.6f)
             around(p, Ornament.LAUREL, 1.42f)
             portrait(p, border = Paint(Tint.of(0x7A8F3C)), width = 0.006f)
@@ -211,7 +215,7 @@ object Memorials {
             words(p, Colors(listOf(Tint.of(0x5A1A68), Tint.of(0x9C3FB0)), Tint.of(0x35103E), Tint.of(0x51405A), emptyList(), Tint.of(0x5A1A68)), titleBox = if (p.wide) p.title else Box(w * 0.2f, p.title.y + h * 0.03f, w * 0.6f, p.title.h * 0.8f))
         },
         card("ribbon", "Red ribbon", Paint(listOf(Tint.of(0xFFFFFF), Tint.of(0xF1F1F1)))) {
-            val p = Places(this, 0.92f)
+            val p = Places(this, 0.92f, rim = 1.24f)
             around(p, Ornament.WREATH_LOW, 1.34f, Tint.of(0xFFFFFF), Tint.of(0xF7D046))
             portrait(p, border = Paint(Tint.of(0xB71C1C)), width = 0.016f)
             val t = p.title
@@ -228,7 +232,7 @@ object Memorials {
             words(p, Colors(listOf(Tint.of(0x1A3A8F), Tint.of(0x4F74D9)), Tint.of(0x0E1F4D), Tint.of(0x36425F), listOf(Tint.of(0x1A3A8F), Tint.of(0x3F5FBF))), Words(YEAR, strip = GRIEF), titleFace = Face.GAYATHRI)
         },
         card("couple", "Two people", Paint(listOf(Tint.of(0xFFFDF7), Tint.of(0xF3E6CF)))) {
-            val p = Places(this, 0.86f)
+            val p = Places(this, 0.86f, start = 0.49f)
             val pw = if (p.wide) w * 0.2f else w * 0.4f
             val ph = pw * 1.22f
             val y = if (p.wide) h * 0.42f - ph / 2 else h * 0.4f - ph / 2
