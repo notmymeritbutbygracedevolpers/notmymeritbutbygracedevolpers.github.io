@@ -1,12 +1,13 @@
 package app.printnest.print.service
 
 import android.content.Context
+import android.hardware.usb.UsbDevice
 import app.printnest.core.data.PrinterRepository
 import app.printnest.core.model.ConnectionType
 import app.printnest.core.model.DirectCapabilities
 import app.printnest.core.model.DiscoveredPrinter
-import app.printnest.core.model.LanguageGuess
 import app.printnest.core.model.LanguageDetector
+import app.printnest.core.model.LanguageGuess
 import app.printnest.core.model.LinkFactory
 import app.printnest.core.model.PageLanguage
 import app.printnest.core.model.PrintError
@@ -31,11 +32,11 @@ import app.printnest.print.net.TcpLinkFactory
 import app.printnest.print.transport.BleLinkFactory
 import app.printnest.print.transport.BluetoothLinkFactory
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runInterruptible
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 
 data class ProbedPrinter(val endpoint: PrinterEndpoint, val capabilities: PrinterCapabilities, val certificate: String?)
 
@@ -58,7 +59,7 @@ class PrinterGateway @Inject constructor(
     /** Wi-Fi Direct printers get a normal network address once their group is joined. Others are returned unchanged. */
     suspend fun reachable(endpoint: PrinterEndpoint): PrinterEndpoint {
         if (endpoint.type == ConnectionType.USB || endpoint.type == ConnectionType.USB_IPP) {
-            val device = discovery.usb.find(endpoint) ?: throw PrintException(PrintError.UsbUnplugged)
+            val device = onCable(endpoint)
             if (!discovery.usb.requestPermission(device)) throw PrintException(PrintError.UsbPermissionDenied)
             return endpoint
         }
@@ -100,7 +101,7 @@ class PrinterGateway @Inject constructor(
             DirectCapabilities.of(language, model, known?.color ?: hint?.color, if (language == null) (guess as? LanguageGuess.HostBased)?.name ?: hint?.hostBasedLanguage else null)
         }
         ConnectionType.USB -> {
-            val found = discovery.usb.find(endpoint)?.let { discovery.cable.describe(it) } ?: throw PrintException(PrintError.UsbUnplugged)
+            val found = discovery.cable.describe(onCable(endpoint))
             DirectCapabilities.of(found.language, found.makeAndModel, found.color, found.hostBasedLanguage)
         }
         else -> DirectCapabilities.of(hint?.language ?: PageLanguage.ESC_POS, hint?.name.orEmpty(), color = false)
@@ -126,7 +127,13 @@ class PrinterGateway @Inject constructor(
 
     private fun askStatus(printer: Printer): PrinterStatus = IppMapping.status(client(printer, links(printer)).getPrinterAttributes(STATUS_ATTRIBUTES))
 
+    private fun onCable(endpoint: PrinterEndpoint): UsbDevice {
+        if (!discovery.usb.on.value) throw PrintException(PrintError.UsbSwitchedOff)
+        return discovery.usb.find(endpoint) ?: throw PrintException(PrintError.UsbUnplugged)
+    }
+
     private fun cableStatus(printer: Printer): PrinterStatus {
+        if (!discovery.usb.on.value) return PrinterStatus(PrinterState.OFFLINE, message = PrintError.UsbSwitchedOff.nextStep)
         val device = discovery.usb.find(printer.endpoint) ?: return PrinterStatus(PrinterState.OFFLINE, message = PrintError.UsbUnplugged.nextStep)
         if (!discovery.usb.hasPermission(device)) return PrinterStatus(PrinterState.UNKNOWN)
         if (printer.endpoint.isIpp) return askStatus(printer)

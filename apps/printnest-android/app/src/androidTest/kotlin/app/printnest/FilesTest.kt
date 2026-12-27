@@ -31,7 +31,7 @@ class FilesTest {
         val file = checkNotNull(walk.outside("Ward-report(\\.pdf)?", 40)) { "Android's list does not show the download" }
         Support.screenshot("30-android-downloads")
         file.click()
-        walk.wait("Copies", 60)
+        walk.wait(PREVIEW, 60)
     }
 
     /** The user connects a folder once. After that its newest files are in the app, on Home too. */
@@ -58,7 +58,7 @@ class FilesTest {
         walk.shot("34-home-files")
         app.onAllNodesWithText("Timetable.pdf").onFirst().assertIsDisplayed()
         walk.tap("Timetable.pdf")
-        walk.wait("Copies", 60)
+        walk.wait(PREVIEW, 60)
     }
 
     /** Android's own photo picker. Older versions of Android show their file list instead. */

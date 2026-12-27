@@ -120,7 +120,7 @@ class ScannerTest {
         walk.shot("15-send")
         back()
         walk.tap("Print")
-        walk.wait("Copies", 60)
+        walk.wait(PREVIEW, 60)
         walk.shot("16-print")
     }
 

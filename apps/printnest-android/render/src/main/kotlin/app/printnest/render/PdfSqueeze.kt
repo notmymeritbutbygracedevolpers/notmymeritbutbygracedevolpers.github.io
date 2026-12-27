@@ -1,6 +1,7 @@
 package app.printnest.render
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
@@ -20,6 +21,7 @@ import com.tom_roush.pdfbox.cos.COSObject
 import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.ByteArrayOutputStream
@@ -242,10 +244,10 @@ object PdfSqueeze {
 
     /** The photo at a step, or null when it would not get smaller. */
     private fun pack(p: Photo, step: Step): ByteArray? = p.packed.getOrPut(step) {
-        val bitmap = decode(p.image) ?: return@getOrPut null
+        val scale = if (p.dpi > step.dpi) step.dpi / p.dpi else 1f
+        val bitmap = decode(p.image, 1 / scale) ?: return@getOrPut null
         try {
-            val scale = if (p.dpi > step.dpi) step.dpi / p.dpi else 1f
-            val small = if (scale < 0.98f) Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt().coerceAtLeast(8), (bitmap.height * scale).roundToInt().coerceAtLeast(8), true) else bitmap
+            val small = if (scale < 0.98f) Bitmap.createScaledBitmap(bitmap, (p.image.width * scale).roundToInt().coerceAtLeast(8), (p.image.height * scale).roundToInt().coerceAtLeast(8), true) else bitmap
             val bytes = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, step.quality, it) }.toByteArray()
             if (small !== bitmap) small.recycle()
             bytes.takeIf { it.size < p.length }
@@ -255,8 +257,8 @@ object PdfSqueeze {
     }
 
     private fun replace(stream: COSStream, jpeg: ByteArray, image: PDImageXObject, step: Step) {
-        val size = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        android.graphics.BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, size)
+        val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, size)
         if (size.outWidth <= 0) throw IOException("A photo could not be packed at ${step.dpi} dpi, ${image.width} dots wide")
         stream.createRawOutputStream().use { it.write(jpeg) }
         stream.setItem(COSName.FILTER, COSName.DCT_DECODE)
@@ -268,19 +270,30 @@ object PdfSqueeze {
         stream.removeItem(COSName.DECODE)
     }
 
-    /** Null for kinds of photos that are better left alone, such as those for printing presses in four colours. */
-    private fun decode(image: PDImageXObject): Bitmap? = try {
+    /**
+     * A fresh copy of the photo, which the caller throws away again. A photo that has [spare] times as many dots as needed is
+     * read with fewer of them, which saves time and memory. Null for kinds of photos that are better left alone, such as those
+     * for printing presses in four colours.
+     */
+    private fun decode(image: PDImageXObject, spare: Float): Bitmap? = try {
         val parts = image.colorSpace.numberOfComponents
         val stream = image.cosObject as COSStream
         when {
             parts != 1 && parts != 3 || stream.containsKey(COSName.DECODE) -> null
+            stream.filters == COSName.DCT_DECODE -> jpeg(stream, spare)
             isPlain(stream) && image.colorSpace.name.let { it != "Indexed" && it != "Separation" && it != "Lab" } -> stream.createInputStream().use { rows(it, image.width, image.height, parts) }
-            else -> image.image
+            // The library keeps the picture of an object once it is decoded. A new object gives a picture of our own.
+            else -> PDImageXObject(PDStream(stream), null).image
         }
     } catch (_: IOException) {
         null
     } catch (_: UnsupportedOperationException) {
         null
+    }
+
+    private fun jpeg(stream: COSStream, spare: Float): Bitmap? {
+        val data = stream.createRawInputStream().use { it.readBytes() }
+        return BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = Integer.highestOneBit(spare.toInt().coerceIn(1, 16)) })
     }
 
     private fun isPlain(stream: COSStream): Boolean = when (val f = stream.filters) {

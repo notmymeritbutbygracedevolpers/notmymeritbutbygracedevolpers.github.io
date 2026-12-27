@@ -296,7 +296,7 @@ class PipelineTest {
 
     /** Printed sizes have to be right to within one millimetre. */
     @Test
-    fun templatesHaveTrueSizes() = runBlocking {
+    fun templatesHaveTrueSizes() = runBlocking<Unit> {
         val designs = Support.hooks.designs()
         val id = designs.newId()
         val photo = Bitmap.createBitmap(350, 450, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }

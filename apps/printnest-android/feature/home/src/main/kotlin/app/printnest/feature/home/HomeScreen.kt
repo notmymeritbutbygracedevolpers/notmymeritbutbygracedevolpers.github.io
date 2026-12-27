@@ -82,10 +82,10 @@ import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.Panel
+import app.printnest.core.ui.QuickGrid
 import app.printnest.core.ui.SectionTitle
 import app.printnest.core.ui.TabHeader
 import app.printnest.core.ui.Tag
-import app.printnest.core.ui.TileGrid
 import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.halftone
 import app.printnest.print.service.CableState
@@ -122,14 +122,15 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     GoOn(import, viewModel.opener, links.document, links.photos)
 
-    val tiles = listOf(
-        TileSpec(Ui.drawable.ic_picture_as_pdf, stringResource(R.string.home_pdf), stringResource(R.string.home_newest_downloads_first)) { files.launch(OpenFiles.Request(OpenFiles.PDF, downloads = true)) },
-        TileSpec(Ui.drawable.ic_photo_library, stringResource(R.string.home_photos), stringResource(R.string.home_one_or_many_page)) { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-        TileSpec(Ui.drawable.ic_folder_open, stringResource(R.string.home_files), stringResource(R.string.home_word_excel_slides_text), links.files),
-        TileSpec(Ui.drawable.ic_document_scanner, stringResource(R.string.home_scan), stringResource(R.string.home_paper_clean_pdf)) { links.scan() },
-        TileSpec(Ui.drawable.ic_policy, stringResource(R.string.home_policy_cover), stringResource(R.string.home_read_check_print), links.cover),
-        TileSpec(Ui.drawable.ic_language, stringResource(R.string.home_web_page), stringResource(R.string.home_print_any_site)) { links.web() },
-        TileSpec(Ui.drawable.ic_merge, stringResource(R.string.home_pdf_tools), stringResource(R.string.home_shrink_split_convert_sign)) { links.tools() },
+    val quick = listOf(
+        TileSpec(Ui.drawable.ic_picture_as_pdf, stringResource(R.string.home_pdf), "") { files.launch(OpenFiles.Request(OpenFiles.PDF, downloads = true)) },
+        TileSpec(Ui.drawable.ic_photo_library, stringResource(R.string.home_photos), "") { photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+        TileSpec(Ui.drawable.ic_folder_open, stringResource(R.string.home_files), "", links.files),
+        TileSpec(Ui.drawable.ic_document_scanner, stringResource(R.string.home_scan), "") { links.scan() },
+        TileSpec(Ui.drawable.ic_policy, stringResource(R.string.home_policy_cover), "", links.cover),
+        TileSpec(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.home_photo_page), "", links.photos),
+        TileSpec(Ui.drawable.ic_merge, stringResource(R.string.home_pdf_tools), "") { links.tools() },
+        TileSpec(Ui.drawable.ic_language, stringResource(R.string.home_web_page), "") { links.web() },
     )
 
     LazyVerticalGrid(
@@ -142,6 +143,7 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
         if (problem != null) wide("problem") { ProblemCard(viewModel) }
         val going = run?.takeIf { !it.finished }
         if (going != null) wide("run") { RunCard(going, links) } else if (active.isNotEmpty()) wide("active") { ActiveJob(active, links.queue) }
+        wide("quick") { QuickGrid(quick) }
         // What was used or has arrived last comes first, because that is what most people print.
         if (recent.isNotEmpty() || near.found.isNotEmpty()) {
             wide("recent-title") {
@@ -153,8 +155,6 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
             wide("recent") { RecentStrip(recent, near.found, viewModel, links.document) }
         }
         if (asking) wide("files") { AskForFiles(viewModel) }
-        wide("print-title") { SectionTitle(stringResource(R.string.home_what_do_want_print)) }
-        wide("tiles") { TileGrid(tiles) }
         wide("make-title") { SectionTitle(stringResource(R.string.home_make_something)) }
         wide("make") { Makers(links) { writing = true } }
     }
@@ -191,9 +191,10 @@ private enum class Lamp { GREEN, RED, WAITING }
 @Composable
 private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cable: CableState, links: HomeLinks, viewModel: HomeViewModel) {
     val extras = LocalExtras.current
+    val byCable = printer?.endpoint?.type == ConnectionType.USB || printer?.endpoint?.type == ConnectionType.USB_IPP
     val lamp = when {
         cable is CableState.Connecting || !loaded -> Lamp.WAITING
-        cable is CableState.NeedsPermission || cable is CableState.NotUnderstood || printer == null -> Lamp.RED
+        cable is CableState.NeedsPermission || cable is CableState.NotUnderstood || printer == null || byCable && cable is CableState.Off -> Lamp.RED
         status == null -> Lamp.WAITING
         status.alerts.any { it.blocking } || status.state == PrinterState.OFFLINE || status.state == PrinterState.STOPPED -> Lamp.RED
         else -> Lamp.GREEN
@@ -202,7 +203,7 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
         is CableState.NeedsPermission -> cable.name
         is CableState.Connecting -> cable.name
         is CableState.NotUnderstood -> cable.name
-        else -> printer?.displayName ?: stringResource(R.string.home_no_printer_yet)
+        else -> printer?.displayName ?: if (loaded) stringResource(R.string.home_no_printer_yet) else ""
     }
     val words = when {
         !loaded -> ""
@@ -210,12 +211,12 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
         cable is CableState.Connecting -> stringResource(R.string.home_getting_printer_ready)
         cable is CableState.NotUnderstood -> stringResource(R.string.home_printnest_does_not_know_its)
         printer == null -> stringResource(R.string.home_connect_by_usb_cable_wi)
+        byCable && cable is CableState.Off -> stringResource(R.string.home_cable_printing_switched_off_below)
         status == null -> stringResource(R.string.home_checking)
         status.alerts.any { it.blocking } -> status.label
-        lamp == Lamp.RED && cable is CableState.Empty && (printer.endpoint.type == ConnectionType.USB || printer.endpoint.type == ConnectionType.USB_IPP) -> stringResource(R.string.home_plug_cable_switch_printer_otg)
-        lamp == Lamp.RED && cable is CableState.Off -> stringResource(R.string.home_cable_printing_switched_off_below)
+        lamp == Lamp.RED && byCable -> stringResource(R.string.home_plug_cable_switch_printer_otg)
         lamp == Lamp.RED -> stringResource(R.string.home_switch_check_connection)
-        cable is CableState.Ready -> stringResource(R.string.home_usb_cable)
+        byCable -> stringResource(R.string.home_usb_cable)
         else -> stringResource(R.string.home_network)
     }
     Column(
@@ -225,7 +226,7 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
             BigLamp(lamp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(when (lamp) { Lamp.GREEN -> stringResource(R.string.home_ready); Lamp.RED -> stringResource(R.string.home_not_ready); Lamp.WAITING -> stringResource(R.string.home_one_moment) }, style = MaterialTheme.typography.displaySmall, color = extras.onHero)
-                Text(name, style = MaterialTheme.typography.titleMedium, color = extras.onHero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (name.isNotEmpty()) Text(name, style = MaterialTheme.typography.titleMedium, color = extras.onHero, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.bodyMedium, color = extras.onHero.copy(alpha = 0.86f))
             }
         }
@@ -233,7 +234,7 @@ private fun Hero(loaded: Boolean, printer: Printer?, status: PrinterStatus?, cab
         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(extras.heroSoft).padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val on = cable !is CableState.Off
             Glyph(if (on) Ui.drawable.ic_usb else Ui.drawable.ic_usb_off, tint = extras.onHero)
-            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = links.usb)) {
+            Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = links.usb).padding(horizontal = 6.dp, vertical = 4.dp)) {
                 Text(stringResource(R.string.home_usb_cable_otg), style = MaterialTheme.typography.titleSmall, color = extras.onHero)
                 Text(if (on) stringResource(R.string.home_tap_help) else stringResource(R.string.home_off), style = MaterialTheme.typography.bodySmall, color = extras.onHero.copy(alpha = 0.8f))
             }
@@ -266,7 +267,8 @@ private fun HeroButtons(loaded: Boolean, printer: Printer?, cable: CableState, l
             cable is CableState.NeedsPermission -> Button(onAllow, tall, colors = yellow) { Text(stringResource(R.string.home_allow_connect), style = style) }
             cable is CableState.Connecting -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = Inks.Yellow)
             cable is CableState.NotUnderstood -> Button(links.addPrinter, tall, colors = yellow) { Text(stringResource(R.string.home_set_up), style = style) }
-            printer == null -> Button(links.addPrinter, tall, enabled = loaded, colors = yellow) { Text(stringResource(R.string.home_add_printer), style = style) }
+            !loaded -> Unit
+            printer == null -> Button(links.addPrinter, tall, colors = yellow) { Text(stringResource(R.string.home_add_printer), style = style) }
             else -> OutlinedButton({ links.printer(printer.id) }, tall, colors = quiet) { Text(stringResource(R.string.home_printer_details), style = style) }
         }
     }
@@ -330,7 +332,7 @@ private fun ProblemCard(viewModel: HomeViewModel) {
 @Composable
 private fun Makers(links: HomeLinks, onNote: () -> Unit) {
     val makers = listOf(
-        Maker(PHOTO_PAGE, Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.home_photo_page)), Maker("passport", Ui.drawable.ic_id_card, stringResource(R.string.home_passport_photos)), Maker("idcard", Ui.drawable.ic_badge, stringResource(R.string.home_card_copies)), Maker("memorial", Ui.drawable.ic_local_florist, stringResource(R.string.home_funeral_cards)),
+        Maker("passport", Ui.drawable.ic_id_card, stringResource(R.string.home_passport_photos)), Maker("idcard", Ui.drawable.ic_badge, stringResource(R.string.home_card_copies)), Maker("memorial", Ui.drawable.ic_local_florist, stringResource(R.string.home_funeral_cards)),
         Maker("calendar", Ui.drawable.ic_calendar_month, stringResource(R.string.home_calendar)), Maker("post", Ui.drawable.ic_mail, stringResource(R.string.home_addresses)), Maker(NOTE, Ui.drawable.ic_edit_note, stringResource(R.string.home_write_note)), Maker("cards", Ui.drawable.ic_contacts, stringResource(R.string.home_business_cards)),
         Maker("labels", Ui.drawable.ic_qr_code_2, stringResource(R.string.home_labels_codes)), Maker("postcard", Ui.drawable.ic_photo_prints, stringResource(R.string.home_postcard)), Maker("paper", Ui.drawable.ic_menu_book, stringResource(R.string.home_lined_paper)), Maker("banner", Ui.drawable.ic_campaign, stringResource(R.string.home_banner)),
         Maker("contacts", Ui.drawable.ic_call, stringResource(R.string.home_contact_list)), Maker("mine", Ui.drawable.ic_grid_view, stringResource(R.string.home_my_designs)),

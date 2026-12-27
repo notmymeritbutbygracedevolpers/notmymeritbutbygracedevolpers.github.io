@@ -44,7 +44,7 @@ class ShareTest {
         ActivityScenario.launch<MainActivity>(intent(Intent.ACTION_VIEW, "ten.pdf")).use { scenario ->
             wait("10 pages")
             compose.runOnUiThread { scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
-            wait("What do you want to print?")
+            wait(HOME)
             compose.onNodeWithContentDescription("Settings").performClick()
             wait("Print from other apps")
             context.startActivity(intent(Intent.ACTION_SEND, "sample.docx").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))

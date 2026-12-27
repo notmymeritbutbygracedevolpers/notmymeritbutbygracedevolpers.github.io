@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -179,7 +180,8 @@ private fun Reader(state: ViewerState, viewModel: ViewerViewModel, onBack: () ->
             }
             if (state.sizes.isNotEmpty()) {
                 Surface(Modifier.align(Alignment.BottomCenter).padding(12.dp), shape = CircleShape, color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.82f)) {
-                    Text(stringResource(R.string.viewer_text, list.firstVisibleItemIndex + 1, state.sizes.size), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
+                    val seen by remember { derivedStateOf { list.firstVisibleItemIndex + 1 } }
+                    Text(stringResource(R.string.viewer_text, seen, state.sizes.size), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }

@@ -4,10 +4,12 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -19,6 +21,10 @@ import java.util.regex.Pattern
 /** What the page says while papers are printed, and when all of them are with the printer. */
 const val PRINTING = "Your printer is working"
 const val PRINTED = "Everything is with the printer"
+
+/** Words that are always on the first page, and always in the preview. */
+const val HOME = "Policy cover"
+const val PREVIEW = "Add a document"
 
 /** Finds things on the screen and presses them. [prefix] is the start of the name of every picture that is kept. */
 class Walker(private val app: ComposeTestRule, private val prefix: String) {
@@ -41,9 +47,28 @@ class Walker(private val app: ComposeTestRule, private val prefix: String) {
 
     /** The action is called directly, because the floating bar can cover the middle of a tile. */
     fun tap(text: String) {
-        wait(text)
+        reach(text)
         button(text).performSemanticsAction(SemanticsActions.OnClick)
         app.waitForIdle()
+    }
+
+    /** What is further down on a long page only exists after scrolling there, as for a person. */
+    private fun reach(text: String) {
+        val end = System.currentTimeMillis() + 30_000
+        while (!shows(text)) {
+            app.waitForIdle()
+            val pages = app.onAllNodes(hasScrollToNodeAction())
+            for (i in pages.fetchSemanticsNodes(atLeastOneRootRequired = false).indices) {
+                try {
+                    pages[i].performScrollToNode(hasText(text))
+                    return
+                } catch (_: AssertionError) {
+                    // It is not in this list. The next one may have it, or it has not come yet.
+                }
+            }
+            if (System.currentTimeMillis() > end) throw AssertionError("'$text' is nowhere on the screen")
+            Thread.sleep(300)
+        }
     }
 
     /** Presses a button that has a picture instead of words. */

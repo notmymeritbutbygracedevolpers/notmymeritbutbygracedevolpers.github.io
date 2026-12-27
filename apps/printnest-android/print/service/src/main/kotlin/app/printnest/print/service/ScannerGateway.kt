@@ -71,7 +71,7 @@ class ScannerGateway @Inject constructor(private val discovery: DiscoveryManager
     private val certificates = ConcurrentHashMap<String, String>()
 
     /** The scanner on the cable first, then the scanners of the saved printers. */
-    val known: Flow<List<ScannerChoice>> = combine(discovery.usb.changes().onStart { emit(Unit) }, printers.printers) { _, saved -> listOfNotNull(cable()) + saved.mapNotNull { network(it) } }.distinctUntilChanged()
+    val known: Flow<List<ScannerChoice>> = combine(discovery.usb.changes().onStart { emit(Unit) }, discovery.usb.on, printers.printers) { _, _, saved -> listOfNotNull(cable()) + saved.mapNotNull { network(it) } }.distinctUntilChanged()
 
     fun cable(): ScannerChoice? = discovery.usb.scanner()?.let { ScannerChoice(discovery.usb.name(it), ScannerWay.CABLE) }
 
@@ -94,7 +94,7 @@ class ScannerGateway @Inject constructor(private val discovery: DiscoveryManager
     /** Connects to a scanner and asks what it can do. Throws [PrintException]. */
     suspend fun open(choice: ScannerChoice): GlassScanner {
         if (choice.way == ScannerWay.CABLE) {
-            val device = discovery.usb.scanner() ?: throw PrintException(PrintError.UsbUnplugged)
+            val device = discovery.usb.scanner() ?: throw PrintException(if (discovery.usb.on.value) PrintError.UsbUnplugged else PrintError.UsbSwitchedOff)
             if (!discovery.usb.requestPermission(device)) throw PrintException(PrintError.UsbPermissionDenied)
             return talking(choice) { epson(discovery.usb.scanWire(device), choice) }
         }

@@ -111,7 +111,7 @@ internal fun PagesPane(pile: ScanPile, state: ScanState, viewModel: ScanViewMode
                     }
                     Tools(page, pages, pager.currentPage, tool, viewModel) { tool = if (tool == it) Tool.NONE else it }
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        BigButton(stringResource(R.string.scan_keep_scanning), { if (state.glass != null) viewModel.go(ScanPlace.GLASS) else viewModel.go(ScanPlace.CAMERA) }, Modifier.weight(1f), icon = Ui.drawable.ic_add, tonal = true)
+                        BigButton(stringResource(R.string.scan_add_page), { if (state.glass != null) viewModel.go(ScanPlace.GLASS) else viewModel.go(ScanPlace.CAMERA) }, Modifier.weight(1f), icon = Ui.drawable.ic_add, tonal = true)
                         BigButton(stringResource(R.string.scan_done), { tool = Tool.DONE }, Modifier.weight(1f), icon = Ui.drawable.ic_check, enabled = !state.busy)
                     }
                 }

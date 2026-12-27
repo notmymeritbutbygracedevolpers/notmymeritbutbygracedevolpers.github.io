@@ -139,6 +139,33 @@ private fun TileCard(tile: TileSpec, index: Int, modifier: Modifier) {
     }
 }
 
+/** Square buttons with a word below, four or more next to each other, so that everything of every day is one tap away. */
+@Composable
+fun QuickGrid(tiles: List<TileSpec>, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val columns = (maxWidth / 104.dp).toInt().coerceIn(4, 8)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            tiles.withIndex().chunked(columns).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    row.forEach { (index, tile) -> QuickTile(tile, index, Modifier.weight(1f)) }
+                    repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickTile(tile: TileSpec, index: Int, modifier: Modifier) {
+    val (container, content) = LocalExtras.current.tiles.let { it[index % it.size] }
+    Column(
+        modifier.clip(MaterialTheme.shapes.large).clickable(role = Role.Button, onClick = tile.onClick).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(66.dp).clip(RoundedCornerShape(24.dp)).background(container).halftone(lerp(container, content, 0.16f), 9.dp), contentAlignment = Alignment.Center) { Glyph(tile.icon, size = 32.dp, tint = content) }
+        Text(tile.title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier.padding(start = 4.dp, top = 8.dp, bottom = 2.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
@@ -210,10 +237,13 @@ fun Pill(text: String, selected: Boolean, enabled: Boolean = true, @DrawableRes 
 }
 
 @Composable
-fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, label: String, modifier: Modifier = Modifier) {
+fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, label: String, modifier: Modifier = Modifier, onRemove: (() -> Unit)? = null) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > range.first) { Text("\u2212", style = MaterialTheme.typography.titleLarge) }
-        Text(value.toString(), Modifier.widthIn(min = 48.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+        // Below the smallest number there is nothing left, so the button takes the whole line away where that is possible.
+        if (onRemove != null && value == range.first) FilledTonalIconButton(onRemove) { Glyph(R.drawable.ic_delete, size = 20.dp, label = stringResource(R.string.ui_remove_of, label)) } else {
+            FilledTonalIconButton(onClick = { onChange(value - 1) }, enabled = value > range.first) { Glyph(R.drawable.ic_remove, label = stringResource(R.string.ui_less_of, label)) }
+        }
+        Text(value.toString(), Modifier.widthIn(min = 40.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
         FilledTonalIconButton(onClick = { onChange(value + 1) }, enabled = value < range.last) { Glyph(R.drawable.ic_add, label = stringResource(R.string.ui_more_of, label)) }
     }
 }

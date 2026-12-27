@@ -43,7 +43,7 @@
     <string name="scan_part_glass_scan">Part of the glass to scan</string>
     <string name="scan_page">Page %1$d of %2$d</string>
     <string name="scan_save_or_send">Save or send</string>
-    <string name="scan_keep_scanning">Keep scanning</string>
+    <string name="scan_add_page">Add page</string>
     <string name="scan_done">Done</string>
     <string name="scan_page_2">Page %1$d</string>
     <string name="scan_use_all_pages">Use on all pages</string>

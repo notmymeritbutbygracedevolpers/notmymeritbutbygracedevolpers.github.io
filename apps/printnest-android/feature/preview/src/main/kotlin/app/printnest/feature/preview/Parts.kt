@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -87,14 +86,13 @@ private fun PartLine(part: PrintPart, canColor: Boolean, onChange: (PrintPart) -
     val color = part.color == ColorMode.COLOR
     Row(
         Modifier.weight(1f).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(canColor, role = Role.Button) { onChange(part.copy(color = if (color) ColorMode.MONO else ColorMode.COLOR)) }.padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Drop(color)
-        Text(if (color) stringResource(R.string.preview_colour_2) else stringResource(R.string.preview_black_white_2), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (canColor) Glyph(Ui.drawable.ic_swap_horiz, size = 20.dp, label = stringResource(R.string.preview_change))
+        Text(if (color) stringResource(R.string.preview_colour_2) else stringResource(R.string.preview_black_white_2), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (canColor) Glyph(Ui.drawable.ic_swap_horiz, size = 18.dp, label = stringResource(R.string.preview_change))
     }
-    Stepper(part.copies, { onChange(part.copy(copies = it)) }, 1..PrintSettings.MAX_COPIES, stringResource(R.string.preview_copies))
-    if (onRemove != null) IconButton(onRemove) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.preview_remove)) }
+    Stepper(part.copies, { onChange(part.copy(copies = it)) }, 1..PrintSettings.MAX_COPIES, stringResource(R.string.preview_copies), onRemove = onRemove)
 }
 
 /** A round spot in all inks, or in greys, so nobody has to read. */

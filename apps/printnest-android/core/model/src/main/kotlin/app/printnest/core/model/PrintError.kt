@@ -139,6 +139,12 @@ sealed class PrintError(val title: String, val message: String, val nextStep: St
         "Connect the cable and switch the printer on. On some phones OTG has to be switched on in Settings first.",
     )
 
+    data object UsbSwitchedOff : PrintError(
+        "The USB cable is switched off",
+        "PrintNest leaves the cable alone, because its switch on the first page is off.",
+        "Switch USB cable (OTG) on, on the first page of PrintNest, and try again.",
+    )
+
     data object UsbInUse : PrintError(
         "Another app has the printer",
         "A USB printer listens to one app at a time.",

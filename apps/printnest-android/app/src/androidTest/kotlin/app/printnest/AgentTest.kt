@@ -66,7 +66,7 @@ class AgentTest {
         walk.shot("07-send")
         back()
         walk.tap("Next document")
-        walk.wait("What do you want to print?")
+        walk.wait(HOME)
         // The next policy is offered the same way, because the app has learned it.
         Support.share(app.activity, Support.file("policy-health.pdf"))
         walk.wait("Policy of MR ANIL K V", 90)

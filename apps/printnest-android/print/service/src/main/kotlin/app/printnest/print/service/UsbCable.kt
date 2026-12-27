@@ -91,7 +91,8 @@ class UsbCable @Inject constructor(private val discovery: DiscoveryManager, priv
     fun switch(on: Boolean) = scope.launch { prefs.setCable(on) }
 
     private suspend fun look() {
-        if (!prefs.settings.first().cable) {
+        discovery.usb.on.value = prefs.settings.first().cable
+        if (!discovery.usb.on.value) {
             _state.value = CableState.Off
             return
         }

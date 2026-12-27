@@ -27,6 +27,7 @@ import app.printnest.scan.epson.CableWire
 import app.printnest.scan.epson.ScanWire
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.IOException
@@ -49,6 +50,9 @@ class UsbPrinters(private val context: Context) {
     private val manager: UsbManager? = context.getSystemService(UsbManager::class.java)
     private val identities = ConcurrentHashMap<String, Ieee1284DeviceId>()
     private val jobs = ConcurrentHashMap<String, AndroidUsbPort>()
+
+    /** The switch in the app. While it is off, nothing on the cable is used, neither the printer nor its scanner. */
+    val on = MutableStateFlow(true)
 
     fun list(): List<UsbDevice> {
         val devices = manager?.deviceList.orEmpty()
@@ -186,7 +190,7 @@ class UsbPrinters(private val context: Context) {
     }
 
     /** The all-in-one on the cable whose scanner this app can talk to. */
-    fun scanner(): UsbDevice? = manager?.deviceList.orEmpty().values.firstOrNull { scannerInterface(it) != null }
+    fun scanner(): UsbDevice? = if (!on.value) null else manager?.deviceList.orEmpty().values.firstOrNull { scannerInterface(it) != null }
 
     /** Opens the scanner half. It has a line of its own, so the printer half can go on with its work. */
     fun scanWire(device: UsbDevice): ScanWire {

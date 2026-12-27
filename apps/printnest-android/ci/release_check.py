@@ -6,7 +6,7 @@ from screen import adb, back, enter, finger, finish, install, picture, seen, tap
 APK, screen.folder, API = sys.argv[1], sys.argv[2], int(sys.argv[3])
 install(APK)
 tap("Start")
-wait("What do you want to print?")
+wait("Policy cover")
 picture("home")
 tap("Create")
 tap("Calendar")
@@ -15,7 +15,7 @@ tap("Photo on top")
 wait("My days")
 picture("calendar-editor")
 tap("Print")
-wait("Copies")
+wait("Add a document")
 picture("calendar")
 print("ok    a calendar of a whole year opens in the editor and in the preview")
 back()
@@ -50,10 +50,10 @@ if API >= 29:
             enter("Ward-report.pdf")
         else:
             tap("Ward-report.pdf", touch=finger if API < 33 else None)
-        if seen("Copies", 15):
+        if seen("Add a document", 15):
             print(f"      it opened at attempt {attempt + 1}")
             break
-    wait("Copies")
+    wait("Add a document")
     tap("Print")
     time.sleep(3)
     tap_if_there("Allow")

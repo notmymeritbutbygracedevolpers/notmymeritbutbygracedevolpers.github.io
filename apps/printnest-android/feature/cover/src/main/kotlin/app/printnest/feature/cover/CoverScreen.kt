@@ -29,6 +29,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -99,7 +100,7 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 12.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     BigButton(stringResource(R.string.cover_preview), { viewModel.preview(listOf(state.cover)) }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_visibility, tonal = true)
-                    if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, Modifier.weight(1f)) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, Modifier.weight(1f), enabled = !state.busy, icon = Ui.drawable.ic_print_fill)
+                    if (printer == null) BigButton(stringResource(R.string.cover_add_printer), onAddPrinter, Modifier.weight(1f)) else BigButton(stringResource(R.string.cover_print_cover), { placing = true }, Modifier.weight(1.25f), enabled = !state.busy, icon = Ui.drawable.ic_print_fill)
                 }
             }
         },
@@ -107,37 +108,44 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).imePadding()) {
             val canvas: @Composable (Modifier) -> Unit = { m ->
-                Box(m.padding(10.dp).clickable(role = Role.Button, onClickLabel = stringResource(R.string.cover_open_large)) { full = true }, contentAlignment = Alignment.Center) { CoverCanvas(state.cover, viewModel.store.painter, background = state.background, part = state.part) }
+                Box(m.padding(10.dp)) {
+                    Box(Modifier.fillMaxSize().clickable(role = Role.Button) { full = true }, contentAlignment = Alignment.Center) { CoverCanvas(state.cover, viewModel.store.painter, background = state.background, part = state.part) }
+                    FilledTonalIconButton({ full = true }, Modifier.align(Alignment.BottomEnd)) { Glyph(Ui.drawable.ic_fullscreen, label = stringResource(R.string.cover_open_large)) }
+                }
             }
-            val panel: @Composable (Modifier) -> Unit = { m ->
-                Column(m) {
-                    PrimaryScrollableTabRow(page.ordinal, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
-                        Page.entries.forEach { p ->
-                            Tab(page == p, { page = p }, text = { Text(when (p) { Page.DETAILS -> stringResource(R.string.cover_details); Page.LOOK -> stringResource(R.string.cover_places_colours); Page.SEAL -> stringResource(R.string.cover_seal); Page.EARLIER -> stringResource(R.string.cover_earlier_covers) }) })
-                        }
-                    }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        when (page) {
-                            Page.DETAILS -> Details(state, desk, viewModel, open)
-                            Page.LOOK -> Places(state, viewModel)
-                            Page.SEAL -> Seals(state, desk, viewModel)
-                            Page.EARLIER -> Earlier(desk, viewModel) { page = Page.DETAILS }
-                        }
-                        Spacer(Modifier.height(20.dp))
+            val tabs: @Composable () -> Unit = {
+                PrimaryScrollableTabRow(page.ordinal, edgePadding = 8.dp, containerColor = MaterialTheme.colorScheme.background) {
+                    Page.entries.forEach { p ->
+                        Tab(page == p, { page = p }, text = { Text(when (p) { Page.DETAILS -> stringResource(R.string.cover_details); Page.LOOK -> stringResource(R.string.cover_places_colours); Page.SEAL -> stringResource(R.string.cover_seal); Page.EARLIER -> stringResource(R.string.cover_earlier_covers) }) })
                     }
                 }
             }
+            val content: @Composable (Modifier) -> Unit = { m ->
+                Column(m.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    when (page) {
+                        Page.DETAILS -> Details(state, desk, viewModel, open)
+                        Page.LOOK -> Places(state, viewModel)
+                        Page.SEAL -> Seals(state, desk, viewModel)
+                        Page.EARLIER -> Earlier(desk, viewModel) { page = Page.DETAILS }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+            val room = maxHeight
             if (maxWidth >= 720.dp) {
                 Row(Modifier.fillMaxSize()) {
                     canvas(Modifier.weight(1f).fillMaxHeight())
-                    panel(Modifier.weight(1.1f).fillMaxHeight())
+                    Column(Modifier.weight(1.1f).fillMaxHeight()) {
+                        tabs()
+                        content(Modifier.weight(1f).verticalScroll(rememberScrollState()))
+                    }
                 }
             } else {
-                // With the keyboard open the fields need the room more than the picture does.
-                val tall = maxHeight > 420.dp
-                Column(Modifier.fillMaxSize()) {
-                    if (tall) canvas(Modifier.fillMaxWidth().height(this@BoxWithConstraints.maxHeight * 0.4f))
-                    panel(Modifier.weight(1f).fillMaxWidth())
+                // One long page: the cover first, as large as half of the screen, then everything that can be changed on it.
+                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                    canvas(Modifier.fillMaxWidth().height((room * 0.52f).coerceIn(250.dp, 520.dp)))
+                    tabs()
+                    content(Modifier.fillMaxWidth())
                 }
             }
             if (state.busy) CircularProgressIndicator(Modifier.align(Alignment.Center))

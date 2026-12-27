@@ -89,7 +89,7 @@ class PhotoPageTest {
         walk.shot("26-photos-full")
         walk.press("Leave full screen")
         walk.tap("Continue to print")
-        walk.wait("Copies", 90)
+        walk.wait(PREVIEW, 90)
         Thread.sleep(2_500)
         walk.shot("27-photos-preview")
     }
@@ -131,7 +131,7 @@ class PhotoPageTest {
     fun aSinglePhotoGetsWords() = walk.follow("words") {
         walk.start()
         Support.share(app.activity, Support.file("photo-1.jpg"))
-        walk.wait("Copies", 60)
+        walk.wait(PREVIEW, 60)
         walk.tap("Edit photos")
         walk.waitForName("Page 1 of 1, 1 photo", 60)
         walk.tap("Add")
@@ -142,7 +142,7 @@ class PhotoPageTest {
         walk.shot("28-words")
         walk.tap("Done")
         walk.tap("Continue to print")
-        walk.wait("Copies", 90)
+        walk.wait(PREVIEW, 90)
         Thread.sleep(2_000)
         walk.shot("29-words-preview")
     }

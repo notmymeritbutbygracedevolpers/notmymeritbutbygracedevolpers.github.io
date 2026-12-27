@@ -190,7 +190,7 @@ class ToolsTest {
     fun aDocumentIsReadSearchedAndMarked() = walk.follow("viewer") {
         walk.start()
         Support.share(app.activity, Support.file("ten.pdf"))
-        walk.wait("Copies", 90)
+        walk.wait(PREVIEW, 90)
         walk.press("More")
         walk.tap("Read, copy text, edit")
         walk.wait("Copy all text", 60)

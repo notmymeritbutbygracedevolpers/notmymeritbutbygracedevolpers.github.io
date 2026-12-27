@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -116,7 +117,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
     val savedText = stringResource(R.string.preview_saved_as_pdf)
     val pager = rememberPagerState { state.sides.size }
     var full by rememberSaveable { mutableStateOf(false) }
-    var first by rememberSaveable { mutableStateOf(0) }
+    var first by rememberSaveable { mutableIntStateOf(0) }
     var parcel by remember { mutableStateOf<Parcel?>(null) }
 
     LaunchedEffect(state.sent) {
@@ -174,31 +175,34 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(72.dp)) }
             document == null -> state.error?.let { ErrorView(it, Modifier.padding(padding), stringResource(R.string.preview_go_back), links.back) }
             else -> BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-                val settings: @Composable (Modifier) -> Unit = { m ->
-                    Column(m.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (state.policy != null) PolicyPanel(state, viewModel, ::printNow) { links.cover(document.id) }
-                        if (document.notices.isNotEmpty()) Note(stringResource(R.string.preview_layout_may_differ_from_original) + " " + document.notices.joinToString(". ") { it.label } + ".", warning = true, icon = Ui.drawable.ic_info)
-                        if (state.photoCount > 0) EditPhotos { viewModel.passPhotos(); links.photos() }
-                        SettingsPanel(state, viewModel, links.addPrinter, saveAs) { viewModel.systemPrint(context) }
-                        Spacer(Modifier.height(12.dp))
-                    }
+                val policy: @Composable () -> Unit = { if (state.policy != null) PolicyPanel(state, viewModel, ::printNow) { links.cover(document.id) } }
+                val settings: @Composable () -> Unit = {
+                    if (document.notices.isNotEmpty()) Note(stringResource(R.string.preview_layout_may_differ_from_original) + " " + document.notices.joinToString(". ") { it.label } + ".", warning = true, icon = Ui.drawable.ic_info)
+                    if (state.photoCount > 0) EditPhotos { viewModel.passPhotos(); links.photos() }
+                    SettingsPanel(state, viewModel, links.addPrinter, saveAs) { viewModel.systemPrint(context) }
+                    Spacer(Modifier.height(12.dp))
                 }
-                val pages: @Composable (Modifier) -> Unit = { m ->
-                    Column(m) {
-                        DocumentChips(state, viewModel) { more.launch(OpenFiles.Request(OpenFiles.ALL, downloads = true)) }
-                        Pages(state, viewModel, pager, Modifier.weight(1f).fillMaxWidth(), large)
-                    }
-                }
-                val pagesHeight = (maxHeight * 0.52f).coerceIn(230.dp, 560.dp)
+                val add: () -> Unit = { more.launch(OpenFiles.Request(OpenFiles.ALL, downloads = true)) }
+                val room = maxHeight
                 if (maxWidth >= 720.dp) {
                     Row(Modifier.fillMaxSize()) {
-                        pages(Modifier.weight(1.15f).fillMaxHeight())
-                        settings(Modifier.weight(1f).fillMaxHeight())
+                        Column(Modifier.weight(1.15f).fillMaxHeight()) {
+                            DocumentChips(state, viewModel, add)
+                            Pages(state, viewModel, pager, Modifier.weight(1f).fillMaxWidth(), large)
+                        }
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            policy()
+                            settings()
+                        }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize()) {
-                        pages(Modifier.fillMaxWidth().height(pagesHeight))
-                        settings(Modifier.weight(1f).fillMaxWidth())
+                    // One long page. The picture of the paper is large, and what a policy needs stands above it.
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DocumentChips(state, viewModel, add)
+                        if (state.policy != null) Box(Modifier.padding(horizontal = 16.dp)) { policy() }
+                        val extra = if (state.pageSizes.size > 1) 150.dp else 24.dp
+                        Pages(state, viewModel, pager, Modifier.fillMaxWidth().height((room * 0.5f).coerceIn(240.dp, 460.dp) + extra), large)
+                        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { settings() }
                     }
                 }
             }

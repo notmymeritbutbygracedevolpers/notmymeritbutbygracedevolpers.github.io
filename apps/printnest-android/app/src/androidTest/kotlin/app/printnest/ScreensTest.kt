@@ -109,7 +109,7 @@ class ScreensTest {
         walk.tap("Home")
         walk.shot("13-home-printer")
         Support.share(app.activity, Support.file("sample.docx"))
-        walk.wait("Copies", 180)
+        walk.wait(PREVIEW, 180)
         Thread.sleep(2_500)
         walk.shot("14-preview")
         fullScreen()
@@ -133,6 +133,6 @@ class ScreensTest {
         Thread.sleep(1_500)
         walk.shot("14-preview-full")
         walk.press("Leave full screen")
-        walk.wait("Copies")
+        walk.wait(PREVIEW)
     }
 }

@@ -58,6 +58,8 @@ class PrintRuns @Inject constructor(private val manager: PrintJobManager, privat
     suspend fun start(title: String, printer: Printer, parts: List<RunPart>, covers: List<Cover>) {
         val ids = parts.map { p -> manager.submit(p.document.title, printer, documents.pdf(p.document.id), p.document.pageCount, p.settings, p.remember) }
         _run.value = PrintRun(title, parts.first().document.id, printer.id, ids, covers)
+        // Kept already now, so that a cover is not lost when the phone closes the app before it is printed.
+        covers.forEach { this.covers.keep(it, parts.first().document.id) }
     }
 
     /** Prints a cover on its own. */

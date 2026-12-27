@@ -85,7 +85,7 @@ class DesignsTest {
 
     /** One page for each month, as PDF, SVG and picture. */
     @Test
-    fun aWholeYearInEveryFormat() = runBlocking {
+    fun aWholeYearInEveryFormat() = runBlocking<Unit> {
         val id = store.newId()
         val photo = store.addPhoto(id, ImageTools.decode(Support.file("photo-0.jpg"), 1_500_000))
         val year = filled(id, Calendars.make(CalendarStyle.PHOTO_TOP, CalendarPlan(2027, words = MonthWords.BOTH, notes = Calendars.usualDays(2027)), Sheets.A4), photo).copy(name = "Year 2027")
@@ -153,7 +153,7 @@ class DesignsTest {
         Thread.sleep(1_500)
         walk.shot("10-memorial-letters")
         walk.tap("Print")
-        walk.wait("Copies", 60)
+        walk.wait(PREVIEW, 60)
         Thread.sleep(2_000)
         walk.shot("11-memorial-preview")
     }
