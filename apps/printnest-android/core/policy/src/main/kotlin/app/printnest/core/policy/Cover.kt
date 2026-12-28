@@ -126,6 +126,17 @@ object CoverFiller {
         return cover.with(CoverField.MOBILE, known.text(CoverField.MOBILE))
     }
 
+    /** The policy with what somebody has put right on its [cover], because that is newer than what was read. */
+    fun corrected(policy: Policy, cover: Cover?): Policy {
+        if (cover == null) return policy
+        val phone = cover.text(CoverField.MOBILE).filter { it.isDigit() }.let { if (it.length > 10) it.takeLast(10) else it }
+        return policy.copy(
+            name = cover.text(CoverField.NAME).trim().trimEnd(',', '.').ifEmpty { policy.name }, mobile = if (phone.length == 10) phone else policy.mobile,
+            amount = Amounts.first(cover.text(CoverField.AMOUNT))?.let { Amounts.commas(it) } ?: policy.amount, expiry = Dates.all(cover.text(CoverField.EXPIRY)).firstOrNull()?.second ?: policy.expiry,
+            vehicle = if (policy.vehicle.isEmpty()) policy.vehicle else cover.text(CoverField.VEHICLE).trim().ifEmpty { policy.vehicle },
+        )
+    }
+
     fun region(state: String, pin: String): String = if (state.isEmpty() && pin.isEmpty()) "" else "${state.ifEmpty { "KERALA" }}.${Cover.PIN}. $pin."
 
     /** MOB: 99999 00010. Stars stay where the insurer has hidden digits. */

@@ -8,12 +8,14 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.CalendarContract
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.asFileError
 import app.printnest.core.model.asFileName
 import app.printnest.core.model.shielded
+import app.printnest.core.policy.Day
 import app.printnest.core.policy.PhoneNumbers
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -21,8 +23,10 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -73,6 +77,16 @@ class Outbox @Inject constructor(@ApplicationContext private val context: Contex
         val intent = send(files, mime, text).setPackage(app.packageName)
         if (number.isNotBlank()) intent.putExtra("jid", PhoneNumbers.international(number) + "@s.whatsapp.net")
         return intent
+    }
+
+    /** Opens the chat with somebody and writes [text] into its field. It is sent when the user presses the arrow there. */
+    fun chat(app: WhatsApp, number: String, text: String): Intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${if (number.isBlank()) "" else PhoneNumbers.international(number)}?text=${Uri.encode(text)}")).setPackage(app.packageName)
+
+    /** The page of the phone's calendar for a new entry on a whole [day]. The user looks at it and saves it. */
+    fun calendar(title: String, text: String, day: Day): Intent {
+        val from = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { clear(); set(day.year, day.month - 1, day.day) }.timeInMillis
+        return Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, from).putExtra(CalendarContract.EXTRA_EVENT_END_TIME, from + DAY)
+            .putExtra(CalendarContract.Events.TITLE, title).putExtra(CalendarContract.Events.DESCRIPTION, text)
     }
 
     /** True when Android wants to be asked before files can be saved. Only versions up to 9 do. */

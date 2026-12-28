@@ -83,11 +83,16 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
     var full by rememberSaveable { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var placing by rememberSaveable { mutableStateOf(false) }
+    var teaching by rememberSaveable { mutableStateOf(false) }
     val files = rememberLauncherForActivityResult(OpenFiles()) { viewModel.import(it) }
     val open: () -> Unit = { files.launch(OpenFiles.Request(OpenFiles.PDF, downloads = true)) }
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.shown(); onPreview(it) } }
     LaunchedEffect(state.printed) { if (state.printed) { placing = false; viewModel.shown() } }
 
+    if (teaching && state.document.isNotEmpty()) {
+        TeachScreen(viewModel) { teaching = false }
+        return
+    }
     if (full) {
         FullCover(state, viewModel) { full = false }
         return
@@ -138,7 +143,7 @@ fun CoverScreen(onBack: () -> Unit, onPreview: (String) -> Unit, onAddPrinter: (
             val content: @Composable (Modifier) -> Unit = { m ->
                 Column(m.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (page) {
-                        Page.DETAILS -> Details(state, desk, viewModel, open)
+                        Page.DETAILS -> Details(state, desk, viewModel, { teaching = true }, open)
                         Page.LOOK -> Places(state, viewModel)
                         Page.SEAL -> Seals(state, desk, viewModel)
                         Page.EARLIER -> Earlier(desk, viewModel) { page = Page.DETAILS }

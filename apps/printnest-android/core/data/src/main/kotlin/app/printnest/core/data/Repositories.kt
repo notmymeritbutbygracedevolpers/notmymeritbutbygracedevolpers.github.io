@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -25,6 +26,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 import javax.inject.Inject
@@ -143,6 +145,9 @@ enum class ThemeColor(val label: String) { INK("PrintNest inks"), OCEAN("Ocean")
 /** [cable] is the switch for printers on the USB cable. [filesAsked] is true once the question about all files was answered, whatever the answer was. */
 data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeColor = ThemeColor.INK, val welcomed: Boolean = false, val cable: Boolean = true, val filesAsked: Boolean = false)
 
+/** How messages to customers are written. [paid] stands behind the amount, [sign] at the end, and both are chosen once. */
+data class MessageStyle(val malayalam: Boolean = false, val paid: String = "cash", val sign: String? = null)
+
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Singleton
@@ -155,6 +160,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     private val habits = stringPreferencesKey("print_habits")
     private val sender = stringPreferencesKey("sender")
     private val card = stringPreferencesKey("own_card")
+    private val malayalam = booleanPreferencesKey("message_malayalam")
+    private val paid = stringPreferencesKey("message_paid")
+    private val sign = stringPreferencesKey("message_sign")
+    private val arrivalsOn = booleanPreferencesKey("arrivals")
+    private val looked = longPreferencesKey("arrivals_looked_at")
 
     val settings: Flow<AppSettings> = context.store.data.map { p ->
         AppSettings(
@@ -186,6 +196,22 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     /** The words on the user's business card, so that they are typed once. */
     val ownCard: Flow<String> = context.store.data.map { it[card].orEmpty() }
     suspend fun setOwnCard(value: String) = write { it[card] = value }
+
+    /** How the last message to a customer was written. The next one starts like that. */
+    val messages: Flow<MessageStyle> = context.store.data.map { MessageStyle(it[malayalam] ?: false, it[paid] ?: "cash", it[sign]) }
+    suspend fun setMessages(value: MessageStyle) = write { p ->
+        p[malayalam] = value.malayalam
+        p[paid] = value.paid
+        value.sign?.let { p[sign] = it }
+    }
+
+    /** Whether the app tells when a policy has been downloaded. */
+    val arrivals: Flow<Boolean> = context.store.data.map { it[arrivalsOn] ?: true }
+    suspend fun setArrivals(value: Boolean) = write { it[arrivalsOn] = value }
+
+    /** Files that are older than this were looked at already. 0 means that the app has never looked. */
+    suspend fun lookedAt(): Long = context.store.data.first()[looked] ?: 0
+    suspend fun setLookedAt(value: Long) = write { it[looked] = value }
 
     private suspend fun write(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.store.edit { change(it) }

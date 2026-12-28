@@ -39,4 +39,10 @@ class ContactsTest {
         assertEquals("919999900010", PhoneNumbers.international("99999 00010"))
         assertEquals("919999900010", PhoneNumbers.international("+91 99999 00010"))
     }
+
+    @Test fun aSecondNumberCanBeChosen() {
+        val two = Person("Asha Paravoor", listOf("+91 99999 00010", "9999900010", "98888 22299", "100"))
+        val found = listOf(Suggestion("Asha Paravoor", "9999900010", 40, setOf(Hint.NAME)), Suggestion("", "9777700010", 0, emptySet()))
+        assertEquals(listOf("9999900010", "9888822299", "9777700010"), ContactMatcher.withOthers(found, listOf(two, Person("Somebody", listOf("9666600010")))).map { it.number })
+    }
 }

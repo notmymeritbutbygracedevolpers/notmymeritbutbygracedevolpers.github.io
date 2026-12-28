@@ -46,7 +46,6 @@ object Tributes {
     private val MAROON = Ink(c(0xB3122F, 0xE03A4E, 0x8A0A22), c(0x7A0A20, 0xA5142F), Tint.of(0x33211F), c(0x7A0A20, 0xB3122F, 0x7A0A20), Tint.WHITE, Tint.WHITE, TextEffect.SHADOW, Tint.of(0x3A0A12), Tint.of(0xD9A441))
     private val NAVY = Ink(c(0x0B2E6B, 0x2F6FD0, 0x0B2E6B), c(0x081F4A, 0x1B4694), Tint.of(0x1E2A3A), c(0x081F4A, 0x1B4694, 0x081F4A), Tint.WHITE, Tint.WHITE, TextEffect.SHADOW, Tint.of(0x0A1830), Tint.of(0xD9B25A))
     private val PURPLE = Ink(c(0x5A1A7A, 0xB23BB8, 0x4A1268), c(0x43105E, 0x7B2A93), Tint.of(0x2E2338), c(0x43105E, 0x8B2FA0, 0x43105E), Tint.WHITE, Tint.WHITE, TextEffect.SHADOW, Tint.of(0x22082E), Tint.of(0xE0B65C))
-    private val GREEN = Ink(c(0x0E4D2A, 0x3E9A57, 0x0E4D2A), c(0x0B3A20, 0x1E6B3C), Tint.of(0x1E2E24), c(0x0B3A20, 0x1E6B3C, 0x0B3A20), Tint.WHITE, Tint.WHITE, TextEffect.SHADOW, Tint.of(0x08200F), Tint.of(0xD9B25A))
     private val BROWN = Ink(c(0x6B3E0C, 0xC48A2A, 0x5A3208), c(0x4A2A08, 0x7A4A14), Tint.of(0x3A2A1A), c(0x4A2A08, 0x8A5A1C, 0x4A2A08), Tint.WHITE, Tint.WHITE, TextEffect.SHADOW, Tint.of(0x2A1604), Tint.of(0xF0CE7C))
     private val BLACK = Ink(c(0x1B1B1F, 0x55555C, 0x1B1B1F), c(0x0E0E10, 0x3A3A40), Tint.of(0x2A2A2E), c(0x111114, 0x3A3A40, 0x111114), Tint.WHITE, Tint.WHITE, TextEffect.SHADOW, Tint.of(0x000000), Tint.of(0xC9CDD3))
 

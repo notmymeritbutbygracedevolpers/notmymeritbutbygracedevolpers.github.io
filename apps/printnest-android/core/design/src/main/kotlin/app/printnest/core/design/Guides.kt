@@ -23,6 +23,18 @@ enum class Guide(private val make: Stage.() -> Unit) {
     POLICY({ policy() }),
     PAGES({ pages() }),
     WRITE({ write() }),
+    EVENT({ event() }),
+    REMIND({ remind() }),
+    ARRIVE({ arrive() }),
+    CABINET({ cabinet() }),
+    RENEW({ renew() }),
+    LEDGER({ ledger() }),
+    LINK({ link() }),
+    KEYS({ keys() }),
+    MAGNIFY({ magnify() }),
+    CUT_OUT({ cutOut() }),
+    DESK({ desk() }),
+    JOBS({ jobs() }),
     ;
 
     fun draw(moment: Float, dark: Boolean = false): List<Op> {
@@ -38,32 +50,34 @@ enum class Guide(private val make: Stage.() -> Unit) {
 }
 
 internal class Stage(val t: Float, dark: Boolean, private val ops: MutableList<Op>) {
-    private val body = if (dark) Tint.of(0x3A4A63) else Tint.of(0x223250)
-    private val top = if (dark) Tint.of(0x51668A) else Tint.of(0x34496F)
-    private val deep = if (dark) Tint.of(0x222C3D) else Tint.of(0x141E33)
-    private val soft = if (dark) 0x33FFFFFF else 0x1F14213D
-    private val cyan = Tint.of(0x00AEEF)
-    private val pink = Tint.of(0xEC008C)
-    private val yellow = Tint.of(0xFFD400)
-    private val green = Tint.of(0x22B573)
-    private val paper = Tint.WHITE
+    val body = if (dark) Tint.of(0x3A4A63) else Tint.of(0x223250)
+    val top = if (dark) Tint.of(0x51668A) else Tint.of(0x34496F)
+    val deep = if (dark) Tint.of(0x222C3D) else Tint.of(0x141E33)
+    val soft = if (dark) 0x33FFFFFF else 0x1F14213D
+    val cyan = Tint.of(0x00AEEF)
+    val pink = Tint.of(0xEC008C)
+    val yellow = Tint.of(0xFFD400)
+    val green = Tint.of(0x22B573)
+    val paper = Tint.WHITE
 
-    private fun fill(s: Shape, c: Int) { ops += Op.Fill(s, Ink.Plain(c)) }
-    private fun fill(s: Shape, a: Int, b: Int, from: Spot, to: Spot) { ops += Op.Fill(s, Ink.Linear(from, to, listOf(Stop(0f, a), Stop(1f, b)))) }
-    private fun line(s: Shape, c: Int, w: Float) { ops += Op.Stroke(s, Ink.Plain(c), w) }
-    private fun box(x: Float, y: Float, w: Float, h: Float, r: Float, c: Int) = fill(Shape.box(Box(x, y, w, h), r), c)
-    private fun ease(v: Float): Float = v.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-    private fun part(from: Float, to: Float) = ease((t - from) / (to - from))
-    private fun shadow(x: Float, y: Float, w: Float) = fill(Shape.oval(Box(x - w / 2, y - 5f, w, 10f)), soft)
-    private fun group(turn: Turn, see: Float = 1f, clip: Shape? = null, draw: Stage.() -> Unit) {
+    fun fill(s: Shape, c: Int) { ops += Op.Fill(s, Ink.Plain(c)) }
+    fun fill(s: Shape, a: Int, b: Int, from: Spot, to: Spot) { ops += Op.Fill(s, Ink.Linear(from, to, listOf(Stop(0f, a), Stop(1f, b)))) }
+    fun line(s: Shape, c: Int, w: Float) { ops += Op.Stroke(s, Ink.Plain(c), w) }
+    fun box(x: Float, y: Float, w: Float, h: Float, r: Float, c: Int) = fill(Shape.box(Box(x, y, w, h), r), c)
+    fun ease(v: Float): Float = v.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+    fun part(from: Float, to: Float) = ease((t - from) / (to - from))
+    fun shadow(x: Float, y: Float, w: Float) = fill(Shape.oval(Box(x - w / 2, y - 5f, w, 10f)), soft)
+    fun group(turn: Turn, see: Float = 1f, clip: Shape? = null, draw: Stage.() -> Unit) {
         val inner = ArrayList<Op>()
         Stage(t, false, inner).draw()
         ops += Op.Group(turn, see, inner, clip)
     }
 
-    private fun lines(x: Float, y: Float, w: Float, count: Int, step: Float, c: Int = 0xFFC3CEDA.toInt()) = repeat(count) { box(x, y + it * step, if (it % 3 == 2) w * 0.62f else w, step * 0.34f, step * 0.17f, c) }
+    fun write(text: String, x: Float, y: Float, size: Float, color: Int, side: Side) { ops += Op.Text(text, x, y, Face.INTER_BOLD, size, Ink.Plain(color), side) }
 
-    private fun document(x: Float, y: Float, w: Float, h: Float, colorful: Boolean) {
+    fun lines(x: Float, y: Float, w: Float, count: Int, step: Float, c: Int = 0xFFC3CEDA.toInt()) = repeat(count) { box(x, y + it * step, if (it % 3 == 2) w * 0.62f else w, step * 0.34f, step * 0.17f, c) }
+
+    fun document(x: Float, y: Float, w: Float, h: Float, colorful: Boolean) {
         box(x, y, w, h, 2.5f, paper)
         line(Shape.box(Box(x, y, w, h), 2.5f), 0x3314213D, 0.8f)
         if (colorful) {
@@ -138,7 +152,7 @@ internal class Stage(val t: Float, dark: Boolean, private val ops: MutableList<O
         box(x - 62f, foot - 44f, 124f, 9f, 4f, deep)
     }
 
-    private fun phone(x: Float, y: Float, w: Float, screen: Int = Tint.of(0xEAF4FB)) {
+    fun phone(x: Float, y: Float, w: Float, screen: Int = Tint.of(0xEAF4FB)) {
         val h = w * 1.95f
         box(x, y, w, h, w * 0.15f, deep)
         box(x + w * 0.06f, y + w * 0.06f, w * 0.88f, h - w * 0.12f, w * 0.1f, screen)
@@ -217,7 +231,7 @@ internal class Stage(val t: Float, dark: Boolean, private val ops: MutableList<O
     }
 
     /** A person made of simple shapes. */
-    private fun person(x: Float, foot: Float, s: Float) {
+    fun person(x: Float, foot: Float, s: Float) {
         fill(Shape.of { move(x - 46f * s, foot).curve(x - 44f * s, foot - 40f * s, x - 20f * s, foot - 46f * s, x, foot - 46f * s).curve(x + 20f * s, foot - 46f * s, x + 44f * s, foot - 40f * s, x + 46f * s, foot).close() }, Tint.of(0x2F6FB0))
         box(x - 9f * s, foot - 58f * s, 18f * s, 18f * s, 5f, Tint.of(0xB97F5C))
         fill(Shape.oval(Box(x - 21f * s, foot - 104f * s, 42f * s, 52f * s)), Tint.of(0xC98F6B))
@@ -226,7 +240,7 @@ internal class Stage(val t: Float, dark: Boolean, private val ops: MutableList<O
         line(Shape.arcLine(x, foot - 69f * s, 6.5f * s, 5f * s, 20f, 140f), Tint.of(0x8E4B3A), 1.8f * s)
     }
 
-    private fun finger(x: Float, y: Float) {
+    fun finger(x: Float, y: Float) {
         fill(Shape.circle(x, y, 13f), 0x33EC008C)
         val s = Shape.of { move(x - 5f, y).curve(x - 5f, y - 7f, x + 5f, y - 7f, x + 5f, y).line(x + 5f, y + 15f).curve(x + 14f, y + 14f, x + 21f, y + 18f, x + 21f, y + 26f).line(x + 18f, y + 44f).line(x - 4f, y + 44f).curve(x - 8f, y + 36f, x - 14f, y + 30f, x - 14f, y + 24f).curve(x - 11f, y + 20f, x - 7f, y + 23f, x - 5f, y + 26f).close() }
         fill(s, Tint.of(0xE0A47F))

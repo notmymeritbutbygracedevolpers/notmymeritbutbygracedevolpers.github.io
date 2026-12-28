@@ -76,7 +76,7 @@ import java.util.UUID
 import app.printnest.core.ui.R as Ui
 
 @Composable
-internal fun ColumnScope.Details(state: CoverState, desk: CoverDesk?, viewModel: CoverViewModel, onOpen: () -> Unit) {
+internal fun ColumnScope.Details(state: CoverState, desk: CoverDesk?, viewModel: CoverViewModel, onTeach: () -> Unit, onOpen: () -> Unit) {
     var people by remember { mutableStateOf(false) }
     var places by remember { mutableStateOf(false) }
     var dates by remember { mutableStateOf(false) }
@@ -93,6 +93,9 @@ internal fun ColumnScope.Details(state: CoverState, desk: CoverDesk?, viewModel:
         val checked = if (p.amountChecked) stringResource(R.string.cover_amount_was_checked_against_words) else ""
         Note(listOf(p.insurer, checked).filter { it.isNotBlank() }.joinToString(". "), icon = Ui.drawable.ic_check_circle)
         if (p.mobileHidden || p.mobile.isBlank()) Note(stringResource(R.string.cover_insurer_hides_phone_number_pick), icon = Ui.drawable.ic_person_search, action = stringResource(R.string.cover_contacts), onAction = { people = true })
+    }
+    if (state.document.isNotEmpty()) Panel(onClick = onTeach, padding = 10.dp) {
+        Line(stringResource(R.string.cover_something_wrong_or_missing), subtitle = stringResource(R.string.cover_show_app_once_where_stands), leading = { Glyph(Ui.drawable.ic_school, size = 28.dp) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) })
     }
     Text(stringResource(R.string.cover_how_amount_written), style = MaterialTheme.typography.labelLarge)
     Pills(AmountStyle.entries, desk?.amount ?: AmountStyle.POINT, viewModel::setAmountStyle, { it.sample })

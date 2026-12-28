@@ -37,17 +37,18 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** The typefaces that come with the app. */
-class Typefaces(private val context: Context) {
+class Typefaces(context: Context) {
+    private val assets = context.applicationContext.assets
     private val loaded = ConcurrentHashMap<Face, Typeface>()
 
-    operator fun get(face: Face): Typeface = loaded.getOrPut(face) { Typeface.createFromAsset(context.assets, "fonts/${face.file}.ttf") }
-    fun bytes(face: Face): ByteArray = context.assets.open("fonts/${face.file}.ttf").use { it.readBytes() }
+    operator fun get(face: Face): Typeface = loaded.getOrPut(face) { Typeface.createFromAsset(assets, "fonts/${face.file}.ttf") }
+    fun bytes(face: Face): ByteArray = assets.open("fonts/${face.file}.ttf").use { it.readBytes() }
 
     companion object {
         @Volatile private var shared: Typefaces? = null
 
         /** The same typefaces for the whole app, so that each of them is loaded only once. */
-        fun of(context: Context): Typefaces = shared ?: synchronized(this) { shared ?: Typefaces(context.applicationContext).also { shared = it } }
+        fun of(context: Context): Typefaces = shared ?: synchronized(this) { shared ?: Typefaces(context).also { shared = it } }
     }
 }
 

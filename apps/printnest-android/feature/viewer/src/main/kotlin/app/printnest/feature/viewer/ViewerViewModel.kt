@@ -226,7 +226,7 @@ class ViewerViewModel @Inject constructor(
     suspend fun parcel(): Parcel? {
         val document = _state.value.document ?: return null
         val name = document.title.withoutEnding().ifBlank { "document" }
-        return Parcel(document.title, listOf(FileChoice.PDF, FileChoice.TEXT), _state.value.policy, policies.text(id)) { choice, target ->
+        return Parcel(document.title, listOf(FileChoice.PDF, FileChoice.TEXT), policies.corrected(id), policies.text(id), id) { choice, target ->
             listOf(target("$name.${choice.extension}").also { out -> if (choice == FileChoice.PDF) documents.pdf(id).copyTo(out, overwrite = true) else out.writeText(allText()) })
         }
     }

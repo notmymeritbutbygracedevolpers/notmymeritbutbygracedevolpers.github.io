@@ -128,8 +128,15 @@ object ListReader {
         val cell = StringBuilder()
         var quoted = false
         var i = 0
-        fun endCell() { row += cell.toString().trim(); cell.setLength(0) }
-        fun endRow() { endCell(); if (row.any { it.isNotEmpty() }) out += row; row = ArrayList() }
+        fun endCell() {
+            row += cell.toString().trim()
+            cell.setLength(0)
+        }
+        fun endRow() {
+            endCell()
+            if (row.any { it.isNotEmpty() }) out += row
+            row = ArrayList()
+        }
         while (i < text.length) {
             val c = text[i]
             when {

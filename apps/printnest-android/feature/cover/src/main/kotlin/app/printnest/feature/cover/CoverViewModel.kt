@@ -21,14 +21,17 @@ import app.printnest.core.policy.CoverNote
 import app.printnest.core.policy.CoverStyle
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.Suggestion
+import app.printnest.core.policy.Taught
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.PrintRuns
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentImporter
+import app.printnest.render.DocumentStore
 import app.printnest.render.ImageTools
 import app.printnest.render.ImportResult
+import app.printnest.render.PdfPages
 import app.printnest.render.cover.CoverDesk
 import app.printnest.render.cover.CoverStore
 import app.printnest.render.cover.KeptCover
@@ -65,7 +68,7 @@ data class CoverState(
 @OptIn(FlowPreview::class)
 @HiltViewModel
 class CoverViewModel @Inject constructor(
-    saved: SavedStateHandle, @ApplicationContext private val context: android.content.Context, val store: CoverStore, private val policies: PolicyDesk, private val importer: DocumentImporter, private val book: PhoneBook,
+    saved: SavedStateHandle, @ApplicationContext private val context: android.content.Context, val store: CoverStore, private val policies: PolicyDesk, private val importer: DocumentImporter, private val book: PhoneBook, private val documents: DocumentStore,
     private val runs: PrintRuns, active: ActivePrinter,
 ) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(CoverState())
@@ -132,6 +135,28 @@ class CoverViewModel @Inject constructor(
                 is ImportResult.HandOff -> _state.update { it.copy(error = PrintError.UnsupportedFile(result.name)) }
             }
         }
+    }
+
+    // ---- Showing the app where something stands ----
+
+    /** The first pages of the policy: their words, and what is needed to draw them. */
+    suspend fun paper(): Paper? {
+        val id = _state.value.document.ifEmpty { return null }
+        var paper: Paper? = null
+        val error = troubleOf { paper = Paper(withContext(Dispatchers.IO) { PdfPages.open(documents.pdf(id)) }, policies.pages(id)) }
+        if (error != null) _state.update { it.copy(error = error) }
+        return paper
+    }
+
+    /** The user has tapped on words of the policy. False when they cannot be a [field]. */
+    suspend fun teach(page: Int, picked: Collection<Int>, field: Taught): Boolean {
+        val id = _state.value.document
+        val before = store.drafts.value[id]
+        val policy = policies.teach(id, page, picked, field) ?: return false
+        remember()
+        val cover = store.drafts.value[id]?.takeIf { it != before } ?: policies.cover(policy, id)
+        _state.update { it.copy(policy = policy, cover = cover) }
+        return true
     }
 
     /** Looks for the customer among the contacts, because insurers hide most digits of the phone number. */

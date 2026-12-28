@@ -334,7 +334,7 @@ private fun PageTicker(state: PreviewState, viewModel: PreviewViewModel, current
     val colors = coloring && canColor
     if (canColor) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill(stringResource(R.string.preview_which_pages), !colors, icon = Ui.drawable.ic_check) { coloring = false }
-        Pill(stringResource(R.string.preview_colour_or_black_white), colors, icon = Ui.drawable.ic_contrast) { coloring = true }
+        Pill(stringResource(R.string.preview_colour_or_b_w), colors, icon = Ui.drawable.ic_contrast) { coloring = true }
     }
     LaunchedEffect(current) { list.animateScrollToItem((current - 2).coerceAtLeast(0)) }
     LazyRow(Modifier.fillMaxWidth().height(86.dp), list, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {

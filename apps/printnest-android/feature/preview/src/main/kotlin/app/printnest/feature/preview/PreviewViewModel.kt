@@ -56,6 +56,7 @@ import app.printnest.render.PreviewLook
 import app.printnest.render.SheetRenderer
 import app.printnest.render.cover.CoverStore
 import app.printnest.render.cover.PolicyDesk
+import app.printnest.render.cover.PolicyStep
 import app.printnest.render.share.PhoneBook
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
@@ -472,6 +473,7 @@ class PreviewViewModel @Inject constructor(
                 }
             }
             runs.start(document.title, printer, parts, slots.filter { it.withCover }.mapNotNull { s -> s.cover?.let { RunCover(s.document.id, it) } })
+            slots.forEach { if (it.policy != null) policies.tell(PolicyStep.PRINTED, it.document.id) }
             slots.forEach { slot ->
                 if (!madeHere(slot)) prefs.learn(kinds(slot.policy, slot.pages.sizes.size), ways(slot))
             }
@@ -495,7 +497,7 @@ class PreviewViewModel @Inject constructor(
         val document = _state.value.document ?: return null
         val name = document.title.withoutEnding().ifBlank { "document" }
         val text = if (document.kind == DocumentKind.PHOTO) "" else policies.text(document.id)
-        return Parcel(document.title, listOf(FileChoice.PDF), _state.value.policy, text) { _, target -> listOf(target("$name.pdf").also { documents.pdf(document.id).copyTo(it, overwrite = true) }) }
+        return Parcel(document.title, listOf(FileChoice.PDF), policies.corrected(document.id), text, document.id) { _, target -> listOf(target("$name.pdf").also { documents.pdf(document.id).copyTo(it, overwrite = true) }) }
     }
 
     fun systemPrint(context: Context) {

@@ -6,6 +6,8 @@
     <string name="cover_amount_was_checked_against_words">The amount was checked against the words.</string>
     <string name="cover_insurer_hides_phone_number_pick">The insurer hides the phone number. Pick the customer from your contacts.</string>
     <string name="cover_contacts">Contacts</string>
+    <string name="cover_something_wrong_or_missing">Something is wrong or missing?</string>
+    <string name="cover_show_app_once_where_stands">Show the app once where it stands on this policy</string>
     <string name="cover_how_amount_written">How the amount is written</string>
     <string name="cover_pick_from_contacts">Pick from contacts</string>
     <string name="cover_find_pin_code">Find the PIN code</string>
@@ -67,4 +69,13 @@
     <string name="cover_larger">Larger</string>
     <string name="cover_turn">Turn</string>
     <string name="cover_frame">Frame</string>
+    <string name="cover_learned_next_policy_insurer_read">Learned. The next policy of this insurer is read like that by itself.</string>
+    <string name="cover_these_words_do_not_fit">These words do not fit. Tap the right ones, or choose above what they are.</string>
+    <string name="cover_what_do_want_show">What do you want to show?</string>
+    <string name="cover_now_tap_paper_several_words">Now tap it on the paper. For several words hold the first one and pull.</string>
+    <string name="cover_remember_place">Remember this place</string>
+    <string name="cover_show_where_stands">Show where it stands</string>
+    <string name="cover_page_before">Page before</string>
+    <string name="cover_next_page">Next page</string>
+    <string name="cover_page">Page %1$d</string>
 </resources>

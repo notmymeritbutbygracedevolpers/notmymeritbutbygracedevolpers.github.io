@@ -15,6 +15,8 @@ import app.printnest.core.policy.Cover
 import app.printnest.render.DocumentStore
 import app.printnest.render.PreparedDocument
 import app.printnest.render.cover.CoverStore
+import app.printnest.render.cover.PolicyDesk
+import app.printnest.render.cover.PolicyStep
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +62,7 @@ data class RunState(val run: PrintRun, val jobs: List<PrintJob>) {
 /** Prints several papers one after the other and remembers the covers that come last, also when the screen is left meanwhile. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
-class PrintRuns @Inject constructor(private val manager: PrintJobManager, private val jobs: JobRepository, private val printers: PrinterRepository, private val covers: CoverStore, private val documents: DocumentStore) {
+class PrintRuns @Inject constructor(private val manager: PrintJobManager, private val jobs: JobRepository, private val printers: PrinterRepository, private val covers: CoverStore, private val documents: DocumentStore, private val policies: PolicyDesk) {
     private val _run = MutableStateFlow<PrintRun?>(null)
     val run: StateFlow<PrintRun?> = _run.asStateFlow()
 
@@ -87,6 +89,7 @@ class PrintRuns @Inject constructor(private val manager: PrintJobManager, privat
         val job = manager.submit(page.title, printer, documents.pdf(page.id), page.pageCount, settings, printer.lastSettings ?: settings)
         _run.value?.let { run -> if (document.isNotEmpty() && run.covers.getOrNull(run.coverJobs.size)?.document == document) _run.value = run.copy(coverJobs = run.coverJobs + job) }
         covers.keep(cover, document)
+        if (document.isNotEmpty()) policies.tell(PolicyStep.COVERED, document)
     }
 
     /** Prints the cover of the run whose turn it is. */

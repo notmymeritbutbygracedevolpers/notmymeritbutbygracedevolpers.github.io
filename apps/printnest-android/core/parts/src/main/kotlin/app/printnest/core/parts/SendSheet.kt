@@ -39,12 +39,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import app.printnest.core.data.MessageStyle
+import app.printnest.core.data.SettingsRepository
 import app.printnest.core.design.Guide
 import app.printnest.core.model.PrintError
 import app.printnest.core.policy.ContactMatcher
+import app.printnest.core.policy.CoverField
+import app.printnest.core.policy.CoverFiller
+import app.printnest.core.policy.Messages
 import app.printnest.core.policy.PhoneNumbers
 import app.printnest.core.policy.Policy
 import app.printnest.core.policy.Suggestion
+import app.printnest.core.policy.Tongue
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Inks
@@ -53,9 +59,14 @@ import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
+import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
+import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.rememberPermit
 import app.printnest.core.ui.troubleOf
+import app.printnest.render.cover.CoverStore
+import app.printnest.render.cover.PolicyDesk
+import app.printnest.render.cover.PolicyStep
 import app.printnest.render.share.Outbox
 import app.printnest.render.share.PhoneBook
 import app.printnest.render.share.WhatsApp
@@ -63,8 +74,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import app.printnest.core.ui.R as Ui
@@ -88,37 +102,71 @@ data class FileChoice(val label: String, val extension: String, val mime: String
 /**
  * Something that can be saved and sent. [make] writes the files for a choice, using the places that it is given. [text]
  * and [policy] help to find the right person: phone numbers in the text come first, then contacts that fit the policy.
+ * [document] is the number of the policy in the app.
  */
-class Parcel(val title: String, val choices: List<FileChoice>, val policy: Policy? = null, val text: String = "", val make: suspend (FileChoice, (String) -> File) -> List<File>)
+class Parcel(val title: String, val choices: List<FileChoice>, val policy: Policy? = null, val text: String = "", val document: String = "", val make: suspend (FileChoice, (String) -> File) -> List<File>) {
+    /** A policy itself, not something that was made from it. Then the words for the customer and the reminder go with it. */
+    val isPolicy: Boolean get() = policy != null && document.isNotEmpty()
+}
 
-data class SendState(val busy: Boolean = false, val saved: String = "", val error: PrintError? = null, val open: Intent? = null)
+/** With [stay] the sheet waits below the other app, because more is to be sent. */
+data class SendState(val busy: Boolean = false, val saved: String = "", val error: PrintError? = null, val open: Intent? = null, val stay: Boolean = false)
 
 @HiltViewModel
-class SendViewModel @Inject constructor(private val outbox: Outbox, private val book: PhoneBook) : ViewModel(Mishaps.scope()) {
+class SendViewModel @Inject constructor(private val outbox: Outbox, private val book: PhoneBook, private val policies: PolicyDesk, private val covers: CoverStore, private val prefs: SettingsRepository) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(SendState())
     val state: StateFlow<SendState> = _state.asStateFlow()
     val whatsApps: List<WhatsApp> = outbox.installed()
     val savingNeedsPermission: Boolean get() = outbox.savingNeedsPermission
 
+    /** How the words for the customer are written. The first time they are signed with the seal of the policy covers. */
+    val style: StateFlow<MessageStyle?> = prefs.messages.map { m -> if (m.sign == null) m.copy(sign = covers.open().chosen?.details.orEmpty()) else m }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setStyle(value: MessageStyle) {
+        viewModelScope.launch { prefs.setMessages(value) }
+    }
+
+    fun message(policy: Policy, style: MessageStyle): String = Messages.policy(policy, style.paid, if (style.malayalam) Tongue.MALAYALAM else Tongue.ENGLISH, style.sign.orEmpty())
+
     /** The people who most likely want this document. Without the permission for contacts only the numbers in the document are known. */
     suspend fun suggestions(parcel: Parcel): List<Suggestion> {
         val people = book.people()
         val policy = parcel.policy
-        val numbers = (listOfNotNull(policy?.mobile?.takeIf { it.isNotBlank() }) + PhoneNumbers.mobiles(parcel.text)).map { ContactMatcher.ten(it) }.distinct()
+        // A number with stars is none. The last digits help to find the contact, but nothing can be sent there.
+        val numbers = (listOfNotNull(policy?.mobile?.takeIf { it.isNotBlank() && !policy.mobileHidden }) + PhoneNumbers.mobiles(parcel.text)).map { ContactMatcher.ten(it) }.distinct()
         val named = if (policy == null) emptyList() else ContactMatcher.rank(policy, people)
         val inside = numbers.map { n -> Suggestion(people.firstOrNull { p -> p.numbers.any { ContactMatcher.ten(it) == n } }?.name.orEmpty(), n, 0, emptySet()) }
-        return (inside.take(if (named.isEmpty()) 4 else 2) + named).distinctBy { ContactMatcher.ten(it.number) }.take(MOST)
+        return ContactMatcher.withOthers((inside.take(if (named.isEmpty()) 4 else 2) + named).distinctBy { ContactMatcher.ten(it.number) }.take(MOST), people)
     }
 
     suspend fun search(text: String): List<Suggestion> = ContactMatcher.search(text, book.people(), MOST_FOUND)
 
     fun save(parcel: Parcel, choice: FileChoice) = work(parcel, choice) { files -> _state.update { it.copy(saved = files.map { f -> outbox.save(f, f.name, choice.mime) }.first().substringBeforeLast('/')) } }
     fun share(parcel: Parcel, choice: FileChoice) = work(parcel, choice) { files -> leave(outbox.share(files, choice.mime, parcel.title)) }
-    fun whatsApp(parcel: Parcel, choice: FileChoice, app: WhatsApp, number: String) = work(parcel, choice) { files -> leave(outbox.whatsApp(app, files, choice.mime, number)) }
+    fun whatsApp(parcel: Parcel, choice: FileChoice, app: WhatsApp, number: String, text: String = "") = work(parcel, choice) { files ->
+        leave(outbox.whatsApp(app, files, choice.mime, number, text), stay = parcel.isPolicy)
+        if (parcel.isPolicy) policies.tell(PolicyStep.SENT, parcel.document)
+    }
+
+    /** Opens the chat with [text] in its field. */
+    fun chat(app: WhatsApp, number: String, text: String) = leave(outbox.chat(app, number, text), stay = true)
+
+    /** Opens the calendar of the phone with an entry that is filled in already. */
+    fun calendar(policy: Policy, before: Int) {
+        val end = policy.expiry ?: return
+        val (title, text) = Messages.event(policy)
+        leave(outbox.calendar(title, text, end.plusDays(-before)), stay = true)
+    }
+
+    /** The number that was picked for a policy belongs on its cover as well, so nobody has to look for it twice. */
+    fun picked(parcel: Parcel, number: String) {
+        val cover = covers.drafts.value[parcel.document] ?: return
+        if (parcel.isPolicy && cover.phoneMissing) covers.draft(parcel.document, cover.with(CoverField.MOBILE, CoverFiller.mobile(ContactMatcher.ten(number))))
+    }
 
     /** Large files take a moment. When the sheet was closed meanwhile, no other app opens by surprise. */
-    private fun leave(intent: Intent) {
-        if (open) _state.update { it.copy(open = intent) }
+    private fun leave(intent: Intent, stay: Boolean = false) {
+        if (open) _state.update { it.copy(open = intent, stay = stay) }
     }
 
     /** Whether the sheet is on the screen. */
@@ -172,9 +220,10 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
     }
     LaunchedEffect(state.open) {
         state.open?.let {
+            val stay = state.stay
             viewModel.shown()
             context.start(it)
-            onDismiss()
+            if (!stay) onDismiss()
         }
     }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -185,6 +234,7 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
             if (state.saved.isNotEmpty()) Note(stringResource(R.string.parts_saved, state.saved), icon = Ui.drawable.ic_check_circle)
             when {
                 state.busy -> Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() }
+                page == SendPage.WHATSAPP && parcel.isPolicy -> PolicyPage(parcel, choice, viewModel)
                 page == SendPage.WHATSAPP -> People(parcel, viewModel) { app, number -> viewModel.whatsApp(parcel, choice, app, number) }
                 else -> {
                     val tiles = LocalExtras.current.tiles
@@ -193,7 +243,7 @@ fun SendSheet(parcel: Parcel, onDismiss: () -> Unit, onPrint: (() -> Unit)? = nu
                         if (viewModel.savingNeedsPermission && !storage.granted) storage.ask() else viewModel.save(parcel, choice)
                     }
                     if (viewModel.savingNeedsPermission && storage.refused) Note(if (storage.blocked) stringResource(R.string.parts_android_does_not_ask_any) else stringResource(R.string.parts_without_permission_nothing_put_into), warning = true)
-                    if (viewModel.whatsApps.isNotEmpty()) Choice(Ui.drawable.ic_chat, stringResource(R.string.parts_whatsapp), stringResource(R.string.parts_straight_right_person), Inks.Green.copy(alpha = 0.22f) to MaterialTheme.colorScheme.onSurface) { page = SendPage.WHATSAPP }
+                    if (viewModel.whatsApps.isNotEmpty()) Choice(Ui.drawable.ic_chat, stringResource(R.string.parts_whatsapp), if (parcel.isPolicy) stringResource(R.string.parts_amount_next_renewal_reminder) else stringResource(R.string.parts_straight_right_person), Inks.Green.copy(alpha = 0.22f) to MaterialTheme.colorScheme.onSurface) { page = SendPage.WHATSAPP }
                     Choice(Ui.drawable.ic_share, stringResource(R.string.parts_other_apps), stringResource(R.string.parts_mail_drive_bluetooth_more), tiles[2]) { viewModel.share(parcel, choice) }
                 }
             }
@@ -251,7 +301,18 @@ fun PeopleList(suggest: suspend () -> List<Suggestion>, search: suspend (String)
     Column(Modifier.heightIn(min = 40.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val digits = text.filter { it.isDigit() }
         if (digits.length >= 10) PersonRow(Suggestion("", digits, 0, emptySet()), stringResource(R.string.parts_use_number), onPick)
-        found.forEach { PersonRow(it, it.hints.firstOrNull()?.label.orEmpty(), onPick) }
+        found.groupBy { it.name.ifBlank { it.number } }.values.forEach { of -> if (of.size == 1) PersonRow(of[0], of[0].hints.firstOrNull()?.label.orEmpty(), onPick) else SeveralNumbers(of, onPick) }
+    }
+}
+
+/** Somebody with more than one number. The user says which one. */
+@Composable
+private fun SeveralNumbers(of: List<Suggestion>, onPick: (Suggestion) -> Unit) {
+    val tiles = LocalExtras.current.tiles
+    val (container, content) = tiles[(of[0].name.hashCode() and 0xFF) % tiles.size]
+    Panel(padding = 8.dp) {
+        Line(of[0].name, subtitle = stringResource(R.string.parts_which_number), leading = { Badge(Ui.drawable.ic_person, container, content, size = 42.dp) })
+        ToolRow { of.forEach { s -> Pill(s.number, false, icon = Ui.drawable.ic_call) { onPick(s) } } }
     }
 }
 

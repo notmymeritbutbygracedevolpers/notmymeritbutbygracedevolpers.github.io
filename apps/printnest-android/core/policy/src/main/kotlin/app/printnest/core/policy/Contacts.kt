@@ -53,6 +53,12 @@ object ContactMatcher {
         return out.sortedByDescending { it.score }.distinctBy { it.number }.take(most)
     }
 
+    /** Adds the other numbers of the people in [found], because somebody may use WhatsApp with the second one. */
+    fun withOthers(found: List<Suggestion>, people: Iterable<Person>): List<Suggestion> = found.flatMap { s ->
+        val more = if (s.name.isBlank()) emptyList() else people.filter { it.name == s.name }.flatMap { it.numbers }.map { ten(it) }.filter { it.length >= 8 }
+        listOf(s) + more.map { Suggestion(s.name, it, 0, emptySet()) }
+    }.distinctBy { it.name to ten(it.number) }
+
     /** Contacts whose name or number contains what was typed. Every word has to fit. */
     fun search(text: String, people: Iterable<Person>, most: Int = 60): List<Suggestion> {
         val words = text.uppercase().split(' ', ',').filter { it.isNotBlank() }

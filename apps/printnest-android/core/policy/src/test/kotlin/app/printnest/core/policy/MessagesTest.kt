@@ -52,4 +52,13 @@ class MessagesTest {
         assertTrue(file.contains("DESCRIPTION:GEORGE K V\\nNew India Assurance"))
         assertTrue(Messages.policy(policy, link = true).contains("https://calendar.google.com/"))
     }
+
+    @Test fun correctionsOnTheCoverCount() {
+        val read = Policy(insurer = "National Insurance", name = "ANIL VARGHESE K", vehicle = "KL-99-A-1234", amount = "7,371", expiry = Day(2027, 12, 29), mobile = "*******010")
+        val cover = CoverFiller.fill(Cover.EMPTY, read)
+        assertEquals("nothing was changed, and hidden digits are no number", read, CoverFiller.corrected(read, cover))
+        assertEquals(read, CoverFiller.corrected(read, null))
+        val better = cover.with(CoverField.MOBILE, CoverFiller.mobile("9999900010")).with(CoverField.NAME, "ANIL VARGHESE KURIAN,").with(CoverField.AMOUNT, AmountStyle.POINT.write("7,400")).with(CoverField.EXPIRY, "Expiry Date\n28/12/2027")
+        assertEquals(read.copy(name = "ANIL VARGHESE KURIAN", mobile = "9999900010", amount = "7,400", expiry = Day(2027, 12, 28)), CoverFiller.corrected(read, better))
+    }
 }

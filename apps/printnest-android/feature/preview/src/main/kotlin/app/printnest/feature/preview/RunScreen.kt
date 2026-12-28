@@ -105,7 +105,7 @@ class RunViewModel @Inject constructor(private val runs: PrintRuns, private val 
         val run = runs.run.value ?: return null
         val document = documents.load(run.document) ?: return null
         val name = document.title.withoutEnding().ifBlank { "document" }
-        return Parcel(document.title, listOf(FileChoice.PDF), policies.policy(document.id), policies.text(document.id)) { _, target -> listOf(target("$name.pdf").also { documents.pdf(document.id).copyTo(it, overwrite = true) }) }
+        return Parcel(document.title, listOf(FileChoice.PDF), policies.corrected(document.id), policies.text(document.id), document.id) { _, target -> listOf(target("$name.pdf").also { documents.pdf(document.id).copyTo(it, overwrite = true) }) }
     }
 }
 
