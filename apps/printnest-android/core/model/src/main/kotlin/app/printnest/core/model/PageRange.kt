@@ -78,8 +78,11 @@ object PageTicks {
     /** Zero-based [pages] as text. All pages of the document become a blank text. */
     fun text(pages: Collection<Int>, pageCount: Int): String {
         if (pages.size == pageCount && pages.toSet().size == pageCount) return ""
-        return PageRange.toRanges(pages.toList()).joinToString(",") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
+        return exactly(pages)
     }
+
+    /** Zero-based [pages] as text, and nothing for none of them. All pages are written out. */
+    fun exactly(pages: Collection<Int>): String = PageRange.toRanges(pages.toList()).joinToString(",") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
 
     fun pages(text: String, pageCount: Int): Set<Int> = when (val range = PageRange.parse(text, pageCount)) {
         is PageRangeResult.Valid -> range.pages.toSet()

@@ -52,6 +52,7 @@ import app.printnest.core.model.Tuning
 import app.printnest.core.parts.Bench
 import app.printnest.core.parts.CropScreen
 import app.printnest.core.parts.CropShape
+import app.printnest.core.parts.LayoutSheet
 import app.printnest.core.parts.LookStrip
 import app.printnest.core.parts.MarkupBar
 import app.printnest.core.parts.MarkupPage
@@ -78,7 +79,7 @@ import app.printnest.render.scan.ScanPile
 import app.printnest.render.scan.ScanShelf
 import app.printnest.core.ui.R as Ui
 
-private enum class Tool { NONE, LOOK, TUNE, CROP, MARK, DONE }
+private enum class Tool { NONE, LOOK, TUNE, CROP, MARK, DONE, LAY }
 
 /** The pages that were scanned: look closely, repair, sort, and then print, save or send. */
 @Composable
@@ -122,7 +123,8 @@ internal fun PagesPane(pile: ScanPile, state: ScanState, viewModel: ScanViewMode
         }
     }
     if (tool == Tool.CROP) Crop(page, viewModel) { tool = Tool.NONE }
-    if (tool == Tool.DONE) DoneSheet(pile, viewModel, { tool = Tool.NONE }) { tool = Tool.NONE; sending = true }
+    if (tool == Tool.DONE) DoneSheet(pile, viewModel, { tool = Tool.NONE }, { tool = Tool.LAY }) { tool = Tool.NONE; sending = true }
+    if (tool == Tool.LAY) LayoutSheet(pages.size, { tool = Tool.NONE }) { tool = Tool.NONE; viewModel.layout(it, pages = true) }
     if (sending) SendSheet(viewModel.parcel(pile), { sending = false }, onPrint = viewModel::print)
 }
 
@@ -152,6 +154,7 @@ private fun Tools(page: ScanPage, pages: List<ScanPage>, index: Int, tool: Tool,
     ToolButton(Ui.drawable.ic_wand_stars, stringResource(R.string.scan_filters), { onTool(Tool.LOOK) }, selected = tool == Tool.LOOK)
     ToolButton(Ui.drawable.ic_tune, stringResource(R.string.scan_adjust), { onTool(Tool.TUNE) }, selected = tool == Tool.TUNE)
     ToolButton(Ui.drawable.ic_draw, stringResource(R.string.scan_write_sign_erase), { onTool(Tool.MARK) })
+    ToolButton(Ui.drawable.ic_id_card, stringResource(R.string.scan_into_layout), { onTool(Tool.LAY) })
     ToolButton(Ui.drawable.ic_replay, stringResource(R.string.scan_take_again), { viewModel.again(page) })
     ToolButton(Ui.drawable.ic_arrow_back, stringResource(R.string.scan_earlier), { viewModel.move(index, index - 1) }, enabled = index > 0)
     ToolButton(Ui.drawable.ic_arrow_forward, stringResource(R.string.scan_later), { viewModel.move(index, index + 1) }, enabled = index < pages.size - 1)
@@ -202,7 +205,7 @@ private fun MarkPage(page: ScanPage, viewModel: ScanViewModel, onClose: () -> Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DoneSheet(pile: ScanPile, viewModel: ScanViewModel, onDismiss: () -> Unit, onSend: () -> Unit) {
+private fun DoneSheet(pile: ScanPile, viewModel: ScanViewModel, onDismiss: () -> Unit, onLayout: () -> Unit, onSend: () -> Unit) {
     var name by remember { mutableStateOf(pile.name) }
     ModalBottomSheet({ viewModel.setPile { it.copy(name = name.trim()) }; onDismiss() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -213,6 +216,7 @@ private fun DoneSheet(pile: ScanPile, viewModel: ScanViewModel, onDismiss: () ->
             if (pile.pages.count { it.card } > 1) SwitchLine(stringResource(R.string.scan_front_back_one_page), pile.cardsTogether, { v -> viewModel.setPile { it.copy(cardsTogether = v) } }, subtitle = stringResource(R.string.scan_both_sides_their_real_size))
             BigButton(stringResource(R.string.scan_print), { viewModel.setPile { it.copy(name = name.trim()) }; onDismiss(); viewModel.print() }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print)
             BigButton(stringResource(R.string.scan_save_or_send), { viewModel.setPile { it.copy(name = name.trim()) }; onSend() }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_share, tonal = true)
+            BigButton(stringResource(R.string.scan_put_into_layout), { viewModel.setPile { it.copy(name = name.trim()) }; onLayout() }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_id_card, tonal = true)
             Box(Modifier.size(1.dp))
         }
     }

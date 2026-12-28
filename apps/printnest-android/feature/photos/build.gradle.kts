@@ -35,6 +35,7 @@ dependencies {
     implementation(project(":render"))
     implementation(project(":print:service"))
     implementation(project(":core:parts"))
+    implementation(project(":core:camera"))
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
     api(libs.compose.foundation)

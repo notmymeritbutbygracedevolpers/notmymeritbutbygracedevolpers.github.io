@@ -2,9 +2,6 @@ package app.printnest.feature.photos
 
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -66,6 +64,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.printnest.core.camera.PictureSheet
 import app.printnest.core.model.Align
 import app.printnest.core.model.Arrange
 import app.printnest.core.model.POINTS_PER_MM
@@ -74,13 +73,17 @@ import app.printnest.core.model.PageWords
 import app.printnest.core.model.PhotoLayout
 import app.printnest.core.model.PhotoSetup
 import app.printnest.core.model.Place
+import app.printnest.core.parts.CutOutScreen
+import app.printnest.core.parts.LayoutSheet
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Dial
 import app.printnest.core.ui.EdgeColour
 import app.printnest.core.ui.FullScreen
 import app.printnest.core.ui.Glyph
+import app.printnest.core.ui.Line
 import app.printnest.core.ui.Note
+import app.printnest.core.ui.Panel
 import app.printnest.core.ui.Pill
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.StateView
@@ -95,7 +98,7 @@ import app.printnest.core.ui.R as Ui
 private enum class Section { LAYOUT, SPACES, PAPER, STYLE, ADD }
 
 @Composable
-fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: PhotosViewModel = hiltViewModel()) {
+fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, onDesign: (String) -> Unit, viewModel: PhotosViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val bitmaps by viewModel.bitmaps.collectAsStateWithLifecycle()
     val view = remember { PageView() }
@@ -106,9 +109,13 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
     var words by remember { mutableStateOf<PageWords?>(null) }
     var writing by rememberSaveable { mutableStateOf(false) }
     val title = stringResource(R.string.photos_photo_page)
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { viewModel.add(it) }
-    val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var laying by rememberSaveable { mutableStateOf(false) }
+    val pick = { asking = true }
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.shown(); onReady(it) } }
+    LaunchedEffect(state.design) { state.design?.let { viewModel.shown(); onDesign(it) } }
+    if (asking) PictureSheet(stringResource(R.string.photos_add_photos), viewModel.supplies, { asking = false }) { asking = false; viewModel.bring(it) }
+    if (laying) LayoutSheet(state.project.photos.size, { laying = false }) { laying = false; viewModel.layout(it) }
 
     val editing = state.editing?.let { state.project.photo(it) }
     if (editing != null) {
@@ -186,7 +193,7 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
             bottomBar = { if (!fresh && !low) go(Modifier.navigationBarsPadding()) },
             containerColor = MaterialTheme.colorScheme.background,
         ) { padding ->
-            if (fresh) Fresh(Modifier.fillMaxSize().padding(padding), pick) { blank = true } else BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            if (fresh) Fresh(Modifier.fillMaxSize().padding(padding), pick, { laying = true }) { blank = true } else BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
                 val panel: @Composable (Modifier) -> Unit = { m ->
                     Column(m.background(MaterialTheme.colorScheme.background)) {
                         if (state.selected != null) {
@@ -195,7 +202,7 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
                             Sections(section) { section = it }
                             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 when (section) {
-                                    Section.LAYOUT -> LayoutSection(state, viewModel)
+                                    Section.LAYOUT -> LayoutSection(state, viewModel) { laying = true }
                                     Section.SPACES -> SpacesSection(state, viewModel)
                                     Section.PAPER -> PaperSection(state, viewModel)
                                     Section.STYLE -> StyleSection(state, viewModel)
@@ -242,11 +249,14 @@ fun PhotosScreen(onBack: () -> Unit, onReady: (String) -> Unit, viewModel: Photo
 }
 
 @Composable
-private fun Fresh(modifier: Modifier, onPick: () -> Unit, onBlank: () -> Unit) = Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+private fun Fresh(modifier: Modifier, onPick: () -> Unit, onLayout: () -> Unit, onBlank: () -> Unit) = Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
     StateView(
         Art.CREATE, stringResource(R.string.photos_put_photos_page), stringResource(R.string.photos_they_stand_next_each_other),
         action = stringResource(R.string.photos_choose_photos), onAction = onPick, second = stringResource(R.string.photos_start_empty_page), onSecond = onBlank,
     )
+    Panel(Modifier.padding(horizontal = 24.dp), onClick = onLayout, padding = 12.dp, container = MaterialTheme.colorScheme.secondaryContainer) {
+        Line(stringResource(R.string.photos_cards_papers_one_page), subtitle = stringResource(R.string.photos_rc_aadhaar_pan_mediclaim_ready), leading = { Glyph(Ui.drawable.ic_id_card) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) })
+    }
 }
 
 @Composable
@@ -279,13 +289,14 @@ private fun Sections(chosen: Section, onChoose: (Section) -> Unit) = Row(Modifie
 private fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleSmall)
 
 @Composable
-private fun LayoutSection(state: PhotosState, vm: PhotosViewModel) {
+private fun LayoutSection(state: PhotosState, vm: PhotosViewModel, onLayout: () -> Unit) {
     val s = state.project.setup
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Choice(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.photos_side_by_side), stringResource(R.string.photos_whole_photos_nothing_cut), s.arrange == Arrange.ROWS) { vm.change { it.with(s.copy(arrange = Arrange.ROWS, variant = 0)) } }
         Choice(Ui.drawable.ic_open_with, stringResource(R.string.photos_by_hand), stringResource(R.string.photos_drag_size_turn), s.arrange == Arrange.FREE) { vm.change { it.byHand() } }
         Choice(Ui.drawable.ic_grid_view, stringResource(R.string.photos_equal_boxes), stringResource(R.string.photos_tidy_grid), s.arrange == Arrange.GRID) { vm.change { it.with(s.copy(arrange = Arrange.GRID)) } }
         Choice(Ui.drawable.ic_aspect_ratio, stringResource(R.string.photos_exact_size), stringResource(R.string.photos_10_x_15_cm_passport), s.arrange == Arrange.SIZE) { vm.change { it.with(s.copy(arrange = Arrange.SIZE)) } }
+        Choice(Ui.drawable.ic_id_card, stringResource(R.string.photos_cards_papers), stringResource(R.string.photos_rc_aadhaar_pan_layers), false, onLayout)
     }
     when (s.arrange) {
         Arrange.ROWS, Arrange.GRID -> {
@@ -440,6 +451,12 @@ private fun ThingTools(state: PhotosState, vm: PhotosViewModel, modifier: Modifi
 
 @Composable
 private fun PhotoTools(p: PagePhoto, vm: PhotosViewModel) {
+    var clearing by remember(p.id) { mutableStateOf(false) }
+    if (clearing) {
+        val picture by produceState<Bitmap?>(null, p.source) { value = vm.whole(p.source); if (value == null) clearing = false }
+        picture?.let { CutOutScreen(it, { clearing = false }) { done, clear -> clearing = false; vm.cut(p.id, done, clear) } }
+    }
+    ToolButton(Ui.drawable.ic_background_replace, stringResource(R.string.photos_background), { clearing = true })
     ToolButton(Ui.drawable.ic_crop, stringResource(R.string.photos_crop_colour), { vm.open(p.id) })
     ToolButton(Ui.drawable.ic_rotate_right, stringResource(R.string.photos_turn), { vm.change { it.editing(p.id, p.edit.turnedRight()) } })
     ToolButton(Ui.drawable.ic_flip, stringResource(R.string.photos_mirror), { vm.change { it.editing(p.id, p.edit.mirrored()) } })
@@ -487,6 +504,5 @@ private fun WordsDialog(old: PageWords?, onDismiss: () -> Unit, onDone: (String,
     )
 }
 
-private const val MAX_PICK = 60
 private const val MAX_PAPERS = 24
 private val COUNTS = listOf(0, 1, 2, 3, 4, 5, 6, 8, 9, 12, 16, 20, 30)

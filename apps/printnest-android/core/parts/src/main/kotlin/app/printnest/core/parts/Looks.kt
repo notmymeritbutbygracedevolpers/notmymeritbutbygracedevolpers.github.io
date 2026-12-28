@@ -69,7 +69,7 @@ fun TuningDials(tuning: Tuning, onChange: (Tuning) -> Unit, modifier: Modifier =
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Dial(stringResource(R.string.parts_brightness), tuning.brightness * 100, -100f..100f, { onChange(tuning.copy(brightness = it / 100)) }, step = 5f)
         Dial(stringResource(R.string.parts_contrast), tuning.contrast * 100, -100f..100f, { onChange(tuning.copy(contrast = it / 100)) }, step = 5f)
-        Dial(stringResource(R.string.parts_colour_2), tuning.color * 100, -100f..100f, { onChange(tuning.copy(color = it / 100)) }, step = 5f)
+        Dial(stringResource(R.string.parts_colour), tuning.color * 100, -100f..100f, { onChange(tuning.copy(color = it / 100)) }, step = 5f)
         Dial(stringResource(R.string.parts_warmth), tuning.warmth * 100, -100f..100f, { onChange(tuning.copy(warmth = it / 100)) }, step = 5f)
     }
 }

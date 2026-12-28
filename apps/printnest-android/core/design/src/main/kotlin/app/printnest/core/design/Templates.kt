@@ -45,5 +45,24 @@ internal class Board(val w: Float, val h: Float) {
     fun photo(role: String, box: Box, shape: PhotoShape, borderWidth: Float = 0f, border: Paint = Paint(Tint.WHITE), radius: Float = 0f, angle: Float = 0f, cut: Boolean = false) =
         add(PhotoItem(0, Frame(box.x, box.y, box.w, box.h, angle), shape = shape, border = border, borderWidth = borderWidth, radius = radius, role = role, cutLine = cut))
 
+    /** A picture that comes with the app, [wide] millimetres wide, with its middle at the given point. */
+    fun real(id: String, cx: Float, cy: Float, wide: Float, angle: Float = 0f, flip: Boolean = false, opacity: Float = 1f, role: String = "") {
+        val r = Reals.of(id) ?: return
+        val high = wide / r.ratio
+        add(PictureItem(0, Frame(cx - wide / 2, cy - high / 2, wide, high, angle), r.name, flip = flip, role = role, opacity = opacity))
+    }
+
+    /** A background that fills the whole page. */
+    fun ground(id: String, opacity: Float = 1f) { Reals.of(id)?.let { add(PictureItem(0, Frame(0f, 0f, w, h), it.name, cover = true, opacity = opacity, fixed = true)) } }
+
+    /** A photo in a real frame. The frame fits into [room], and what it takes is given back. */
+    fun framed(role: String, id: String, room: Box): Box {
+        val rim = Reals.of(id)?.rim ?: return room.also { photo(role, it, PhotoShape.OVAL) }
+        val wide = minOf(room.w, room.h * rim.ratio)
+        val all = Box(room.cx - wide / 2, room.cy - wide / rim.ratio / 2, wide, wide / rim.ratio)
+        add(PhotoItem(0, Frame(all.x + rim.open.x * all.w, all.y + rim.open.y * all.h, rim.open.w * all.w, rim.open.h * all.h), role = role, rim = rim))
+        return all
+    }
+
     fun page(paper: Paint) = DesignPage(items.toList(), paper)
 }

@@ -38,7 +38,7 @@ fun CoverStep(printer: String, onPrint: () -> Unit, onCheck: (() -> Unit)?, onLa
                 Row1(3, stringResource(R.string.parts_side_print_faces_end_amount))
             }
             BigButton(stringResource(R.string.parts_print_now), onPrint, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print_fill, enabled = enabled)
-            if (printer.isNotBlank()) Text(stringResource(R.string.parts_colour, printer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (printer.isNotBlank()) Text(stringResource(R.string.parts_colour_2, printer), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onCheck != null) TextButton(onCheck) { Text(stringResource(R.string.parts_check_cover_first)) }
                 TextButton(onLater) { Text(stringResource(R.string.parts_not_now)) }

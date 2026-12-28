@@ -50,7 +50,7 @@ import app.printnest.core.ui.R as Ui
 internal fun wordsFor(parts: List<PrintPart>): String {
     val color = stringResource(R.string.preview_colour)
     val mono = stringResource(R.string.preview_black_white)
-    return parts.joinToString(" + ") { p -> "${p.copies} ${if (p.color == ColorMode.COLOR) color else mono}" + if (p.pages.isBlank()) "" else " (${p.pages})" }
+    return parts.joinToString(" + ") { p -> "${p.copies} ${if (p.color == ColorMode.COLOR) color else mono}" + (if (p.pages.isBlank()) "" else " (${p.pages})") + if (p.mono.isBlank()) "" else " (${p.mono} $mono)" }
 }
 
 /** Copies and colour. A second line makes the same pages come once more in another way, without going back. */
@@ -65,7 +65,7 @@ internal fun CopiesPanel(state: PreviewState, viewModel: PreviewViewModel) = Pan
 private fun Ideas(state: PreviewState, viewModel: PreviewViewModel) {
     Text(stringResource(R.string.preview_like_last_time), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        state.ideas.forEach { idea -> Pill(wordsFor(idea), state.parts == idea, icon = Ui.drawable.ic_history) { viewModel.setParts(idea) } }
+        state.ideas.forEach { idea -> Pill(wordsFor(idea), state.ways == idea, icon = Ui.drawable.ic_history) { viewModel.useIdea(idea) } }
     }
 }
 
@@ -105,7 +105,7 @@ private fun PartLine(part: PrintPart, canColor: Boolean, onChange: (PrintPart) -
 
 /** A round spot in all inks, or in greys, so nobody has to read. */
 @Composable
-private fun Drop(color: Boolean) = Box(Modifier.size(30.dp).clip(CircleShape).background(if (color) Brush.sweepGradient(listOf(Inks.Cyan, Inks.Green, Inks.Yellow, Inks.Magenta, Inks.Cyan)) else Brush.sweepGradient(listOf(Color.Black, Color.LightGray, Color.Gray, Color.Black))))
+internal fun Drop(color: Boolean, size: androidx.compose.ui.unit.Dp = 30.dp) = Box(Modifier.size(size).clip(CircleShape).background(if (color) Brush.sweepGradient(listOf(Inks.Cyan, Inks.Green, Inks.Yellow, Inks.Magenta, Inks.Cyan)) else Brush.sweepGradient(listOf(Color.Black, Color.LightGray, Color.Gray, Color.Black))))
 
 /** A policy that was recognised: what it says, the usual copies, and the cover. One button prints all of it. */
 @Composable

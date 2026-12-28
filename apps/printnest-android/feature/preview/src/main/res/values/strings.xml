@@ -39,7 +39,18 @@
     <string name="preview_add_printer">Add printer</string>
     <string name="preview_print">Print</string>
     <string name="preview_text">%1$d of %2$d</string>
+    <string name="preview_which_pages">Which pages</string>
+    <string name="preview_colour_or_black_white">Colour or black &amp; white</string>
     <string name="preview_page">Page %1$d</string>
+    <string name="preview_page_black_white">Page %1$d in black &amp; white</string>
+    <string name="preview_page_colour">Page %1$d in colour</string>
+    <string name="preview_all_colour">All in colour</string>
+    <string name="preview_colour_only_where_there_some">Colour only where there is some</string>
+    <string name="preview_only_first_colour">Only the first in colour</string>
+    <string name="preview_only_one_colour">Only this one in colour</string>
+    <string name="preview_other_way_round">The other way round</string>
+    <string name="preview_all_black_white">All black &amp; white</string>
+    <string name="preview_sheet_colour_page_printed_colour">A sheet with a colour page on it is printed in colour as a whole.</string>
     <string name="preview_all_pages">All pages</string>
     <string name="preview_only_one">Only this one</string>
     <string name="preview_first">First</string>
@@ -124,7 +135,6 @@
     <string name="preview_poster">Poster</string>
     <string name="preview_off">Off</string>
     <string name="preview_x_sheets">%1$d x %1$d sheets</string>
-    <string name="preview_which_pages">Which pages</string>
     <string name="preview_all">All</string>
     <string name="preview_odd_only">Odd only</string>
     <string name="preview_even_only">Even only</string>

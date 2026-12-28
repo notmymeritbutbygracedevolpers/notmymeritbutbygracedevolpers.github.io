@@ -81,6 +81,15 @@ private class Slot(val document: PreparedDocument, val pages: PdfPages, val phot
     var cover: Cover? = null
     var withCover = false
     var likely: List<Suggestion> = emptyList()
+
+    /** Pages that come in black and white although the job is in colour. */
+    var mono: Set<Int> = emptySet()
+
+    /** Takes over a way of printing with everything that belongs to it. */
+    fun use(idea: List<PrintPart>) {
+        parts = idea.map { it.copy(mono = "") }
+        mono = idea.firstOrNull { it.mono.isNotBlank() }?.let { PageTicks.pages(it.mono, pages.sizes.size) }.orEmpty()
+    }
     var ideas: List<List<PrintPart>> = emptyList()
 
     /** The words are still being read. Only they tell whether this is a policy, and how papers like it are printed. */
@@ -103,6 +112,8 @@ data class PreviewState(
     /** More than one way in one go, for example one copy in colour and two in black and white. Empty for the simple way. */
     val parts: List<PrintPart> = emptyList(),
     val ideas: List<List<PrintPart>> = emptyList(),
+    /** Pages that the user wants in black and white among the colour ones. */
+    val mono: Set<Int> = emptySet(),
     val policy: Policy? = null,
     val cover: Cover? = null,
     val withCover: Boolean = false,
@@ -119,6 +130,20 @@ data class PreviewState(
 ) {
     val document: PreparedDocument? get() = documents.getOrNull(current)
     val ticked: Set<Int> get() = PageTicks.pages(settings.pageRange, pageSizes.size)
+
+    /** Whether anything is printed in colour at all. */
+    val hasColor: Boolean get() = if (parts.isEmpty()) settings.color == ColorMode.COLOR else parts.any { it.color == ColorMode.COLOR }
+
+    /** All ways in which this document is printed, with the pages that come in black and white. */
+    val ways: List<PrintPart> get() = parts.ifEmpty { listOf(PrintPart(settings.copies, settings.color, settings.pageRange)) }.map { if (it.color == ColorMode.COLOR && mono.isNotEmpty()) it.copy(mono = PageTicks.exactly(mono)) else it }
+
+    /** The pages that really come out in black and white. A page that shares its sheet with a colour page is not among them. */
+    val grey: Set<Int>
+        get() {
+            if (!hasColor) return pageSizes.indices.toSet()
+            if (mono.isEmpty() || rangeError != null) return emptySet()
+            return PrintPart(1, ColorMode.COLOR, mono = PageTicks.exactly(mono)).runs(settings, pageSizes.size).filter { it.color == ColorMode.MONO }.flatMap { PageTicks.pages(it.pages.ifBlank { settings.pageRange }, pageSizes.size) }.toSet()
+        }
 
     /** Paper that this document needs. */
     val sheetCount: Int
@@ -229,7 +254,7 @@ class PreviewViewModel @Inject constructor(
         if (policy != null) {
             slot.cover = policies.cover(policy, slot.document.id)
             slot.withCover = true
-            slot.parts = habits.firstOrNull() ?: USUAL_POLICY
+            slot.use(habits.firstOrNull() ?: USUAL_POLICY)
             slot.ideas = (habits + listOf(USUAL_POLICY)).distinct().take(3)
         } else {
             slot.ideas = habits.filter { it != listOf(PrintPart(1, ColorMode.COLOR)) }
@@ -294,7 +319,7 @@ class PreviewViewModel @Inject constructor(
     /** Brings a document with everything that is set for it to the front. */
     fun show(index: Int) {
         val s = slots.getOrNull(index) ?: return
-        _state.update { it.copy(current = index, photoCount = s.photoCount, parts = s.parts, ideas = s.ideas, policy = s.policy, cover = s.cover, withCover = s.withCover, likely = s.likely, reading = s.unread, pageSizes = s.pages.sizes) }
+        _state.update { it.copy(current = index, photoCount = s.photoCount, parts = s.parts, mono = s.mono, ideas = s.ideas, policy = s.policy, cover = s.cover, withCover = s.withCover, likely = s.likely, reading = s.unread, pageSizes = s.pages.sizes) }
         apply(s.settings)
     }
 
@@ -336,6 +361,50 @@ class PreviewViewModel @Inject constructor(
         if (next.isEmpty()) parts.firstOrNull()?.let { p -> change { it.copy(copies = p.copies, color = p.color) } }
     }
 
+    /** The same way as last time, with one tap. */
+    fun useIdea(idea: List<PrintPart>) {
+        val s = slot ?: return
+        s.use(idea)
+        _state.update { it.copy(mono = s.mono) }
+        setParts(s.parts)
+    }
+
+    /** Which pages come in colour and which in black and white. In a job without colour the first page that gets some brings the colour, and the others stay as they were. */
+    fun paint(pages: Collection<Int>, color: Boolean) {
+        val s = slot ?: return
+        val now = _state.value
+        val all = now.pageSizes.indices.toSet()
+        val next = (if (now.hasColor) s.mono else all).let { if (color) it - pages.toSet() else it + pages }
+        val nothing = next.containsAll(all)
+        s.mono = if (nothing) emptySet() else next
+        _state.update { it.copy(mono = s.mono) }
+        val mode = if (nothing) ColorMode.MONO else ColorMode.COLOR
+        if (now.parts.isEmpty()) change { it.copy(color = mode) } else if (nothing || !now.hasColor) setParts(now.parts.mapIndexed { i, p -> if (nothing || i == 0) p.copy(color = mode) else p })
+    }
+
+    /** Looks at every page and leaves the colour only to those that have some. */
+    fun colorWhereNeeded() = work {
+        val s = slot ?: return@work
+        val plain = withContext(Dispatchers.IO) {
+            s.pages.sizes.indices.filter { i ->
+                val small = drawing.withLock { SheetRenderer.preview(s.pages, PdfOutput.wholePage(i, s.pages.sizes[i]), LOOK_WIDTH, PreviewLook.Color) }
+                !hasColor(small).also { small.recycle() }
+            }
+        }
+        if (slot === s) {
+            paint(s.pages.sizes.indices.toList(), color = true)
+            if (plain.isNotEmpty()) paint(plain, color = false)
+        }
+    }
+
+    /** A few coloured dots come from the edges of letters. Only more than that is colour. */
+    private fun hasColor(picture: Bitmap): Boolean {
+        val dots = IntArray(picture.width * picture.height)
+        picture.getPixels(dots, 0, picture.width, 0, 0, picture.width, picture.height)
+        val colored = dots.count { c -> val r = c ushr 16 and 0xFF; val g = c ushr 8 and 0xFF; val b = c and 0xFF; maxOf(r, g, b) - minOf(r, g, b) > COLORFUL }
+        return colored > dots.size / SPOTS
+    }
+
     fun setWithCover(on: Boolean) {
         slot?.withCover = on
         _state.update { it.copy(withCover = on) }
@@ -366,7 +435,7 @@ class PreviewViewModel @Inject constructor(
         val look = when {
             s.printer?.capabilities?.isThermal == true || (s.printer?.capabilities?.language == PageLanguage.PCL && s.printer.capabilities.color.not()) -> PreviewLook.OneBit(s.settings.dither, s.settings.threshold)
             // With several parts the preview shows colour as soon as one of them has it.
-            (if (s.parts.isEmpty()) s.settings.color else if (s.parts.any { it.color == ColorMode.COLOR }) ColorMode.COLOR else ColorMode.MONO) == ColorMode.MONO -> PreviewLook.Grey
+            side.placements.isNotEmpty() && s.grey.let { grey -> side.placements.all { it.pageIndex in grey } } -> PreviewLook.Grey
             else -> PreviewLook.Color
         }
         val key = "${document.document.id}|$widthPx|${side.hashCode()}|${look.hashCode()}"
@@ -397,17 +466,20 @@ class PreviewViewModel @Inject constructor(
         work {
             val parts = slots.flatMap { slot ->
                 val remember = if (madeHere(slot)) slot.settings.withoutPageSetup(printer.lastSettings) else slot.settings
-                if (slot.parts.isEmpty()) listOf(RunPart(slot.document, slot.settings, remember)) else {
-                    slot.parts.map { p -> RunPart(slot.document, SupportedOptions.forPrinter(printer, slot.settings.paper).constrain(p.applyTo(slot.settings).copy(pageRange = p.pages.ifBlank { slot.settings.pageRange })), remember) }
+                if (slot.parts.isEmpty() && slot.mono.isEmpty()) listOf(RunPart(slot.document, slot.settings, remember)) else {
+                    ways(slot).flatMap { it.runs(slot.settings, slot.pages.sizes.size) }
+                        .map { p -> RunPart(slot.document, SupportedOptions.forPrinter(printer, slot.settings.paper).constrain(p.applyTo(slot.settings).copy(pageRange = p.pages.ifBlank { slot.settings.pageRange })), remember) }
                 }
             }
             runs.start(document.title, printer, parts, slots.filter { it.withCover }.mapNotNull { s -> s.cover?.let { RunCover(s.document.id, it) } })
             slots.forEach { slot ->
-                if (!madeHere(slot)) prefs.learn(kinds(slot.policy, slot.pages.sizes.size), slot.parts.ifEmpty { listOf(PrintPart(slot.settings.copies, slot.settings.color, slot.settings.pageRange)) })
+                if (!madeHere(slot)) prefs.learn(kinds(slot.policy, slot.pages.sizes.size), ways(slot))
             }
             _state.update { it.copy(sent = true) }
         }
     }
+
+    private fun ways(slot: Slot): List<PrintPart> = PreviewState(settings = slot.settings, parts = slot.parts, mono = slot.mono).ways
 
     fun savePdf(target: Uri) {
         val s = _state.value
@@ -440,6 +512,9 @@ class PreviewViewModel @Inject constructor(
         const val CACHE_KB = 56 * 1024
         const val LIKELY = 3
         const val PATIENCE = 6_000L
+        const val LOOK_WIDTH = 160
+        const val COLORFUL = 38
+        const val SPOTS = 400
 
         /** One for the customer in colour, two in black and white for the files. */
         val USUAL_POLICY = listOf(PrintPart(1, ColorMode.COLOR), PrintPart(2, ColorMode.MONO))

@@ -222,7 +222,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         DocumentChips(state, viewModel, add) { links.view(document.id) }
                         if (state.policy != null) Box(Modifier.padding(horizontal = 16.dp)) { policy() }
-                        val extra = if (state.pageSizes.size > 1) 150.dp else 24.dp
+                        val extra = if (state.pageSizes.size > 1) (if (state.options.color.enabled) 206.dp else 150.dp) else 24.dp
                         Pages(state, viewModel, pager, Modifier.fillMaxWidth().height((room * 0.5f).coerceIn(240.dp, 460.dp) + extra), large)
                         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { settings() }
                     }
@@ -327,22 +327,49 @@ private fun PageTicker(state: PreviewState, viewModel: PreviewViewModel, current
     val list = rememberLazyListState()
     val ticked = state.ticked
     val count = state.pageSizes.size
+    val grey = state.grey
+    val canColor = state.options.color.enabled
+    // The same row of pages answers two questions: which pages, and which of them in colour.
+    var coloring by rememberSaveable { mutableStateOf(false) }
+    val colors = coloring && canColor
+    if (canColor) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill(stringResource(R.string.preview_which_pages), !colors, icon = Ui.drawable.ic_check) { coloring = false }
+        Pill(stringResource(R.string.preview_colour_or_black_white), colors, icon = Ui.drawable.ic_contrast) { coloring = true }
+    }
     LaunchedEffect(current) { list.animateScrollToItem((current - 2).coerceAtLeast(0)) }
     LazyRow(Modifier.fillMaxWidth().height(86.dp), list, horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
         items(count) { page ->
             val size = state.pageSizes.getOrNull(page) ?: return@items
             val on = page in ticked
             val shape = RoundedCornerShape(8.dp)
-            val image by produceState<Bitmap?>(null, page, state.current, state.settings.color, state.parts, state.printer?.id) { value = viewModel.page(page, 150) }
+            val image by produceState<Bitmap?>(null, page, state.current, page in grey, state.printer?.id) { value = viewModel.page(page, 150) }
             Box(
                 Modifier.fillMaxHeight().aspectRatio((size.width / size.height).coerceIn(0.5f, 1.6f)).clip(shape).border(if (page == current) 3.dp else 1.dp, if (page == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-                    .background(Color.White).clickable(role = Role.Button) { if (on) onPick(page) else viewModel.tick(page) },
+                    .background(Color.White).clickable(role = Role.Button) { if (colors) viewModel.paint(listOf(page), page in state.mono || !state.hasColor) else if (on) onPick(page) else viewModel.tick(page) },
             ) {
                 image?.let { Image(it.asImageBitmap(), stringResource(R.string.preview_page, page + 1), Modifier.fillMaxSize(), contentScale = ContentScale.Fit, alpha = if (on) 1f else 0.28f) }
                 Tick(on, Modifier.align(Alignment.TopStart), 26.dp) { viewModel.tick(page) }
+                if (canColor && on) {
+                    val now = page !in grey
+                    val label = if (now) stringResource(R.string.preview_page_black_white, page + 1) else stringResource(R.string.preview_page_colour, page + 1)
+                    Box(Modifier.align(Alignment.TopEnd).padding(3.dp).clip(CircleShape).background(Color.White).clickable(role = Role.Button, onClickLabel = label) { viewModel.paint(listOf(page), page in state.mono || !state.hasColor) }.padding(2.dp)) { Drop(now, 20.dp) }
+                }
                 Text("${page + 1}", Modifier.align(Alignment.BottomEnd).clip(RoundedCornerShape(topStart = 6.dp)).background(MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.72f)).padding(horizontal = 5.dp), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
+    val all = (0 until count).toList()
+    if (colors) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(stringResource(R.string.preview_all_colour), state.hasColor && state.mono.isEmpty()) { viewModel.paint(all, color = true) }
+            Pill(stringResource(R.string.preview_colour_only_where_there_some), false, enabled = !state.busy, icon = Ui.drawable.ic_wand_stars) { viewModel.colorWhereNeeded() }
+            Pill(stringResource(R.string.preview_only_first_colour), state.hasColor && state.mono == all.drop(1).toSet()) { viewModel.paint(all, color = true); viewModel.paint(all.drop(1), color = false) }
+            Pill(stringResource(R.string.preview_only_one_colour), state.hasColor && count > 1 && state.mono == (all - current).toSet()) { viewModel.paint(all, color = true); viewModel.paint(all - current, color = false) }
+            Pill(stringResource(R.string.preview_other_way_round), false) { val was = state.mono; viewModel.paint(all, color = true); viewModel.paint(all - was, color = false) }
+            Pill(stringResource(R.string.preview_all_black_white), !state.hasColor) { viewModel.paint(all, color = false) }
+        }
+        if (state.hasColor && (state.mono intersect ticked).any { it !in grey }) Text(stringResource(R.string.preview_sheet_colour_page_printed_colour), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Pill(stringResource(R.string.preview_all_pages), ticked.size == count) { viewModel.tickOnly((0 until count).toList()) }
@@ -371,7 +398,7 @@ private fun PageImage(state: PreviewState, viewModel: PreviewViewModel, index: I
     // Long receipts are drawn narrower so that they never need a huge bitmap.
     val tall = side.size.height / side.size.width
     val width = if (tall > 3) (widthPx * 3 / tall).roundToInt().coerceAtLeast(120) else widthPx
-    val image by produceState<Bitmap?>(null, side, state.settings.color, state.settings.dither, state.settings.threshold, state.printer?.id, state.current, state.parts, width) { value = viewModel.render(index, width) }
+    val image by produceState<Bitmap?>(null, side, state.settings.color, state.settings.dither, state.settings.threshold, state.printer?.id, state.current, state.parts, state.mono, width) { value = viewModel.render(index, width) }
     val shape = RoundedCornerShape(if (elevated) 8.dp else 6.dp)
     Box((if (elevated) Modifier.shadow(8.dp, shape) else Modifier).aspectRatio(side.size.width / side.size.height, matchHeightConstraintsFirst = tall > 1).then(modifier).background(Color.White, shape), contentAlignment = Alignment.Center) {
         val shown = image
@@ -416,6 +443,15 @@ private fun FullPreview(state: PreviewState, viewModel: PreviewViewModel, first:
                         Text(if (on) stringResource(R.string.preview_will_printed) else stringResource(R.string.preview_left_out), color = if (on) Color.White else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.labelLarge)
                     }
                 }
+                if (state.options.color.enabled) {
+                    val color = page !in state.grey
+                    Surface({ viewModel.paint(listOf(page), page in state.mono || !state.hasColor) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp) {
+                        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Drop(color)
+                            Text(if (color) stringResource(R.string.preview_colour_2) else stringResource(R.string.preview_black_white_2), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
                 Surface(onEdit, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp) { Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { Glyph(Ui.drawable.ic_edit_document, label = stringResource(R.string.preview_read_copy_text_edit)) } }
             }
             Row(Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -438,7 +474,7 @@ private fun LargePage(state: PreviewState, viewModel: PreviewViewModel, index: I
     LaunchedEffect(zoom.zoomed, current) { if (current) onZoomed(zoom.zoomed) else zoom.fit() }
     val near = with(LocalDensity.current) { 1000.dp.toPx() }.toInt().coerceAtMost(1600)
     val sharp = zoom.scale > 1.8f
-    val image by produceState<Bitmap?>(null, index, sharp, state.settings.color, state.parts) { viewModel.page(index, if (sharp) near * 2 else near)?.let { value = it } }
+    val image by produceState<Bitmap?>(null, index, sharp, state.settings.color, state.parts, state.mono) { viewModel.page(index, if (sharp) near * 2 else near)?.let { value = it } }
     ZoomBox(zoom, Modifier.fillMaxSize()) {
         Box(Modifier.padding(12.dp).aspectRatio(size.width / size.height).shadow(8.dp).background(Color.White), contentAlignment = Alignment.Center) {
             image?.let { Image(it.asImageBitmap(), stringResource(R.string.preview_page, index + 1), Modifier.fillMaxSize(), alpha = if (index in state.ticked) 1f else 0.45f) } ?: CircularProgressIndicator()

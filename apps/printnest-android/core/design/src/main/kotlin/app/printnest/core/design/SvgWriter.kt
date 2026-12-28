@@ -35,8 +35,8 @@ class SvgWriter(private val photo: (String) -> SvgPhoto?, private val font: (Fac
             }
             is Op.Picture -> {
                 val p = photo(op.photo) ?: return
-                val at = op.crop.place(op.box, p.aspect)
-                out.append("<g clip-path=\"url(#${clip(op.clip)})\"><image x=\"${n(at.x)}\" y=\"${n(at.y)}\" width=\"${n(at.w)}\" height=\"${n(at.h)}\" preserveAspectRatio=\"none\" xlink:href=\"data:${p.mime};base64,${p.base64}\"/></g>")
+                val at = op.place(p.aspect)
+                out.append("<g clip-path=\"url(#${clip(op.clip)})\"><image x=\"${n(at.x)}\" y=\"${n(at.y)}\" width=\"${n(at.w)}\" height=\"${n(at.h)}\" preserveAspectRatio=\"none\"${if (op.hue == 0) "" else " filter=\"url(#${hue(op.hue)})\""} xlink:href=\"data:${p.mime};base64,${p.base64}\"/></g>")
             }
             is Op.Group -> {
                 val t = op.turn
@@ -48,6 +48,12 @@ class SvgWriter(private val photo: (String) -> SvgPhoto?, private val font: (Fac
                 out.append("</g>")
             }
         }
+    }
+
+    private fun hue(degrees: Int): String {
+        val id = "h$degrees"
+        if ("id=\"$id\"" !in defs) defs.append("<filter id=\"$id\" color-interpolation-filters=\"sRGB\"><feColorMatrix type=\"hueRotate\" values=\"$degrees\"/></filter>")
+        return id
     }
 
     private fun clip(shape: Shape): String {

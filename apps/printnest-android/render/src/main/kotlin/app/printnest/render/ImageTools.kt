@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
@@ -84,6 +86,21 @@ object ImageTools {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
         if (bounds.outWidth <= 0) decode(file, PRINT_PIXELS * 2).let { saveJpeg(it, file, 96); it.recycle() }
+    }
+
+    /** Only some kinds of files can have clear parts. A photo of a camera never has. */
+    fun canBeClear(file: File): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, bounds)
+        return bounds.outMimeType in setOf("image/png", "image/webp", "image/gif")
+    }
+
+    /** Gives [picture] the clear parts back that [veil] still has. Both are of the same size. */
+    fun veiled(picture: Bitmap, veil: Bitmap): Bitmap {
+        picture.setHasAlpha(true)
+        Canvas(picture).drawBitmap(veil, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+        veil.recycle()
+        return picture
     }
 
     /** Width divided by height of a photo the way it is seen. Reads only the first bytes. */

@@ -102,6 +102,7 @@ dependencies {
     implementation(project(":render"))
     implementation(project(":print:service"))
     implementation(project(":core:parts"))
+    implementation(project(":core:camera"))
     implementation(project(":feature:home"))
     implementation(project(":feature:preview"))
     implementation(project(":feature:printers"))

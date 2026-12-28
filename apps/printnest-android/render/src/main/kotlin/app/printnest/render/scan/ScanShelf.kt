@@ -164,6 +164,12 @@ class ScanShelf @Inject constructor(@ApplicationContext private val context: Con
 
     // ---- Results ----
 
+    /** A page the way it looks now, as a file of its own for another part of the app. It lies in the cache and is taken from there. */
+    suspend fun flat(page: ScanPage): File = withContext(Dispatchers.Default) {
+        val picture = develop(page, ImageTools.PRINT_PIXELS)
+        File(context.cacheDir, "page-${UUID.randomUUID()}.jpg").also { ImageTools.saveJpeg(picture, it, 96); picture.recycle() }
+    }
+
     /** All pages as a PDF that can be printed, shared and found again. */
     suspend fun document(title: String): PreparedDocument {
         val pile = open()

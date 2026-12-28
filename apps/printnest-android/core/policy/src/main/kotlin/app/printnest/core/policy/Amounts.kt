@@ -41,6 +41,26 @@ object Amounts {
         return out.joinToString(" ")
     }
 
+    /** "seven thousand three hundred seventy one" becomes 7371. Null when the words are no number. */
+    fun number(words: String): Long? {
+        var total = 0L
+        var part = 0L
+        var any = false
+        for (word in words.lowercase().split(' ', '-').filter { it.isNotBlank() && it != "and" }) {
+            when (word) {
+                in SMALL -> part += SMALL.indexOf(word)
+                in TENS.drop(2) -> part += TENS.indexOf(word) * 10
+                "hundred" -> part = maxOf(part, 1) * 100
+                "thousand" -> { total += maxOf(part, 1) * 1_000; part = 0 }
+                "lakh" -> { total += maxOf(part, 1) * 100_000; part = 0 }
+                "crore" -> { total = (total + maxOf(part, 1)) * 10_000_000; part = 0 }
+                else -> return null
+            }
+            any = true
+        }
+        return if (any) total + part else null
+    }
+
     /** Every amount that is written out in [text]. A word can be cut off at the end of a line, so lines are joined. */
     fun wordsIn(text: String): Set<String> {
         val out = HashSet<String>()

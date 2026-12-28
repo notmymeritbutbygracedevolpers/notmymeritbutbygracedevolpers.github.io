@@ -16,6 +16,7 @@ exif = "1.4.2"
 coroutines = "1.11.0"
 scanner = "16.0.0"
 textRecognition = "16.0.1"
+segmentation = "16.0.0-beta6"
 camera = "1.6.1"
 pdfbox = "2.0.27.0"
 zxing = "3.6.0"
@@ -51,6 +52,7 @@ hilt-navigation = { module = "androidx.hilt:hilt-navigation-compose", version.re
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 mlkit-text = { module = "com.google.mlkit:text-recognition", version.ref = "textRecognition" }
+mlkit-segmentation = { module = "com.google.mlkit:segmentation-selfie", version.ref = "segmentation" }
 camera-core = { module = "androidx.camera:camera-core", version.ref = "camera" }
 camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
 camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }

@@ -17,6 +17,11 @@ enum class Face(val file: String, val label: String, val family: String, val up:
     BALOO("baloo_chettan_bold", "\u0D2C\u0D3E\u0D32\u0D41 Baloo Chettan", "Baloo Chettan 2", 1.0f, 0.392f, true),
     ANEK("anek_malayalam_extrabold", "\u0D05\u0D28\u0D47\u0D15\u0D4D Anek", "Anek Malayalam", 1.0f, 0.415f, true),
     NOTO_SERIF("noto_serif_malayalam_bold", "\u0D28\u0D4B\u0D1F\u0D4D\u0D1F\u0D4B Noto Serif", "Noto Serif Malayalam", 0.864f, 0.383f, true),
+    DYUTHI("dyuthi", "\u0D26\u0D4D\u0D2F\u0D41\u0D24\u0D3F Dyuthi", "Dyuthi", 0.826f, 0.512f, true),
+    RACHANA("rachana_bold", "\u0D30\u0D1A\u0D28 Rachana", "Rachana", 0.789f, 0.401f, true),
+    KERALEEYAM("keraleeyam", "\u0D15\u0D47\u0D30\u0D33\u0D40\u0D2F\u0D02 Keraleeyam", "Keraleeyam", 0.76f, 0.38f, true),
+    UROOB("uroob", "\u0D09\u0D31\u0D42\u0D2C\u0D4D Uroob", "Uroob", 0.76f, 0.38f, true),
+    KARUMBI("karumbi", "\u0D15\u0D31\u0D41\u0D2E\u0D4D\u0D2A\u0D3F Karumbi", "Karumbi", 0.737f, 0.597f, true),
     ;
 
     /** Malayalam letters need a typeface that has them. Each Latin one has a partner that suits it. */
@@ -29,7 +34,7 @@ enum class Face(val file: String, val label: String, val family: String, val up:
     }
 
     val weight: Int get() = when (this) {
-        INTER, MANJARI, CHILANKA, VIBES -> 400
+        INTER, MANJARI, CHILANKA, VIBES, DYUTHI, KERALEEYAM, UROOB, KARUMBI -> 400
         MONTSERRAT, OSWALD -> 600
         ANEK -> 800
         else -> 700

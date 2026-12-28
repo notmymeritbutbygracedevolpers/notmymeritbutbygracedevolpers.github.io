@@ -49,7 +49,7 @@ import java.io.File
 fun GuideArt(guide: Guide, modifier: Modifier = Modifier, seconds: Float = 3.8f, moving: Boolean = true) {
     val dark = LocalExtras.current.dark
     val context = LocalContext.current.applicationContext
-    val painter = remember { DesignPainter(Typefaces(context), PhotoShelf({ File(it) }, 1)) }
+    val painter = remember { DesignPainter(Typefaces.of(context), PhotoShelf(context, { File(it) }, 1)) }
     val moment = rememberInfiniteTransition(label = "guide").animateFloat(0f, 1f, infiniteRepeatable(tween((seconds * 1000).toInt(), easing = LinearEasing)), label = "moment")
     Canvas(modifier.aspectRatio(Guide.WIDTH / Guide.HEIGHT)) {
         val ops = guide.draw(if (moving) moment.value else STILL, dark)

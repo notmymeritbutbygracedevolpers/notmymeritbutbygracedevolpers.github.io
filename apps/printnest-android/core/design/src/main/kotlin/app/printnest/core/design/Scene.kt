@@ -26,6 +26,7 @@ class Scene(private val studio: Studio, private val empties: Boolean = true) {
         val ops = when (item) {
             is TextItem -> text(item.text, item.look, item.frame.box)
             is PhotoItem -> photo(item)
+            is PictureItem -> picture(item)
             is FormItem -> form(item)
             is ArtItem -> item.art.draw(item.frame.box, item.colors)
             is CodeItem -> code(item)
@@ -82,6 +83,8 @@ class Scene(private val studio: Studio, private val empties: Boolean = true) {
             Side.END -> box.bottom - high
         }
         val out = ArrayList<Op>()
+        // What lies around the letters of one line must not cover those of the line above.
+        val around = ArrayList<Op>()
         val ink = look.paint.ink(Box(box.x, y, box.w, high))
         for (line in lines) {
             val face = look.face.forText(line)
@@ -92,11 +95,26 @@ class Scene(private val studio: Studio, private val empties: Boolean = true) {
                 Side.MIDDLE -> box.cx + look.spacing * size / 2
                 Side.END -> box.right + look.spacing * size
             }
-            if (look.shade != 0) out += Op.Text(line, x + size * 0.035f, foot + size * 0.045f, face, size, Ink.Plain(look.shade), look.align, look.spacing)
+            if (look.shade != 0) around += Op.Text(line, x + size * 0.035f, foot + size * 0.045f, face, size, Ink.Plain(look.shade), look.align, look.spacing)
+            around += effect(look, size) { dx, dy, fill, line2, wide -> Op.Text(line, x + dx * size, foot + dy * size, face, size, Ink.Plain(fill), look.align, look.spacing, line2, wide * size) }
             out += Op.Text(line, x, foot, face, size, ink, look.align, look.spacing, look.outline, look.outlineWidth * size)
             y += step
         }
-        return out
+        return around + out
+    }
+
+    /** The layers below the letters, the lowest one first. Each one is given by its shift, its inside, its line and the width of that. */
+    private fun effect(look: TextLook, size: Float, layer: (Float, Float, Int, Int, Float) -> Op): List<Op> {
+        if (size <= 0f) return emptyList()
+        val own = look.paint.colors.firstOrNull() ?: Tint.BLACK
+        val rim = look.outlineWidth
+        return when (look.effect) {
+            TextEffect.NONE -> emptyList()
+            TextEffect.SHADOW -> (if (look.effectColor != 0) look.effectColor else Tint.BLACK).let { c -> SOFT.map { (wide, see) -> layer(0.05f, 0.075f, Tint.CLEAR, Tint.fade(c, see), rim + wide) } + layer(0.05f, 0.075f, Tint.fade(c, 0.3f), Tint.CLEAR, 0f) }
+            TextEffect.GLOW -> (if (look.effectColor != 0) look.effectColor else Tint.WHITE).let { c -> LIGHT.map { (wide, see) -> layer(0f, 0f, Tint.CLEAR, Tint.fade(c, see), rim + wide) } }
+            TextEffect.LIFT -> (if (look.effectColor != 0) look.effectColor else Tint.darker(own, 0.55f)).let { c -> (DEPTH downTo 1).map { i -> layer(i * 0.011f, i * 0.013f, c, c, rim) } }
+            TextEffect.DOUBLE -> (if (look.effectColor != 0) look.effectColor else Tint.darker(own, 0.35f)).let { c -> listOf(layer(0f, 0f, c, c, rim + 0.045f)) }
+        }
     }
 
     // ---- Photos and forms ----
@@ -112,12 +130,37 @@ class Scene(private val studio: Studio, private val empties: Boolean = true) {
 
     private fun photo(p: PhotoItem): List<Op> {
         val box = p.frame.box
-        val shape = outline(p.shape, box, p.radius)
+        val rim = p.rim
+        val shape = rim?.opening(box) ?: outline(p.shape, box, p.radius)
         val out = ArrayList<Op>()
-        if (p.photo.isNotEmpty() && studio.aspect(p.photo) != null) out += Op.Picture(p.photo, box, p.crop, shape, p.look) else if (empties) out += empty(box, shape)
+        // Below a frame the photo is a little larger than the opening, so that no gap can show.
+        val place = if (rim == null) box else Box(box.x - box.w * UNDER, box.y - box.h * UNDER, box.w * (1 + 2 * UNDER), box.h * (1 + 2 * UNDER))
+        if (p.photo.isNotEmpty() && studio.aspect(p.photo) != null) out += Op.Picture(p.photo, place, p.crop, shape, p.look) else if (empties) out += if (rim != null || p.shape == PhotoShape.OVAL || p.shape == PhotoShape.ARCH) person(box, shape) else empty(box, shape)
+        if (rim != null) {
+            if (studio.aspect(rim.picture) != null) rim.around(box).let { out += Op.Picture(rim.picture, it, Crop(), Shape.box(it), stretch = true) }
+            return out
+        }
         if (p.borderWidth > 0) out += Op.Stroke(shape, p.border.ink(box), p.borderWidth)
         if (p.cutLine) out += Op.Stroke(shape, Ink.Plain(0xFF9AA0A6.toInt()), 0.1f)
         return out
+    }
+
+    private fun picture(p: PictureItem): List<Op> {
+        val box = p.frame.box
+        if (studio.aspect(p.picture) == null) return if (empties && !p.fixed) empty(box, Shape.box(box)) else emptyList()
+        val op = Op.Picture(p.picture, box, Crop(), Shape.box(box), stretch = !p.cover, hue = p.hue)
+        return listOf(if (p.flip) Op.Group(Turn(-1f, 0f, 0f, 1f, 2 * box.cx, 0f), 1f, listOf(op)) else op)
+    }
+
+    /** A place for the portrait of somebody: head and shoulders on a soft field. */
+    private fun person(box: Box, shape: Shape): List<Op> {
+        val s = min(box.w, box.h)
+        val body = Ink.Linear(Spot(box.cx, box.y), Spot(box.cx, box.bottom), listOf(Stop(0f, 0xFFB4C2D0.toInt()), Stop(1f, 0xFF8FA2B5.toInt())))
+        val shoulders = box.cy + s * 0.18f
+        return listOf(
+            Op.Fill(shape, Ink.Linear(Spot(box.x, box.y), Spot(box.x, box.bottom), listOf(Stop(0f, 0xFFF1F5F8.toInt()), Stop(1f, 0xFFD3DEE8.toInt())))),
+            Op.Group(Turn(), 1f, listOf(Op.Fill(Shape.oval(Box(box.cx - s * 0.17f, box.cy - s * 0.27f, s * 0.34f, s * 0.42f)), body), Op.Fill(Shape.oval(Box(box.cx - s * 0.36f, shoulders, s * 0.72f, box.bottom - shoulders + s * 0.4f)), body)), shape),
+        )
     }
 
     /** A place for a photo that is still missing: a soft field with mountains and a sun. */
@@ -304,6 +347,12 @@ class Scene(private val studio: Studio, private val empties: Boolean = true) {
         const val STEPS = 40
         const val SHRINK = 0.95f
         const val CAP = 0.72f
+        const val UNDER = 0.02f
+        const val DEPTH = 8
+
+        /** Lines of growing width that let a shadow and a glow run out softly. */
+        val SOFT = listOf(0.10f to 0.05f, 0.075f to 0.07f, 0.05f to 0.09f, 0.03f to 0.12f, 0.012f to 0.16f)
+        val LIGHT = listOf(0.24f to 0.08f, 0.18f to 0.11f, 0.13f to 0.14f, 0.09f to 0.18f, 0.055f to 0.24f, 0.028f to 0.34f)
     }
 }
 

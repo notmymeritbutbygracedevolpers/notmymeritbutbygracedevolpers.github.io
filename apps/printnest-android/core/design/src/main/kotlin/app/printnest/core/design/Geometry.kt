@@ -211,7 +211,11 @@ sealed interface Op {
 
     /** A line of text whose foot is at [y]. [spacing] is added after each letter, in parts of the size. */
     data class Text(val text: String, val x: Float, val y: Float, val face: Face, val size: Float, val ink: Ink, val anchor: Side = Side.START, val spacing: Float = 0f, val outline: Int = 0, val outlineWidth: Float = 0f) : Op
-    data class Picture(val photo: String, val box: Box, val crop: Crop, val clip: Shape, val look: String = "") : Op
+
+    /** [stretch] gives the picture exactly the size of [box]. Otherwise it fills the box in its own proportions. [hue] turns its colours by so many degrees. */
+    data class Picture(val photo: String, val box: Box, val crop: Crop, val clip: Shape, val look: String = "", val stretch: Boolean = false, val hue: Int = 0) : Op {
+        fun place(aspect: Float): Box = if (stretch) box else crop.place(box, aspect)
+    }
     data class Group(val turn: Turn, val opacity: Float, val ops: List<Op>, val clip: Shape? = null) : Op
 }
 
@@ -221,11 +225,12 @@ enum class Side { START, MIDDLE, END }
 data class Crop(val zoom: Float = 1f, val dx: Float = 0f, val dy: Float = 0f) {
     /** Where the whole photo with the given [aspect] lies so that it covers [box]. */
     fun place(box: Box, aspect: Float): Box {
-        val scale = maxOf(box.w / aspect, box.h) * zoom.coerceIn(1f, 8f)
+        val scale = maxOf(box.w / aspect, box.h) * zoom.coerceIn(0.2f, 8f)
         val w = scale * aspect
-        // The photo may be moved only as far as it covers the frame. Rounding can make a photo that just fits a hair too small.
-        val spareX = ((w - box.w) / 2).coerceAtLeast(0f)
-        val spareY = ((scale - box.h) / 2).coerceAtLeast(0f)
+        // The photo may be moved only as far as it covers the frame. One that is smaller may go to the edge of the frame.
+        // Rounding can make a photo that just fits a hair too small.
+        val spareX = kotlin.math.abs(w - box.w) / 2
+        val spareY = kotlin.math.abs(scale - box.h) / 2
         return Box(box.cx - w / 2 + (dx * box.w).coerceIn(-spareX, spareX), box.cy - scale / 2 + (dy * box.h).coerceIn(-spareY, spareY), w, scale)
     }
 }

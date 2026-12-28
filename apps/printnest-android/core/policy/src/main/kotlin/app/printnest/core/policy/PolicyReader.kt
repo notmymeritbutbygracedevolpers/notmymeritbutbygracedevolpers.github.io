@@ -9,7 +9,7 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
     private class Cell(val page: Int, val line: Int, val run: Run, val text: String)
 
     private val lines: List<List<Cell>> = pages.flatMapIndexed { p, page -> page.lines.map { p to it } }
-        .mapIndexed { i, (p, line) -> line.runs.map { Cell(p, i, it, latin(it.text)) }.filter { it.text.isNotEmpty() } }
+        .mapIndexed { i, (p, line) -> line.runs.map { Cell(p, i, it, Reading.latin(it.text)) }.filter { it.text.isNotEmpty() } }
     private val cells: List<Cell> = lines.flatten()
     private val lineTexts: List<String> = lines.map { l -> l.joinToString("  ") { it.text } }
     private val whole: String = lineTexts.joinToString("\n")
@@ -29,7 +29,7 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
         val (amount, checked) = amount()
         val policy = Policy(
             insurer(), if (vehicle.isNotEmpty()) PolicyKind.VEHICLE else if (health) PolicyKind.HEALTH else PolicyKind.OTHER, number(), name?.second.orEmpty(),
-            home.pieces, home.district, home.state, home.pin, vehicle, start, end, amount, checked, mobile(home),
+            home.pieces, home.district, home.state, home.pin, vehicle, start, end, amount, checked, mobile(home), type(vehicle, health),
         )
         return policy.takeIf { it.found >= ENOUGH }
     }
@@ -51,7 +51,7 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
         return null
     }
 
-    private fun clean(text: String): String = text.trimStart(' ', ':', '-', '=', '.', '/').trim()
+    private fun clean(text: String): String = Reading.clean(text)
 
     private fun insurer(): String = INSURERS.minByOrNull { (key, _) -> whole.indexOf(key, ignoreCase = true).let { if (it < 0) Int.MAX_VALUE else it } }
         ?.takeIf { whole.contains(it.first, ignoreCase = true) }?.second.orEmpty()
@@ -62,24 +62,58 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
 
     /** Everything that looks like the name of the customer, the best labels first, with the lines where it stands. */
     private fun names(): List<Pair<Int, String>> {
-        val out = ArrayList<Pair<Int, String>>()
-        for (label in NAME_LABELS) for (cell in cells) {
-            val match = label.find(cell.text) ?: continue
-            if (OTHERS_NAME.containsMatchIn(cell.text.substring(0, match.range.first))) continue
-            val next = lines[cell.line].firstOrNull { it.run.left > cell.run.left && clean(it.text).isNotEmpty() }
-            (person(cell.text.substring(match.range.last + 1)) ?: next?.let { person(it.text) })?.let { out += cell.line to it }
-        }
-        // A letter starts with "To," and the name below it.
+        val out = ArrayList(labelledNames(NAME_LABELS.take(SURE_LABELS), sure = true))
         for ((i, line) in lineTexts.withIndex()) {
-            if (!Regex("^To\\s*,?(\\s{2}.*)?$", RegexOption.IGNORE_CASE).matches(line)) continue
-            lines.getOrNull(i + 1)?.firstOrNull()?.let { person(it.text) }?.let { out += i + 1 to it }
+            // A letter starts with "To," and the name below it. A title page has the name and then "To:" with the address.
+            if (Regex("^To\\s*,?(\\s{2}.*)?$", RegexOption.IGNORE_CASE).matches(line)) lines.getOrNull(i + 1)?.firstOrNull()?.let { Reading.person(it.text) }?.let { out += i + 1 to it }
+            if (Regex("^To\\s*:\\s*\\S.{9,}", RegexOption.IGNORE_CASE).containsMatchIn(line)) lines.getOrNull(i - 1)?.firstOrNull()?.let { Reading.person(it.text) }?.let { out += i - 1 to it }
+            Regex("^Dear\\s+(.{3,60}?)\\s*,?$", RegexOption.IGNORE_CASE).find(line)?.let { Reading.person(it.groupValues[1]) }?.takeIf { !Regex("^(sir|madam|policy)", RegexOption.IGNORE_CASE).containsMatchIn(it) }?.let { out += i to it }
         }
-        return out
+        return out + aboveAddress() + labelledNames(NAME_LABELS.drop(SURE_LABELS), sure = false)
     }
 
-    private fun person(raw: String): String? {
-        val text = clean(raw).split(NEXT_LABEL)[0].substringBefore('/').trim(' ', '.', ',', ':', '-').replace(Regex("\\s+"), " ")
-        return text.takeIf { t -> t.length in 3..70 && t.count { it.isLetter() } >= 3 && t.none { it.isDigit() } && !NO_NAME.containsMatchIn(t) }
+    private fun labelledNames(labels: List<Regex>, sure: Boolean): List<Pair<Int, String>> = labels.flatMap { label ->
+        cells.mapNotNull { cell ->
+            val match = label.find(cell.text)
+            if (match == null || OTHERS_NAME.containsMatchIn(cell.text.substring(0, match.range.first))) null else beside(cell, match.range.last + 1, sure)
+        }
+    }
+
+    /**
+     * The name next to its label: behind it, in the next cell, or in the cell that belongs to it although it is a little
+     * higher, lower or on two lines. When the label is the head of a column, the name stands below.
+     */
+    private fun beside(cell: Cell, from: Int, sure: Boolean): Pair<Int, String>? {
+        Reading.person(cell.text.substring(from), sure)?.let { return cell.line to it }
+        if (clean(cell.text.substring(from)).any { it.isLetterOrDigit() }) return null
+        val right = lines[cell.line].filter { it.run.left > cell.run.left && clean(it.text).isNotEmpty() }.takeWhile { !NAME_ENDS.containsMatchIn(it.text) }
+        right.take(2).firstNotNullOfOrNull { Reading.person(it.text, sure) }?.let { return cell.line to it }
+        if (right.isNotEmpty()) return null
+        val middle = (cell.run.top + cell.run.bottom) / 2
+        val high = cell.run.bottom - cell.run.top
+        val limit = lines[cell.line].firstOrNull { it.run.left > cell.run.right && clean(it.text).isNotEmpty() }?.run?.left?.minus(2f) ?: Float.MAX_VALUE
+        val close = cells.filter { it.page == cell.page && it.line != cell.line && kotlin.math.abs((it.run.top + it.run.bottom) / 2 - middle) < high * NEXT_TO && it.run.left > cell.run.right - 2f && it.run.left < limit }
+        val first = close.firstOrNull { Reading.person(it.text, sure) != null }
+        if (first != null) {
+            val whole = close.filter { kotlin.math.abs(it.run.left - first.run.left) < COLUMN }.joinToString(" ") { it.text }
+            return first.line to (Reading.person(whole, sure) ?: return null)
+        }
+        for (l in cell.line + 1..minOf(cell.line + 2, lines.size - 1)) {
+            val under = lines[l].firstOrNull { it.page == cell.page && it.run.left < cell.run.right + SLACK && it.run.right > cell.run.left - SLACK } ?: continue
+            if (under.run.top - cell.run.bottom > high * 1.6f || ANY_LABEL.containsMatchIn(under.text)) return null
+            return Reading.person(under.text, sure)?.let { l to it }
+        }
+        return null
+    }
+
+    /** Whatever the label is called: the line above the customer's address, in the same column, is the name. */
+    private fun aboveAddress(): List<Pair<Int, String>> = cells.filter { c -> ADDRESS_LABEL.find(c.text)?.let { !OFFICE.containsMatchIn(c.text.substring(0, it.range.last + 1)) } == true }.take(MOST_NAMES).mapNotNull { c ->
+        val behind = clean(c.text.substring(checkNotNull(ADDRESS_LABEL.find(c.text)).range.last + 1))
+        val value = if (behind.isNotEmpty()) c else lines[c.line].firstOrNull { it.run.left > c.run.left && clean(it.text).isNotEmpty() } ?: return@mapNotNull null
+        val high = c.run.bottom - c.run.top
+        val above = lines.getOrNull(c.line - 1).orEmpty().filter { it.page == c.page && c.run.top - it.run.bottom < high * 1.8f }
+        if (above.any { it.run.left <= c.run.left + COLUMN && (OTHERS_NAME.containsMatchIn(it.text) || OFFICE.containsMatchIn(it.text)) }) return@mapNotNull null
+        above.firstOrNull { a -> kotlin.math.abs(a.run.left - value.run.left) < COLUMN && NAME_LABELS.none { it.containsMatchIn(a.text) } }?.let { Reading.person(it.text) }?.let { c.line - 1 to it }
     }
 
     // ---- Address ----
@@ -95,9 +129,9 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
         val area = (best.from..minOf(best.to + 4, lines.size - 1)).flatMap { l -> lines[l].filter { it.page == best.page && it.run.left < best.limit } }.joinToString("  ") { it.text }
         val pin = Regex("P[il1]n(?: ?code)?\\s*[:.-]?\\s*([1-9]\\d{2} ?\\d{3})\\b", RegexOption.IGNORE_CASE).find(area)?.groupValues?.get(1)?.replace(" ", "")
             ?: Regex("(?<![\\d/])[1-9]\\d{5}(?![\\d/])").find(best.text)?.value ?: Regex("(?<![\\d/])[1-9]\\d{5}(?![\\d/])").find(area)?.value.orEmpty()
-        val district = Regex("District\\s*:\\s*([A-Z][A-Z .]+)", RegexOption.IGNORE_CASE).find(area)?.groupValues?.get(1)?.split(NEXT_LABEL)?.get(0)?.trim(' ', ',', '.').orEmpty()
+        val district = Regex("District\\s*:\\s*([A-Z][A-Z .]+)", RegexOption.IGNORE_CASE).find(area)?.groupValues?.get(1)?.split(Reading.NEXT_LABEL)?.get(0)?.trim(' ', ',', '.').orEmpty()
             .ifEmpty { places?.district(pin).orEmpty() }
-        val state = Regex("State\\s*:\\s*([A-Z][A-Z ]+)", RegexOption.IGNORE_CASE).find(area)?.groupValues?.get(1)?.split(NEXT_LABEL)?.get(0)?.trim().orEmpty().uppercase()
+        val state = Regex("State\\s*:\\s*([A-Z][A-Z ]+)", RegexOption.IGNORE_CASE).find(area)?.groupValues?.get(1)?.split(Reading.NEXT_LABEL)?.get(0)?.trim().orEmpty().uppercase()
             .ifEmpty { States.named(area) ?: States.ofPin(pin).orEmpty() }
         return Home(AddressPieces.split(best.text, district, state), district, state, pin, best.page, best.from, best.to, best.limit)
     }
@@ -115,7 +149,7 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
         val valueLeft = when {
             split -> first.run.left
             behind.isEmpty() -> start.run.left
-            else -> start.run.words.firstOrNull { w -> latin(w.text).isNotEmpty() && behind.startsWith(clean(latin(w.text)).ifEmpty { "\u0000" }) }?.left ?: start.run.left
+            else -> start.run.words.firstOrNull { w -> Reading.latin(w.text).isNotEmpty() && behind.startsWith(clean(Reading.latin(w.text)).ifEmpty { "\u0000" }) }?.left ?: start.run.left
         }
         val limit = here.firstOrNull { it.run.left > first.run.left && clean(it.text).isNotEmpty() && (LABEL.containsMatchIn(it.text) || it.run.left > first.run.right + SLACK) }?.run?.left?.minus(2f) ?: Float.MAX_VALUE
         val parts = ArrayList<String>()
@@ -146,7 +180,7 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
 
     /** The lines below the name, as at the top of a letter or in a narrow column. */
     private fun letter(at: Int): Block {
-        val head = lines.getOrNull(at)?.firstOrNull { c -> NAME_LABELS.none { it.containsMatchIn(c.text) } && person(c.text) != null } ?: return Block("", 0, 0, 0, Float.MAX_VALUE)
+        val head = lines.getOrNull(at)?.firstOrNull { c -> NAME_LABELS.none { it.containsMatchIn(c.text) } && Reading.person(c.text) != null } ?: return Block("", 0, 0, 0, Float.MAX_VALUE)
         val limit = lines[at].firstOrNull { it.run.left > head.run.right }?.run?.left?.minus(2f) ?: (head.run.left + LETTER_WIDTH)
         val parts = ArrayList<String>()
         var last = at
@@ -162,15 +196,18 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
     // ---- Vehicle ----
 
     private fun vehicle(): String {
-        val plate = { t: String -> PLATE.findAll(t.uppercase()).firstNotNullOfOrNull { plate(it) } }
-        value(PLATE_LABEL, below = 4, good = plate)?.let { return it }
-        return PLATE.findAll(whole.uppercase()).mapNotNull { plate(it) }.groupingBy { it }.eachCount().filter { it.value >= 2 }.maxByOrNull { it.value }?.key.orEmpty()
+        value(PLATE_LABEL, below = 4) { Reading.plate(it) }?.let { return it }
+        return Reading.plates(whole).groupingBy { it }.eachCount().filter { it.value >= 2 }.maxByOrNull { it.value }?.key.orEmpty()
     }
 
-    private fun plate(match: MatchResult): String? {
-        val (state, office, series, number) = match.destructured
-        if (state !in States.PLATES) return null
-        return listOf(state, office.padStart(2, '0'), series, number).filter { it.isNotEmpty() }.joinToString("-")
+    /** What is insured, in the short words that agents use. */
+    private fun type(vehicle: String, health: Boolean): String {
+        val head = lineTexts.take(TITLE_LINES).joinToString("\n")
+        return TYPES.firstOrNull { (key, _) -> key.containsMatchIn(head) }?.second?.takeIf { vehicle.isEmpty() || it !in WITHOUT_WHEELS } ?: when {
+            health -> "Health"
+            vehicle.isNotEmpty() -> TYPES.firstOrNull { (key, name) -> name !in WITHOUT_WHEELS && key.containsMatchIn(whole) }?.second ?: "Vehicle"
+            else -> ""
+        }
     }
 
     // ---- Dates ----
@@ -191,8 +228,15 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
             val weight = (if (midnight != null) 3 else 1) + (if (whole) 4 else 0) + if (Regex("period|effective|insurance", RegexOption.IGNORE_CASE).containsMatchIn(text)) 1 else 0
             spans += Triple(start.takeIf { whole }, end, weight)
         }
-        val end = spans.groupBy { it.second }.maxByOrNull { (_, same) -> same.sumOf { it.third } }?.key
-        return spans.firstOrNull { it.second == end && it.first != null }?.first to end
+        val groups = spans.groupBy { it.second }
+        val best = groups.maxByOrNull { (_, same) -> same.sumOf { it.third } }?.key
+        // A new vehicle has a third party cover for years next to a damage cover for one. The one that ends first is renewed first.
+        val from = spans.firstOrNull { it.second == best && it.first != null }?.first
+        val end = groups.keys.filter { e -> spans.any { it.second == e && it.first == from && from != null } }.minOrNull() ?: best
+        if (end != null) return from to end
+        value(Regex("(?:policy |insurance |risk )?(?:expiry|expires|end|to) ?date|valid (?:till|up ?to)|expires on", RegexOption.IGNORE_CASE), below = 2) { t -> Dates.all(t).lastOrNull()?.second }?.let { return null to it }
+        val begins = value(Regex("(?:policy |risk )?(?:start|commencement|inception|effective|from) ?date|with effect from|commences on|period of (?:insurance|cover)", RegexOption.IGNORE_CASE), below = 2) { t -> Dates.all(t).firstOrNull()?.second }
+        return begins to begins?.let { it.plusYears(1).plusDays(-1) }
     }
 
     // ---- Amount ----
@@ -205,37 +249,33 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
             if (Regex("sum insured|idv|\\bOD\\b|\\bTP\\b|value", RegexOption.IGNORE_CASE).containsMatchIn(cell.text)) continue
             val options = listOf(cell.text.substring(match.range.last + 1)) + lines[cell.line].filter { it.run.left > cell.run.left }.take(1).map { it.text } +
                 lines.getOrNull(cell.line + 1).orEmpty().filter { it.run.left > cell.run.left }.map { it.text }
-            val value = options.firstNotNullOfOrNull { Amounts.first(it) } ?: continue
+            // The head of a column has its amount below.
+            val value = options.firstNotNullOfOrNull { Amounts.first(it) } ?: (1..2).firstNotNullOfOrNull { d ->
+                lines.getOrNull(cell.line + d).orEmpty().firstOrNull { it.page == cell.page && it.run.left < cell.run.right && it.run.right > cell.run.left }?.let { Amounts.first(it.text) }
+            } ?: continue
             if (value >= LEAST) found.merge(value, AMOUNT_LABELS.size - rank, ::maxOf)
         }
         val checked = found.keys.filter { Amounts.words(it) in spelled }
-        val best = checked.maxOrNull() ?: found.maxByOrNull { it.value }?.key ?: return "" to false
-        return Amounts.commas(best) to (best in checked)
+        checked.maxOrNull()?.let { return Amounts.commas(it) to true }
+        // Tables change their shape from year to year. The amount in words stays readable, so it counts more than a number without a match.
+        val words = lineTexts.indices.filter { Regex("rupees|in words|\\brs\\b", RegexOption.IGNORE_CASE).containsMatchIn(lineTexts[it]) && !Regex("sum insured|idv|limit|liability|cover", RegexOption.IGNORE_CASE).containsMatchIn(lineTexts[it]) }
+            .firstNotNullOfOrNull { i -> Amounts.wordsIn(lineTexts[i] + " " + lineTexts.getOrNull(i + 1).orEmpty()).mapNotNull { Amounts.number(it) }.filter { it >= LEAST }.maxOrNull()?.takeIf { v -> Regex("total|premium|payable|amount|sum of|only", RegexOption.IGNORE_CASE).containsMatchIn(lineTexts.subList(maxOf(0, i - 1), minOf(lineTexts.size, i + 2)).joinToString(" ")) && v > 0 } }
+        if (words != null) return Amounts.commas(words) to (Amounts.commas(words) in whole || words.toString() in whole)
+        val best = found.maxByOrNull { it.value }?.key ?: return "" to false
+        return Amounts.commas(best) to false
     }
 
     // ---- Mobile ----
 
     private fun mobile(home: Home): String {
         val near = (home.from..minOf(home.to + 6, lines.size - 1)).flatMap { lines[it] }.filter { it.page == home.page }
-        val hidden = near.filter { c -> !Regex("office|agent|channel|issuing", RegexOption.IGNORE_CASE).containsMatchIn(c.text) }.firstNotNullOfOrNull { c -> phone(c.text, PHONE_LABEL.containsMatchIn(c.text) || lines[c.line].any { it.run.right < c.run.left && PHONE_LABEL.containsMatchIn(it.text) }) }
-            ?: cells.filter { Regex("mobile|phone", RegexOption.IGNORE_CASE).containsMatchIn(it.text) }.firstNotNullOfOrNull { c -> phone(c.text, true)?.takeIf { '*' in it } }
+        val hidden = near.filter { c -> !Regex("office|agent|channel|issuing", RegexOption.IGNORE_CASE).containsMatchIn(c.text) }.firstNotNullOfOrNull { c -> Reading.phone(c.text, PHONE_LABEL.containsMatchIn(c.text) || lines[c.line].any { it.run.right < c.run.left && PHONE_LABEL.containsMatchIn(it.text) }) }
+            ?: cells.filter { Regex("mobile|phone", RegexOption.IGNORE_CASE).containsMatchIn(it.text) }.firstNotNullOfOrNull { c -> Reading.phone(c.text, true)?.takeIf { '*' in it } }
         if (hidden != null && '*' !in hidden) return hidden
         // Some insurers hide the number on one page and print it in full on another one.
         val end = hidden.orEmpty().takeLastWhile { it.isDigit() }
-        val full = value(Regex("Validated Mobile[^:]*|Mobile (?:No|Number)[^:]*(?:owner|insured|customer|proposer)", RegexOption.IGNORE_CASE)) { t -> phone(t, true)?.takeIf { '*' !in it } }
+        val full = value(Regex("Validated Mobile[^:]*|Mobile (?:No|Number)[^:]*(?:owner|insured|customer|proposer)", RegexOption.IGNORE_CASE)) { t -> Reading.phone(t, true)?.takeIf { '*' !in it } }
         return full?.takeIf { it.endsWith(end) } ?: hidden.orEmpty()
-    }
-
-    private fun phone(text: String, labelled: Boolean): String? {
-        for (match in PHONE.findAll(text)) {
-            val value = match.value.replace(Regex("[\\s-]"), "").map { if (it.isDigit()) it else '*' }.joinToString("")
-            val digits = value.count { it.isDigit() }
-            if (value.length < 8 || digits < 2 || '*' !in value && !labelled) continue
-            val ten = value.takeLast(10).padStart(10, '*')
-            if ('*' in ten && !ten.last().isDigit() || '*' !in ten && ten[0] !in '6'..'9') continue
-            return ten
-        }
-        return null
     }
 
     companion object {
@@ -243,7 +283,7 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
         private val POLICY = Regex("policy", RegexOption.IGNORE_CASE)
 
         /** Whether the first pages of a paper sound like insurance at all. All others need not be read any further. */
-        fun likely(pages: List<PageText>): Boolean = pages.any { page -> page.lines.any { latin(it.text).let { t -> INSURANCE.containsMatchIn(t) || POLICY.containsMatchIn(t) } } }
+        fun likely(pages: List<PageText>): Boolean = pages.any { page -> page.lines.any { Reading.latin(it.text).let { t -> INSURANCE.containsMatchIn(t) || POLICY.containsMatchIn(t) } } }
 
         private const val TITLE_LINES = 60
         private const val ENOUGH = 4
@@ -256,21 +296,29 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
         private const val LEAST = 50L
         private val PREVIOUS = Regex("prev(?:ious)?\\b|expiring policy", RegexOption.IGNORE_CASE)
         private val NAME_LABELS = listOf(
-            "Customer Name", "Insured Name(?:/ID)?", "Name of (?:the )?Insured(?: Person)?", "Proposer Name", "Name of (?:the )?(?:Proposer|Policy ?holder|Customer)", "Policy ?holder(?:'?s)? Name", "Insured'?s? Name", "^Insured\\s*:", "^Name\\s*:",
+            "Customer(?:'?s)? Name", "Insured(?:'?s)? Name(?:/ID)?(?:\\s*(?:&|and) Address)?", "Name(?:\\s*(?:&|and) Address)? of (?:the )?Insured(?: Person)?", "Proposer(?:'?s)? Name", "Name of (?:the )?(?:Proposer|Policy ?holder|Customer|Owner|Registered Owner|Life Assured)",
+            "Policy ?holder(?:'?s)? Name", "Name of (?:the )?Primary Insured", "Life Assured(?:'?s)?(?: Name)?", "Owner(?:'?s)? Name", "Client(?:'?s)? Name", "Member(?:'?s)? Name", "Insured Person(?:'?s)?(?: Name)?", "Title (?:&|and) Name", "Full Name", "^Insured\\s*:", "^Proposer\\s*:", "^Name\\s*:",
         ).map { Regex(it, RegexOption.IGNORE_CASE) }
+
+        /** So many of the labels leave no doubt. Behind them a name is taken even when a number is glued to it. */
+        private const val SURE_LABELS = 9
+        private const val NEXT_TO = 0.95f
+        private val NAME_ENDS = Regex("\\b(?:Customer ID|Address|Contact|Phone|Mobile|E-?mail|PAN|GSTIN|Policy|Date|DOB|Gender|Age|Office|Agent)\\b", RegexOption.IGNORE_CASE)
+        private val ANY_LABEL = Regex("\\b(?:address|name|number|date|phone|mobile|e-?mail|policy|office|agent|pan|gstin|period|occupation)\\b|:\\s*$", RegexOption.IGNORE_CASE)
+        private val TYPES = listOf(
+            "two[ -]?wheeler|motor ?cycle|\\b2W\\b|scooter" to "Bike", "private car|\\bpvt\\.? car" to "Car", "goods carrying|\\bGCV\\b|goods vehicle" to "Goods vehicle", "passenger carrying|\\bPCV\\b|\\btaxi\\b|\\bbus\\b" to "Passenger vehicle", "tractor|agricultural" to "Tractor",
+            "mediclaim|health insurance|hospitali[sz]ation|parivar|varistha|medi ?classic|family health|arogya" to "Health", "personal accident|\\bJPA\\b|accident guard" to "Accident", "standard fire|\\bfire\\b|bharat griha|bharat laghu|burglary|householder" to "Fire", "life insurance corporation|endowment|jeevan" to "Life", "\\btravel\\b" to "Travel", "marine" to "Marine", "cattle|livestock" to "Cattle",
+        ).map { (key, name) -> Regex(key, RegexOption.IGNORE_CASE) to name }
+        private val WITHOUT_WHEELS = setOf("Health", "Accident", "Fire", "Life", "Travel", "Marine", "Cattle")
         private val OTHERS_NAME = Regex("agent|office|nominee|channel|dealer|father|broker|intermediary", RegexOption.IGNORE_CASE)
-        private val NO_NAME = Regex("address|policy|insurance|\\boffice\\b|customer|details|\\bdob\\b|gender|email|mobile", RegexOption.IGNORE_CASE)
-        private val ADDRESS_LABEL = Regex("(?:Insured|Proposer|Customer|Communication|Correspondence|Mailing|Permanent)?'?s?\\s*Address(?: of (?:the )?(?:Insured|Proposer))?\\s*:?", RegexOption.IGNORE_CASE)
+        private val ADDRESS_LABEL = Regex("(?:Insured|Proposer|Customer|Communication|Correspondence|Mailing|Permanent)?'?s?\\s*Address(?: of (?:the )?(?:Insured|Proposer))?\\s*:?|^To\\s*:(?=[^0-9]{8,})", RegexOption.IGNORE_CASE)
         private val OFFICE = Regex("office|issuing|branch|registered|agent|e-?mail", RegexOption.IGNORE_CASE)
-        private val NEXT_LABEL = Regex("\\s{2,}|\\b(?:Customer ID|PAN\\b|Address|City|District|State|Pin\\b|Pincode|Phone|Mobile|Telephone|E-?mail|Agent|GSTIN|Aadha?ar)\\b", RegexOption.IGNORE_CASE)
         private val LABEL = Regex("\\b(?:Phone|Telephone|Mobile|E-?mail|PAN|GSTIN|Customer ID|AADHAR|Contact|Policy|Issuing|SAC|Office)\\b", RegexOption.IGNORE_CASE)
         private val END = Regex("/?\\b(?:City|District|State\\s*:|Pin ?code|Pin\\s*:|Phone|Mobile|Telephone|Tel\\b|Contact|E-?mail|GSTIN|PAN\\b|Aadha?ar|Cell\\s*:|Business|Period|Policy|Customer|Dear|Occupation|Name\\s*:)", RegexOption.IGNORE_CASE)
         private val PLATE_LABEL = Regex("Reg(?:n|istration)?\\.?\\s*(?:Number|No|Mark)|Vehicle (?:Registration )?(?:Number|No)\\b", RegexOption.IGNORE_CASE)
-        private val PLATE = Regex("(?<![A-Z0-9])([A-Z]{2})[ -]{0,3}(\\d{1,2})[ -]{0,3}([A-Z]{0,3})[ -]{0,3}(\\d{1,4})(?![A-Z0-9])")
         private val PHONE_LABEL = Regex("phone|mobile|cell\\b|contact|\\bmob\\b|tel\\b", RegexOption.IGNORE_CASE)
-        private val PHONE = Regex("(?<![A-Za-z0-9@*])[*xX\\d][*xX\\d \\-]{6,13}\\d(?![A-Za-z0-9@])")
         private val AMOUNT_LABELS = listOf(
-            "Total Payable(?: Premium| in Rs)?", "Gross Premium Payable", "Net Payable", "Total \\(Rounded Off\\)", "Total Amount", "Total Premium Payable", "Final Premium(?! Calc)", "Premium Payable", "Amount Payable", "Total Premium", "Gross Premium", "Receipt Amount", "Amount Received", "a sum of",
+            "Total Payable(?: Premium| in Rs)?", "Gross Premium Payable", "Net Payable", "Total \\(Rounded Off\\)", "Total Amount", "Total Premium Payable", "Final Premium(?! Calc)", "Premium Payable", "Amount Payable", "Total Premium", "Grand Total", "Gross Premium", "Premium (?:Paid|Collected|incl\\w*\\.? (?:of )?(?:GST|taxes|tax))", "Total Amount Paid", "Premium \\(incl[^)]*\\)", "Receipt Amount", "Amount Received", "Amount Paid", "a sum of",
         ).map { Regex(it, RegexOption.IGNORE_CASE) }
         private val INSURERS = listOf(
             "National Insurance" to "National Insurance", "nic.co.in" to "National Insurance", "United India" to "United India Insurance", "New India Assurance" to "New India Assurance", "Star Health" to "Star Health", "Oriental Insurance" to "Oriental Insurance",
@@ -278,8 +326,5 @@ class PolicyReader(pages: List<PageText>, private val places: PinDirectory? = nu
             "IFFCO" to "IFFCO Tokio", "Cholamandalam" to "Chola MS", "Royal Sundaram" to "Royal Sundaram", "Future Generali" to "Future Generali", "Universal Sompo" to "Universal Sompo", "Shriram General" to "Shriram General", "Magma" to "Magma",
             "Liberty General" to "Liberty", "Kotak" to "Kotak General", "Care Health" to "Care Health", "Niva Bupa" to "Niva Bupa", "Aditya Birla Health" to "Aditya Birla Health", "ManipalCigna" to "ManipalCigna", "Life Insurance Corporation" to "LIC",
         )
-
-        /** Forms are often printed in two languages at once. Only the Latin half is read. */
-        private fun latin(text: String): String = text.map { if (it.code < 0x250 || it == '\u20B9' || it.code in 0x2010..0x201F) it else ' ' }.joinToString("").replace(Regex("\\s+"), " ").replace(Regex("^[ /]+"), "").trim()
     }
 }

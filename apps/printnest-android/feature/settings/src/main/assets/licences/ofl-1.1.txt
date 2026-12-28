@@ -12,6 +12,13 @@ Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla
 Copyright 2022 The Noto Project Authors (https://github.com/notofonts/malayalam)
 Copyright 2016 The Oswald Project Authors (https://github.com/googlefonts/OswaldFont)
 Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"
+Digitized data copyright (c) 2007-2016 Hiran Venugopalan, Hussain K H, Swathanthra Malayalam Computing (http://smc.org.in). (c) 2007 Suresh P, (c) 2016 Santhosh Thottingal, Rajeesh K Nambiar, Kavya Manohar with Reserved Font Name Dyuthi.
+Digitized data copyright (c) 2005-2016 Kevin & Siji (c) 2016 Santhosh Thottingal (c) 2015-2016 Swathanthra Malayalam Computing (http://smc.org.in) with Reserved Font Name Karumbi.
+Digitized data copyright (c) 2015-2016 by Hussain KH, Kavya Manohar, Rajeesh K Nambiar, Santhosh Thottingal, Swathanthra Malayalam Computing (http://smc.org.in) (Keraleeyam)
+Digitized data copyright (c) 2015-2017 Hussain KH, Rajeesh K Nambiar, Santhosh Thottingal, Swathanthra Malayalam Computing (http://smc.org.in). Developed with the financial support from International Centre for Free and Open Source Software (ICFOSS), Govt of Kerala (Rachana)
+Digitized data copyright (c) 2015-2017 Hussain KH, Kavya Manohar, Rajeesh K Nambiar, Santhosh Thottingal, Swathanthra Malayalam Computing (http://smc.org.in) (Uroob)
+
+Dyuthi, Karumbi, Keraleeyam, Rachana and Uroob are included exactly as their makers published them.
 
 PrintNest Script and PrintNest Display are smaller versions of Dancing Script and Playfair Display, renamed as their licence asks.
 

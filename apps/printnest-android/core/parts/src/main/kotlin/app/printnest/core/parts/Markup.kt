@@ -383,7 +383,7 @@ fun MarkupBar(state: MarkupState, painter: PdfMarks, signs: Signs, page: Int, si
         ToolRow(side = 12.dp, gap = 10.dp) {
             COLORS.forEach { c ->
                 val on = state.color == c.toArgb()
-                val name = stringResource(R.string.parts_colour_2)
+                val name = stringResource(R.string.parts_colour)
                 Box(
                     Modifier.size(34.dp).clip(CircleShape).background(c).border(if (on) 4.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape).semantics { contentDescription = name }
                         .clickable(role = Role.Button) { state.paint(c.toArgb()) },

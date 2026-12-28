@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.design.Design
+import app.printnest.core.design.FormItem
 import app.printnest.core.design.Frame
 import app.printnest.core.design.Item
 import app.printnest.core.design.PhotoItem
@@ -79,6 +81,7 @@ import app.printnest.core.ui.Inks
 import app.printnest.core.ui.TopBar
 import app.printnest.core.ui.isCramped
 import app.printnest.core.ui.isSideways
+import app.printnest.render.design.DesignStore
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -135,7 +138,7 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
             if (maxWidth >= 720.dp || low) {
                 Row(Modifier.fillMaxSize()) {
                     Column(Modifier.weight(1.2f).fillMaxHeight()) {
-                        Board(state, design, viewModel, fitting, Modifier.weight(1f).fillMaxWidth())
+                        Board(state, design, viewModel, fitting, { fitting = it }, Modifier.weight(1f).fillMaxWidth())
                         if (design.pages.size > 1 && !low) Strip(state, design, viewModel)
                     }
                     Column(Modifier.weight(1f).fillMaxHeight()) {
@@ -145,7 +148,7 @@ fun EditorScreen(onBack: () -> Unit, onPrint: (String) -> Unit, viewModel: Edito
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    Board(state, design, viewModel, fitting, Modifier.weight(1f).fillMaxWidth())
+                    Board(state, design, viewModel, fitting, { fitting = it }, Modifier.weight(1f).fillMaxWidth())
                     if (design.pages.size > 1 && room > 460.dp) Strip(state, design, viewModel)
                     tools(Modifier.fillMaxWidth().heightIn(max = room * 0.46f))
                 }
@@ -172,15 +175,19 @@ private fun Strip(state: EditorState, design: Design, viewModel: EditorViewModel
     }
 }
 
-private enum class Grip { NONE, MOVE, SIZE, TURN, FIT }
+private enum class Grip { NONE, MOVE, SIZE, TURN, FIT, BOTH }
 
-/** The page in the middle. What is tapped gets a frame: pull it to move it, pull the pink dot to resize, the yellow one to turn. */
+/**
+ * The page in the middle. What is tapped gets a frame: pull it to move it, pull the pink dot to resize, the yellow one to
+ * turn. Two fingers on it do both at once. A second tap on a photo lets it be moved inside its frame.
+ */
 @Composable
-private fun Board(state: EditorState, design: Design, viewModel: EditorViewModel, fitting: Boolean, modifier: Modifier) {
+private fun Board(state: EditorState, design: Design, viewModel: EditorViewModel, fitting: Boolean, onFit: (Boolean) -> Unit, modifier: Modifier) {
     val zoom = rememberZoom()
     val now by rememberUpdatedState(state)
     val sheet by rememberUpdatedState(design)
     val fit by rememberUpdatedState(fitting)
+    val fitNow by rememberUpdatedState(onFit)
     var picture by remember { mutableStateOf<Bitmap?>(null) }
     var lines by remember { mutableStateOf(false to false) }
     LaunchedEffect(Unit) {
@@ -197,7 +204,7 @@ private fun Board(state: EditorState, design: Design, viewModel: EditorViewModel
                     val start = mm(down.position)
                     val slack = 16.dp.toPx() / scale
                     val item = now.item
-                    val grip = when {
+                    var grip = when {
                         item == null -> Grip.NONE
                         fit -> Grip.FIT
                         near(corner(item.frame), start, slack) -> Grip.SIZE
@@ -214,14 +221,35 @@ private fun Board(state: EditorState, design: Design, viewModel: EditorViewModel
                             val z = event.calculateZoom()
                             val pan = mm(event.calculatePan())
                             if (!going) { going = true; viewModel.remember() }
-                            item?.frame?.let { f -> viewModel.crop { it.copy(zoom = (it.zoom * z).coerceIn(1f, 8f), dx = it.dx + pan.x / f.w, dy = it.dy + pan.y / f.h) } }
+                            item?.frame?.let { f -> viewModel.crop { it.copy(zoom = (it.zoom * z).coerceIn(if (small(item)) 0.3f else 1f, 8f), dx = it.dx + pan.x / f.w, dy = it.dy + pan.y / f.h) } }
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
+                        if (fingers > 1 && (grip == Grip.MOVE || grip == Grip.BOTH)) {
+                            grip = Grip.BOTH
+                            if (!going) { going = true; viewModel.remember() }
+                            val z = event.calculateZoom()
+                            val turn = event.calculateRotation()
+                            val pan = mm(event.calculatePan())
+                            viewModel.change { i -> i.at(i.frame.scaled(z).moved(pan.x, pan.y).let { f -> f.copy(angle = (f.angle + turn).mod(360f)) }) }
+                            event.changes.forEach { it.consume() }
+                            continue
+                        }
+                        if (grip == Grip.BOTH) {
+                            // One finger is lifted first. What it does then is not meant as a pull.
+                            if (fingers == 0) break
                             event.changes.forEach { it.consume() }
                             continue
                         }
                         if (fingers > 1) break
                         val finger = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!finger.pressed) {
-                            if (!going && !fit) viewModel.pick(sheet.pages.getOrNull(now.page)?.items?.lastOrNull { !it.fixed && it.frame.holds(start.x, start.y, 1.5f) }?.id ?: 0)
+                            if (!going && !fit) {
+                                val hit = sheet.pages.getOrNull(now.page)?.items?.lastOrNull { !it.fixed && it.opacity > 0f && reach(it).holds(start.x, start.y, 1.5f) }
+                                if (hit is PhotoItem && hit.photo.isNotEmpty() && hit.id == now.picked) fitNow(true) else viewModel.pick(hit?.id ?: 0)
+                            } else if (!going && item != null && !item.frame.holds(start.x, start.y)) {
+                                fitNow(false)
+                            }
                             finger.consume()
                             break
                         }
@@ -246,7 +274,7 @@ private fun Board(state: EditorState, design: Design, viewModel: EditorViewModel
                                     val even = (angle / 45).roundToInt() * 45f
                                     i.at(i.frame.copy(angle = (if (abs(angle - even) < 4) even else angle).mod(360f)))
                                 }
-                                Grip.NONE -> Unit
+                                Grip.NONE, Grip.BOTH -> Unit
                             }
                             finger.consume()
                         }
@@ -279,6 +307,12 @@ private fun Board(state: EditorState, design: Design, viewModel: EditorViewModel
     }
 }
 
+/** Where a part can be touched. A photo in a real frame can be taken by its frame as well. */
+private fun reach(item: Item): Frame = (item as? PhotoItem)?.rim?.around(item.frame.box)?.let { Frame(it.x, it.y, it.w, it.h, item.frame.angle) } ?: item.frame
+
+/** Only what was cut out of its background looks right when it is smaller than its frame. */
+private fun small(item: Item?): Boolean = item is PhotoItem && DesignStore.isClear(item.photo)
+
 private fun near(a: Offset, b: Offset, reach: Float) = hypot(a.x - b.x, a.y - b.y) < reach
 
 private fun turned(f: Frame, x: Float, y: Float): Offset {
@@ -309,7 +343,7 @@ private fun grown(item: Item, first: Item, at: Offset): Item {
     val y = (dx * sin(a) + dy * cos(a)).toFloat()
     val w = max(x, 3f)
     val h = max(y, 2f)
-    if (item is TextItem || item is PhotoItem || first.frame.h == 0f) return item.at(f.copy(w = w, h = h))
+    if (item is TextItem || item is FormItem || item is PhotoItem && item.rim == null || first.frame.h == 0f) return item.at(f.copy(w = w, h = h))
     return item.at(f.copy(w = w, h = w * f.h / f.w))
 }
 

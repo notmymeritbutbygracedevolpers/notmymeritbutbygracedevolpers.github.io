@@ -2,7 +2,10 @@ package app.printnest.render.design
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Matrix
@@ -17,6 +20,7 @@ import app.printnest.core.design.CodeShape
 import app.printnest.core.design.Face
 import app.printnest.core.design.Ink
 import app.printnest.core.design.Op
+import app.printnest.core.design.Reals
 import app.printnest.core.design.Shape
 import app.printnest.core.design.Side
 import app.printnest.core.design.Stop
@@ -38,6 +42,34 @@ class Typefaces(private val context: Context) {
 
     operator fun get(face: Face): Typeface = loaded.getOrPut(face) { Typeface.createFromAsset(context.assets, "fonts/${face.file}.ttf") }
     fun bytes(face: Face): ByteArray = context.assets.open("fonts/${face.file}.ttf").use { it.readBytes() }
+
+    companion object {
+        @Volatile private var shared: Typefaces? = null
+
+        /** The same typefaces for the whole app, so that each of them is loaded only once. */
+        fun of(context: Context): Typefaces = shared ?: synchronized(this) { shared ?: Typefaces(context.applicationContext).also { shared = it } }
+    }
+}
+
+/** The pictures that come with the app: frames, flowers, candles, backgrounds. */
+object RealPictures {
+    /** They are soft enough to be drawn a little larger than they are, which saves three quarters of the memory. */
+    private const val ENOUGH = 0.62f
+
+    private fun path(name: String) = "real/${name.removePrefix(Reals.PREFIX)}.webp"
+
+    fun bytes(context: Context, name: String): ByteArray = context.assets.open(path(name)).use { it.readBytes() }
+
+    /** The picture with at least [pixels] dots, as far as it has so many. Null when it is not there. */
+    fun decode(context: Context, name: String, pixels: Int): Bitmap? = try {
+        val real = Reals.of(name)
+        var sample = 1
+        if (real != null) while (real.width.toLong() * real.height / (sample * sample * 4) >= pixels * ENOUGH) sample *= 2
+        context.assets.open(path(name)).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+    } catch (_: IOException) {
+        // A design from a later version of the app can name a picture that this one does not have.
+        null
+    }
 }
 
 /** Answers the questions of a drawing with the letters and the photos of this phone. */
@@ -51,7 +83,7 @@ class PhoneStudio(private val typefaces: Typefaces, private val photo: (String) 
         paint.measureText(text) / EM
     }
 
-    override fun aspect(photo: String): Float? = shapes[photo] ?: try {
+    override fun aspect(photo: String): Float? = if (Reals.isBuiltIn(photo)) Reals.of(photo)?.ratio else shapes[photo] ?: try {
         ImageTools.ratio(photo(photo)).also { shapes[photo] = it }
     } catch (_: IOException) {
         // The photo is gone, so its place is shown empty.
@@ -68,7 +100,7 @@ class PhoneStudio(private val typefaces: Typefaces, private val photo: (String) 
 }
 
 /** Photos in the size that a drawing needs. The last ones stay in memory. */
-class PhotoShelf(private val file: (String) -> File, kilobytes: Int) {
+class PhotoShelf(private val context: Context, private val file: (String) -> File, kilobytes: Int) {
     private val shelf = object : LruCache<String, Bitmap>(kilobytes) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
     }
@@ -78,6 +110,7 @@ class PhotoShelf(private val file: (String) -> File, kilobytes: Int) {
         val room = pixels.coerceIn(LEAST, ImageTools.PRINT_PIXELS)
         val key = "$name|${Integer.numberOfLeadingZeros(room)}"
         shelf[key]?.let { return it }
+        if (Reals.isBuiltIn(name)) return RealPictures.decode(context, name, room)?.also { shelf.put(key, it) }
         return try {
             ImageTools.decode(file(name), room).also { shelf.put(key, it) }
         } catch (_: PrintException) {
@@ -166,10 +199,13 @@ class DesignPainter(private val typefaces: Typefaces, private val photos: PhotoS
     private fun picture(canvas: Canvas, op: Op.Picture, dots: Float) {
         val pixels = (op.box.w * dots * op.box.h * dots * op.crop.zoom * op.crop.zoom * SPARE).coerceAtMost(ImageTools.PRINT_PIXELS.toFloat()).toInt()
         val bitmap = photos.take(op.photo, pixels) ?: return
-        val at = op.crop.place(op.box, bitmap.width / bitmap.height.toFloat())
+        val at = op.place(bitmap.width / bitmap.height.toFloat())
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+        if (op.hue != 0) paint.colorFilter = ColorMatrixColorFilter(hue(op.hue))
         canvas.save()
-        canvas.clipPath(path(op.clip))
-        canvas.drawBitmap(bitmap, null, RectF(at.x, at.y, at.right, at.bottom), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        // A picture that is shown as a whole needs no cut, which would only roughen its edge.
+        if (!op.stretch) canvas.clipPath(path(op.clip))
+        canvas.drawBitmap(bitmap, null, RectF(at.x, at.y, at.right, at.bottom), paint)
         canvas.restore()
     }
 
@@ -187,6 +223,20 @@ class DesignPainter(private val typefaces: Typefaces, private val photos: PhotoS
     companion object {
         private const val FINE = 32f
         private const val SPARE = 1.6f
+
+        /** Turns all colours by [degrees] and leaves their brightness as it is, the same way as in an SVG file. */
+        fun hue(degrees: Int): ColorMatrix {
+            val c = kotlin.math.cos(Math.toRadians(degrees.toDouble())).toFloat()
+            val s = kotlin.math.sin(Math.toRadians(degrees.toDouble())).toFloat()
+            return ColorMatrix(
+                floatArrayOf(
+                    0.213f + c * 0.787f - s * 0.213f, 0.715f - c * 0.715f - s * 0.715f, 0.072f - c * 0.072f + s * 0.928f, 0f, 0f,
+                    0.213f - c * 0.213f + s * 0.143f, 0.715f + c * 0.285f + s * 0.140f, 0.072f - c * 0.072f - s * 0.283f, 0f, 0f,
+                    0.213f - c * 0.213f - s * 0.787f, 0.715f - c * 0.715f + s * 0.715f, 0.072f + c * 0.928f + s * 0.072f, 0f, 0f,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
+            )
+        }
 
         fun matrix(t: Turn) = Matrix().apply { setValues(floatArrayOf(t.a, t.c, t.e, t.b, t.d, t.f, 0f, 0f, 1f)) }
 

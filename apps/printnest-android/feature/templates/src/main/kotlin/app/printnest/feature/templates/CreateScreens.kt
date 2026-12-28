@@ -134,9 +134,9 @@ fun CreateScreen(padding: PaddingValues, onPhotos: () -> Unit, onOpen: (String) 
             val photos = TileSpec(Ui.drawable.ic_auto_awesome_mosaic, stringResource(R.string.templates_photo_page), stringResource(R.string.templates_many_photos_none_cropped), onPhotos)
             val templates = listOf(
                 TileSpec(Ui.drawable.ic_id_card, stringResource(R.string.templates_passport_photos), stringResource(R.string.templates_crop_true_size_cut_lines)) { onOpen("passport") },
-                TileSpec(Ui.drawable.ic_badge, stringResource(R.string.templates_card_copies), stringResource(R.string.templates_front_back_one_page)) { onOpen("idcard") },
+                TileSpec(Ui.drawable.ic_badge, stringResource(R.string.templates_card_copies), stringResource(R.string.templates_rc_aadhaar_pan_any_one)) { onOpen("idcard") },
                 TileSpec(Ui.drawable.ic_calendar_month, stringResource(R.string.templates_calendar), stringResource(R.string.templates_whole_year_photos_days)) { onOpen("calendar") },
-                TileSpec(Ui.drawable.ic_local_florist, stringResource(R.string.templates_funeral_cards), stringResource(R.string.templates_malayalam_english_any_size)) { onOpen("memorial") },
+                TileSpec(Ui.drawable.ic_local_florist, stringResource(R.string.templates_funeral_cards), stringResource(R.string.templates_real_frames_flowers_any_size)) { onOpen("memorial") },
                 TileSpec(Ui.drawable.ic_mail, stringResource(R.string.templates_addresses), stringResource(R.string.templates_from_envelopes_cards_a4)) { onOpen("post") },
                 TileSpec(Ui.drawable.ic_grid_view, stringResource(R.string.templates_my_designs), stringResource(R.string.templates_everything_have_made)) { onOpen("mine") },
             )

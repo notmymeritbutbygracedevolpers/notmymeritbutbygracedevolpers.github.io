@@ -1,10 +1,6 @@
 package app.printnest.feature.design
 
 import android.graphics.Bitmap
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,8 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +54,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.printnest.core.camera.Brought
+import app.printnest.core.camera.PictureSheet
 import app.printnest.core.design.CalendarStyle
 import app.printnest.core.design.CardSheets
 import app.printnest.core.design.Design
@@ -68,8 +66,10 @@ import app.printnest.core.design.Passports
 import app.printnest.core.design.PostStyle
 import app.printnest.core.design.Sheet
 import app.printnest.core.design.Sheets
+import app.printnest.core.design.Tributes
 import app.printnest.core.parts.CropScreen
 import app.printnest.core.parts.CropShape
+import app.printnest.core.parts.CutOutScreen
 import app.printnest.core.parts.PeopleSheet
 import app.printnest.core.parts.Step
 import app.printnest.core.parts.Steps
@@ -90,8 +90,6 @@ import app.printnest.render.Quad
 import java.text.DateFormatSymbols
 import java.util.Locale
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import app.printnest.core.ui.R as Ui
 
 /** Templates of one kind, with the few questions that have to be answered first. */
@@ -147,6 +145,9 @@ private fun Tile(picture: Bitmap?, label: String, ratio: Float, onClick: () -> U
 
 private fun LazyGridScope.memorials(state: GalleryState, viewModel: GalleryViewModel) {
     wide("paper") { Panel { PaperChoice(Sheets.CARDS, state, viewModel) } }
+    wide("real-title") { SectionTitle(stringResource(R.string.design_real_frames_flowers)) }
+    items(Tributes.ALL, key = { it.id }) { t -> Sample("${t.id}|${state.paper}", t.label, state.paper, viewModel, { t.on(state.paper) }) { viewModel.create(t.on(state.paper).copy(name = t.label)) } }
+    wide("drawn-title") { SectionTitle(stringResource(R.string.design_drawn_cards)) }
     items(Memorials.ALL, key = { it.id }) { t -> Sample("${t.id}|${state.paper}", t.label, state.paper, viewModel, { t.on(state.paper) }) { viewModel.create(t.on(state.paper).copy(name = t.label)) } }
 }
 
@@ -217,15 +218,15 @@ private fun LazyGridScope.cards(viewModel: GalleryViewModel) {
 }
 
 private fun LazyGridScope.passport(state: GalleryState, viewModel: GalleryViewModel) {
-    wide("guide") { Steps(listOf(Step(Guide.CAMERA, stringResource(R.string.design_bright_room_plain_wall_look)), Step(Guide.CROP, stringResource(R.string.design_head_middle_some_room_above)), Step(Guide.PHOTO_SHEET, stringResource(R.string.design_choose_how_many)), Step(Guide.CUT, stringResource(R.string.design_print_cut_along_lines)))) }
+    wide("guide") { Steps(listOf(Step(Guide.CAMERA, stringResource(R.string.design_look_straight_into_camera_good)), Step(Guide.CROP, stringResource(R.string.design_head_middle_some_room_above)), Step(Guide.CLEAN, stringResource(R.string.design_choose_colour_behind_head)), Step(Guide.PHOTO_SHEET, stringResource(R.string.design_choose_how_many)), Step(Guide.CUT, stringResource(R.string.design_print_cut_along_lines)))) }
     wide("size") { Panel { PassportQuestions(state, viewModel) } }
 }
 
 @Composable
 private fun ColumnScope.PassportQuestions(state: GalleryState, viewModel: GalleryViewModel) {
-    val context = LocalContext.current
-    var uri by remember { mutableStateOf<Uri?>(null) }
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri = it }
+    var asking by remember { mutableStateOf(false) }
+    var brought by remember { mutableStateOf<Brought?>(null) }
+    var upright by remember { mutableStateOf<Bitmap?>(null) }
     val most = Passports.room(state.pass, state.sheet)
     Text(stringResource(R.string.design_size_photo), style = MaterialTheme.typography.titleMedium)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Passports.SIZES.forEach { s -> Pill("${s.label} ${s.hint}", s == state.pass) { viewModel.change { it.copy(pass = s) } } } }
@@ -238,24 +239,23 @@ private fun ColumnScope.PassportQuestions(state: GalleryState, viewModel: Galler
     Pill(stringResource(R.string.design_fill_paper), state.count == 0, icon = Ui.drawable.ic_grid_view) { viewModel.change { it.copy(count = 0) } }
     SwitchLine(stringResource(R.string.design_thin_line_around_each_photo), state.border, { v -> viewModel.change { it.copy(border = v) } })
     OutlinedTextField(state.caption, { v -> viewModel.change { it.copy(caption = v) } }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.design_name_date_below_if_exam)) }, singleLine = true, shape = MaterialTheme.shapes.large)
-    BigButton(stringResource(R.string.design_choose_photo_2), { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add_a_photo)
-    uri?.let { u ->
-        val picture by produceState<Bitmap?>(null, u) {
-            value = withContext(Dispatchers.IO) {
-                try {
-                    ImageTools.decode(context, u, ImageTools.PRINT_PIXELS / 2)
-                } catch (_: app.printnest.core.model.PrintException) {
-                    // The gallery did not hand the photo over. The question simply closes, and another photo can be chosen.
-                    null
-                }
-            }
-            if (value == null) uri = null
+    BigButton(stringResource(R.string.design_choose_photo), { asking = true }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_add_a_photo)
+    if (asking) PictureSheet(stringResource(R.string.design_photo_sheet), viewModel.supplies, { asking = false }, many = false, face = true) { asking = false; brought = it }
+    brought?.let { from ->
+        val picture by produceState<Bitmap?>(null, from) {
+            value = viewModel.picture(from)
+            // What could not be read is told by the app. The question simply closes, and another photo can be chosen.
+            if (value == null) brought = null
         }
         picture?.let { b ->
             val ratio = state.pass.width / state.pass.height
             val shapes = listOf(CropShape(state.pass.hint, ratio), CropShape(stringResource(R.string.design_free), 0f))
-            CropScreen(b, centred(b, ratio), shapes, { q, turns -> uri = null; viewModel.createPassport(cut(b, q, turns)) }, { uri = null }, canSlant = false, locked = shapes[0])
+            CropScreen(b, centred(b, ratio), shapes, { q, turns -> brought = null; upright = cut(b, q, turns) }, { brought = null }, canSlant = false, locked = shapes[0])
         }
+    }
+    upright?.let { photo ->
+        // The wall behind the head can become white, blue or any other colour.
+        CutOutScreen(photo, { upright = null }, Color.White.toArgb(), { upright = null; viewModel.createPassport(photo) }) { done, _ -> upright = null; viewModel.createPassport(done) }
     }
 }
 
@@ -276,12 +276,13 @@ internal fun cut(b: Bitmap, q: Quad, turns: Int): Bitmap {
 
 private fun LazyGridScope.mine(state: GalleryState, viewModel: GalleryViewModel, onOpen: (String) -> Unit) {
     val prefix = when (state.kind) { Kind.CALENDAR -> "calendar"; Kind.PASSPORT -> "passport"; Kind.CARDS -> "card-"; else -> "" }
-    val known = Memorials.ALL.map { it.id }.toSet()
+    val known = (Memorials.ALL + Tributes.ALL).map { it.id }.toSet()
     val shown = state.saved.filter { s ->
         when (state.kind) {
             Kind.MINE -> true
             Kind.MEMORIAL -> s.template in known
             Kind.POST -> s.template == "labels" || s.template.startsWith("post") || s.template.startsWith("address")
+            Kind.CARDS -> s.template.startsWith(prefix) || s.template == "papers"
             else -> s.template.startsWith(prefix)
         }
     }

@@ -26,6 +26,7 @@
     <string name="photos_photo_changes">The photo with your changes</string>
     <string name="photos_crop_frame_drag_corners">Crop frame. Drag the corners.</string>
     <string name="photos_photo_page">Photo page</string>
+    <string name="photos_add_photos">Add photos</string>
     <string name="photos_page_1_photo">Page %1$d of %2$d, 1 photo</string>
     <string name="photos_page_photos">Page %1$d of %2$d, %3$d photos</string>
     <string name="photos_hide_boundaries">Hide boundaries</string>
@@ -45,6 +46,8 @@
     <string name="photos_they_stand_next_each_other">They stand next to each other without being cut. You can also move them yourself.</string>
     <string name="photos_choose_photos">Choose photos</string>
     <string name="photos_start_empty_page">Start with an empty page</string>
+    <string name="photos_cards_papers_one_page">Cards and papers on one page</string>
+    <string name="photos_rc_aadhaar_pan_mediclaim_ready">RC, Aadhaar, PAN, Mediclaim: ready places for front and back</string>
     <string name="photos_page_before">Page before</string>
     <string name="photos_page">Page %1$d of %2$d</string>
     <string name="photos_next_page">Next page</string>
@@ -61,6 +64,8 @@
     <string name="photos_tidy_grid">A tidy grid</string>
     <string name="photos_exact_size">Exact size</string>
     <string name="photos_10_x_15_cm_passport">10 x 15 cm, passport</string>
+    <string name="photos_cards_papers">Cards, papers</string>
+    <string name="photos_rc_aadhaar_pan_layers">RC, Aadhaar, PAN with layers</string>
     <string name="photos_another_arrangement">Another arrangement</string>
     <string name="photos_photos_each_page">Photos on each page</string>
     <string name="photos_automatic">Automatic (%1$d)</string>
@@ -106,6 +111,7 @@
     <string name="photos_copy">Copy</string>
     <string name="photos_delete">Delete</string>
     <string name="photos_size">Size</string>
+    <string name="photos_background">Background</string>
     <string name="photos_crop_colour">Crop and colour</string>
     <string name="photos_turn">Turn</string>
     <string name="photos_front">To front</string>

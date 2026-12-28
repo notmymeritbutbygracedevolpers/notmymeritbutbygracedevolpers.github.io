@@ -12,7 +12,7 @@ internal object HabitCodec {
     fun write(habits: List<PrintHabit>): String = JSONArray().apply {
         for (h in habits) {
             val parts = JSONArray()
-            h.parts.forEach { parts.put(JSONObject().put("copies", it.copies).put("color", it.color == ColorMode.COLOR).put("pages", it.pages)) }
+            h.parts.forEach { parts.put(JSONObject().put("copies", it.copies).put("color", it.color == ColorMode.COLOR).put("pages", it.pages).put("mono", it.mono)) }
             put(JSONObject().put("kind", h.kind).put("parts", parts).put("used", h.used).put("last", h.last))
         }
     }.toString()
@@ -23,7 +23,7 @@ internal object HabitCodec {
             val h = all.getJSONObject(i)
             val parts = h.getJSONArray("parts")
             PrintHabit(
-                h.getString("kind"), (0 until parts.length()).map { parts.getJSONObject(it) }.map { PrintPart(it.getInt("copies"), if (it.getBoolean("color")) ColorMode.COLOR else ColorMode.MONO, it.optString("pages")) }, h.getInt("used"), h.getLong("last"),
+                h.getString("kind"), (0 until parts.length()).map { parts.getJSONObject(it) }.map { PrintPart(it.getInt("copies"), if (it.getBoolean("color")) ColorMode.COLOR else ColorMode.MONO, it.optString("pages"), it.optString("mono")) }, h.getInt("used"), h.getLong("last"),
             )
         }
     } catch (_: JSONException) {

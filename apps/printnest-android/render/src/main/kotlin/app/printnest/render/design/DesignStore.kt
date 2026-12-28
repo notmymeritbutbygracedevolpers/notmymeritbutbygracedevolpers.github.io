@@ -8,6 +8,8 @@ import android.net.Uri
 import android.util.Base64
 import app.printnest.core.design.Design
 import app.printnest.core.design.DesignCodec
+import app.printnest.core.design.Reals
+import app.printnest.core.design.Rim
 import app.printnest.core.design.Scene
 import app.printnest.core.design.SvgPhoto
 import app.printnest.core.design.SvgWriter
@@ -46,7 +48,7 @@ enum class PictureFormat(val label: String, val extension: String, val mime: Str
 @Singleton
 class DesignStore @Inject constructor(@ApplicationContext private val context: Context, private val documents: DocumentStore) {
     private val root = File(context.filesDir, "designs")
-    val typefaces = Typefaces(context)
+    val typefaces = Typefaces.of(context)
 
     private fun folder(id: String): File {
         require(id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' }) { "Bad design id" }
@@ -54,8 +56,10 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
     }
 
     fun photo(id: String, name: String): File = File(folder(id), name)
+    /** The width of a picture divided by its height, for those of the app as well. */
+    fun aspect(id: String, name: String): Float = Reals.of(name)?.ratio ?: ImageTools.ratio(photo(id, name))
     fun studio(id: String) = PhoneStudio(typefaces) { photo(id, it) }
-    fun shelf(id: String, kilobytes: Int = SHELF_KB) = PhotoShelf({ photo(id, it) }, kilobytes)
+    fun shelf(id: String, kilobytes: Int = SHELF_KB) = PhotoShelf(context, { photo(id, it) }, kilobytes)
 
     suspend fun list(): List<SavedDesign> = withContext(Dispatchers.IO) {
         root.listFiles().orEmpty().mapNotNull { f -> read(f.name)?.let { SavedDesign(f.name, it.name, it.template, File(f, FILE).lastModified(), it.pages.size) } }.sortedByDescending { it.modified }
@@ -96,18 +100,56 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
     /** Takes a photo of another app into the design. Returns its name. Very large photos are made smaller, because paper cannot show more. */
     suspend fun addPhoto(id: String, uri: Uri): String = withContext(Dispatchers.IO) {
         folder(id).mkdirs()
-        val name = "$PHOTO${UUID.randomUUID()}.jpg"
-        context.takeCopy(uri, photo(id, name))
-        ImageTools.usual(photo(id, name))
-        ImageTools.ratio(photo(id, name))
+        val fresh = photo(id, "$PHOTO${UUID.randomUUID()}.new")
+        context.takeCopy(uri, fresh)
+        named(fresh)
+    }
+
+    /** Pictures that can be see-through keep a name that says so. */
+    private fun named(fresh: File): String {
+        try {
+            ImageTools.usual(fresh)
+            ImageTools.ratio(fresh)
+        } catch (e: PrintException) {
+            fresh.delete()
+            throw e
+        }
+        val name = fresh.nameWithoutExtension + if (ImageTools.canBeClear(fresh)) ".png" else ".jpg"
+        if (!fresh.renameTo(File(fresh.parentFile, name))) throw IOException("The photo could not be kept")
+        return name
+    }
+
+    /** With [seeThrough] the clear parts of the picture stay clear, as after the background was taken out. */
+    suspend fun addPhoto(id: String, picture: Bitmap, seeThrough: Boolean = false): String = withContext(Dispatchers.IO) {
+        folder(id).mkdirs()
+        val name = "$PHOTO${UUID.randomUUID()}." + if (seeThrough) "png" else "jpg"
+        if (seeThrough) photo(id, name).outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } else ImageTools.saveJpeg(picture, photo(id, name), 96)
         name
     }
 
-    suspend fun addPhoto(id: String, picture: Bitmap): String = withContext(Dispatchers.IO) {
+    /** Takes over a file that already lies in the app, for example a scan or the paper of a client. */
+    suspend fun addPhoto(id: String, file: File): String = withContext(Dispatchers.IO) {
         folder(id).mkdirs()
-        val name = "$PHOTO${UUID.randomUUID()}.jpg"
-        ImageTools.saveJpeg(picture, photo(id, name), 96)
-        name
+        named(file.copyTo(photo(id, "$PHOTO${UUID.randomUUID()}.new"), overwrite = true))
+    }
+
+    /** The opening of a frame that the user has brought along, or null when the picture is no frame. */
+    suspend fun rim(id: String, name: String): Rim? = withContext(Dispatchers.Default) {
+        val whole = ImageTools.decode(photo(id, name), RIM_PIXELS)
+        val w = whole.width
+        val h = whole.height
+        val dots = IntArray(w * h)
+        whole.getPixels(dots, 0, w, 0, 0, w, h)
+        whole.recycle()
+        Rim.find(name, w, h) { x, y -> dots[y * w + x] ushr 24 > HALF_CLEAR }
+    }
+
+    /** Copies a design under a new number, with the photos it uses. */
+    suspend fun create(design: Design, photos: List<File> = emptyList()): String {
+        val id = newId()
+        val names = photos.map { addPhoto(id, it) }
+        save(id, design.filled(names))
+        return id
     }
 
     // ---- Files ----
@@ -179,11 +221,14 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
 
     private fun svg(id: String, design: Design, page: Int): String {
         val photos = SvgWriter({ name ->
+            val built = Reals.isBuiltIn(name)
             val file = photo(id, name)
-            if (!file.exists()) null else {
-                val bitmap = ImageTools.decode(file, SVG_PIXELS)
-                val bytes = ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-                SvgPhoto(bitmap.width / bitmap.height.toFloat(), Base64.encodeToString(bytes, Base64.NO_WRAP))
+            val bitmap = if (built) RealPictures.decode(context, name, SVG_PIXELS) else if (file.exists()) ImageTools.decode(file, SVG_PIXELS) else null
+            bitmap?.let {
+                // What is see-through has to stay so. The other pictures are much smaller as photos.
+                val clear = it.hasAlpha() && (built || isClear(name))
+                val bytes = ByteArrayOutputStream().also { out -> it.compress(if (clear) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 90, out) }.toByteArray()
+                SvgPhoto(it.width / it.height.toFloat(), Base64.encodeToString(bytes, Base64.NO_WRAP), if (clear) "image/png" else "image/jpeg")
             }
         }, { face -> Base64.encodeToString(typefaces.bytes(face), Base64.NO_WRAP) })
         return photos.write(design.width, design.height, Scene(studio(id), empties = false).page(design, page))
@@ -194,9 +239,14 @@ class DesignStore @Inject constructor(@ApplicationContext private val context: C
         private const val FILE = "design.json"
         private const val PHOTO = "photo-"
         private const val DAY = 86_400_000L
+
+        /** Whether a picture of a design may have clear parts. */
+        fun isClear(name: String): Boolean = name.endsWith(".png")
         private const val SHELF_KB = 64 * 1024
         private const val PHOTO_DPI = 260f
         private const val MOST_PIXELS = 24_000_000f
         private const val SVG_PIXELS = 3_000_000
+        private const val RIM_PIXELS = 1_500_000
+        private const val HALF_CLEAR = 128
     }
 }

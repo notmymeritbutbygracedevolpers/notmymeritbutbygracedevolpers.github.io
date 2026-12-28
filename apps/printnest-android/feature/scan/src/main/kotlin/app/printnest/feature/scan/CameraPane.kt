@@ -1,22 +1,9 @@
 package app.printnest.feature.scan
 
-import android.content.Context
 import android.content.res.Configuration
-import android.util.Log
-import android.view.ViewGroup
-import androidx.camera.core.AspectRatio
-import androidx.camera.core.Camera
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageCapture
-import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
-import androidx.camera.core.Preview
-import androidx.camera.core.resolutionselector.AspectRatioStrategy
-import androidx.camera.core.resolutionselector.ResolutionSelector
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -66,8 +53,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.printnest.core.camera.CameraLink
+import app.printnest.core.camera.CameraThread
+import app.printnest.core.camera.Trouble
+import app.printnest.core.camera.cameraShape
+import app.printnest.core.camera.cameraView
+import app.printnest.core.camera.shoot
 import app.printnest.core.model.PrintError
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.EdgeColour
@@ -78,10 +70,7 @@ import app.printnest.core.ui.isSideways
 import app.printnest.render.Quad
 import app.printnest.render.QuadFinder
 import java.io.File
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executor
-import java.util.concurrent.Executors
-import java.util.concurrent.RejectedExecutionException
 import kotlin.math.abs
 import kotlin.math.max
 import app.printnest.core.ui.R as Ui
@@ -193,9 +182,6 @@ private class Shot {
     var last = false
 }
 
-/** Another app can take the camera away for a while. Some errors stay until the app is closed. */
-private enum class Trouble { NONE, USED, BROKEN }
-
 /** The camera of the app. It shows the edges it has found, and takes the page by itself when the phone is held still. */
 @Composable
 internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, onPick: () -> Unit) {
@@ -207,7 +193,7 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
     var trouble by remember { mutableStateOf(Trouble.NONE) }
     var shooting by remember { mutableStateOf(false) }
     val shot = remember { Shot() }
-    val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setResolutionSelector(shape()).build() }
+    val capture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY).setResolutionSelector(cameraShape()).build() }
     val worker = remember { CameraThread() }
     val main = remember { ContextCompat.getMainExecutor(context) }
     val replacing = state.replacing != null
@@ -244,16 +230,11 @@ internal fun CameraPane(state: ScanState, pages: Int, viewModel: ScanViewModel, 
             now
         }
     }
-    val view = remember {
-        PreviewView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            scaleType = PreviewView.ScaleType.FIT_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        }
-    }
+    val view = remember { cameraView(context) }
     LaunchedEffect(light) { capture.flashMode = light.mode }
     DisposableEffect(owner) {
-        val link = CameraLink(context, owner, view, capture, watcher, worker) { trouble = it }
+        val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(cameraShape()).build().apply { setAnalyzer(worker, watcher) }
+        val link = CameraLink(context, owner, view, listOf(capture, analysis)) { trouble = it }
         link.open()
         onDispose {
             shot.here = false
@@ -348,93 +329,6 @@ private fun hint(sight: Sight, auto: Boolean, shooting: Boolean): String = when 
     !auto -> stringResource(R.string.scan_page_found)
     sight.steady > 0.05f -> stringResource(R.string.scan_hold_still)
     else -> stringResource(R.string.scan_next_page)
-}
-
-/** Keeps preview, picture and page finder at the same shape, so that the frame on the screen fits the picture. */
-private fun shape() = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy(AspectRatio.RATIO_4_3, AspectRatioStrategy.FALLBACK_RULE_AUTO)).build()
-
-/** The thread for the camera. The camera may still have something to say after its page was closed. Nobody waits for that any more, and it must not end the app. */
-private class CameraThread : Executor {
-    private val thread = Executors.newSingleThreadExecutor()
-
-    override fun execute(command: Runnable) = try {
-        thread.execute(command)
-    } catch (e: RejectedExecutionException) {
-        Log.i("PrintNest", "The camera was closed already", e)
-        Unit
-    }
-
-    fun close() = thread.shutdown()
-}
-
-private class CameraLink(
-    private val context: Context, private val owner: LifecycleOwner, private val view: PreviewView, private val capture: ImageCapture, private val watcher: PageWatcher, private val worker: Executor, private val onTrouble: (Trouble) -> Unit,
-) {
-    private var provider: ProcessCameraProvider? = null
-    private var closed = false
-    private var camera: Camera? = null
-
-    fun open() {
-        val coming = ProcessCameraProvider.getInstance(context)
-        coming.addListener({
-            if (!closed) {
-                try {
-                    val p = coming.get()
-                    provider = p
-                    val preview = Preview.Builder().setResolutionSelector(shape()).build().apply { surfaceProvider = view.surfaceProvider }
-                    val analysis = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setResolutionSelector(shape()).build().apply { setAnalyzer(worker, watcher) }
-                    p.unbindAll()
-                    val side = if (p.hasCamera(CameraSelector.DEFAULT_BACK_CAMERA)) CameraSelector.DEFAULT_BACK_CAMERA else CameraSelector.DEFAULT_FRONT_CAMERA
-                    camera = p.bindToLifecycle(owner, side, preview, capture, analysis).also { c -> c.cameraInfo.cameraState.observe(owner) { onTrouble(trouble(it)) } }
-                } catch (e: ExecutionException) {
-                    broken(e)
-                } catch (e: androidx.camera.core.CameraInfoUnavailableException) {
-                    broken(e)
-                } catch (e: IllegalArgumentException) {
-                    broken(e)
-                } catch (e: IllegalStateException) {
-                    broken(e)
-                }
-            }
-        }, ContextCompat.getMainExecutor(context))
-    }
-
-    private fun broken(e: Exception) {
-        Log.w("PrintNest", "The camera cannot be used", e)
-        onTrouble(Trouble.BROKEN)
-    }
-
-    private fun trouble(state: CameraState): Trouble {
-        val error = state.error ?: return Trouble.NONE
-        Log.w("PrintNest", "The camera says ${error.code}", error.cause)
-        return when {
-            error.code == CameraState.ERROR_CAMERA_IN_USE || error.code == CameraState.ERROR_MAX_CAMERAS_IN_USE -> Trouble.USED
-            error.type == CameraState.ErrorType.CRITICAL -> Trouble.BROKEN
-            else -> Trouble.NONE
-        }
-    }
-
-    fun close() {
-        closed = true
-        camera?.cameraInfo?.cameraState?.removeObservers(owner)
-        provider?.unbindAll()
-    }
-}
-
-/** Tells [onDone] the picture, or that there is none and whether only the camera was closed meanwhile. */
-private fun shoot(capture: ImageCapture, file: File, worker: Executor, onDone: (File?, Boolean) -> Unit) {
-    capture.takePicture(
-        ImageCapture.OutputFileOptions.Builder(file).build(), worker,
-        object : ImageCapture.OnImageSavedCallback {
-            override fun onImageSaved(results: ImageCapture.OutputFileResults) = onDone(file.takeIf { it.length() > 0 }, false)
-
-            override fun onError(exception: ImageCaptureException) {
-                Log.w("PrintNest", "No picture", exception)
-                file.delete()
-                onDone(null, exception.imageCaptureError == ImageCapture.ERROR_CAMERA_CLOSED)
-            }
-        },
-    )
 }
 
 /** The dots on the corners of the page, and a line around it that fills up while the phone is held still. */

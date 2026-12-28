@@ -38,6 +38,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.printnest.core.design.Guide
 import app.printnest.core.parts.GuideArt
+import app.printnest.core.parts.LayoutSheet
 import app.printnest.core.ui.AskFirst
 import app.printnest.core.ui.Badge
 import app.printnest.core.ui.Line
@@ -53,12 +54,13 @@ import app.printnest.print.service.ScannerWay
 import app.printnest.core.ui.R as Ui
 
 @Composable
-fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
+fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit, onDesign: (String) -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pile by viewModel.pile.collectAsStateWithLifecycle()
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MOST_PICTURES)) { viewModel.bring(it) }
     val pick: () -> Unit = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.opened(); onReady(it) } }
+    LaunchedEffect(state.design) { state.design?.let { viewModel.opened(); onDesign(it) } }
     val pages = pile?.pages.orEmpty()
 
     when {
@@ -93,6 +95,8 @@ fun ScanScreen(onBack: () -> Unit, onReady: (String) -> Unit, onUsb: () -> Unit,
 private fun Hub(waiting: Int, viewModel: ScanViewModel, onBack: () -> Unit, onUsb: () -> Unit, onPick: () -> Unit) {
     val scanners by viewModel.known.collectAsStateWithLifecycle()
     val tiles = LocalExtras.current.tiles
+    var laying by remember { mutableStateOf(false) }
+    if (laying) LayoutSheet(0, { laying = false }) { laying = false; viewModel.layout(it, pages = false) }
     var going by remember { mutableStateOf(false) }
     if (going) AskFirst(stringResource(R.string.scan_throw_waiting_pages_away), stringResource(R.string.scan_new_scan_starts_empty_pile), stringResource(R.string.scan_start_new), { going = false }, viewModel::clear)
     Scaffold(topBar = { TopBar(stringResource(R.string.scan_scan), onBack) }, containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -113,6 +117,8 @@ private fun Hub(waiting: Int, viewModel: ScanViewModel, onBack: () -> Unit, onUs
                 Big(Guide.SCAN_GLASS, stringResource(R.string.scan_no_scanner_found_yet), stringResource(R.string.scan_connect_usb_cable_or_join), onUsb)
                 Note(stringResource(R.string.scan_appears_here_by_itself_as))
             }
+            SectionTitle(stringResource(R.string.scan_cards_papers))
+            Panel(onClick = { laying = true }, padding = 12.dp) { Line(stringResource(R.string.scan_scan_into_layout), subtitle = stringResource(R.string.scan_rc_aadhaar_pan_mediclaim_choose), leading = { Badge(Ui.drawable.ic_id_card, tiles[1].first, tiles[1].second) }, trailing = { app.printnest.core.ui.Glyph(Ui.drawable.ic_chevron_right) }) }
             SectionTitle(stringResource(R.string.scan_other_pictures))
             Panel(onClick = onPick, padding = 12.dp) { Line(stringResource(R.string.scan_from_photos), subtitle = stringResource(R.string.scan_straighten_clean_pictures_already_have), leading = { Badge(Ui.drawable.ic_photo_library, tiles[2].first, tiles[2].second) }, trailing = { app.printnest.core.ui.Glyph(Ui.drawable.ic_chevron_right) }) }
         }

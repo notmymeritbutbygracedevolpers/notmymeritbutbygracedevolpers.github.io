@@ -3,18 +3,18 @@ package app.printnest.core.design
 /** Cards and posters for a funeral or a day of remembrance, in the style that is usual in Kerala. */
 object Memorials {
     /** Texts to start with. The user writes over them. */
-    private const val TRIBUTE = "\u0D06\u0D26\u0D30\u0D3E\u0D1E\u0D4D\u0D1C\u0D32\u0D3F\u0D15\u0D7E"
-    private const val TEARS = "\u0D15\u0D23\u0D4D\u0D23\u0D40\u0D7C \u0D2A\u0D4D\u0D30\u0D23\u0D3E\u0D2E\u0D02"
-    private const val LOVE = "\u0D38\u0D4D\u0D28\u0D47\u0D39\u0D38\u0D4D\u0D2E\u0D30\u0D23\u0D2F\u0D4D\u0D15\u0D4D\u0D15\u0D4D"
-    private const val YEAR = "\u0D12\u0D28\u0D4D\u0D28\u0D3E\u0D02 \u0D1A\u0D30\u0D2E\u0D35\u0D3E\u0D7C\u0D37\u0D3F\u0D15\u0D02"
-    private const val THANKS = "\u0D28\u0D28\u0D4D\u0D26\u0D3F"
+    internal const val TRIBUTE = "\u0D06\u0D26\u0D30\u0D3E\u0D1E\u0D4D\u0D1C\u0D32\u0D3F\u0D15\u0D7E"
+    internal const val TEARS = "\u0D15\u0D23\u0D4D\u0D23\u0D40\u0D7C \u0D2A\u0D4D\u0D30\u0D23\u0D3E\u0D2E\u0D02"
+    internal const val LOVE = "\u0D38\u0D4D\u0D28\u0D47\u0D39\u0D38\u0D4D\u0D2E\u0D30\u0D23\u0D2F\u0D4D\u0D15\u0D4D\u0D15\u0D4D"
+    internal const val YEAR = "\u0D12\u0D28\u0D4D\u0D28\u0D3E\u0D02 \u0D1A\u0D30\u0D2E\u0D35\u0D3E\u0D7C\u0D37\u0D3F\u0D15\u0D02"
+    internal const val THANKS = "\u0D28\u0D28\u0D4D\u0D26\u0D3F"
     val TITLES = listOf(TRIBUTE, TEARS, LOVE, YEAR, "\u0D05\u0D28\u0D41\u0D36\u0D4B\u0D1A\u0D28\u0D02", "\u0D2A\u0D4D\u0D30\u0D3E\u0D7C\u0D24\u0D4D\u0D25\u0D28\u0D2F\u0D4B\u0D1F\u0D46", "\u0D35\u0D3F\u0D1F", "In Loving Memory", "Rest in Peace", "Heartfelt Condolences")
 
-    private const val NAME = "\u0D2A\u0D47\u0D30\u0D4D \u0D07\u0D35\u0D3F\u0D1F\u0D46 (78)"
-    private const val HOUSE = "\u0D35\u0D40\u0D1F\u0D4D\u0D1F\u0D41\u0D2A\u0D47\u0D30\u0D4D, \u0D38\u0D4D\u0D25\u0D32\u0D02"
-    private const val DATES = "\u0D1C\u0D28\u0D28\u0D02 01-01-1949    \u0D2E\u0D30\u0D23\u0D02 27-12-2026"
-    private const val FUNERAL = "\u0D38\u0D02\u0D38\u0D4D\u0D15\u0D3E\u0D30\u0D02: \u0D24\u0D40\u0D2F\u0D24\u0D3F, \u0D26\u0D3F\u0D35\u0D38\u0D02, \u0D38\u0D2E\u0D2F\u0D02\n\u0D38\u0D4D\u0D25\u0D32\u0D02"
-    private const val GRIEF = "\u0D26\u0D41\u0D03\u0D16\u0D3E\u0D7C\u0D24\u0D4D\u0D24\u0D30\u0D3E\u0D2F \u0D15\u0D41\u0D1F\u0D41\u0D02\u0D2C\u0D3E\u0D02\u0D17\u0D19\u0D4D\u0D19\u0D7E"
+    internal const val NAME = "\u0D2A\u0D47\u0D30\u0D4D \u0D07\u0D35\u0D3F\u0D1F\u0D46 (78)"
+    internal const val HOUSE = "\u0D35\u0D40\u0D1F\u0D4D\u0D1F\u0D41\u0D2A\u0D47\u0D30\u0D4D, \u0D38\u0D4D\u0D25\u0D32\u0D02"
+    internal const val DATES = "\u0D1C\u0D28\u0D28\u0D02 01-01-1949    \u0D2E\u0D30\u0D23\u0D02 27-12-2026"
+    internal const val FUNERAL = "\u0D38\u0D02\u0D38\u0D4D\u0D15\u0D3E\u0D30\u0D02: \u0D24\u0D40\u0D2F\u0D24\u0D3F, \u0D26\u0D3F\u0D35\u0D38\u0D02, \u0D38\u0D2E\u0D2F\u0D02\n\u0D38\u0D4D\u0D25\u0D32\u0D02"
+    internal const val GRIEF = "\u0D26\u0D41\u0D03\u0D16\u0D3E\u0D7C\u0D24\u0D4D\u0D24\u0D30\u0D3E\u0D2F \u0D15\u0D41\u0D1F\u0D41\u0D02\u0D2C\u0D3E\u0D02\u0D17\u0D19\u0D4D\u0D19\u0D7E"
 
     /**
      * The places of a card. They follow its shape: tall cards are set one below the other, wide ones side by side.

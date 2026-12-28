@@ -54,6 +54,7 @@
     <string name="scan_filters">Filters</string>
     <string name="scan_adjust">Adjust</string>
     <string name="scan_write_sign_erase">Write, sign, erase</string>
+    <string name="scan_into_layout">Into a layout</string>
     <string name="scan_take_again">Take again</string>
     <string name="scan_earlier">Earlier</string>
     <string name="scan_later">Later</string>
@@ -68,6 +69,7 @@
     <string name="scan_front_back_one_page">Front and back on one page</string>
     <string name="scan_both_sides_their_real_size">Both sides in their real size</string>
     <string name="scan_print">Print</string>
+    <string name="scan_put_into_layout">Put into a layout</string>
     <string name="scan_camera">Camera</string>
     <string name="scan_camera_used_only_while_page">The camera is used only while this page is open. The pictures stay on this phone.</string>
     <string name="scan_ok">OK</string>
@@ -83,6 +85,9 @@
     <string name="scan_no_scanner_found_yet">No scanner found yet</string>
     <string name="scan_connect_usb_cable_or_join">Connect the USB cable or join the printer’s Wi-Fi</string>
     <string name="scan_appears_here_by_itself_as">It appears here by itself as soon as it is connected.</string>
+    <string name="scan_cards_papers">Cards and papers</string>
+    <string name="scan_scan_into_layout">Scan into a layout</string>
+    <string name="scan_rc_aadhaar_pan_mediclaim_choose">RC, Aadhaar, PAN, Mediclaim: choose the page first, then scan into each place</string>
     <string name="scan_other_pictures">Other pictures</string>
     <string name="scan_from_photos">From your photos</string>
     <string name="scan_straighten_clean_pictures_already_have">Straighten and clean pictures you already have</string>

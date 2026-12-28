@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.printnest.core.camera.Brought
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.data.UsualPaper
@@ -17,6 +18,7 @@ import app.printnest.core.model.Place
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.shielded
+import app.printnest.core.parts.LayoutChoice
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
@@ -25,6 +27,8 @@ import app.printnest.render.DocumentStore
 import app.printnest.render.ImageTools
 import app.printnest.render.PhotoInbox
 import app.printnest.render.create.PhotoPainter
+import app.printnest.render.design.DesignStore
+import app.printnest.render.share.PictureSupply
 import app.printnest.render.takeCopy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -58,6 +62,8 @@ data class PhotosState(
     val printerName: String = "",
     val papers: List<PaperSize> = Papers.sheets,
     val ready: String? = null,
+    /** A layout for cards and papers that has just taken over the photos. */
+    val design: String? = null,
     val error: PrintError? = null,
 ) {
     val pages: Int get() = project.pageCount
@@ -71,6 +77,8 @@ class PhotosViewModel @Inject constructor(
     private val documents: DocumentStore,
     private val recents: RecentDao,
     active: ActivePrinter,
+    private val designs: DesignStore,
+    val supplies: Set<@JvmSuppressWildcards PictureSupply>,
 ) : ViewModel(Mishaps.scope()) {
     private val folder: File = saved.get<String>(FOLDER)?.let(documents::folder)?.takeIf { it.isDirectory } ?: documents.newFolder().also { saved[FOLDER] = it.name }
     private val _state = MutableStateFlow(PhotosState())
@@ -116,11 +124,74 @@ class PhotosViewModel @Inject constructor(
 
     // ---- Photos ----
 
+    /** The numbers are taken at once, so that photos that arrive meanwhile get others. */
+    private fun numbers(count: Int): Int {
+        val first = maxOf(next, (_state.value.project.shapes.keys.maxOrNull() ?: -1) + 1)
+        next = first + count
+        return first
+    }
+
+    /** Photos of other apps, one from the camera, or pictures that lie in the app already. */
+    fun bring(brought: Brought) {
+        add(brought.uris)
+        val count = brought.files.size + if (brought.picture == null) 0 else 1
+        if (count == 0) return
+        val first = numbers(count)
+        _state.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            val shapes = ArrayList<Pair<Int, Float>>()
+            val error = troubleOf {
+                withContext(Dispatchers.IO) {
+                    brought.files.forEachIndexed { i, f -> shapes += first + i to ImageTools.ratio(f.copyTo(file(first + i), overwrite = true)) }
+                    brought.picture?.let { b -> val n = first + brought.files.size; ImageTools.saveJpeg(b, file(n), 96); shapes += n to b.width / b.height.toFloat() }
+                }
+            }
+            if (shapes.isNotEmpty()) change { it.adding(shapes, _state.value.page) }
+            _state.update { it.copy(loading = false, error = error ?: it.error) }
+            load(shapes.map { it.first })
+        }
+    }
+
+    /** The photo in the best quality that the phone can hold, for taking out its background. */
+    suspend fun whole(source: Int): Bitmap? = withContext(Dispatchers.IO) { decode(source, ImageTools.PRINT_PIXELS) }
+
+    /** The same photo with another background, or with none. The old one stays for undo. */
+    fun cut(id: Long, picture: Bitmap, seeThrough: Boolean) {
+        val number = numbers(1)
+        _state.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            val error = troubleOf { withContext(Dispatchers.IO) { if (seeThrough) file(number).outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) } else ImageTools.saveJpeg(picture, file(number), 96) } }
+            if (error == null) change { it.sourcing(id, number, picture.width / picture.height.toFloat()) }
+            _state.update { it.copy(loading = false, error = error ?: it.error) }
+            load(listOf(number))
+        }
+    }
+
+    /** Puts the photos, the way they were cut and coloured here, into a layout for cards and papers. */
+    fun layout(choice: LayoutChoice) {
+        if (_state.value.loading) return
+        val photos = _state.value.project.photos
+        _state.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            val error = troubleOf {
+                val id = designs.newId()
+                val names = photos.map { p ->
+                    val name = if (p.edit == PhotoEdit()) designs.addPhoto(id, file(p.source)) else {
+                        val picture = withContext(Dispatchers.Default) { PhotoPainter.thumb(ImageTools.decode(file(p.source), ImageTools.PRINT_PIXELS), p.edit, LARGEST) }
+                        designs.addPhoto(id, picture, seeThrough = ImageTools.canBeClear(file(p.source)))
+                    }
+                    name to designs.aspect(id, name)
+                }
+                designs.save(id, choice.design(names))
+                _state.update { it.copy(design = id) }
+            }
+            _state.update { it.copy(loading = false, error = error ?: it.error) }
+        }
+    }
+
     fun add(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        // The numbers are taken at once, so that photos that arrive meanwhile get others.
-        val first = maxOf(next, (_state.value.project.shapes.keys.maxOrNull() ?: -1) + 1)
-        next = first + uris.size
+        val first = numbers(uris.size)
         _state.update { it.copy(loading = true) }
         viewModelScope.launch {
             var problem: PrintError? = null
@@ -274,7 +345,7 @@ class PhotosViewModel @Inject constructor(
         }
     }
 
-    fun shown() = _state.update { it.copy(ready = null, error = null) }
+    fun shown() = _state.update { it.copy(ready = null, design = null, error = null) }
 
     private companion object {
         const val FOLDER = "folder"
@@ -285,5 +356,6 @@ class PhotosViewModel @Inject constructor(
         const val SCREEN_BUDGET = 16_000_000
         const val LEAST_PIXELS = 200_000
         const val LARGE_PIXELS = 3_000_000
+        const val LARGEST = 3_000
     }
 }

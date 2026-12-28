@@ -130,6 +130,9 @@ data class PhotoProject(
         },
     )
 
+    /** Another picture of the same thing takes the place of a photo, for example the one without its background. */
+    fun sourcing(id: Long, source: Int, shape: Float): PhotoProject = copy(photos = photos.map { if (it.id == id) it.copy(source = source) else it }, shapes = shapes + (source to shape))
+
     fun removing(id: Long): PhotoProject = copy(photos = photos.filter { it.id != id }, words = words.filter { it.id != id })
 
     fun copying(id: Long): PhotoProject {

@@ -75,6 +75,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.printnest.core.camera.MagnifierScreen
 import app.printnest.core.model.PrintError
 import app.printnest.core.ui.Art
 import app.printnest.core.ui.Glyph
@@ -236,6 +237,7 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
     val view: (String) -> Unit = { nav.open("view/$it") }
     val create: (String) -> Unit = { nav.open(if (Kind.entries.any { k -> k.id == it }) "designs/$it" else "make/$it") }
     val cover: (String) -> Unit = { nav.open("cover?document=$it") }
+    val design: (String) -> Unit = { nav.open("design/$it") }
     val usb: () -> Unit = { nav.open("usb") }
     val queue: () -> Unit = {
         nav.popBackStack("home", false)
@@ -262,12 +264,13 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
             }
             val links = HomeLinks(
                 document = preview, addPrinter = { nav.open("add") }, printer = { nav.open("printer/$it") }, scan = { nav.open("scan") }, web = { nav.open("web") },
-                tools = { nav.open("tools") }, run = { nav.open("run") }, cover = { nav.open("cover") }, create = create, photos = photos, files = { nav.open("files") }, pdfs = { nav.open("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.open("settings") },
+                tools = { nav.open("tools") }, run = { nav.open("run") }, cover = { nav.open("cover") }, create = create, photos = photos, files = { nav.open("files") }, pdfs = { nav.open("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.open("settings") }, magnifier = { nav.open("magnifier") },
             )
             HomeScreen(links, padding, home)
         }
         composable("create") { CreateScreen(padding, photos, create) }
-        composable("photos") { PhotosScreen(back, preview) }
+        composable("photos") { PhotosScreen(back, preview, design) }
+        composable("magnifier") { MagnifierScreen(back) }
         composable("files?show={show}", listOf(navArgument("show") { type = NavType.StringType; defaultValue = "" })) { FilesScreen(it.arguments?.getString("show") == "pdf", back, preview, photos) }
         composable("usb") { UsbScreen(back, { nav.open("add") }, queue) }
         composable("printers") { PrintersScreen(padding, { nav.open("add") }, { nav.open("printer/$it") }) }
@@ -280,10 +283,10 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("view/{id}?mode={mode}", id + navArgument("mode") { type = NavType.StringType; defaultValue = "" }) { ViewerScreen(back, preview, { next -> nav.popBackStack(); view(next) }, cover) }
         composable("add") { AddPrinterScreen(back, onAdded = { nav.popBackStack("add", true) }, onUsb = usb) }
         composable("printer/{id}", id) { PrinterDetailsScreen(back, { nav.popBackStack("printer/{id}", true) }, queue, { nav.open("scan?scanner=${Uri.encode(it)}") }, usb) }
-        composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview, usb) }
+        composable("scan?scanner={scanner}", listOf(navArgument("scanner") { type = NavType.StringType; defaultValue = "" })) { ScanScreen(back, preview, usb, design) }
         composable("web?address={address}", listOf(navArgument("address") { type = NavType.StringType; defaultValue = "" })) { WebScreen(back, preview, it.arguments?.getString("address").orEmpty()) }
         composable("tools") { ToolsScreen(back, preview, { id, mode -> nav.open("view/$id?mode=$mode") }) }
-        composable("designs/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { GalleryScreen(back, { nav.open("design/$it") }) }
+        composable("designs/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { GalleryScreen(back, design) }
         composable("design/{id}", id) { EditorScreen(back, preview) }
         composable("make/{type}", listOf(navArgument("type") { type = NavType.StringType })) { MakerScreen(back, preview) }
         composable("settings") { SettingsScreen(back, { nav.open("page/$it") }, BuildConfig.VERSION_NAME) }

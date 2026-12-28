@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="camera_magnifying_glass">Magnifying glass</string>
+    <string name="camera_camera_shows_small_print_large">The camera shows small print large. It is used only while this page is open, and no picture is kept.</string>
+    <string name="camera_held_picture">The held picture</string>
+    <string name="camera_another_app_using_camera">Another app is using the camera</string>
+    <string name="camera_camera_does_not_answer_another">The camera does not answer. Another app may be using it.</string>
+    <string name="camera_as">As it is</string>
+    <string name="camera_stronger">Stronger</string>
+    <string name="camera_black_white">Black on white</string>
+    <string name="camera_white_black">White on black</string>
+    <string name="camera_yellow_black">Yellow on black</string>
+    <string name="camera_black_yellow">Black on yellow</string>
+    <string name="camera_hold">Hold</string>
+    <string name="camera_go">Go on</string>
+    <string name="camera_read_text">Read the text</string>
+    <string name="camera_close">Close</string>
+    <string name="camera_light">Light</string>
+    <string name="camera_what_written_there">What is written there</string>
+    <string name="camera_no_letters_were_found_come">No letters were found. Come a little closer, switch the light on and try again. Only Latin letters and digits can be read.</string>
+    <string name="camera_text">Text</string>
+    <string name="camera_copy">Copy</string>
+    <string name="camera_from_photos">From your photos</string>
+    <string name="camera_take_picture">Take a picture</string>
+    <string name="camera_front_or_back_camera">Front or back camera</string>
+    <string name="camera_edges_found_by_themselves">The edges are found by themselves</string>
+    <string name="camera_from_file">From a file</string>
+    <string name="camera_downloads_drive_other_places">Downloads, Drive and other places</string>
+    <string name="camera_name_place_number_or_vehicle">Name, place, number or vehicle</string>
+    <string name="camera_there_no_pictures_here_yet">There are no pictures here yet.</string>
+    <string name="camera_use_pictures">Use %1$d pictures</string>
+    <string name="camera_camera">Camera</string>
+    <string name="camera_camera_used_only_while_page">The camera is used only while this page is open. The pictures stay on this phone.</string>
+    <string name="camera_free">Free</string>
+    <string name="camera_card">Card</string>
+    <string name="camera_camera_does_not_answer_choose">The camera does not answer. Choose a picture from your photos instead.</string>
+    <string name="camera_hold_still">Hold still</string>
+    <string name="camera_close_camera">Close the camera</string>
+    <string name="camera_other_camera">The other camera</string>
+    <string name="camera_take_picture_2">Take the picture</string>
+</resources>

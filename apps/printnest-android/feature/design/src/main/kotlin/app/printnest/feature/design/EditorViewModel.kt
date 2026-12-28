@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.printnest.core.camera.Brought
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.RecentEntity
 import app.printnest.core.design.ArtItem
@@ -14,12 +15,22 @@ import app.printnest.core.design.CodeShape
 import app.printnest.core.design.Crop
 import app.printnest.core.design.DayNote
 import app.printnest.core.design.Design
+import app.printnest.core.design.Face
+import app.printnest.core.design.FormItem
+import app.printnest.core.design.FormShape
 import app.printnest.core.design.Frame
 import app.printnest.core.design.Item
 import app.printnest.core.design.Ornament
+import app.printnest.core.design.Paint
 import app.printnest.core.design.PhotoItem
+import app.printnest.core.design.PictureItem
+import app.printnest.core.design.Real
+import app.printnest.core.design.RealKind
+import app.printnest.core.design.Rim
 import app.printnest.core.design.TextItem
 import app.printnest.core.design.TextLook
+import app.printnest.core.design.TextStyle
+import app.printnest.core.design.Tint
 import app.printnest.core.model.PageLook
 import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
@@ -31,6 +42,7 @@ import app.printnest.core.ui.troubleOf
 import app.printnest.render.ImageTools
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.PictureFormat
+import app.printnest.render.share.PictureSupply
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import java.io.IOException
@@ -58,7 +70,7 @@ data class EditorState(
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
-class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val recents: RecentDao) : ViewModel(Mishaps.scope()) {
+class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val recents: RecentDao, val supplies: Set<@JvmSuppressWildcards PictureSupply>) : ViewModel(Mishaps.scope()) {
     val id: String = checkNotNull(saved["id"])
     private val _state = MutableStateFlow(EditorState())
     val state: StateFlow<EditorState> = _state.asStateFlow()
@@ -151,7 +163,7 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         design { d ->
             d.copy(
                 pages = d.pages.map { p ->
-                    p.copy(items = p.items.map { other -> if (other.role != item.role) other else if (other is TextItem && item is TextItem) other.copy(text = item.text, look = item.look) else if (other is PhotoItem && item is PhotoItem) other.copy(photo = item.photo, crop = item.crop, shape = item.shape, border = item.border, borderWidth = item.borderWidth) else other })
+                    p.copy(items = p.items.map { other -> if (other.role != item.role) other else if (other is TextItem && item is TextItem) other.copy(text = item.text, look = item.look) else if (other is PhotoItem && item is PhotoItem) other.copy(photo = item.photo, crop = item.crop, shape = item.shape, border = item.border, borderWidth = item.borderWidth, rim = item.rim) else other })
                 },
             )
         }
@@ -167,10 +179,115 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         pick(item.id)
     }
 
-    fun addText() = add { d -> TextItem(0, Frame(d.width * 0.2f, d.height * 0.45f, d.width * 0.6f, d.height * 0.1f), "Text", TextLook(size = minOf(d.width, d.height) * 0.05f), role = "") }
+    /** Letters in a ready style. When letters are picked already, they take it over. */
+    fun addText(style: TextStyle? = null, words: String = "Text", large: Float = 0.05f) = add { d ->
+        val size = minOf(d.width, d.height) * large
+        val look = TextLook(if (large > 0.07f) Face.DYUTHI else Face.BALOO, size)
+        TextItem(0, Frame(d.width * 0.1f, d.height * 0.45f, d.width * 0.8f, size * 1.6f), words, style?.on(look) ?: look, role = "")
+    }
+
+    fun style(style: TextStyle) {
+        remember()
+        change { if (it is TextItem) it.copy(look = style.on(it.look)) else it }
+    }
+
     fun addArt(art: Ornament) = add { d -> val w = minOf(d.width, d.height) * 0.4f; ArtItem(0, Frame((d.width - w) / 2, (d.height - w / art.ratio) / 2, w, w / art.ratio), art, emptyList()) }
 
+    fun addForm(form: FormShape) = add { d ->
+        val w = minOf(d.width, d.height) * 0.4f
+        val h = if (form == FormShape.LINE) w * 0.04f else w * 0.6f
+        FormItem(0, Frame((d.width - w) / 2, (d.height - h) / 2, w, h), form, if (form == FormShape.LINE) null else Paint(Tint.of(0xD4A437)), Tint.of(0x7A4C08), w * 0.012f)
+    }
+
     fun addCode() = add { d -> val w = minOf(d.width, d.height) * 0.3f; CodeItem(0, Frame((d.width - w) / 2, (d.height - w) / 2, w, w), "https://") }
+
+    // ---- Pictures with nothing around them: frames, flowers, backgrounds ----
+
+    /** A frame goes around the picked photo, or brings a place for a new one. Everything else is laid on the page. */
+    fun addReal(real: Real) {
+        val rim = real.rim
+        when {
+            real.kind == RealKind.PAPER -> paper(real.name)
+            rim != null -> addRim(rim)
+            else -> addPicture(real.name, real.ratio)
+        }
+    }
+
+    private fun addPicture(name: String, ratio: Float) = add { d ->
+        val w = minOf(d.width * 0.5f, d.height * 0.5f * ratio)
+        PictureItem(0, Frame((d.width - w) / 2, (d.height - w / ratio) / 2, w, w / ratio), name)
+    }
+
+    private fun addRim(rim: Rim) {
+        if (_state.value.item is PhotoItem) {
+            rim(rim)
+            return
+        }
+        add { d ->
+            val h = minOf(d.height * 0.36f, d.width * 0.6f / rim.openRatio)
+            val w = h * rim.openRatio
+            PhotoItem(0, Frame((d.width - w) / 2, (d.height - h) / 2, w, h), rim = rim)
+        }
+    }
+
+    /** Puts a frame around the picked photo, or takes it away. The photo keeps its height and gets the shape of the opening. */
+    fun rim(rim: Rim?) {
+        remember()
+        change { item ->
+            val p = item as? PhotoItem ?: return@change item
+            if (rim == null) p.copy(rim = null) else (p.frame.h * rim.openRatio).let { w -> p.copy(rim = rim, frame = p.frame.copy(x = p.frame.cx - w / 2, w = w)) }
+        }
+    }
+
+    /** A see-through picture of the user, for example a frame that was saved with another app. A hole in its middle makes it a frame. */
+    fun addOwn(uri: Uri) = work {
+        val name = store.addPhoto(id, uri)
+        val rim = store.rim(id, name)
+        if (rim != null) addRim(rim) else addPicture(name, ratioOf(name))
+    }
+
+    /** The background of the page: a picture of the app or of the user. Null takes it away. */
+    fun paper(name: String?) {
+        remember()
+        design { d ->
+            d.edit(_state.value.page) { p ->
+                val rest = p.items.filterNot { it is PictureItem && it.cover && it.fixed }
+                p.copy(items = if (name == null) rest else listOf<Item>(PictureItem((p.items.maxOfOrNull { it.id } ?: 0) + 1, Frame(0f, 0f, d.width, d.height), name, cover = true, fixed = true)) + rest)
+            }
+        }
+    }
+
+    fun paperPhoto(uri: Uri) = work { paper(store.addPhoto(id, uri)) }
+
+    fun paperSee(opacity: Float) = design { d -> d.edit(_state.value.page) { p -> p.copy(items = p.items.map { if (it is PictureItem && it.cover && it.fixed) it.copy(opacity = opacity) else it }) } }
+
+    /** The photo without its background. [seeThrough] keeps what is clear in it. */
+    fun cut(picture: Bitmap, seeThrough: Boolean) = work {
+        val page = _state.value.page
+        val item = _state.value.item as? PhotoItem ?: return@work
+        val name = store.addPhoto(id, picture, seeThrough)
+        val now = _state.value.design?.pages?.getOrNull(page)?.item(item.id) as? PhotoItem ?: return@work
+        remember()
+        design { it.edit(page, now.copy(photo = name)) }
+    }
+
+    // ---- Layers ----
+
+    fun layer(id: Int, to: Int) {
+        remember()
+        design { d -> d.edit(_state.value.page) { it.layered(id, to) } }
+    }
+
+    fun alter(id: Int, how: (Item) -> Item) {
+        remember()
+        design { d -> d.pages.getOrNull(_state.value.page)?.item(id)?.let { d.edit(_state.value.page, how(it)) } ?: d }
+    }
+
+    fun drop(id: Int) {
+        remember()
+        design { d -> d.edit(_state.value.page) { p -> p.copy(items = p.items.filter { it.id != id }) } }
+        if (_state.value.picked == id) pick(0)
+    }
 
     /** A barcode is wide, a QR code is square. */
     fun shapeCode(shape: CodeShape) {
@@ -182,13 +299,7 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         }
     }
 
-    fun addPhoto(uri: Uri) = work {
-        val name = store.addPhoto(id, uri)
-        val ratio = ratioOf(name)
-        add { d -> val w = minOf(d.width, d.height) * 0.45f; PhotoItem(0, Frame((d.width - w) / 2, (d.height - w / ratio) / 2, w, w / ratio), name, role = "Photo") }
-    }
-
-    private suspend fun ratioOf(name: String): Float = withContext(Dispatchers.IO) { ImageTools.ratio(store.photo(id, name)).coerceIn(0.2f, 5f) }
+    private suspend fun ratioOf(name: String): Float = withContext(Dispatchers.IO) { store.aspect(id, name).coerceIn(0.1f, 10f) }
 
     fun delete() {
         val s = _state.value
@@ -215,12 +326,29 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         }
     }
 
-    fun paper(paint: app.printnest.core.design.Paint) {
+    fun paper(paint: Paint) {
         remember()
         design { it.edit(_state.value.page) { p -> p.copy(paper = paint) } }
     }
 
     // ---- Pages ----
+
+    /** An empty page with the same background. */
+    fun addPage() {
+        remember()
+        val at = _state.value.page
+        design { d -> d.copy(pages = d.pages.toMutableList().apply { add(at + 1, d.pages[at].let { p -> p.copy(items = p.items.filter { it is PictureItem && it.cover && it.fixed }) }) }) }
+        show(at + 1)
+    }
+
+    fun movePage(by: Int) {
+        val d = _state.value.design ?: return
+        val at = _state.value.page
+        if (at + by !in d.pages.indices) return
+        remember()
+        design { it.copy(pages = it.pages.toMutableList().apply { add(at + by, removeAt(at)) }) }
+        show(at + by)
+    }
 
     fun copyPage() {
         remember()
@@ -240,15 +368,19 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
 
     // ---- Photos ----
 
-    /** Puts [uris] into the picked place first, and the others into the empty places that follow. */
-    fun setPhotos(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        work {
-            remember()
-            val names = uris.map { store.addPhoto(id, it) }
-            val picked = _state.value.item as? PhotoItem
-            if (picked != null) place(picked, names.first(), Crop())
-            design { it.filled(if (picked != null) names.drop(1) else names) }
+    /** Puts what was [brought] into the picked place first, and the others into the empty places that follow. Without any place each picture gets a new one. */
+    fun setPhotos(brought: Brought) = work {
+        val names = brought.uris.map { store.addPhoto(id, it) } + listOfNotNull(brought.picture?.let { store.addPhoto(id, it) }) + brought.files.map { store.addPhoto(id, it) }
+        if (names.isEmpty()) return@work
+        remember()
+        val picked = _state.value.item as? PhotoItem
+        if (picked != null) place(picked, names.first(), Crop())
+        val rest = if (picked != null) names.drop(1) else names
+        val free = _state.value.design?.pages?.sumOf { p -> p.items.count { it is PhotoItem && it.photo.isEmpty() } } ?: 0
+        design { it.filled(rest.take(free)) }
+        for (name in rest.drop(free)) {
+            val ratio = ratioOf(name)
+            add { d -> val w = minOf(d.width, d.height) * 0.45f; PhotoItem(0, Frame((d.width - w) / 2, (d.height - w / ratio) / 2, w, w / ratio), name, role = "Photo") }
         }
     }
 
@@ -277,13 +409,21 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
         val page = _state.value.page
         val item = _state.value.item as? PhotoItem ?: return@work
         val picture = photo(ImageTools.PRINT_PIXELS) ?: return@work
-        val name = store.addPhoto(id, withContext(Dispatchers.Default) { make(picture) })
+        val clear = DesignStore.isClear(item.photo)
+        val name = store.addPhoto(id, withContext(Dispatchers.Default) { make(picture) }, clear)
         val now = _state.value.design?.pages?.getOrNull(page)?.item(item.id) as? PhotoItem ?: return@work
         remember()
         design { it.edit(page, now.copy(photo = name, crop = if (keepCrop) now.crop else Crop())) }
     }
 
-    fun treat(look: PageLook) = replacePhoto({ ImageTools.treat(it, look) }, keepCrop = true)
+    fun treat(look: PageLook) = replacePhoto(
+        { picture ->
+            // The filters know nothing about clear parts, so those are put back afterwards.
+            val veil = if (picture.hasAlpha()) picture.extractAlpha() else null
+            ImageTools.treat(picture, look).let { if (veil == null) it else ImageTools.veiled(it, veil) }
+        },
+        keepCrop = true,
+    )
 
     // ---- Days of a calendar ----
 

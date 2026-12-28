@@ -80,6 +80,38 @@ object CardSheets {
         Design(label, s.width, s.height, listOf(b.page(Paint(Tint.WHITE))))
     }
 
+    /** Two places in each row. A single one at the end stands in the middle. */
+    private fun pairs(vararg roles: String, from: Float, step: Float): Array<Slot> = Array(roles.size) { i -> Slot(roles[i], if (i == roles.size - 1 && i % 2 == 0) 0.255f else if (i % 2 == 0) 0f else 0.51f, from + i / 2 * step, 0.49f, 0.235f) }
+
+    /**
+     * Any pictures one after the other, each in its own proportions, over as many pages as they need. [columns] stand side
+     * by side. Pictures of cards keep the size of a card when [real] is set.
+     */
+    fun flow(photos: List<Pair<String, Float>>, sheet: Sheet, columns: Int, real: Boolean = false, margin: Float = 8f, gap: Float = 6f): Design {
+        val pages = ArrayList<DesignPage>()
+        var b = Board(sheet.width, sheet.height)
+        val room = (sheet.width - 2 * margin - (columns - 1) * gap) / columns
+        var y = margin
+        for (row in photos.chunked(columns)) {
+            val wide = if (real) minOf(room, CARD_W) else room
+            // In real size a picture that stands upright is the same card turned around.
+            val sizes = row.map { (_, ratio) -> val w = if (real && ratio < 1f) minOf(room, CARD_H) else wide; w to minOf(w / ratio, sheet.height - 2 * margin) }
+            val high = sizes.maxOf { it.second }
+            if (y > margin && y + high > sheet.height - margin) {
+                pages += b.page(Paint(Tint.WHITE))
+                b = Board(sheet.width, sheet.height)
+                y = margin
+            }
+            row.forEachIndexed { i, (name, _) ->
+                val (w, h) = sizes[i]
+                b.add(PhotoItem(0, Frame(margin + i * (room + gap) + (room - w) / 2, y + (high - h) / 2, w, h), name, role = "Picture ${pages.sumOf { it.items.size } + b.items.size + 1}", cutLine = real))
+            }
+            y += high + gap
+        }
+        pages += b.page(Paint(Tint.WHITE))
+        return Design("Papers", sheet.width, sheet.height, pages, template = "papers")
+    }
+
     /** Cards in their real size, with thin lines to cut along. */
     private fun real(id: String, label: String, columns: Int, rows: Int, role: (Int) -> String) = Template(id, label, "Card copies") { s ->
         val b = Board(s.width, s.height)
@@ -97,6 +129,12 @@ object CardSheets {
     }
 
     val ALL: List<Template> = listOf(
+        sheet("card-rc-aadhaar", "RC and Aadhaar", *pairs("RC book, front", "RC book, back", "Aadhaar, front", "Aadhaar, back", from = 0.12f, step = 0.33f)),
+        sheet("card-aadhaar-pan", "Aadhaar and PAN", *pairs("Aadhaar, front", "Aadhaar, back", "PAN card", from = 0.12f, step = 0.33f)),
+        sheet("card-rc-aadhaar-pan", "RC, Aadhaar, PAN", *pairs("RC book, front", "RC book, back", "Aadhaar, front", "Aadhaar, back", "PAN card", from = 0.06f, step = 0.30f)),
+        sheet("card-everything", "RC, Aadhaar, PAN, licence", *pairs("RC book, front", "RC book, back", "Aadhaar, front", "Aadhaar, back", "PAN card", "Driving licence", from = 0.06f, step = 0.30f)),
+        sheet("card-photo-papers", "Photo, Aadhaar, PAN", Slot("Passport photo", 0.40f, 0.01f, 0.20f, 0.18f), *pairs("Aadhaar, front", "Aadhaar, back", "PAN card", from = 0.24f, step = 0.30f)),
+        sheet("card-mediclaim", "Mediclaim cards", *Array(8) { i -> Slot("Mediclaim card ${i + 1}", if (i % 2 == 0) 0f else 0.51f, i / 2 * 0.253f, 0.49f, 0.235f) }),
         sheet("card-large", "Front and back, large", Slot("Front", 0.09f, 0.02f, 0.82f, 0.455f), Slot("Back", 0.09f, 0.525f, 0.82f, 0.455f)),
         sheet("card-two", "Large card and a second one", Slot("Card 1, front", 0.13f, 0f, 0.74f, 0.36f), Slot("Card 1, back", 0.13f, 0.375f, 0.74f, 0.36f), Slot("Card 2, front", 0f, 0.76f, 0.49f, 0.235f), Slot("Card 2, back", 0.51f, 0.76f, 0.49f, 0.235f)),
         sheet("card-pairs", "Two cards, front and back", Slot("Card 1, front", 0f, 0f, 0.49f, 0.235f), Slot("Card 1, back", 0.51f, 0f, 0.49f, 0.235f), Slot("Card 2, front", 0f, 0.255f, 0.49f, 0.235f), Slot("Card 2, back", 0.51f, 0.255f, 0.49f, 0.235f)),

@@ -1,11 +1,13 @@
 package app.printnest.feature.design
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.LruCache
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.printnest.core.camera.Brought
 import app.printnest.core.data.SettingsRepository
 import app.printnest.core.design.CalendarPlan
 import app.printnest.core.design.CalendarStyle
@@ -13,7 +15,6 @@ import app.printnest.core.design.Calendars
 import app.printnest.core.design.Design
 import app.printnest.core.design.PassSize
 import app.printnest.core.design.Passports
-import app.printnest.core.design.PhotoItem
 import app.printnest.core.design.Post
 import app.printnest.core.design.PostStyle
 import app.printnest.core.design.Sheet
@@ -21,9 +22,12 @@ import app.printnest.core.design.Sheets
 import app.printnest.core.model.PrintError
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.troubleOf
+import app.printnest.render.ImageTools
 import app.printnest.render.design.DesignStore
 import app.printnest.render.design.SavedDesign
+import app.printnest.render.share.PictureSupply
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Calendar
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -57,13 +61,16 @@ data class GalleryState(
 }
 
 @HiltViewModel
-class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val prefs: SettingsRepository) : ViewModel(Mishaps.scope()) {
+class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val store: DesignStore, private val prefs: SettingsRepository, @param:ApplicationContext private val context: Context, val supplies: Set<@JvmSuppressWildcards PictureSupply>) : ViewModel(Mishaps.scope()) {
     private val kind = Kind.entries.firstOrNull { it.id == saved.get<String>("kind") } ?: Kind.MINE
     private val _state = MutableStateFlow(
         GalleryState(kind, sheet = when (kind) { Kind.MEMORIAL -> Sheets.CARD_4X6; Kind.POST -> Sheets.NO10; Kind.PASSPORT -> Sheets.CARD_4X6; else -> Sheets.A4 }, turned = kind == Kind.POST),
     )
     val state: StateFlow<GalleryState> = _state.asStateFlow()
-    private val samples = LruCache<String, Bitmap>(80)
+    private val samples = LruCache<String, Bitmap>(120)
+
+    /** The frames and backgrounds that several templates share are read only once. */
+    private val shelf = store.shelf(SAMPLE, 24 * 1024)
 
     init {
         viewModelScope.launch { _state.update { it.copy(from = prefs.senderAddress.first()) } }
@@ -82,7 +89,7 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
         samples[key]?.let { return it }
         return withContext(Dispatchers.Default) {
             try {
-                store.picture(SAMPLE, make(), 0, SAMPLE_WIDTH, empties = true).also { samples.put(key, it) }
+                store.picture(SAMPLE, make(), 0, SAMPLE_WIDTH, empties = true, shelf = shelf).also { samples.put(key, it) }
             } catch (_: OutOfMemoryError) {
                 // The template can be opened without its small picture.
                 null
@@ -114,6 +121,11 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
         store.save(id, design.filled(names))
         if (design.template.startsWith("post") || design.template == "labels" || _state.value.kind == Kind.POST) prefs.setSender(_state.value.from)
         _state.update { it.copy(ready = id) }
+    }
+
+    /** What the user has brought, as one picture that can be cut. */
+    suspend fun picture(brought: Brought): Bitmap? = Mishaps.guard {
+        withContext(Dispatchers.IO) { brought.picture ?: brought.files.firstOrNull()?.let { ImageTools.decode(it, ImageTools.PRINT_PIXELS / 2) } ?: brought.uris.firstOrNull()?.let { ImageTools.decode(context, it, ImageTools.PRINT_PIXELS / 2) } }
     }
 
     /** The passport sheet with a photo that has just been cut. */
@@ -154,24 +166,3 @@ class GalleryViewModel @Inject constructor(saved: SavedStateHandle, private val 
 }
 
 private fun nextYear() = GalleryState.nextYear()
-
-/** Puts photos into the places that are still empty, page by page. Places with the same name get the same photo when the copies are in step. */
-internal fun Design.filled(photos: List<String>): Design {
-    if (photos.isEmpty()) return this
-    var next = 0
-    val byRole = HashMap<String, String>()
-    val same = inStep
-    return copy(
-        pages = pages.map { p ->
-            p.copy(
-                items = p.items.map { item ->
-                    if (item !is PhotoItem || item.photo.isNotEmpty()) item else {
-                        val name = if (same) byRole.getOrPut(item.role) { photos.getOrNull(next++).orEmpty() } else photos.getOrNull(next++).orEmpty()
-                        if (name.isEmpty()) item else item.copy(photo = name)
-                    }
-                },
-            )
-        },
-    )
-}
-

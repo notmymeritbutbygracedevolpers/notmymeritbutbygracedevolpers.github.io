@@ -37,6 +37,7 @@ dependencies {
     implementation(libs.pdfbox)
     implementation(libs.zxing)
     implementation(libs.mlkit.text)
+    implementation(libs.mlkit.segmentation)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     testImplementation(libs.junit)

@@ -15,6 +15,7 @@ import app.printnest.core.model.PrintError
 import app.printnest.core.model.PrintException
 import app.printnest.core.model.Printer
 import app.printnest.core.parts.FileChoice
+import app.printnest.core.parts.LayoutChoice
 import app.printnest.core.parts.Parcel
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.troubleOf
@@ -27,6 +28,7 @@ import app.printnest.print.service.ScannerWay
 import app.printnest.render.ImageTools
 import app.printnest.render.Quad
 import app.printnest.render.TextEyes
+import app.printnest.render.design.DesignStore
 import app.printnest.render.scan.ScanPage
 import app.printnest.render.scan.ScanPile
 import app.printnest.render.scan.ScanShelf
@@ -69,11 +71,13 @@ data class GlassState(
 
 data class ScanState(
     val place: ScanPlace = ScanPlace.HUB, val current: Int = 0, val busy: Boolean = false, val error: PrintError? = null, val glass: GlassState? = null, val ready: String? = null, val mode: ScanMode = ScanMode.DOCUMENT, val replacing: String? = null,
+    /** A layout that has just taken over the pages. */
+    val design: String? = null,
 )
 
 @HiltViewModel
 class ScanViewModel @Inject constructor(
-    private val saved: SavedStateHandle, @ApplicationContext private val context: Context, val shelf: ScanShelf, private val scanners: ScannerGateway, private val recents: RecentDao, active: ActivePrinter,
+    private val saved: SavedStateHandle, @ApplicationContext private val context: Context, val shelf: ScanShelf, private val scanners: ScannerGateway, private val recents: RecentDao, active: ActivePrinter, private val designs: DesignStore,
 ) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(ScanState(place = place(saved["place"])))
     val state: StateFlow<ScanState> = _state.asStateFlow()
@@ -114,7 +118,7 @@ class ScanViewModel @Inject constructor(
     fun setMode(mode: ScanMode) = _state.update { it.copy(mode = mode) }
     fun select(index: Int) = _state.update { it.copy(current = index) }
     fun dismissError() = _state.update { it.copy(error = null) }
-    fun opened() = _state.update { it.copy(ready = null) }
+    fun opened() = _state.update { it.copy(ready = null, design = null) }
     fun fail(error: PrintError) = _state.update { it.copy(error = error, busy = false) }
 
     /** Takes the place of a page with the next picture. */
@@ -243,6 +247,20 @@ class ScanViewModel @Inject constructor(
             val document = shelf.document(title(shelf.open()))
             recents.save(RecentEntity(document.id, document.title, document.kind.name, document.pageCount, System.currentTimeMillis()))
             _state.update { it.copy(ready = document.id) }
+        }
+    }
+
+    /** Puts the pages, or none of them, into a layout with places that can be moved and changed. */
+    fun layout(choice: LayoutChoice, pages: Boolean) {
+        if (_state.value.busy) return
+        work {
+            val id = designs.newId()
+            val names = (if (pages) shelf.open().pages else emptyList()).map { page ->
+                val picture = withContext(Dispatchers.Default) { shelf.develop(page, ImageTools.PRINT_PIXELS) }
+                designs.addPhoto(id, picture) to picture.width / picture.height.toFloat()
+            }
+            designs.save(id, choice.design(names))
+            _state.update { it.copy(design = id) }
         }
     }
 

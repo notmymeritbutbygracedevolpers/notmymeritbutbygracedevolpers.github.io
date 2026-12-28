@@ -19,11 +19,11 @@
     <string name="templates_passport_photos">Passport photos</string>
     <string name="templates_crop_true_size_cut_lines">Crop, true size, cut lines</string>
     <string name="templates_card_copies">Card copies</string>
-    <string name="templates_front_back_one_page">Front and back on one page</string>
+    <string name="templates_rc_aadhaar_pan_any_one">RC, Aadhaar, PAN: any on one page</string>
     <string name="templates_calendar">Calendar</string>
     <string name="templates_whole_year_photos_days">Whole year, your photos and days</string>
     <string name="templates_funeral_cards">Funeral cards</string>
-    <string name="templates_malayalam_english_any_size">Malayalam and English, any size</string>
+    <string name="templates_real_frames_flowers_any_size">Real frames and flowers, any size</string>
     <string name="templates_addresses">Addresses</string>
     <string name="templates_from_envelopes_cards_a4">From and To on envelopes, cards, A4</string>
     <string name="templates_my_designs">My designs</string>
