@@ -89,11 +89,13 @@ object Tributes {
     private fun Board.pair(id: String, r: Room, all: Box, high: Float, foot: Float = 0.98f, near: Float = 0.5f) {
         val real = Reals.of(id)
         if (real == null || r.wide) return
-        val tall = all.h * high
+        // The size is that of the candle, not that of the light around it, and it is the foot of the candle that stands on the line.
+        val tall = all.h * high / real.body
         val wide = tall * real.ratio
-        val left = (all.x * near).coerceAtLeast(wide * 0.46f)
-        real(id, left, all.y + all.h * foot - tall / 2, wide)
-        real(id, w - left, all.y + all.h * foot - tall / 2, wide, flip = true)
+        val left = (all.x * near).coerceAtLeast((wide - tall * (1f - real.body)) * 0.46f)
+        val middle = all.y + all.h * foot - all.h * high / 2
+        real(id, left, middle, wide)
+        real(id, w - left, middle, wide, flip = true)
     }
 
     val ALL: List<Template> = listOf(

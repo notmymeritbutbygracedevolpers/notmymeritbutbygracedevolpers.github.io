@@ -23,10 +23,10 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import app.printnest.core.ui.Glyph
+import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.PrintNestTheme
 import app.printnest.print.service.Handover
 import app.printnest.print.service.news.Arrivals
-import app.printnest.render.Mishaps
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.util.UUID

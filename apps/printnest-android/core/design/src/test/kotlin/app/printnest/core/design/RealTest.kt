@@ -90,6 +90,22 @@ class RealTest {
         }
     }
 
+    /** The light around a flame needs room in the picture. The candle itself has to stand as high and as deep as it was meant to. */
+    @Test fun candlesStandOnTheirFeet() {
+        val card = Tributes.ALL.first { it.id == "real-marble" }.on(Sheets.A4).pages.single().items
+        val rim = card.filterIsInstance<PhotoItem>().single().let { checkNotNull(it.rim).around(Box(it.frame.x, it.frame.y, it.frame.w, it.frame.h)) }
+        val candles = card.filterIsInstance<PictureItem>().filter { it.picture == "real:candle" }
+        assertEquals(2, candles.size)
+        val real = checkNotNull(Reals.of("candle"))
+        assertTrue("the picture is larger than the candle", real.body in 0.8f..0.9f)
+        for (c in candles) {
+            val tall = c.frame.h * real.body
+            assertEquals("half as high as the frame", rim.h * 0.5f, tall, 0.5f)
+            assertEquals("on one line with it", rim.bottom - rim.h * 0.02f, c.frame.y + c.frame.h / 2 + tall / 2, 0.5f)
+        }
+        assertEquals("other things have no light", 1f, checkNotNull(Reals.of("cross-gold")).body, 0f)
+    }
+
     @Test fun papersFindTheirPlaces() {
         val sheet = CardSheets.ALL.first { it.id == "card-rc-aadhaar-pan" }.on(Sheets.A4)
         val (full, left) = sheet.placed(listOf("PAN card" to "p", "RC book, front" to "r1", "Aadhaar, back" to "a2", "Bank book" to "b"))

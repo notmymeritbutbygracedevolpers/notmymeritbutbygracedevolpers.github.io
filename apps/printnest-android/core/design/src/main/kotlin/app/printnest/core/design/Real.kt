@@ -65,10 +65,13 @@ data class Rim(val picture: String, val ratio: Float, val open: Box, val rays: L
 
 enum class RealKind(val label: String) { FRAME("Frames"), FLOWERS("Flowers"), THING("Candles, crosses, more"), PAPER("Backgrounds") }
 
-/** A picture that comes with the app. All of them were made for it in a virtual photo studio, in print quality. */
-class Real(val id: String, val label: String, val kind: RealKind, val width: Int, val height: Int, open: Box? = null, rays: String = "") {
+/** A picture that comes with the app. All of them were made for it in a virtual photo studio, in print quality. Around a flame there are [light] dots in which its light runs out. */
+class Real(val id: String, val label: String, val kind: RealKind, val width: Int, val height: Int, open: Box? = null, rays: String = "", private val light: Int = 0) {
     val name: String get() = Reals.PREFIX + id
     val ratio: Float get() = width / height.toFloat()
+
+    /** How much of the height the thing itself takes, without the light around it. */
+    val body: Float get() = 1f - 2f * light / height
 
     /** Only for frames: how a photo goes into them. */
     val rim: Rim? = open?.let { Rim(Reals.PREFIX + id, width / height.toFloat(), it, rays.split(' ').mapNotNull(String::toIntOrNull)) }
