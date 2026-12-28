@@ -25,6 +25,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.zip.ZipException
+import android.os.Build
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -42,7 +44,7 @@ class HubTest {
     fun everyPageOpens() = walk.follow("pages") {
         hub.start()
         Agency.fill()
-        walk.wait("Next renewals")
+        walk.find("Next renewals")
         walk.shot("01-hub")
         walk.find("To do")
         walk.shot("02-hub-jobs")
@@ -266,7 +268,10 @@ class HubTest {
                 for (name in listOf("designs/../../escaped.txt", "hub/other.txt")) { zip.putNextEntry(ZipEntry(name)); zip.write(1); zip.closeEntry() }
             }
         }.toByteArray()
-        handover.unpack(bad.inputStream())
+        // Android 14 and newer do not even open a parcel with such a name. Older versions leave the decision to the app.
+        val refused = try { handover.unpack(bad.inputStream()); false } catch (_: ZipException) { true }
+        assertEquals(Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE, refused)
+        if (refused) handover.unpack(parcel.inputStream())
         things.forEach { (file, text) -> assertEquals(file.name, text, file.readText()) }
         assertTrue("nothing gets out of its place", !File(home, "../escaped.txt").exists() && !File(home, "escaped.txt").exists() && !File(home, "hub/other.txt").exists())
         val back = Support.hooks.printers().list().filter { it.endpoint.host == "192.168.1.77" }

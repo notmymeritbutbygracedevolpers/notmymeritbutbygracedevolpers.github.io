@@ -8,14 +8,18 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
+import android.util.SizeF
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.printnest.feature.widgets.Board
 import app.printnest.feature.widgets.WidgetKit
 import kotlin.math.ceil
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -34,25 +38,52 @@ class BoardsTest {
     @Test
     fun everyWidgetIsDrawnInAllSizes() = runBlocking {
         assertTrue("each edition has widgets", boards.size >= if (name == "hub") 6 else 3)
-        val density = context.resources.displayMetrics.density
         for (night in listOf(false, true)) {
-            val mode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
-            val look = context.createConfigurationContext(Configuration(context.resources.configuration).apply { uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or mode })
-            val pictures = boards.flatMap { board ->
-                val draw = board.look(WidgetKit(context))
-                board.sizes.map { size ->
-                    val picture = Bitmap.createBitmap((size.width * density).toInt(), (size.height * density).toInt(), Bitmap.Config.ARGB_8888)
-                    InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                        val view = draw(size).apply(look, FrameLayout(look))
-                        view.measure(View.MeasureSpec.makeMeasureSpec(picture.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(picture.height, View.MeasureSpec.EXACTLY))
-                        view.layout(0, 0, picture.width, picture.height)
-                        view.draw(Canvas(picture))
-                    }
-                    assertTrue("${board.provider.simpleName} at $size is empty", colours(picture) > 12)
-                    "${board.provider.simpleName} ${size.width.toInt()} x ${size.height.toInt()}" to picture
-                }
-            }
+            val pictures = boards.flatMap { board -> drawn(board, night, letters = 1f).map { (size, view, picture) ->
+                val called = "${board.provider.simpleName} ${size.width.toInt()} x ${size.height.toInt()}"
+                assertTrue("$called is empty", colours(picture) > 12)
+                assertEquals("$called: the home screen would cut something off", emptyList<String>(), cut(view))
+                called to picture
+            } }
             Support.save(board(pictures, if (night) 0xFF1B2838.toInt() else 0xFF8FB3CC.toInt()), "$name-widgets-${if (night) "dark" else "light"}")
+        }
+    }
+
+    /** Many people have set larger letters on their phone. Then a widget shows less, but nothing is cut in two. */
+    @Test
+    fun largeLettersFitToo() = runBlocking {
+        val wrong = listOf(1.15f, 1.3f).flatMap { letters -> boards.flatMap { board -> drawn(board, night = false, letters).flatMap { (size, view, _) -> cut(view).map { "${board.provider.simpleName} $size, letters x $letters: $it" } } } }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    private data class Drawn(val size: SizeF, val view: View, val picture: Bitmap)
+
+    private suspend fun drawn(board: Board, night: Boolean, letters: Float): List<Drawn> {
+        val mode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val look = context.createConfigurationContext(Configuration(context.resources.configuration).apply { uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or mode; fontScale = letters })
+        val density = look.resources.displayMetrics.density
+        val draw = board.look(WidgetKit(look))
+        return board.sizes.map { size ->
+            val picture = Bitmap.createBitmap((size.width * density).toInt(), (size.height * density).toInt(), Bitmap.Config.ARGB_8888)
+            lateinit var view: View
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                view = draw(size).apply(look, FrameLayout(look))
+                view.measure(View.MeasureSpec.makeMeasureSpec(picture.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(picture.height, View.MeasureSpec.EXACTLY))
+                view.layout(0, 0, picture.width, picture.height)
+                view.draw(Canvas(picture))
+            }
+            Drawn(size, view, picture)
+        }
+    }
+
+    /** Every part that reaches over the edge of the one it lies in, by more than a hair. */
+    private fun cut(view: View): List<String> {
+        if (view !is ViewGroup) return emptyList()
+        val hair = view.resources.displayMetrics.density
+        return (0 until view.childCount).map(view::getChildAt).filter { it.visibility == View.VISIBLE }.flatMap { part ->
+            val over = maxOf(part.bottom - view.height, part.right - view.width, -part.top, -part.left)
+            val called = if (part.id == View.NO_ID) part.javaClass.simpleName else view.resources.getResourceEntryName(part.id)
+            (if (over > hair) listOf("$called by ${(over / hair).toInt()} dp") else emptyList()) + cut(part)
         }
     }
 

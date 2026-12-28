@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,7 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -119,6 +124,7 @@ fun HubWelcome(onDone: () -> Unit, viewModel: HubViewModel = hiltViewModel()) {
     val extras = LocalExtras.current
     var name by rememberSaveable { mutableStateOf("") }
     val done = { viewModel.change { it.copy(name = name.trim(), welcomed = true) }; onDone() }
+    val focus = LocalFocusManager.current
     val news = rememberPermit(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()) { done() }
     Box(Modifier.fillMaxSize().background(extras.hero).halftone(lerp(extras.hero, Inks.Cyan, 0.5f), 18.dp).halftone(lerp(extras.hero, Inks.Yellow, 0.5f), 18.dp, fromRight = false, strength = 0.6f)) {
         Column(
@@ -132,11 +138,12 @@ fun HubWelcome(onDone: () -> Unit, viewModel: HubViewModel = hiltViewModel()) {
                 style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.88f), textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 460.dp),
             )
             Panel(Modifier.widthIn(max = 420.dp), padding = 14.dp) {
-                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.hub_what_name)) }, singleLine = true, shape = MaterialTheme.shapes.large)
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.hub_what_name)) }, singleLine = true, shape = MaterialTheme.shapes.large, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions { focus.clearFocus() })
                 if (!news.granted) Text(stringResource(R.string.hub_permission_phone_reminds_renewals_jobs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             TakeOver(viewModel, name, Modifier.widthIn(max = 420.dp))
-            Button({ if (news.granted) done() else news.ask() }, Modifier.widthIn(min = 220.dp), colors = ButtonDefaults.buttonColors(containerColor = Inks.Yellow, contentColor = Inks.Key), contentPadding = PaddingValues(horizontal = 36.dp, vertical = 18.dp)) { Text(stringResource(R.string.hub_start), style = MaterialTheme.typography.titleLarge) }
+            // The keyboard goes away together with this page.
+            Button({ focus.clearFocus(); if (news.granted) done() else news.ask() }, Modifier.widthIn(min = 220.dp), colors = ButtonDefaults.buttonColors(containerColor = Inks.Yellow, contentColor = Inks.Key), contentPadding = PaddingValues(horizontal = 36.dp, vertical = 18.dp)) { Text(stringResource(R.string.hub_start), style = MaterialTheme.typography.titleLarge) }
         }
     }
 }

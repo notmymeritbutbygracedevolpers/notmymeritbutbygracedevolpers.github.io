@@ -156,6 +156,9 @@ class PortalViewModel @Inject constructor(
     /** What stands in the form while the user types. It never leaves the memory unless the user says so. */
     private var form: LoginForm? = null
     private var filledAt = ""
+
+    /** The login for the page that is open, so that the safe is not opened again at every look. */
+    private var kept: Pair<String, Login?>? = null
     private var refused = emptySet<String>()
     private var turn = 0
 
@@ -196,17 +199,22 @@ class PortalViewModel @Inject constructor(
         if (Hosts.of(now.address) != host) return
         if (now.there) {
             _state.update { it.copy(found = emptyList()) }
-            if (now.isEmpty && filledAt != address) {
-                val login = logins.of(address)
-                // A form that is still being built takes nothing. It is asked again a moment later.
-                val answer = login?.let { web.ask(LoginPage.fill(host, it.user, it.password)).orEmpty() }
-                if (login == null || answer != null && "filled" in answer) filledAt = address
-                _state.update { it.copy(filled = answer != null && "filled" in answer) }
+            if (now.password.isEmpty() && filledAt != address) {
+                if (kept?.first != address) kept = address to logins.of(address)
+                val login = kept?.second
+                // Some pages remember the name by themselves. Whoever types another name than the one that is kept wants to sign in as somebody else.
+                if (login != null && (now.user.isEmpty() || now.user == login.user)) {
+                    // A form that is still being built takes nothing. It is asked again a moment later.
+                    val done = "filled" in web.ask(LoginPage.fill(host, login.user, login.password)).orEmpty()
+                    if (done) filledAt = address
+                    _state.update { it.copy(filled = done) }
+                }
             }
             form = LoginPage.typed(form, now.copy(address = address))
             return
         }
         filledAt = ""
+        kept = null
         val typed = form
         form = null
         if (typed != null && typed.isFull && Hosts.of(typed.address) !in refused && logins.of(typed.address) != Login(typed.user, typed.password)) {
@@ -233,7 +241,10 @@ class PortalViewModel @Inject constructor(
     }
 
     fun forget() {
-        viewModelScope.launch { _state.value.portal?.let { logins.forget(it.host) } }
+        viewModelScope.launch {
+            _state.value.portal?.let { logins.forget(it.host) }
+            kept = null
+        }
     }
 
     /** The policies on the page. Everything is read on the phone, and nothing is sent anywhere. */

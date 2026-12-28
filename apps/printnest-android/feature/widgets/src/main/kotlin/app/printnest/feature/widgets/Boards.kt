@@ -21,7 +21,7 @@ class PrinterBoard @Inject constructor(private val active: ActivePrinter, privat
     override val title = R.string.widget_printer
     override val about = R.string.widget_printer_about
     override val guide = Guide.PRINT_COLOR
-    override val sizes = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(250f, 190f))
+    override val sizes = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(320f, 100f), SizeF(180f, 165f), SizeF(250f, 165f), SizeF(250f, 215f), SizeF(320f, 215f))
     override val changes: Flow<Any?> = combine(active.printer, jobs.jobs) { printer, all -> printer?.displayName to all.filter { !it.state.finished }.map { Triple(it.id, it.state, it.sheetsDone) } }
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
@@ -34,10 +34,9 @@ class PrinterBoard @Inject constructor(private val active: ActivePrinter, privat
         }
         val tools = QuickTools(kit)
         return { size ->
-            with(kit) {
-                val rows = tools.first.chunked(if (size.width < 220) 3 else 4).take(if (size.height > 170) 2 else 1)
-                frame(Ui.drawable.ic_print_fill, printer?.displayName ?: words(R.string.widget_printer), about, if (running != null) "queue" else if (printer == null) "add" else "home").progress(running?.progress).body(*rows.map { r -> line(r.map(::tool)) }.toTypedArray())
-            }
+            val head = kit.sheet(size, Ui.drawable.ic_print_fill, printer?.displayName ?: kit.words(R.string.widget_printer), about, if (running != null) "queue" else if (printer == null) "add" else "home", guide = guide).progress(running?.progress)
+            tools.first.chunked(if (size.width < 220) 3 else if (size.width < 300) 4 else 5).take(if (size.low) 1 else 2).forEach { row -> head.add(kit.line(row.map { kit.tool(it) }), kit.line(row.map { kit.tool(it, short = true) })) }
+            head.views
         }
     }
 }
@@ -55,7 +54,7 @@ internal class QuickTools(kit: WidgetKit) {
     private val tools = WidgetTool(Ui.drawable.ic_merge, kit.words(R.string.widget_pdf_tools), "tools", Tile.ORANGE)
     private val web = WidgetTool(Ui.drawable.ic_language, kit.words(R.string.widget_web), "web", Tile.GREEN)
 
-    val first: List<WidgetTool> = listOf(pdf, photos, scan, cover, magnifier, cards, passport, tools)
+    val first: List<WidgetTool> = listOf(pdf, photos, scan, cover, cards, magnifier, passport, funeral, tools, web)
     val all: List<WidgetTool> = listOf(scan, magnifier, photos, cards, passport, funeral, cover, pdf, tools, web)
 }
 
@@ -65,16 +64,27 @@ class ToolsBoard @Inject constructor() : Board {
     override val title = R.string.widget_tools
     override val about = R.string.widget_tools_about
     override val guide = Guide.SCAN_GLASS
-    override val sizes = listOf(SizeF(110f, 60f), SizeF(180f, 60f), SizeF(250f, 60f), SizeF(320f, 60f), SizeF(180f, 160f), SizeF(250f, 160f), SizeF(320f, 160f))
+    override val sizes = ROWS
     override val changes: Flow<Any?> = emptyFlow()
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
         val tools = QuickTools(kit).all
-        return { size ->
-            val across = (size.width / 62).toInt().coerceIn(2, 5)
-            with(kit) { bare().body(*tools.chunked(across).filter { it.size == across }.take(if (size.height > 140) 2 else 1).map { r -> line(r.map(::tool)) }.toTypedArray()) }
-        }
+        return { size -> kit.rows(size, tools) }
     }
+}
+
+/** The sizes of widgets that hold nothing but buttons. */
+val ROWS: List<SizeF> = listOf(60f, 90f, 160f, 235f).flatMap { high -> listOf(110f, 180f, 250f, 320f).map { wide -> SizeF(wide, high) } }.filter { it.height < 200 || it.width > 200 }
+
+/** As many full rows of [tools] as there is room for. In the lowest size they have no names. */
+fun WidgetKit.rows(size: SizeF, tools: List<WidgetTool>): RemoteViews {
+    val sheet = bare(size)
+    val across = (size.width / 62).toInt().coerceIn(2, 5)
+    for (row in tools.chunked(across).filter { it.size == across }) {
+        sheet.add(line(row.map { tool(it) }), line(row.map { tool(it, short = true) }))
+        if (sheet.full) break
+    }
+    return sheet.views
 }
 
 /** The documents that were opened or downloaded last, each with a button to print and one to send. */
@@ -90,14 +100,17 @@ class NewestBoard @Inject constructor(private val recents: RecentDao) : Board {
         val list = recents.latest().first()
         return { size ->
             with(kit) {
-                val head = frame(Ui.drawable.ic_picture_as_pdf, words(R.string.widget_newest), "", "files", WidgetButton(Ui.drawable.ic_document_scanner, words(R.string.widget_scan), door("scan")))
-                val room = ((size.height - 46) / 54).toInt().coerceAtLeast(1)
-                if (list.isEmpty()) head.body(sentence(words(R.string.widget_nothing_new), "files", if (size.height > 150) Guide.FILES else null)) else head.body(*list.take(room).mapIndexed { i, r ->
-                    val icon = if (r.kind == DocumentKind.PHOTO.name) Ui.drawable.ic_image else Ui.drawable.ic_description
-                    val print = WidgetButton(Ui.drawable.ic_print, words(R.string.widget_print, r.title), door("preview/${r.documentId}"))
-                    val send = WidgetButton(Ui.drawable.ic_chat, words(R.string.widget_send, r.title), door("send/${r.documentId}"))
-                    item(r.title, if (r.pages == 1) words(R.string.widget_one_page) else words(R.string.widget_pages, r.pages), door("preview/${r.documentId}"), Tile.entries[i % 6], icon = icon, first = print, second = if (size.width < 220) null else send)
-                }.toTypedArray())
+                val head = sheet(size, Ui.drawable.ic_picture_as_pdf, words(R.string.widget_newest), "", "files", WidgetButton(Ui.drawable.ic_document_scanner, words(R.string.widget_scan), door("scan")), guide)
+                if (list.isEmpty()) head.add(sentence(size, words(R.string.widget_nothing_new), "files", if (size.low) 2 else 3)) else head.addAll(
+                    list.mapIndexed { i, r ->
+                        val icon = if (r.kind == DocumentKind.PHOTO.name) Ui.drawable.ic_image else Ui.drawable.ic_description
+                        val print = WidgetButton(Ui.drawable.ic_print, words(R.string.widget_print, r.title), door("preview/${r.documentId}"))
+                        val send = WidgetButton(Ui.drawable.ic_chat, words(R.string.widget_send, r.title), door("send/${r.documentId}"))
+                        item(r.title, if (r.pages == 1) words(R.string.widget_one_page) else words(R.string.widget_pages, r.pages), door("preview/${r.documentId}"), Tile.entries[i % 6], icon = icon, first = print, second = if (size.width < 220) null else send)
+                    },
+                )
+                head.rest(guide)
+                head.views
             }
         }
     }

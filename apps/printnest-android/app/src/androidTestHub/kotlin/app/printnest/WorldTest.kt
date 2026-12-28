@@ -1,11 +1,13 @@
 package app.printnest
 
 import android.app.NotificationManager
+import android.webkit.WebView
+import android.view.ViewGroup
+import android.view.View
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import app.printnest.core.data.Wire
 import app.printnest.core.design.Bag
@@ -24,6 +26,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /** The hub and the world outside: a portal of an insurer, and the user's own Google Sheet. Both are stand-ins, see ci/world.js. */
 @RunWith(AndroidJUnit4::class)
@@ -46,16 +50,36 @@ class WorldTest {
         Thread.sleep(600)
     }
 
-    /** Newer versions of Android's web engine give the words of a link in another place than older ones. */
-    private fun onPage(text: String, seconds: Long = 40): UiObject2 {
-        val end = System.currentTimeMillis() + seconds * 1000
+    /** The page itself, as it stands in the app right now. */
+    private fun page(): WebView? {
+        fun find(view: View): WebView? = view as? WebView ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
+        return app.runOnUiThread { find(app.activity.window.decorView) }
+    }
+
+    private fun ask(script: String): String {
+        val answer = LinkedBlockingQueue<String>()
+        app.runOnUiThread { page()?.evaluateJavascript(script) { answer.offer(it) } }
+        return answer.poll(10, TimeUnit.SECONDS).orEmpty().trim('"')
+    }
+
+    private fun waitOnPage(what: String, script: String): String {
+        val end = System.currentTimeMillis() + 40_000
         while (System.currentTimeMillis() < end) {
-            walk.device.findObject(By.text(text))?.let { return it }
-            walk.device.findObject(By.desc(text))?.let { return it }
-            Thread.sleep(500)
+            ask(script).takeIf { it.isNotEmpty() && it != "null" && it != "false" }?.let { return it }
+            Thread.sleep(400)
         }
-        val names = walk.device.findObjects(By.pkg(Support.context.packageName)).mapNotNull { it.text ?: it.contentDescription }
-        error("'$text' is not on the page of the portal. There is: $names")
+        error("$what is not on the page of the portal. There is: ${ask("document.body.innerText")}")
+    }
+
+    /** Presses a link or a button in the page with a finger. The page says where it stands, because the tools of Android do not see into every web engine. */
+    private fun tapOnPage(text: String) {
+        val find = "var e = [].filter.call(document.querySelectorAll('a,button'), function (x) { return x.textContent.trim() === '$text'; })[0];"
+        waitOnPage("'$text'", "(function () { $find if (!e) return ''; e.scrollIntoView(false); return 'there'; })()")
+        Thread.sleep(700)
+        val (x, y, wide) = waitOnPage("'$text'", "(function () { $find var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, window.innerWidth].join(' '); })()").split(' ').map { it.toFloat() }
+        val corner = IntArray(2)
+        val scale = app.runOnUiThread { checkNotNull(page()).run { getLocationOnScreen(corner); width / wide } }
+        walk.device.click(corner[0] + (x * scale).toInt(), corner[1] + (y * scale).toInt())
     }
 
     /** Signing in once, taking over the list of renewals, fetching a policy, and coming back without typing anything. */
@@ -76,7 +100,7 @@ class WorldTest {
         write(1, "Example-7!")
         walk.device.pressBack()
         walk.shot("40-portal-login")
-        onPage("Sign in").click()
+        tapOnPage("Sign in")
         walk.wait("Keep this login on the phone?", 60)
         assertNull("nothing is kept before the user says so", runBlocking { Agency.hooks.logins().of("$WORLD/login") })
         walk.shot("41-portal-keep")
@@ -101,17 +125,17 @@ class WorldTest {
         walk.shot("44-portal-policy-page")
         hub.back()
 
-        onPage("Sign out").click()
+        tapOnPage("Sign out")
         walk.wait("Login filled in", 60)
-        assertEquals("agent7", onPage("agent7").text)
+        assertEquals("agent7 10", waitOnPage("the login", "document.getElementById('user').value + ' ' + document.querySelector('[type=password]').value.length"))
         walk.shot("45-portal-filled")
-        onPage("Sign in").click()
-        onPage("Sign out")
+        tapOnPage("Sign in")
         // This one is made by a script in the page, which no download tool could fetch by its address.
         download("Download again", "46-portal-policy-again")
         walk.closeSheet()
         assertFalse("a login that is kept is not asked for again", walk.shows("Keep this login on the phone?"))
-        hub.back()
+        // Android's Back goes through the pages of the portal first. There the form is filled in again, although the page knows the name already.
+        walk.press("Back")
         hub.tab("Hub")
         hub.tab("Portals")
         walk.waitForName("The login is kept. Tap to forget it")
@@ -122,7 +146,7 @@ class WorldTest {
     }
 
     private fun download(button: String, picture: String) {
-        onPage(button).click()
+        tapOnPage(button)
         walk.wait("The policy is ready to print", 120)
         Thread.sleep(1_000)
         walk.shot(picture)

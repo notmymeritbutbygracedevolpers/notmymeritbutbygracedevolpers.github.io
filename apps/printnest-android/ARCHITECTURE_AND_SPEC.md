@@ -1,4 +1,4 @@
-# PrintNest: architecture and specification
+# PrintNest and PrintNest Hub: architecture and specification
 
 ## 1. Decisions and reasons
 
@@ -28,6 +28,12 @@ Other decisions:
 - **Policies are read by position, not by one template.** The reader looks for labels and what stands beside or below them, and checks the amount against the words on the same paper. It never guesses hidden digits of a phone number.
 - **Letters on scans** are read by ML Kit's text recognition, bundled in the APK. It knows Latin letters. There is no model for Malayalam.
 - **No WorkManager.** A print job is something the user started and wants now. A foreground service of type `connectedDevice` fits better.
+- **Two apps from one source.** PrintNest stays small and simple. PrintNest Hub has all of it inside, and adds the desk of an insurance agent. Both are flavours of the module `app`. A small interface, `AppEdition`, says which pages, tabs, notices and widgets an edition has.
+- **No automatic sign-in at portals.** The hub fills in a login that the user has typed once, on exactly the computer it belongs to, and the user presses the button. Codes, captchas and payments are always his. An app that signs in behind his back would break the rules of the portals and lock accounts.
+- **Lists are read from the page that is open.** Portals have no public interface for agents. So the hub reads the table that the user sees, finds the columns by their headings and by what is in them, and shows what it has found before anything is taken over.
+- **The user's own Google account instead of a cloud.** A script that the user puts into his own Google Sheet keeps the sheet and the phone alike. There is no server of PrintNest.
+- **Frames and flowers were made for the app.** They come out of a virtual photo studio (Blender) in print size, 1,500 to 2,500 dots. Pictures of Canva and other makers may not be passed on inside an app, so none are in it.
+- **WhatsApp events cannot be made by other apps.** WhatsApp offers no way. The hub writes the message with amount and next renewal, and puts the day into the calendar of the phone.
 - **Network scanning from all-in-one printers is included**, because the owner asked for all features. SMB printers are not.
 
 ## 2. Versions and licences
@@ -46,6 +52,7 @@ All versions are pinned in `gradle/libs.versions.toml`. They were read from the 
 | PdfBox-Android | 2.0.27.0 |
 | CameraX | 1.6.1 |
 | ML Kit text recognition (bundled) | 16.0.1 |
+| ML Kit selfie segmentation (bundled) | 16.0.0-beta6 |
 | ZXing core | 3.6.0 |
 
 There is no advertising or tracking library. ML Kit brings Google's `datatransport` library, which would send usage figures. The manifest removes its `TransportBackendDiscovery` entry, so it finds nowhere to send them. CI stops the build if that entry, or a known advertising or analytics library, comes back.
@@ -61,8 +68,8 @@ There is no advertising or tracking library. ML Kit brings Google's `datatranspo
 | ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION | up to 32 | Older Android needs location for Bluetooth and Wi-Fi Direct search | The same moments |
 | FOREGROUND_SERVICE, FOREGROUND_SERVICE_CONNECTED_DEVICE | all, 34 and up | Keeps a running job alive | Granted at install |
 | POST_NOTIFICATIONS | 33 and up | Progress of a job | At the first print |
-| READ_CONTACTS | all | Phone number of a customer, addresses, contact list | When the user asks for contacts |
-| CAMERA | all | Scanning with the camera | When the camera page is opened |
+| READ_CONTACTS | all | Phone number of a customer, addresses, contact list, photos of clients | When the user asks for contacts |
+| CAMERA | all | Scanning with the camera, single pictures, magnifying glass | When one of these pages is opened |
 | MANAGE_EXTERNAL_STORAGE | 30 and up | Lists the newest PDFs, documents and pictures of the phone | Only when the user says yes on Home or in Settings |
 | READ_EXTERNAL_STORAGE | up to 29 | The same | The same |
 | WRITE_EXTERNAL_STORAGE | up to 28 | "Save on this phone" | When something is saved |
@@ -72,12 +79,14 @@ Every permission that is asked for has an explanation, a denied state and a "blo
 ## 4. Modules
 
 ```
-app                 start-up, navigation, welcome, manifest
+app                 start-up, navigation, welcome, manifest. Two flavours: nest (PrintNest) and hub (PrintNest Hub)
 core/model          paper, settings, page ranges, layout, printers, errors, job states, habits, page filters, TIFF and PSD  (pure Kotlin)
 core/policy         reads insurance policies, addresses, dates, amounts, PIN codes, matches contacts, fills covers          (pure Kotlin)
 core/design         designs, ornaments, templates, calendars, moving guides, SVG                                            (pure Kotlin)
-core/data           Room, DataStore, repositories, crash note
+core/hub            clients, policies, renewals, books, money, premium, pages of portals, sync, Campus Print            (pure Kotlin)
+core/data           Room, DataStore, repositories, vault for logins, crash note
 core/ui             theme, components, illustrations, icons, permission screens
+core/camera         one camera for single pictures and for the magnifying glass
 core/parts          crop, zoom, marks, signature, save and send, contact picker, guides: used by several features
 print/ipp           IPP messages, HTTP client, printer attributes                         (pure Kotlin)
 print/raster        PWG Raster, Apple Raster, PCL 5, PostScript, Epson ESC/P-R             (pure Kotlin)
@@ -90,8 +99,10 @@ render              PDF pages, sheets and bands, import, folders, web to PDF, ph
 convert/office      DOCX, XLSX, PPTX, RTF, CSV, Markdown to HTML, and pages to DOCX, XLSX, PPTX, RTF  (pure Kotlin)
 scan/escl           driverless network scanner client                                     (pure Kotlin)
 scan/epson          Epson scanner client, ESC/I-2                                         (pure Kotlin)
-feature/*           home, photos, preview, viewer, cover, design, printers, scan, web, templates, history, tools, settings
-ci                  virtual printers and scanner, test files and checks for GitHub Actions
+hub/data            database of the hub, files of clients, logins, portal files, reminders, link to the Google Sheet
+feature/*           home, photos, preview, viewer, cover, design, printers, scan, web, templates, history, tools, widgets, campus, settings
+feature/hub         all pages of the hub
+ci                  virtual printers and scanner, stand-ins for portals and Google, test files and checks for GitHub Actions
 ```
 
 The pure Kotlin modules have no Android imports, so their output is tested byte by byte on a normal computer.
@@ -105,6 +116,24 @@ Room database, version 2. Complex values are stored as JSON. Version 1 (PrintNes
 - **recents:** `document_id` (key), `title`, `kind`, `pages`, `opened_at`
 
 DataStore keeps the light or dark choice, the colour theme, whether the welcome was shown, the switch for the cable, the usual copies for each kind of paper, and the user's own address for envelopes. Covers and seals are in `covers.json`, designs, signatures and scans in folders of their own, all in the private storage of the app. Documents live in private cache folders. They are removed after 30 days, or the oldest first when they take up more than 700 MB, unless a job still needs them. Android itself keeps the list of connected folders.
+
+### The hub
+
+A second Room database, `hub.db`. It has one table, because every record is kept in the same words as its row in the Google Sheet: `id` (key), `sheet` (Clients, Policies, Papers, Jobs, Books or Ledger), `changed` (time of the last change), `gone` (deleted), `cells` (JSON) and `waiting` (the sheet does not have it yet). A new column in the sheet needs no new database. The pages work with all records in memory, so a search answers while you type.
+
+- **Papers and photos** are files in the private storage. Their pictures are drawn small for lists.
+- **Logins** are locked with AES-GCM and a key that never leaves the safe part of the phone. The file lies in the folder that Android puts into no backup.
+- **Books** are pages of a month. Amounts are whole paise, never fractions.
+
+### The Google Sheet
+
+The phone sends its changed lines to the script in the sheet, together with the time of the last meeting. The script answers with the lines that are newer there. The newer change wins, line by line. Lines that somebody types into the sheet by hand have no time yet; the script gives them one and hands them out. Papers go into a folder of Google Drive. The key in the script has 48 letters and digits, which the phone makes up by chance.
+
+The page for the computer is one HTML file. The script serves it, it works as a file on the computer, and inside Claude it uses the user's own Google connectors.
+
+### From PrintNest to the hub
+
+The hub asks PrintNest for the seal, covers, designs, signatures and printers. PrintNest shows a question, answers only the hub, and hands over one ZIP file through Android's file provider. Names in it that lead elsewhere are ignored.
 
 ## 6. Interfaces and job states
 
@@ -153,6 +182,12 @@ A job that was cut off because the app was closed is marked FAILED with "Interru
 | Gallery and editor | Samples appear one by one | "Everything you make is kept here" | Photo that cannot be opened, not enough memory |
 | PDF tools | Progress bar | What to choose | A size that cannot be reached, wrong password, wrong page range |
 | Web page | Progress bar | Illustration and address bar | Page did not load, warning on http pages |
+| Magnifying glass | Black until the camera is awake | Not possible | Camera denied, blocked or missing |
+| Campus Print | Progress circle | "No orders" with a picture | Wrong password, no internet, desk closed |
+| Hub | Progress circle | Pictures that show the first steps | Not needed |
+| Clients, renewals, jobs, books | Progress circle | A picture and one button | Contacts denied or blocked, list without policies |
+| Portal | Progress bar | Not possible | Page did not load, bad certificate, file that the portal does not give out |
+| Google Sheet | Progress circle | Three steps | Wrong key, script not opened to the phone, no internet |
 | Create | Not needed | Tiles | Missing photo or text explained on the form |
 | Print queue | Progress bar per job | "Nothing printed yet" | Reason and next step on each failed job |
 | Settings | Not needed | Not needed | Not needed |
@@ -211,6 +246,14 @@ A page is divided in two again and again until there is one part for each photo.
 
 `Cover` holds the texts and places on a canvas of 794 x 1123 points, the same as the owner's web page. One painter draws it for the screen, the PDF and pictures. The studio, the preview and the printing share one `draft` for each document, so a correction made anywhere is the one that is printed. A phone number that was picked once is found again by the name and the digits that the insurer leaves readable.
 
+### Portals
+
+`LoginPage`, `Pages` and `PageFiles` are three small scripts that run in the page the user sees. The first finds the two fields for signing in. The second lists tables and cards. The third keeps files that a page puts together by itself, also when the page throws them away right after the tap, or gives them out from a frame, as a link with the whole file inside, or as the answer to a form. There is no bridge into the app: the app asks, and the page answers with text. `ci/desk/pages_check.js` tries all of it in Chrome.
+
+### Backgrounds away
+
+ML Kit says for each dot how likely it belongs to the person. `Matte` turns that into a clean edge: small islands are removed, the edge follows the picture, and the colour of the old wall is taken out of the hair. The new wall is a plain colour. Without a person in the picture, the app says so.
+
 ### The finished APK
 
 The release build strips code that seems unused. Parts that only a name leads to are listed in the keep rules, and `ci/parts_check.py` looks into every finished APK whether they still have their constructors.
@@ -218,6 +261,8 @@ The release build strips code that seems unused. Parts that only a name leads to
 ## 9. Known limits
 
 - **Not verified on hardware by the developer.** Everything was tested against virtual printers. See `TEST_REPORT.md`.
+- **Not tried on the real portals and in a real Google account.** The developer does not sign in with the logins of others. An invented portal and an invented sheet stand in for them. If a portal builds its list in an unusual way, the hub finds nothing on it and says so. The list can then come from the portal's Excel file.
+- The hub reads a list of renewals only while its page is open. No insurer tells an app about renewals by itself.
 - Epson inkjets print colour and black, on paper from the rear feed or cassette. Ink levels and head cleaning are not supported.
 - Canon, HP and Brother inkjets that have neither IPP nor PCL 5 cannot be used over USB. They usually work over Wi-Fi.
 - Printers that accept only their maker's private language cannot work. PrintNest detects many of them and says so.
@@ -250,6 +295,11 @@ The release build strips code that seems unused. Parts that only a name leads to
 | Port 9100, LPD | A capture server. What it receives is decoded and checked |
 | Faults | Nobody listening, a line that drops in the middle, a changed certificate, silent and damaged SNMP answers, cancelling, the app being killed |
 | Android parts | Instrumented tests on Android 8, 11, 13, 14 and 16 |
+| Portals | `ci/world.js` is an invented insurer with a login, a list of renewals and policies to download. The scripts also run in Chrome against awkward pages |
+| Google Sheet | The script itself runs with stand-ins for Google's services. Phone, sheet and page for the computer change the same data and are compared |
+| Campus Print | An invented print desk gives out orders and takes back their state |
+| Widgets | Every widget in every size, light and dark, is drawn, photographed and looked at. One is put on the home screen by hand |
+| Notices | They are read out of Android's own list, and their buttons are pressed |
 | Android's Print dialog | UI Automator prints from the system dialog through PrintNest |
 | Screens | Every main screen is opened and photographed on a phone in light and dark, and on a tablet |
 

@@ -24,10 +24,14 @@ import app.printnest.core.hub.Task
 import app.printnest.core.policy.Day
 import app.printnest.feature.widgets.Board
 import app.printnest.feature.widgets.BoardProvider
+import app.printnest.feature.widgets.Piece
+import app.printnest.feature.widgets.ROWS
 import app.printnest.feature.widgets.Tile
 import app.printnest.feature.widgets.WidgetButton
 import app.printnest.feature.widgets.WidgetKit
 import app.printnest.feature.widgets.WidgetTool
+import app.printnest.feature.widgets.low
+import app.printnest.feature.widgets.rows
 import app.printnest.hub.data.HubPrefs
 import app.printnest.hub.data.HubState
 import app.printnest.hub.data.HubStore
@@ -82,7 +86,7 @@ class TodayBoard @Inject constructor(private val store: HubStore, private val pr
     override val title = R.string.board_today
     override val about = R.string.board_today_about
     override val guide = Guide.RENEW
-    override val sizes = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(250f, 190f))
+    override val sizes = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(180f, 165f), SizeF(250f, 165f), SizeF(250f, 215f), SizeF(250f, 265f), SizeF(250f, 320f))
     override val changes: Flow<Any?> = store.ready
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
@@ -93,21 +97,47 @@ class TodayBoard @Inject constructor(private val store: HubStore, private val pr
         fun count(vararg due: Due) = due.sumOf { groups[it].orEmpty().size }
         return { size ->
             with(kit) {
+                val low = size.low
                 val numbers = listOf(
-                    number("${count(Due.LATE)}", words(R.string.board_ended), if (count(Due.LATE) > 0) Tile.PINK else Tile.CYAN, "renewals"), number("${count(Due.TODAY, Due.WEEK)}", words(R.string.board_week), Tile.YELLOW, "renewals"),
-                    number("${count(Due.MONTH)}", words(R.string.board_month), Tile.CYAN, "renewals"), number("${Reminders.due(state.tasks, now).size}", words(R.string.board_jobs_short), Tile.GREEN, "jobs"),
+                    number("${count(Due.LATE)}", words(R.string.board_ended), if (count(Due.LATE) > 0) Tile.PINK else Tile.CYAN, "renewals", low), number("${count(Due.TODAY, Due.WEEK)}", words(R.string.board_week), Tile.YELLOW, "renewals", low),
+                    number("${count(Due.MONTH)}", words(R.string.board_month), Tile.CYAN, "renewals", low), number("${Reminders.due(state.tasks, now).size}", words(R.string.board_jobs_short), Tile.GREEN, "jobs", low),
                 )
                 val tools = listOf(
                     WidgetTool(Ui.drawable.ic_person_search, words(R.string.board_clients), "clients", Tile.VIOLET), WidgetTool(Ui.drawable.ic_picture_as_pdf, words(R.string.board_policy_pdf), "pdfs", Tile.ORANGE),
                     WidgetTool(Ui.drawable.ic_document_scanner, words(R.string.board_scan), "scan", Tile.GREEN), WidgetTool(Ui.drawable.ic_badge, words(R.string.board_card_copies), "make/idcard", Tile.CYAN),
-                )
+                ).take(if (size.width < 220) 3 else 4)
                 val date = "${Ages.weekday(now)}, ${now.day} ${Months.of(now).title.substringBefore(' ')}"
-                val rows = if (size.width < 220) listOf(line(listOf(numbers[1], numbers[3]))) else listOfNotNull(line(numbers), if (size.height > 170) line(tools.map(::tool)) else null)
-                frame(Ui.drawable.ic_wb_sunny, name.ifBlank { words(R.string.board_today) }, date, "hub").body(*rows.toTypedArray())
+                val sheet = sheet(size, Ui.drawable.ic_wb_sunny, name.ifBlank { words(R.string.board_today) }, date, "hub", guide = guide)
+                sheet.add(line(if (size.width < 220) listOf(numbers[1], numbers[3]) else numbers))
+                // The buttons stay at the lower end. What is left above them belongs to the next renewals.
+                val more = ((size.height - ROOM_FOR_TOOLS) / ROOM_FOR_ONE).toInt().coerceAtLeast(0)
+                state.coming(now).take(more).forEach { sheet.add(entry(state, it, now, size)) }
+                sheet.add(line(tools.map { tool(it) }), line(tools.map { tool(it, short = true) }))
+                sheet.views
             }
         }
     }
+
+    private companion object {
+        const val ROOM_FOR_TOOLS = 210f
+        const val ROOM_FOR_ONE = 50f
+    }
 }
+
+/** A renewal with its days, a button for a message and, on a wide home screen, one for a call. */
+private fun WidgetKit.entry(state: HubState, c: Contract, now: Day, size: SizeF): Piece {
+    val who = c.name.ifBlank { c.about }
+    val left = Renewals.left(c, now) ?: 0
+    val number = (listOf(c.phone) + state.client(c.client)?.phones.orEmpty()).firstOrNull { it.isNotBlank() }
+    val remind = WidgetButton(Ui.drawable.ic_chat, words(R.string.board_remind, who), door("remind/${c.id}"))
+    val dial = number?.takeIf { size.width >= WIDE }?.let { WidgetButton(Ui.drawable.ic_call, words(R.string.board_call, who), call(it)) }
+    return item(who, about(c), door("policy/${c.id}"), tile(c, now), badge = if (left == 0 && size.width >= 250) words(R.string.board_today) else words(R.string.board_day_short, left), first = remind, second = dial)
+}
+
+private const val WIDE = 290f
+
+/** The sizes of widgets with a list. The higher they are, the more entries there are. */
+private val LISTS = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(320f, 100f), SizeF(180f, 165f), SizeF(250f, 165f), SizeF(320f, 165f), SizeF(180f, 215f), SizeF(250f, 215f), SizeF(320f, 215f), SizeF(250f, 265f), SizeF(320f, 265f), SizeF(250f, 320f), SizeF(320f, 320f))
 
 /** Who has to renew next. */
 class RenewalsBoard @Inject constructor(private val store: HubStore) : Board {
@@ -115,7 +145,7 @@ class RenewalsBoard @Inject constructor(private val store: HubStore) : Board {
     override val title = R.string.board_renewals
     override val about = R.string.board_renewals_about
     override val guide = Guide.REMIND
-    override val sizes = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(250f, 165f), SizeF(250f, 230f), SizeF(250f, 300f))
+    override val sizes = LISTS
     override val changes: Flow<Any?> = store.ready
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
@@ -124,13 +154,11 @@ class RenewalsBoard @Inject constructor(private val store: HubStore) : Board {
         val list = state.coming(now)
         return { size ->
             with(kit) {
-                val head = frame(Ui.drawable.ic_event_repeat, words(R.string.board_renewals), "", "renewals", WidgetButton(Ui.drawable.ic_add, words(R.string.board_add_policy), door("pdfs")))
-                val room = ((size.height - 46) / 54).toInt().coerceAtLeast(1)
-                if (list.isEmpty()) head.body(sentence(words(R.string.board_no_renewals), "hub", if (size.height > 150) Guide.RENEW else null)) else head.body(*list.take(room).map { c ->
-                    val who = c.name.ifBlank { c.about }
-                    val remind = WidgetButton(Ui.drawable.ic_chat, words(R.string.board_remind, who), door("remind/${c.id}"))
-                    item(who, about(c), door("policy/${c.id}"), tile(c, now), badge = words(R.string.board_day_short, Renewals.left(c, now) ?: 0), first = remind)
-                }.toTypedArray())
+                val week = list.count { (Renewals.left(it, now) ?: LATER) in 0..7 }
+                val head = sheet(size, Ui.drawable.ic_event_repeat, words(R.string.board_renewals), if (size.low || week == 0) "" else words(R.string.board_this_week, week), "renewals", WidgetButton(Ui.drawable.ic_add, words(R.string.board_add_policy), door("pdfs")), guide)
+                if (list.isEmpty()) head.add(sentence(size, words(R.string.board_no_renewals), "hub", if (size.low) 2 else 3)) else head.addAll(list.map { entry(state, it, now, size) })
+                head.rest(Guide.RENEW)
+                head.views
             }
         }
     }
@@ -142,7 +170,7 @@ class NextBoard @Inject constructor(private val store: HubStore) : Board {
     override val title = R.string.board_next
     override val about = R.string.board_next_about
     override val guide = Guide.EVENT
-    override val sizes = listOf(SizeF(100f, 100f), SizeF(180f, 100f), SizeF(180f, 170f))
+    override val sizes = listOf(SizeF(100f, 100f), SizeF(180f, 100f), SizeF(100f, 165f), SizeF(180f, 165f), SizeF(180f, 215f))
     override val changes: Flow<Any?> = store.ready
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
@@ -150,11 +178,17 @@ class NextBoard @Inject constructor(private val store: HubStore) : Board {
         val next = store.open().coming(now).firstOrNull()
         return { size ->
             with(kit) {
-                if (next == null) bare().body(sentence(words(R.string.board_no_renewals), "hub", if (size.height > 150) Guide.RENEW else null)) else {
+                val sheet = bare(size)
+                if (next == null) sheet.add(sentence(size, words(R.string.board_no_renewals), "hub", if (size.low) 4 else 5)) else {
                     val left = Renewals.left(next, now) ?: 0
-                    val name = words(when { left == 0 -> R.string.board_ends_today; left == 1 -> R.string.board_day_left; left == -1 -> R.string.board_day_ago; left < 0 -> R.string.board_days_ago; else -> R.string.board_days_left })
-                    bare().body(line(listOf(number("${kotlin.math.abs(left)}", name, tile(next, now), "policy/${next.id}"))), sentence(listOf(next.name, next.about).filter { it.isNotBlank() }.distinct().joinToString("\n"), "policy/${next.id}"))
+                    val name = words(when { left == 0 -> R.string.board_last_day; left == 1 -> R.string.board_day_left; left == -1 -> R.string.board_day_ago; left < 0 -> R.string.board_days_ago; else -> R.string.board_days_left })
+                    val days = if (left == 0) words(R.string.board_today) else "${kotlin.math.abs(left)}"
+                    sheet.add(line(listOf(number(days, name, tile(next, now), "policy/${next.id}"))))
+                    val lines = listOf(next.name, next.about).filter { it.isNotBlank() }.distinct()
+                    sheet.add(sentence(size, lines.take(if (size.low) 1 else 2).joinToString("\n"), "policy/${next.id}", if (size.low) 1 else 2))
                 }
+                sheet.rest(Guide.REMIND)
+                sheet.views
             }
         }
     }
@@ -166,7 +200,7 @@ class JobsBoard @Inject constructor(private val store: HubStore) : Board {
     override val title = R.string.board_jobs
     override val about = R.string.board_jobs_about
     override val guide = Guide.JOBS
-    override val sizes = listOf(SizeF(180f, 100f), SizeF(250f, 100f), SizeF(180f, 165f), SizeF(250f, 165f), SizeF(250f, 230f), SizeF(250f, 300f))
+    override val sizes = LISTS
     override val changes: Flow<Any?> = store.ready
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
@@ -175,12 +209,18 @@ class JobsBoard @Inject constructor(private val store: HubStore) : Board {
         val open = Reminders.open(state.tasks)
         return { size ->
             with(kit) {
-                val head = frame(Ui.drawable.ic_checklist, words(R.string.board_jobs), if (open.isEmpty()) "" else if (open.size == 1) words(R.string.board_one_open) else words(R.string.board_open_jobs, open.size), "jobs", WidgetButton(Ui.drawable.ic_add, words(R.string.board_add_job), door("jobs/new")))
-                val room = ((size.height - 46) / 54).toInt().coerceAtLeast(1)
-                if (open.isEmpty()) head.body(sentence(words(R.string.board_no_jobs), "jobs/new", if (size.height > 150) Guide.JOBS else null)) else head.body(*open.take(room).map { t ->
-                    val late = t.day?.let { it < now } == true
-                    item(t.title, listOf(t.day?.words().orEmpty(), state.client(t.client)?.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" \u00b7 "), door("jobs"), if (late) Tile.LATE else Tile.GREEN, badge = badge(t, now), first = WidgetButton(Ui.drawable.ic_check_circle, words(R.string.board_done, t.title), Tick.pending(context, t.id)))
-                }.toTypedArray())
+                val count = if (open.isEmpty()) "" else if (open.size == 1) words(R.string.board_one_open) else words(R.string.board_open_jobs, open.size)
+                val head = sheet(size, Ui.drawable.ic_checklist, words(R.string.board_jobs), if (size.low) "" else count, "jobs", WidgetButton(Ui.drawable.ic_add, words(R.string.board_add_job), door("jobs/new")), guide)
+                if (open.isEmpty()) head.add(sentence(size, words(R.string.board_no_jobs), "jobs/new", if (size.low) 2 else 3)) else head.addAll(
+                    open.map { t ->
+                        val late = t.day?.let { it < now } == true
+                        val about = listOf(t.day?.words().orEmpty(), state.client(t.client)?.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
+                        val done = WidgetButton(Ui.drawable.ic_check_circle, words(R.string.board_done, t.title), Tick.pending(context, t.id))
+                        item(t.title, about, door("jobs"), if (late) Tile.LATE else Tile.GREEN, badge = badge(t, now), first = done)
+                    },
+                )
+                head.rest(guide)
+                head.views
             }
         }
     }
@@ -197,7 +237,7 @@ class LedgerBoard @Inject constructor(private val store: HubStore) : Board {
     override val title = R.string.board_ledger
     override val about = R.string.board_ledger_about
     override val guide = Guide.LEDGER
-    override val sizes = listOf(SizeF(110f, 100f), SizeF(180f, 100f), SizeF(250f, 100f))
+    override val sizes = listOf(SizeF(110f, 100f), SizeF(180f, 100f), SizeF(250f, 100f), SizeF(180f, 165f), SizeF(250f, 165f), SizeF(250f, 215f), SizeF(320f, 165f), SizeF(320f, 215f))
     override val changes: Flow<Any?> = store.ready
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
@@ -207,12 +247,16 @@ class LedgerBoard @Inject constructor(private val store: HubStore) : Board {
         val totals = book?.let { Ledgers.totals(Ledgers.page(state.lines, it.id, month)) }
         return { size ->
             with(kit) {
-                if (book == null || totals == null) bare().body(sentence(words(R.string.board_no_book), "books")) else {
-                    val page = "book/${book.id}"
-                    val income = number(Money.rupees(totals.income), words(R.string.board_income), Tile.GREEN, page)
-                    val open = if (book.kind == BookKind.REGISTER) number("${totals.open}", words(R.string.board_unpaid), if (totals.open > 0) Tile.PINK else Tile.CYAN, page) else number("${totals.count}", words(R.string.board_lines), Tile.CYAN, page)
-                    frame(Ui.drawable.ic_menu_book, if (size.width < 170) month.title.take(3) else book.title, if (size.width < 170) "" else month.title, page, WidgetButton(Ui.drawable.ic_edit_note, words(R.string.board_add_line), door("line/${book.id}"))).body(line(if (size.width < 170) listOf(income) else listOf(income, open)))
-                }
+                if (book == null || totals == null) return@with bare(size).also { it.add(sentence(size, words(R.string.board_no_book), "books")); it.rest(guide) }.views
+                val page = "book/${book.id}"
+                val slim = size.width < 170
+                val income = number(Money.rupees(totals.income), words(R.string.board_income), Tile.GREEN, page, size.low)
+                val open = if (book.kind == BookKind.REGISTER) number("${totals.open}", words(R.string.board_unpaid), if (totals.open > 0) Tile.PINK else Tile.CYAN, page, size.low) else number("${totals.count}", words(R.string.board_lines), Tile.CYAN, page, size.low)
+                val write = WidgetButton(Ui.drawable.ic_edit_note, words(R.string.board_add_line), door("line/${book.id}"))
+                val sheet = sheet(size, Ui.drawable.ic_menu_book, if (slim) month.title.take(3) else book.title, if (slim) "" else month.title, page, write, guide)
+                sheet.add(line(if (slim) listOf(income) else listOf(income, open)))
+                sheet.bars(Ledgers.year(state.lines, book.id, month).takeLast(6).map { (m, t) -> m.title.take(3) to t.income })
+                sheet.views
             }
         }
     }
@@ -224,15 +268,26 @@ class PortalsBoard @Inject constructor() : Board {
     override val title = R.string.board_portals
     override val about = R.string.board_portals_about
     override val guide = Guide.KEYS
-    override val sizes = listOf(SizeF(110f, 60f), SizeF(180f, 60f), SizeF(250f, 60f), SizeF(320f, 60f), SizeF(180f, 160f), SizeF(250f, 160f), SizeF(320f, 160f))
+    override val sizes = ROWS
     override val changes: Flow<Any?> = emptyFlow()
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
-        val tools = Portals.ALL.mapIndexed { i, p -> WidgetTool(sign(p), p.title.substringBefore(" account").removePrefix("NIC ").removePrefix("Star ").ifBlank { p.title }, "portal/${p.id}", Tile.entries[i % 6]) }
-        return { size ->
-            val across = (size.width / 62).toInt().coerceIn(2, 5)
-            with(kit) { bare().body(*tools.chunked(across).filter { it.size == across }.take(if (size.height > 140) 2 else 1).map { r -> line(r.map(::tool)) }.toTypedArray()) }
-        }
+        val tools = Portals.ALL.mapIndexed { i, p -> WidgetTool(sign(p), short(p), "portal/${p.id}", Tile.entries[i % 6]) }
+        return { size -> kit.rows(size, tools) }
+    }
+
+    /** A name that fits below a button. */
+    private fun short(p: Portal): String = when (p.id) {
+        "cd" -> "CD"
+        "pd" -> "PD"
+        "inspection" -> "Inspect"
+        "atom" -> "Star Atom"
+        "star" -> "Star"
+        "hitpa" -> "HITPA"
+        "parivahan" -> "RTO"
+        "newindia" -> "New India"
+        "licdigital" -> "LIC app"
+        else -> p.title.removePrefix("NIC ")
     }
 
     private fun sign(p: Portal): Int = when (p.id) {

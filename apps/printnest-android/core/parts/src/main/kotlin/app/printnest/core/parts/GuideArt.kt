@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
@@ -51,9 +52,12 @@ fun GuideArt(guide: Guide, modifier: Modifier = Modifier, seconds: Float = 3.8f,
     val context = LocalContext.current.applicationContext
     val painter = remember { DesignPainter(Typefaces.of(context), PhotoShelf(context, { File(it) }, 1)) }
     val moment = rememberInfiniteTransition(label = "guide").animateFloat(0f, 1f, infiniteRepeatable(tween((seconds * 1000).toInt(), easing = LinearEasing)), label = "moment")
-    Canvas(modifier.aspectRatio(Guide.WIDTH / Guide.HEIGHT)) {
-        val ops = guide.draw(if (moving) moment.value else STILL, dark)
-        drawIntoCanvas { painter.draw(it.nativeCanvas, ops, size.width / Guide.WIDTH) }
+    // The box may have any shape. The picture keeps its own, and nothing of it reaches over the edge.
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.aspectRatio(Guide.WIDTH / Guide.HEIGHT).clipToBounds()) {
+            val ops = guide.draw(if (moving) moment.value else STILL, dark)
+            drawIntoCanvas { painter.draw(it.nativeCanvas, ops, size.width / Guide.WIDTH) }
+        }
     }
 }
 

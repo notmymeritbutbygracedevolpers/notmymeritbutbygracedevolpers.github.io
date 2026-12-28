@@ -2,8 +2,12 @@ package app.printnest.feature.widgets
 
 import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Paint
+import android.net.Uri
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
@@ -15,78 +19,165 @@ import app.printnest.render.design.DesignPainter
 import app.printnest.render.design.PhotoShelf
 import app.printnest.render.design.Typefaces
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.ceil
+import kotlin.math.max
 
 /** The colours of the small fields in a widget. By day they are light, at night they are deep. */
 enum class Tile(@DrawableRes internal val ground: Int) {
     CYAN(R.drawable.widget_tile_cyan), PINK(R.drawable.widget_tile_pink), YELLOW(R.drawable.widget_tile_yellow), GREEN(R.drawable.widget_tile_green), ORANGE(R.drawable.widget_tile_orange), VIOLET(R.drawable.widget_tile_violet), LATE(R.drawable.widget_late),
 }
 
-/** A round button with a picture and a word, which opens the page [page]. */
+/** A button with a picture and a word, which opens the page [page]. */
 class WidgetTool(@DrawableRes val icon: Int, val name: String, val page: String, val tile: Tile)
 
 /** A small button at the end of a line. [name] is for people who have the screen read to them. */
 class WidgetButton(@DrawableRes val icon: Int, val name: String, val tap: PendingIntent)
 
-/** The pieces that all widgets are put together from. They are drawn by the home screen, not by this app, so there are only a few kinds of them. */
-class WidgetKit(val context: Context) {
-    fun words(@StringRes id: Int, vararg parts: Any): String = context.getString(id, *parts)
-    fun door(page: String): PendingIntent = Doors.pending(context, page)
-    private fun views(layout: Int) = RemoteViews(context.packageName, layout)
+/** One row of the home screen. Everything is a little smaller there, and only what counts is shown. */
+val SizeF.low: Boolean get() = height < LOW
 
-    /** The whole widget with its head: a picture, two lines of text, and perhaps a button at the right. A tap on the head opens [page]. */
-    fun frame(@DrawableRes icon: Int, title: String, about: String, page: String, action: WidgetButton? = null): RemoteViews = views(R.layout.widget_frame).apply {
-        setImageViewResource(R.id.widget_icon, icon)
-        setTextViewText(R.id.widget_title, title)
-        setTextViewText(R.id.widget_about, about)
-        setViewVisibility(R.id.widget_about, if (about.isEmpty()) View.GONE else View.VISIBLE)
-        setOnClickPendingIntent(R.id.widget_head, door(page))
-        if (action != null) button(R.id.widget_action, action)
-        removeAllViews(R.id.widget_body)
+private const val LOW = 140f
+
+/** A piece of a widget, and how many dp of the height it takes. */
+class Piece(val views: RemoteViews, val high: Float)
+
+/**
+ * A widget that is put together from the top to the bottom. The home screen would cut a piece in two for which there is
+ * no room any more, so such a piece stays out.
+ */
+class Sheet internal constructor(private val kit: WidgetKit, val views: RemoteViews, private val low: Boolean, private val wide: Float, private var room: Float) {
+    private var pieces = 0
+
+    /** True as soon as a piece had to stay out. */
+    var full = false
+        private set
+
+    private fun put(part: RemoteViews, high: Float) {
+        views.addView(R.id.widget_body, part)
+        room -= high
+        pieces++
     }
 
-    /** A widget without a head, for a single line of buttons. */
-    fun bare(): RemoteViews = views(R.layout.widget_bare).apply { removeAllViews(R.id.widget_body) }
+    /** Adds the first of [choices] that fits. The first piece of a widget always comes. */
+    fun add(vararg choices: Piece) {
+        val piece = choices.firstOrNull { it.high <= room } ?: choices.last().takeIf { pieces == 0 }
+        if (piece == null) full = true else put(piece.views, piece.high)
+    }
 
-    fun RemoteViews.body(vararg parts: RemoteViews) = apply { parts.forEach { addView(R.id.widget_body, it) } }
+    /** Adds as many entries of a list as there is room for. */
+    fun addAll(list: List<Piece>) {
+        for (piece in list) {
+            add(piece)
+            if (full) return
+        }
+    }
+
+    /** Fills what is left with a picture. */
+    fun rest(guide: Guide) {
+        if (room >= PICTURE_FROM) put(kit.rest(kit.picture(guide)), room)
+    }
+
+    /** Fills what is left with bars, the last of which stands out. */
+    fun bars(values: List<Pair<String, Long>>) {
+        if (room >= BARS_FROM) put(kit.rest(kit.bars(values, wide, room)), room)
+    }
 
     /** Shows how far something is, from 0 to 1. */
-    fun RemoteViews.progress(part: Float?) = apply {
-        setViewVisibility(R.id.widget_progress, if (part == null) View.GONE else View.VISIBLE)
-        if (part != null) setProgressBar(R.id.widget_progress, 100, (part * 100).toInt(), part <= 0f)
+    fun progress(part: Float?): Sheet = apply {
+        views.setViewVisibility(R.id.widget_progress, if (part == null) View.GONE else View.VISIBLE)
+        if (part != null) {
+            views.setProgressBar(R.id.widget_progress, 100, (part * 100).toInt(), part <= 0f)
+            room -= if (low) 4f else 8f
+        }
     }
 
-    fun line(parts: List<RemoteViews>): RemoteViews = views(R.layout.widget_line).apply {
-        removeAllViews(R.id.widget_line)
-        parts.forEach { addView(R.id.widget_line, it) }
+    private companion object {
+        const val PICTURE_FROM = 52f
+        const val BARS_FROM = 40f
+    }
+}
+
+/** The pieces that all widgets are put together from. They are drawn by the home screen, not by this app, so there are only a few kinds of them. */
+class WidgetKit(val context: Context) {
+    /** Letters are larger on the phones of people who want them so. */
+    private val letters = context.resources.configuration.fontScale
+    private val pictures = ConcurrentHashMap<Guide, Bitmap>()
+
+    fun words(@StringRes id: Int, vararg parts: Any): String = context.getString(id, *parts)
+    fun door(page: String): PendingIntent = Doors.pending(context, page)
+
+    /** Opens the phone with a number, ready to be called. */
+    fun call(number: String): PendingIntent = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    private fun views(layout: Int) = RemoteViews(context.packageName, layout)
+
+    /** The whole widget with its head: a sign or a small picture, two lines of text, and perhaps a button at the right. A tap on the head opens [page]. */
+    fun sheet(size: SizeF, @DrawableRes icon: Int, title: String, about: String, page: String, action: WidgetButton? = null, guide: Guide? = null): Sheet {
+        val low = size.low
+        val views = views(if (low) R.layout.widget_frame_low else R.layout.widget_frame).apply {
+            setImageViewResource(R.id.widget_icon, icon)
+            setTextViewText(R.id.widget_title, title)
+            setTextViewText(R.id.widget_about, about)
+            setViewVisibility(R.id.widget_about, if (about.isEmpty()) View.GONE else View.VISIBLE)
+            setOnClickPendingIntent(R.id.widget_head, door(page))
+            if (guide != null && !low && size.width >= PICTURE_FROM) {
+                setViewVisibility(R.id.widget_icon, View.GONE)
+                setViewVisibility(R.id.widget_picture, View.VISIBLE)
+                setImageViewBitmap(R.id.widget_picture, picture(guide))
+            }
+            if (action != null) button(R.id.widget_action, action)
+            removeAllViews(R.id.widget_body)
+        }
+        val head = if (low) max(34f, (LINE_14 + if (about.isEmpty()) 0f else LINE_11) * letters) else max(40f, (LINE_16 + if (about.isEmpty()) 0f else LINE_12) * letters)
+        return Sheet(this, views, low, size.width - if (low) 16 else 20, size.height - head - if (low) 18 else 24)
     }
 
-    fun tool(tool: WidgetTool): RemoteViews = views(R.layout.widget_tool).apply {
-        setImageViewResource(R.id.widget_tool_icon, tool.icon)
-        setInt(R.id.widget_tool_icon, "setBackgroundResource", tool.tile.ground)
-        setTextViewText(R.id.widget_tool_name, tool.name)
-        setContentDescription(R.id.widget_tool, tool.name)
-        setOnClickPendingIntent(R.id.widget_tool, door(tool.page))
-    }
+    /** A widget without a head, for buttons or for one large number. */
+    fun bare(size: SizeF): Sheet = Sheet(this, views(R.layout.widget_bare).apply { removeAllViews(R.id.widget_body) }, size.low, size.width - 12, size.height - 12)
+
+    /** Pieces side by side. All of them have the same width. */
+    fun line(parts: List<Piece>): Piece = Piece(
+        views(R.layout.widget_line).apply {
+            removeAllViews(R.id.widget_line)
+            parts.forEach { addView(R.id.widget_line, it.views) }
+        },
+        parts.maxOfOrNull { it.high } ?: 0f,
+    )
+
+    /** A tool with its name below it, or with [short] only its picture. */
+    fun tool(tool: WidgetTool, short: Boolean = false): Piece = Piece(
+        views(if (short) R.layout.widget_tool_low else R.layout.widget_tool).apply {
+            setImageViewResource(R.id.widget_tool_icon, tool.icon)
+            setInt(R.id.widget_tool_icon, "setBackgroundResource", tool.tile.ground)
+            if (!short) setTextViewText(R.id.widget_tool_name, tool.name)
+            setContentDescription(R.id.widget_tool, tool.name)
+            setOnClickPendingIntent(R.id.widget_tool, door(tool.page))
+        },
+        if (short) 44f else 52f + LINE_12 * letters,
+    )
 
     /** One entry of a list. At its beginning stands a [badge] with a few letters, or an [icon]. */
-    fun item(title: String, about: String, tap: PendingIntent, tile: Tile, badge: String = "", @DrawableRes icon: Int = 0, first: WidgetButton? = null, second: WidgetButton? = null): RemoteViews = views(R.layout.widget_item).apply {
-        setTextViewText(R.id.widget_item_title, title)
-        setTextViewText(R.id.widget_item_about, about)
-        setViewVisibility(R.id.widget_item_about, if (about.isEmpty()) View.GONE else View.VISIBLE)
-        setOnClickPendingIntent(R.id.widget_item, tap)
-        if (badge.isNotEmpty()) {
-            setViewVisibility(R.id.widget_item_badge, View.VISIBLE)
-            setTextViewText(R.id.widget_item_badge, badge)
-            setInt(R.id.widget_item_badge, "setBackgroundResource", tile.ground)
-            if (tile == Tile.LATE) setTextColor(R.id.widget_item_badge, context.getColor(R.color.widget_on_late))
-        } else if (icon != 0) {
-            setViewVisibility(R.id.widget_item_icon, View.VISIBLE)
-            setImageViewResource(R.id.widget_item_icon, icon)
-            setInt(R.id.widget_item_icon, "setBackgroundResource", tile.ground)
-        }
-        if (first != null) button(R.id.widget_item_first, first)
-        if (second != null) button(R.id.widget_item_second, second)
-    }
+    fun item(title: String, about: String, tap: PendingIntent, tile: Tile, badge: String = "", @DrawableRes icon: Int = 0, first: WidgetButton? = null, second: WidgetButton? = null): Piece = Piece(
+        views(R.layout.widget_item).apply {
+            setTextViewText(R.id.widget_item_title, title)
+            setTextViewText(R.id.widget_item_about, about)
+            setViewVisibility(R.id.widget_item_about, if (about.isEmpty()) View.GONE else View.VISIBLE)
+            setOnClickPendingIntent(R.id.widget_item, tap)
+            if (badge.isNotEmpty()) {
+                setViewVisibility(R.id.widget_item_badge, View.VISIBLE)
+                setTextViewText(R.id.widget_item_badge, badge)
+                setInt(R.id.widget_item_badge, "setBackgroundResource", tile.ground)
+                if (tile == Tile.LATE) setTextColor(R.id.widget_item_badge, context.getColor(R.color.widget_on_late))
+            } else if (icon != 0) {
+                setViewVisibility(R.id.widget_item_icon, View.VISIBLE)
+                setImageViewResource(R.id.widget_item_icon, icon)
+                setInt(R.id.widget_item_icon, "setBackgroundResource", tile.ground)
+            }
+            if (first != null) button(R.id.widget_item_first, first)
+            if (second != null) button(R.id.widget_item_second, second)
+        },
+        max(48f, (LINE_14 + LINE_12) * letters + 6),
+    )
 
     private fun RemoteViews.button(id: Int, button: WidgetButton) {
         setViewVisibility(id, View.VISIBLE)
@@ -96,28 +187,68 @@ class WidgetKit(val context: Context) {
     }
 
     /** A large number with a word below it. */
-    fun number(value: String, name: String, tile: Tile, page: String): RemoteViews = views(R.layout.widget_number).apply {
-        setTextViewText(R.id.widget_number_value, value)
-        setTextViewText(R.id.widget_number_name, name)
-        setInt(R.id.widget_number, "setBackgroundResource", tile.ground)
-        if (tile == Tile.LATE) listOf(R.id.widget_number_value, R.id.widget_number_name).forEach { setTextColor(it, context.getColor(R.color.widget_on_late)) }
-        setOnClickPendingIntent(R.id.widget_number, door(page))
+    fun number(value: String, name: String, tile: Tile, page: String, short: Boolean = false): Piece = Piece(
+        views(if (short) R.layout.widget_number_low else R.layout.widget_number).apply {
+            setTextViewText(R.id.widget_number_value, value)
+            setTextViewText(R.id.widget_number_name, name)
+            setInt(R.id.widget_number, "setBackgroundResource", tile.ground)
+            if (tile == Tile.LATE) listOf(R.id.widget_number_value, R.id.widget_number_name).forEach { setTextColor(it, context.getColor(R.color.widget_on_late)) }
+            setOnClickPendingIntent(R.id.widget_number, door(page))
+        },
+        if (short) 28f + LINE_11 * letters else 36f + LINE_12 * letters,
+    )
+
+    /** A sentence, for example in a widget that has nothing to show. It takes at most [most] lines. */
+    fun sentence(size: SizeF, text: String, page: String, most: Int = 3): Piece {
+        val pen = Paint().apply { textSize = 13f * letters }
+        val wide = size.width - 28
+        val lines = text.lines().sumOf { ceil(pen.measureText(it) * 1.08f / wide).toInt().coerceAtLeast(1) }.coerceAtMost(most)
+        return Piece(
+            views(R.layout.widget_words).apply {
+                setTextViewText(R.id.widget_words, text)
+                setInt(R.id.widget_words, "setMaxLines", most)
+                setOnClickPendingIntent(R.id.widget_words, door(page))
+            },
+            8f + lines * LINE_13 * letters,
+        )
     }
 
-    /** A sentence for a widget that has nothing to show, with one of the guides above it when there is room. */
-    fun sentence(text: String, page: String, guide: Guide? = null): RemoteViews = views(R.layout.widget_words).apply {
-        setTextViewText(R.id.widget_words_text, text)
-        setOnClickPendingIntent(R.id.widget_words, door(page))
-        if (guide != null) {
-            setViewVisibility(R.id.widget_words_picture, View.VISIBLE)
-            setImageViewBitmap(R.id.widget_words_picture, picture(guide))
-        }
-    }
+    internal fun rest(picture: Bitmap): RemoteViews = views(R.layout.widget_rest).apply { setImageViewBitmap(R.id.widget_rest, picture) }
 
     /** A guide as a picture. Widgets may only hold small ones. */
-    private fun picture(guide: Guide): Bitmap = createBitmap(PICTURE, (PICTURE * Guide.HEIGHT / Guide.WIDTH).toInt()).also { DesignPainter(Typefaces.of(context), PhotoShelf(context, { File(it) }, 1)).draw(Canvas(it), guide.draw(0.97f), PICTURE / Guide.WIDTH) }
+    internal fun picture(guide: Guide): Bitmap = pictures.getOrPut(guide) {
+        createBitmap(PICTURE, (PICTURE * Guide.HEIGHT / Guide.WIDTH).toInt()).also { DesignPainter(Typefaces.of(context), PhotoShelf(context, { File(it) }, 1)).draw(Canvas(it), guide.draw(0.97f), PICTURE / Guide.WIDTH) }
+    }
+
+    /** The colours of the bars can be seen by day and at night, because the home screen does not ask for a new picture when it gets dark. */
+    internal fun bars(values: List<Pair<String, Long>>, wide: Float, high: Float): Bitmap {
+        val out = createBitmap((wide * FINE).toInt().coerceAtLeast(1), ((high - 4) * FINE).toInt().coerceAtLeast(1))
+        val canvas = Canvas(out)
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 11f * FINE }
+        val foot = 15f * FINE
+        val most = values.maxOfOrNull { it.second }?.coerceAtLeast(1) ?: 1
+        val each = out.width / values.size.coerceAtLeast(1).toFloat()
+        values.forEachIndexed { i, (name, value) ->
+            val tall = max((out.height - foot) * value / most, 3f * FINE)
+            pen.color = if (i == values.lastIndex) STRONG else QUIET
+            canvas.drawRoundRect(each * (i + 0.2f), out.height - foot - tall, each * (i + 0.8f), out.height - foot, 5f * FINE, 5f * FINE, pen)
+            pen.color = WORDS
+            canvas.drawText(name, each * (i + 0.5f), out.height - 3f * FINE, pen)
+        }
+        return out
+    }
 
     private companion object {
         const val PICTURE = 320
+        const val PICTURE_FROM = 220f
+        const val FINE = 2f
+        const val LINE_16 = 21.5f
+        const val LINE_14 = 19f
+        const val LINE_13 = 17.7f
+        const val LINE_12 = 16.2f
+        const val LINE_11 = 15f
+        const val STRONG = 0xFF1C93C4.toInt()
+        const val QUIET = 0xFF9DB9CB.toInt()
+        const val WORDS = 0xFF7C8A98.toInt()
     }
 }

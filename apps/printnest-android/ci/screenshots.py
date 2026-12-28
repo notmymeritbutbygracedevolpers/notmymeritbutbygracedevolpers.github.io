@@ -9,6 +9,8 @@ WANTED = {
     "photos": "light-20-photos-other", "funeral-cards": "design-08-memorials", "calendars": "design-05-calendar-styles", "home-dark": "dark-17-home-recent",
     "photos-by-hand": "light-22-photos-dragging", "files": "light-33-files-folder", "create": "light-03-create", "hidden-number": "agent-20-hidden-number", "calendar-editor": "design-06-calendar-editor",
     "card-editor": "design-09-memorial-editor", "viewer": "tools-20-viewer", "printing": "agent-04-printing", "tablet": "tablet-20-photos-other", "usb-question": "usb-02-android-asks", "usb-no-paper": "usb-07-no-paper",
+    "hub": "hub-01-hub", "hub-client": "hub-06-client", "hub-papers": "hub-33-papers-page", "hub-renewals": "hub-09-renewals", "hub-register": "hub-16-book", "hub-portals": "hub-21-portals",
+    "hub-notices": "hub-50-notices", "hub-widget": "hub-widget-home",
 }
 for name, picture in WANTED.items():
     # The newest Android version that has this picture. Those of Android 14 have the most.

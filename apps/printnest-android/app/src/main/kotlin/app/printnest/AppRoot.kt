@@ -88,6 +88,7 @@ import app.printnest.core.ui.LocalSideways
 import app.printnest.core.ui.LocalTabBack
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.halftone
+import app.printnest.core.ui.isSideways
 import app.printnest.core.ui.lowAndWide
 import app.printnest.feature.campus.CampusScreen
 import app.printnest.feature.cover.CoverScreen
@@ -232,8 +233,13 @@ private fun FloatingBar(tabs: List<Tab>, current: String?, modifier: Modifier, o
 
 @Composable
 private fun SideRail(tabs: List<Tab>, current: String?, onPick: (String) -> Unit) {
-    Column(Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer).statusBarsPadding().navigationBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
-        tabs.forEach { TabItem(it, it.route == current, Modifier.size(92.dp, 68.dp), onPick) }
+    // On a phone that lies on its side the five places share the little height that there is.
+    val low = isSideways()
+    Column(
+        Modifier.fillMaxHeight().background(MaterialTheme.colorScheme.surfaceContainer).statusBarsPadding().navigationBarsPadding().padding(horizontal = 12.dp, vertical = if (low) 6.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (low) 4.dp else 10.dp, Alignment.CenterVertically),
+    ) {
+        tabs.forEach { TabItem(it, it.route == current, Modifier.weight(1f, fill = false).size(92.dp, 68.dp), onPick) }
     }
 }
 
@@ -241,7 +247,7 @@ private fun SideRail(tabs: List<Tab>, current: String?, onPick: (String) -> Unit
 private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onPick: (String) -> Unit) {
     val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
-        modifier.clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent).selectable(selected, role = Role.Tab) { onPick(tab.route) }.padding(vertical = 8.dp),
+        modifier.clip(CircleShape).background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent).selectable(selected, role = Role.Tab) { onPick(tab.route) }.padding(vertical = if (isSideways()) 3.dp else 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
         Glyph(if (selected) tab.filled else tab.icon, tint = content)
