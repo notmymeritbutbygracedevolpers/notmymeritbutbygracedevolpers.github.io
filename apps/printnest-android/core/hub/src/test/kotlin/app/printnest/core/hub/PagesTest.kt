@@ -118,6 +118,14 @@ class PagesTest {
         assertFalse("a bank on the way is another site", Hosts.site("netbanking.bank.example") == Hosts.site("niconline.co.in"))
     }
 
+    /** A phone with Android 8 can still have the web engine of its first day. One word that it does not know, and the whole script does nothing. */
+    @Test
+    fun theScriptsAreWrittenForOldWebEnginesToo() {
+        for (script in listOf(LoginPage.LOOK, LoginPage.fill("a.example", "user", "word"), Pages.SCRIPT, PageFiles.WATCH, PageFiles.hold("https://a.example/x"), PageFiles.LENGTH, PageFiles.piece(5), PageFiles.DROP)) {
+            for (new in listOf("=>", "?.", "??", "`", "const ", "let ", "async ", "...", ".flat(", ".replaceAll(", ".arrayBuffer(", ".at(")) assertFalse("'$new' is too new: ${script.take(60)}", new in script)
+        }
+    }
+
     @Test
     fun theUsersOwnPagesAreKeptAsWords() {
         val own = Portals.own("Bank\thttps://bank.example/login\nbroken\nUnsafe\thttp://a.example\n\thttps://b.example/x")

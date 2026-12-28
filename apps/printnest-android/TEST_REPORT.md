@@ -20,7 +20,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | Both apps: `assembleDebug`, the test APKs, `assembleRelease` with R8 | RAN: PASS |
-| `test`: 312 tests | RAN: PASS |
+| `test`: 313 tests | RAN: PASS |
 | `lint` for both apps | RAN: PASS. 0 errors, about 170 warnings each. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -182,7 +182,7 @@ On the computer:
 
 | Check | Result |
 |---|---|
-| Renewals, groups by days, books, money, premium, age, sync, lists of insurers in Excel and CSV, reading tables and cards of a page, Campus Print: 49 tests | RAN: PASS |
+| Renewals, groups by days, books, money, premium, age, sync, lists of insurers in Excel and CSV, reading tables and cards of a page, scripts that old web engines understand as well, Campus Print: 50 tests | RAN: PASS |
 | What is asked for while a page is still busy waits for its turn, two taps on the same button count once, and an error does not hold up the rest: 3 tests | RAN: PASS |
 | The script for the Google Sheet, run with stand-ins for Google's services. `ci/desk/script_check.js` | RAN: PASS |
 | The page for the computer as a file, served by the script, and inside Claude: phone, sheet and page change the same data, and all three agree afterwards. The icon beside the clock tells what is due, once. `ci/desk/check.js` | RAN: PASS |
@@ -206,6 +206,8 @@ On the computer:
 
 | Root cause | Fix | Test that catches it |
 |---|---|---|
+| Whoever printed a policy out of a portal and came back found the portal loaded anew, so a list that had been searched for was gone. With the old web engine of Android 8 the page was even empty, and the policy arrived a second time, because that engine calls a download a new page | The page of a portal goes on living while another page of the app is open, and only what has really opened counts as a page | `aPortalKeepsItsLogin` |
+| Web engines from before 2020 do not say which button has sent a form, so a policy that is the answer to a form could not be fetched. Found by reading the code | The app remembers the button | `ci/desk/pages_check.js` |
 | While a page of the hub was still saving something, the next wish was dropped without a word, for example the pictures of a second paper. In Campus Print, **It is ready** right after **Paid in cash** did nothing. Found on a phone in the cloud that was slow for a moment | Every wish waits for its turn, and Campus Print shows a change at once | `TurnsTest`, `anOrderIsPrintedAsAskedFor` |
 | Whoever added pictures of a paper, or tapped a change in Campus Print, and went back at once, interrupted the saving. Found by reading the code | What was begun is finished although the page is closed | none, the time is too short for a test tool |
 | On wide memorial cards leaves reached into the dates, and on the card with one large photo the words lay on the face | The words begin where the leaves end, and the photo goes over into the dark beside the face | `onAWideCardTheWordsStandBesideThePhoto`, `everyRealCardIsDrawn` |

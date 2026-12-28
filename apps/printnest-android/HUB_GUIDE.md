@@ -54,7 +54,7 @@ NIC UB Portal, CD recharge, PD deposit, Star Atom, Star customer portal, HITPA, 
 
 - **Logins** are kept on this phone only, locked with a key from its safe part. They are filled in on the right page and nowhere else. You press the button to sign in, and type codes and captchas yourself.
 - **Payments** such as CD and PD recharge are always made by you, on the page of the insurer.
-- **Downloads:** a policy that you download in a portal is recognised. The phone says that it is ready to print, and notes the renewal.
+- **Downloads:** a policy that you download in a portal is recognised. The phone says that it is ready to print, and notes the renewal. When you come back from printing, the portal is still where you left it, with your list and your search.
 - **A list of renewals** is read when it is open on the screen. The app does not sign in behind your back, so it cannot fetch lists while the portal is closed.
 
 ## Your own Google Sheet

@@ -148,12 +148,18 @@ class WorldTest {
         assertTrue("each has a last day, an amount and a folder", taken.all { it.end != null && it.amount > 0 && it.client.isNotEmpty() })
         assertEquals("a customer who is known keeps the one folder", 1, checkNotNull(store.state.value).clients.count { it.name == "Mathew Varghese" })
 
+        val lists = runBlocking { world() }.int("lists")
         download("Download policy", "43-portal-policy")
         walk.tap("Open its page in the hub")
         walk.wait("How far is the renewal?")
         walk.waitFor("Print or send the policy")
         walk.shot("44-portal-policy-page")
         hub.back()
+        // Whoever comes back from a policy finds the list as it was. The portal is not asked again, and the policy does not come a second time.
+        waitOnPage("the list", "document.body.innerText.indexOf('Mathew Varghese') >= 0")
+        Thread.sleep(2_000)
+        assertEquals("the page went on living", lists, runBlocking { world() }.int("lists"))
+        assertFalse("nothing arrives twice", walk.shows("The policy is ready to print"))
 
         tapOnPage("Sign out")
         walk.wait("Login filled in", 60)

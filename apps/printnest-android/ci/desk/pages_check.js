@@ -66,5 +66,9 @@ const server = https.createServer({ key: fs.readFileSync(at('k.pem')), cert: fs.
   file = await hold('https://localhost:8444/plain.pdf'); assert.deepEqual([file.how, file.text], ['link', '%PDF plain true']);
   assert.equal((await hold('https://localhost:8444/missing')).n, -1); console.log('ok    an ordinary file with the session of the page, and an honest answer when there is none');
   await p.click('#plain'); await pause(300); assert.equal(await run('watch'), '', 'an ordinary link is left to the browser'); assert.equal(downloads.length, 1); console.log('ok    ordinary links work as before');
+  // Before 2020 no web engine said which button had sent a form. Phones with Android 8 can still have such a one.
+  const old = await b.newContext({ ignoreHTTPSErrors: true }), q = await old.newPage(); await old.addInitScript(() => Object.defineProperty(SubmitEvent.prototype, 'submitter', { get: () => undefined }));
+  await q.goto('https://localhost:8444/login'); await q.goto('https://localhost:8444/files'); await q.evaluate((s) => (0, eval)(s), scripts.watch); await q.click('#form');
+  assert.equal(await q.evaluate(() => [...window.__sent.data].map((x) => x.join('=')).join('&')), 'policy=AB 12&what=pdf'); console.log('ok    the button of a form is known to old web engines too');
   assert.deepEqual(errors, []); await b.close(); server.close(); fs.rmSync(tmp, { recursive: true }); console.log('PAGES CHECK PASSED');
 })().catch((e) => { console.log('PAGES CHECK FAILED', e.stack); process.exit(1); });

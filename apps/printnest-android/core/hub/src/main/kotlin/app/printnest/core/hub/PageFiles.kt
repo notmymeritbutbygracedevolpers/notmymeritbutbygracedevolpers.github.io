@@ -33,7 +33,10 @@ object PageFiles {
             top.__sent = { to: f.action, post: (f.method || '').toLowerCase() === 'post', files: f.enctype === 'multipart/form-data', data: d };
           } catch (e) { top.__sent = null; }
         };
-        doc.addEventListener('submit', function (e) { keep(e.target, e.submitter); }, true);
+        // Web engines from before 2020 do not say which button has sent a form. It is the one that was pressed last.
+        var pressed = null;
+        doc.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('button,input'); pressed = b && b.form ? b : null; }, true);
+        doc.addEventListener('submit', function (e) { keep(e.target, e.submitter || (pressed && pressed.form === e.target ? pressed : null)); }, true);
         var form = w.HTMLFormElement.prototype, send = form.submit;
         form.submit = function () { keep(this); return send.apply(this, arguments); };
         var make = w.URL.createObjectURL;

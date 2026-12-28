@@ -35,7 +35,7 @@ adb logcat -v time > "$OUT/logcat.txt" &
 
 once() { # name, class, extra arguments
   local name=$1 class=$2; shift 2
-  timeout 1500 adb shell am instrument -w "$@" -e class "app.printnest.$class" "$APP.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/$name.txt"
+  timeout 1000 adb shell am instrument -w "$@" -e class "app.printnest.$class" "$APP.test/androidx.test.runner.AndroidJUnitRunner" | tee "$OUT/$name.txt"
   grep -q "^OK (" "$OUT/$name.txt"
 }
 

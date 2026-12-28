@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
+import android.content.MutableContextWrapper
 import android.net.Uri
 import android.net.http.SslError
 import android.view.View
@@ -169,6 +169,41 @@ class PortalViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { _state.update { it.copy(portal = Portals.find(id) ?: Portals.own(prefs.pages.first()).firstOrNull { p -> p.id == id } ?: Portal(id, id, "")) } }
+    }
+
+    /**
+     * The page of the portal. It goes on living while a policy is looked at or printed, so the list that was searched for is
+     * still there when the user comes back, and nobody has to sign in again. It ends together with the screen of the portal, and
+     * [rest] takes the screen away from it.
+     */
+    @SuppressLint("StaticFieldLeak")
+    var living: WebView? = null
+        private set
+
+    fun shown(web: WebView) {
+        living = web
+    }
+
+    /** Another page of the app is on the screen now. */
+    fun rest(web: WebView) {
+        if (web !== living) return web.destroy()
+        web.onPause()
+        web.lend(context)
+    }
+
+    /** Android has ended the process that draws the page. Such a page cannot be used any more. */
+    fun lost(web: WebView) {
+        if (living === web) living = null
+        if (!web.isAttachedToWindow) web.destroy()
+    }
+
+    override fun onCleared() {
+        living?.run {
+            stopLoading()
+            leave()
+            destroy()
+        }
+        living = null
     }
 
     private var watching: Job? = null
@@ -434,8 +469,8 @@ fun PortalScreen(links: HubLinks, at: Int, viewModel: PortalViewModel = hiltView
             },
         ) {
             if (failure == null || web != null) Page(
-                url, wide, onCreated = { web = it }, onProgress = { progress = it }, onPage = { address, back -> url = address; canGoBack = back }, onLoaded = viewModel::watch, onFailure = { failure = it },
-                onGone = { web = null; canGoBack = false; failure = it }, onFile = viewModel::fetch, onPick = { back, kinds -> picking?.onReceiveValue(null); picking = back; try { files.launch(kinds) } catch (_: ActivityNotFoundException) { back.onReceiveValue(null); picking = null } },
+                viewModel, url, wide, onCreated = { web = it; progress = it.progress; canGoBack = it.canGoBack() }, onProgress = { progress = it }, onPage = { address, back -> url = address; canGoBack = back }, onFailure = { address, reason -> url = address; failure = reason },
+                onGone = { web = null; canGoBack = false; failure = it }, onPick = { back, kinds -> picking?.onReceiveValue(null); picking = back; try { files.launch(kinds) } catch (_: ActivityNotFoundException) { back.onReceiveValue(null); picking = null } },
             )
             failure?.let { reason -> Surface(Modifier.fillMaxSize()) { StateView(Art.PROBLEM, stringResource(R.string.hub_page_did_not_load), reason, action = stringResource(R.string.hub_try_again), onAction = { failure = null; web?.loadUrl(url) }) } }
             if (state.busy) Surface(Modifier.align(Alignment.Center), shape = MaterialTheme.shapes.large, shadowElevation = 8.dp) {
@@ -488,8 +523,8 @@ private val HANDED = setOf("upi", "tez", "gpay", "phonepe", "paytmmp", "credpay"
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun Page(
-    start: String, wide: Boolean, onCreated: (WebView) -> Unit, onProgress: (Int) -> Unit, onPage: (String, Boolean) -> Unit, onLoaded: (WebView) -> Unit, onFailure: (String) -> Unit, onGone: (String) -> Unit,
-    onFile: (WebView, String, String, String, String) -> Unit, onPick: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
+    viewModel: PortalViewModel, start: String, wide: Boolean, onCreated: (WebView) -> Unit, onProgress: (Int) -> Unit, onPage: (String, Boolean) -> Unit, onFailure: (String, String) -> Unit, onGone: (String) -> Unit,
+    onPick: (ValueCallback<Array<Uri>>, Array<String>) -> Unit,
 ) {
     val noEngine = stringResource(R.string.hub_android_updating_its_web_engine)
     val outOfMemory = stringResource(R.string.hub_page_needed_more_memory_than)
@@ -497,7 +532,12 @@ private fun Page(
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
-            WebPdf.newWebView(context)?.apply {
+            val old = viewModel.living?.apply {
+                leave()
+                lend(context)
+                onResume()
+            }
+            val web = old ?: WebPdf.newWebView(MutableContextWrapper(context))?.apply {
                 layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
                 settings.apply {
                     javaScriptEnabled = true
@@ -511,6 +551,9 @@ private fun Page(
                     displayZoomControls = false
                 }
                 shape(wide)
+            }
+            // The screen may be another one than the last time, so the page tells everything to this one from now on.
+            web?.apply {
                 webChromeClient = object : WebChromeClient() {
                     override fun onProgressChanged(view: WebView, newProgress: Int) = onProgress(newProgress)
                     override fun onShowFileChooser(view: WebView, back: ValueCallback<Array<Uri>>, wanted: FileChooserParams): Boolean {
@@ -520,25 +563,40 @@ private fun Page(
                 }
                 webViewClient = object : WebViewClient() {
                     /** Android ended the process that draws the page. Without this answer it would end the whole app as well. */
-                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = true.also { onGone(outOfMemory) }
+                    override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                        viewModel.lost(view)
+                        onGone(outOfMemory)
+                        return true
+                    }
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = if (request.url.scheme in setOf("http", "https", "about", "blob", "data")) false else !request.isForMainFrame || !(request.hasGesture() || request.isRedirect) || view.context.hand(request.url)
-                    override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) = onPage(url, view.canGoBack())
+                    /** Only a page that has really opened counts. Old web engines also announce a download as a new page, and take it back without a word. */
                     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) = onPage(url, view.canGoBack())
-                    override fun onPageFinished(view: WebView, url: String) = onLoaded(view)
+                    override fun onPageFinished(view: WebView, url: String) = viewModel.watch(view)
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                        if (request.isForMainFrame && request.url.scheme in setOf("http", "https")) onFailure(error.description.toString())
+                        if (request.isForMainFrame && request.url.scheme in setOf("http", "https")) onFailure(request.url.toString(), error.description.toString())
                     }
                     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
                         handler.cancel()
-                        if (error.url == view.url || view.url == null) onFailure(unsafe)
+                        if (error.url == view.url || view.url == null) onFailure(error.url, unsafe)
                     }
                 }
-                setDownloadListener { address, agent, disposition, mime, _ -> onFile(this, address, agent.orEmpty(), disposition.orEmpty(), mime.orEmpty()) }
+                setDownloadListener { address, agent, disposition, mime, _ -> viewModel.fetch(this, address, agent.orEmpty(), disposition.orEmpty(), mime.orEmpty()) }
+                viewModel.shown(this)
                 onCreated(this)
-                loadUrl(start)
+                if (old == null) loadUrl(start)
             } ?: View(context).also { onGone(noEngine) }
         },
-        onRelease = { (it as? WebView)?.destroy() },
+        onRelease = { (it as? WebView)?.let(viewModel::rest) },
     )
+}
+
+/** Takes the page out of the screen that has shown it last. */
+private fun WebView.leave() {
+    (parent as? ViewGroup)?.removeView(this)
+}
+
+/** A page that outlives its screen must not hold on to it, but it needs the one that shows it, for example to open a list of choices. */
+private fun WebView.lend(to: Context) {
+    (context as? MutableContextWrapper)?.baseContext = to
 }
 
