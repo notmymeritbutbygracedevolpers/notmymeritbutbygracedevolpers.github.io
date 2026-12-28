@@ -36,12 +36,16 @@ import app.printnest.core.design.Ornament
 import app.printnest.core.design.Passports
 import app.printnest.core.design.PhotoItem
 import app.printnest.core.design.PhotoShape
+import app.printnest.core.design.PictureItem
 import app.printnest.core.design.Post
 import app.printnest.core.design.PostStyle
+import app.printnest.core.design.RealKind
+import app.printnest.core.design.Reals
 import app.printnest.core.design.Sheet
 import app.printnest.core.design.Sheets
 import app.printnest.core.design.Side
 import app.printnest.core.design.TextItem
+import app.printnest.core.design.TextStyles
 import app.printnest.core.model.PageLook
 import app.printnest.render.ImageTools
 import app.printnest.render.PdfPages
@@ -162,7 +166,7 @@ class DesignsTest {
         walk.tap("Create")
         walk.tap("Funeral cards")
         walk.tap(Memorials.ALL[0].label)
-        walk.wait("Drawing", 60)
+        walk.wait("Elements", 60)
         // The newest one in the list is the one on the screen.
         val id = runBlocking { store.list().first().id }
         val start = checkNotNull(runBlocking { store.load(id) })
@@ -175,12 +179,16 @@ class DesignsTest {
         Espresso.closeSoftKeyboard()
         val row = start.pages[0].items.filter { it is TextItem && it.role.isNotEmpty() }.indexOfFirst { it.id == first.id }
         step("the text", id, { press("Letters and colour", row) }) { it.name().text == "THOMAS" }
-        step("another font", id, { walk.tap(Face.OSWALD.label) }) { it.name().look.face == Face.OSWALD }
-        step("a larger size", id, { press("More: Size, mm") }) { it.name().look.size > first.look.size }
-        step("another colour", id, { press("Colour", 5) }) { it.name().look.paint != first.look.paint }
-        step("to the left", id, { walk.tap("Left") }) { it.name().look.align == Side.START }
+        val style = TextStyles.ALL.first { !it.isOn(first.look) }
+        step("another style", id, { walk.tap("Style"); press(style.label) }) { style.isOn(it.name().look) }
+        step("another font", id, { walk.tap("Letters"); press(Face.OSWALD.label) }) { it.name().look.face == Face.OSWALD }
+        step("a larger size", id, { walk.tap("Size"); press("More: Size, mm") }) { it.name().look.size > first.look.size }
         step("more room between the lines", id, { press("More: Between the lines, %") }) { it.name().look.line > first.look.line }
-        step("capital letters", id, { walk.tap("Capital letters") }) { it.name().look.capitals != first.look.capitals }
+        val paint = checkNotNull(runBlocking { store.load(id) }).name().look.paint
+        step("another colour", id, { walk.tap("Colour"); press("Colour", 5) }) { it.name().look.paint != paint }
+        step("a rim around the letters", id, { walk.tap("Rim, shadow"); press("More: Rim, % of the size") }) { it.name().look.outlineWidth > 0f }
+        step("to the left", id, { walk.tap("Place"); walk.tap("Text left") }) { it.name().look.align == Side.START }
+        step("capital letters", id, { walk.tap("Words"); walk.tap("Capital letters") }) { it.name().look.capitals != first.look.capitals }
         step("a copy", id, { walk.tap("Copy") }) { it.count() == more + 1 }
         step("deleting the copy", id, { walk.tap("Delete") }) { it.count() == more }
         step("back", id, { press("Undo") }) { it.count() == more + 1 }
@@ -202,7 +210,7 @@ class DesignsTest {
             app.waitForIdle()
         }) { it.name().frame.angle in 80f..100f }
         walk.shot("12-pulled")
-        step("straight again", id, { walk.tap("Straight") }) { it.name().frame.angle == 0f }
+        step("straight again", id, { walk.tap("Place"); walk.tap("Straight") }) { it.name().frame.angle == 0f }
         step("the middle", id, { walk.tap("Middle") }) { abs(it.name().frame.cx - it.width / 2) < 0.1f }
         walk.tap("Done")
         // A tap on the page picks what is there.
@@ -210,20 +218,39 @@ class DesignsTest {
         walk.wait("To the front")
         walk.tap("Done")
 
-        step("another background", id, { walk.tap("Background"); press("Colour", 4) }) { it.pages[0].paper != start.pages[0].paper }
-        walk.tap("Background")
-        step("a new text", id, { walk.tap("Text") }) { it.count() == more + 1 }
+        // Real frames, flowers and papers, as they come with the app.
+        fun Design.photo() = pages[0].items.first { it is PhotoItem } as PhotoItem
+        val frame = Reals.kind(RealKind.FRAME).first { it.name != start.photo().rim?.picture }
+        step("another frame around the photo", id, { app.onAllNodes(hasText("best with", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick); walk.tap("Frame"); press(frame.label) }) { it.photo().rim?.picture == frame.name }
+        walk.shot("13-another-frame")
         walk.tap("Done")
-        step("a drawing", id, { walk.tap("Drawing"); walk.wait("Add a drawing"); walk.tap(Ornament.entries.first().label) }) { it.count() == more + 2 && it.pages[0].items.last() is ArtItem }
+        val flower = Reals.kind(RealKind.FLOWERS).first()
+        step("a flower", id, { walk.tap("Elements"); walk.tap("Flowers"); walk.tap(flower.label) }) { d -> d.count() == more + 1 && (d.pages[0].items.last() as? PictureItem)?.picture == flower.name }
+        step("the flower in another colour", id, { walk.tap("Colour"); press("More: Turn the colours") }) { (it.pages[0].items.last() as PictureItem).hue != 0 }
+        step("without the flower", id, { walk.tap("Delete") }) { it.count() == more }
+        val paper = Reals.kind(RealKind.PAPER).first()
+        step("a real paper behind everything", id, { walk.tap("Background"); press(paper.label) }) { d -> d.pages[0].items.any { it is PictureItem && it.cover && it.picture == paper.name } }
+        step("no paper again", id, { walk.tap("No picture") }) { d -> d.pages[0].items.none { it is PictureItem && it.cover } }
+        step("another background", id, { press("Colour", 4) }) { it.pages[0].paper != start.pages[0].paper }
+        val now = checkNotNull(runBlocking { store.load(id) }).count()
+        step("a new text", id, { walk.tap("Text"); walk.tap("Add text") }) { it.count() == now + 1 }
+        walk.tap("Done")
+        step("a drawing", id, { walk.tap("Elements"); walk.tap("Drawings"); walk.tap(Ornament.entries.first().label) }) { it.count() == now + 2 && it.pages[0].items.last() is ArtItem }
         step("behind the others", id, { walk.tap("To the back") }) { it.pages[0].items.last() !is ArtItem }
         walk.tap("Done")
-        step("a code", id, { walk.tap("Code") }) { it.pages[0].items.last() is CodeItem }
+        step("a code", id, { walk.tap("Shapes, lines, codes"); walk.tap("Code") }) { it.pages[0].items.last() is CodeItem }
         step("what the code says", id, { app.onAllNodes(hasText("https://") and hasSetTextAction()).onFirst().performTextReplacement("PRINTNEST"); Espresso.closeSoftKeyboard() }) { (it.pages[0].items.last() as CodeItem).text == "PRINTNEST" }
         step("a barcode", id, { walk.tap(CodeShape.entries.last().label) }) { (it.pages[0].items.last() as CodeItem).code == CodeShape.entries.last() }
         walk.shot("13-with-everything")
         walk.tap("Done")
-        step("a second page", id, { walk.tap("Copy page") }) { it.pages.size == 2 }
+        walk.tap("Layers")
+        walk.shot("13-layers")
+        val upper = checkNotNull(runBlocking { store.load(id) }).pages[0].items.last().id
+        step("one layer down", id, { press("Down") }) { it.pages[0].items.last().id != upper }
+        step("a hidden layer", id, { press("Hide") }) { it.pages[0].items.last().opacity == 0f }
+        step("a second page", id, { walk.tap("Pages"); walk.tap("Copy page") }) { it.pages.size == 2 }
         step("without it", id, { walk.tap("Delete page") }) { it.pages.size == 1 }
+        walk.tap("Fill in")
         // A change that is only a moment old survives when the page is left at once.
         app.onAllNodes(hasText("THOMAS") and hasSetTextAction()).onFirst().performTextReplacement("THOMAS JOSEPH")
         // The text field hands its letters on with the next picture on the screen. No finger is faster than that.
@@ -267,7 +294,7 @@ class DesignsTest {
         app.onAllNodes(hasText("To: name and address") and hasSetTextAction()).onFirst().performTextReplacement("SUNIL JOSE\nMundakayam")
         Espresso.closeSoftKeyboard()
         walk.tap(PostStyle.entries.first().label)
-        walk.wait("Drawing", 60)
+        walk.wait("Elements", 60)
         val id = runBlocking { store.list().first().id }
         val words = checkNotNull(runBlocking { store.load(id) }).pages.single().items.filterIsInstance<TextItem>().map { it.text }
         assertTrue("$words", words.any { "SUNIL JOSE" in it })
@@ -282,13 +309,14 @@ class DesignsTest {
         walk.tap("Create")
         walk.tap("Passport photos")
         walk.tap("Choose the photo")
+        walk.tap("From your photos")
         walk.takePhotos(1)
         walk.wait("Pull the edges or the corners", 60)
         // The photo is seen turned at once, and the cut stays upright.
         walk.tap("Turn")
         walk.shot("14-passport-cut")
         walk.tap("Done")
-        walk.wait("Drawing", 60)
+        walk.wait("Elements", 60)
         val id = runBlocking { store.list().first().id }
         fun Design.places() = pages.flatMap { it.items }.filterIsInstance<PhotoItem>()
         val start = checkNotNull(runBlocking { store.load(id) }).places()
@@ -296,11 +324,11 @@ class DesignsTest {
         assertTrue("every place has the photo", start.all { it.photo.isNotEmpty() && it.photo == start[0].photo })
         assertEquals("the photo has the shape of a passport photo", Passports.SIZES[0].let { it.width / it.height }, ImageTools.ratio(store.photo(id, start[0].photo)), 0.02f)
         app.onAllNodes(hasText("best with", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
-        step("a border on all of them", id, { press("More: Border, mm") }) { d -> d.places().all { it.borderWidth > 0 } }
-        walk.tap("Filters, plain paper")
+        step("a border on all of them", id, { walk.tap("Frame"); press("More: Border, mm") }) { d -> d.places().all { it.borderWidth > 0 } }
+        walk.tap("Filters")
         step("another look", id, { walk.tap(PageLook.AUTO.label) }) { d -> d.places().all { it.photo != start[0].photo } }
         walk.tap("Change all copies together")
-        step("one of them alone", id, { walk.tap(PhotoShape.ROUND.label) }) { d -> d.places().count { it.shape != start[0].shape } == 1 }
+        step("one of them alone", id, { walk.tap("Frame"); walk.tap(PhotoShape.ROUND.label) }) { d -> d.places().count { it.shape != start[0].shape } == 1 }
         walk.shot("15-passport-sheet")
         walk.tap("Print")
         walk.wait(PREVIEW, 60)
@@ -334,7 +362,7 @@ class DesignsTest {
         back()
         gallery("Funeral cards", "Upright", "08-memorials")
         walk.tap(Memorials.ALL[0].label)
-        walk.wait("Drawing", 60)
+        walk.wait("Elements", 60)
         Thread.sleep(2_000)
         walk.shot("09-memorial-editor")
         val name = Memorials.ALL[0].on(Sheets.CARD_4X6).pages[0].items.filterIsInstance<TextItem>().first { it.role.contains("name", ignoreCase = true) }

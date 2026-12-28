@@ -35,7 +35,8 @@ object Sync {
         is Line -> Tables.LINES
     }
 
-    private fun row(record: Kept): Map<String, String> = when (record) {
+    /** The cells of a record by the names of their columns. */
+    fun row(record: Kept): Map<String, String> = when (record) {
         is Client -> Tables.CLIENTS.row(record)
         is Contract -> Tables.POLICIES.row(record)
         is Paper -> Tables.PAPERS.row(record)

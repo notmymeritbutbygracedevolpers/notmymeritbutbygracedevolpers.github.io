@@ -64,6 +64,7 @@ class FilesTest {
         walk.wait("Choose photos")
         walk.shot("35-photo-page-empty")
         walk.tap("Choose photos")
+        walk.tap("From your photos")
         walk.takePhotos(2, "36-android-photos")
         walk.waitForName("Page 1 of 1, 2 photos", 60)
     }

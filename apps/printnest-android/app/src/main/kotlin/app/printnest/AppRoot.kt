@@ -85,9 +85,11 @@ import app.printnest.core.ui.LocalCramped
 import app.printnest.core.ui.LocalEdge
 import app.printnest.core.ui.LocalExtras
 import app.printnest.core.ui.LocalSideways
+import app.printnest.core.ui.LocalTabBack
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.halftone
 import app.printnest.core.ui.lowAndWide
+import app.printnest.feature.campus.CampusScreen
 import app.printnest.feature.cover.CoverScreen
 import app.printnest.feature.design.EditorScreen
 import app.printnest.feature.design.GalleryScreen
@@ -113,6 +115,7 @@ import app.printnest.feature.templates.MakerScreen
 import app.printnest.feature.tools.ToolsScreen
 import app.printnest.feature.viewer.ViewerScreen
 import app.printnest.feature.web.WebScreen
+import app.printnest.feature.widgets.WidgetsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.printnest.core.ui.R as Ui
 
@@ -129,31 +132,42 @@ private fun SystemIcons(onDark: Boolean) {
     }
 }
 
-private class Tab(val route: String, val label: String, val icon: Int, val filled: Int)
+/** A page that has its place in the bar at the bottom. */
+internal class Tab(val route: String, val label: String, val icon: Int, val filled: Int)
+
+/** What the frame gives to the pages of an edition: the room that they have, and the ways to all other pages. */
+internal class Ways(val padding: PaddingValues, val back: () -> Unit, val preview: (String) -> Unit, val design: (String) -> Unit, val go: (String) -> Unit)
 
 @Composable
-fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: MutableStateFlow<String?>, onWelcomed: () -> Unit) {
+fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: MutableStateFlow<String?>, door: MutableStateFlow<String?>, onWelcomed: () -> Unit) {
     val uris by shared.collectAsStateWithLifecycle()
     val said by words.collectAsStateWithLifecycle()
+    val page by door.collectAsStateWithLifecycle()
     val arrived = uris.isNotEmpty() || said != null
     // A shared file goes straight to its preview. The welcome can wait until the app is opened by itself.
     var openedWithFile by rememberSaveable { mutableStateOf(false) }
-    if (arrived && !openedWithFile) openedWithFile = true
+    if ((arrived || page != null) && !openedWithFile) openedWithFile = true
     if (!welcomed && !openedWithFile) {
-        Welcome(onWelcomed)
+        SystemIcons(onDark = true)
+        Edition.Welcome(onWelcomed)
         return
     }
     SystemIcons(onDark = LocalExtras.current.dark)
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
-    val tabs = listOf(
-        Tab("home", stringResource(R.string.app_home), Ui.drawable.ic_home, Ui.drawable.ic_home_fill), Tab("create", stringResource(R.string.app_create), Ui.drawable.ic_dashboard, Ui.drawable.ic_dashboard_fill),
-        Tab("printers", stringResource(R.string.app_printers), Ui.drawable.ic_print, Ui.drawable.ic_print_fill), Tab("queue", stringResource(R.string.app_queue), Ui.drawable.ic_history, Ui.drawable.ic_history_fill),
-    )
+    val tabs = Edition.tabs()
     val onTab = tabs.any { it.route == route }
     // Home opens what other apps share, so a file that arrives on another screen leads there first.
-    LaunchedEffect(arrived, route) { if (arrived && route != null && route != "home") nav.popBackStack("home", false) }
+    LaunchedEffect(arrived, route) { if (arrived && route != null && route != "home" && !nav.popBackStack("home", false)) nav.tab("home") }
+    // A notice or a widget leads to one page. The arrow there goes back to the first page.
+    LaunchedEffect(page, route) {
+        val wanted = page
+        if (wanted != null && route != null) {
+            door.value = null
+            routeOf(wanted)?.let { to -> nav.popBackStack(Edition.START, false); nav.go(to, tabs) }
+        }
+    }
     val edge = remember { mutableStateOf<Color?>(null) }
     Surface(Modifier.fillMaxSize(), color = edge.value ?: MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         // The window says how the phone is held. It is measured before the keyboard takes its part.
@@ -171,7 +185,7 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
                 CompositionLocalProvider(LocalSideways provides low, LocalCramped provides (low && typing), LocalEdge provides edge) {
                     Row(Modifier.fillMaxSize()) {
                         if (wide && onTab) SideRail(tabs, route) { nav.tab(it) }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, padding, shared, uris, words, said) }
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, tabs, padding, shared, uris, words, said) }
                     }
                 }
                 if (!wide && onTab) {
@@ -194,13 +208,15 @@ private fun Mishap(error: PrintError, onSeen: () -> Unit) = AlertDialog(
 )
 
 private fun NavHostController.tab(route: String) = navigate(route) {
-    popUpTo("home") { saveState = true }
+    popUpTo(Edition.START) { saveState = true }
     launchSingleTop = true
     restoreState = true
 }
 
 /** A quick second tap finds the page on top already, and does not open it twice. */
 private fun NavHostController.open(route: String) = navigate(route) { launchSingleTop = true }
+
+private fun NavHostController.go(route: String, tabs: List<Tab>) = if (tabs.any { it.route == route }) tab(route) else open(route)
 
 @Composable
 private fun FloatingBar(tabs: List<Tab>, current: String?, modifier: Modifier, onPick: (String) -> Unit) {
@@ -229,7 +245,7 @@ private fun TabItem(tab: Tab, selected: Boolean, modifier: Modifier, onPick: (St
 }
 
 @Composable
-private fun Screens(nav: NavHostController, padding: PaddingValues, shared: MutableStateFlow<List<Uri>>, uris: List<Uri>, words: MutableStateFlow<String?>, said: String?) {
+private fun Screens(nav: NavHostController, tabs: List<Tab>, padding: PaddingValues, shared: MutableStateFlow<List<Uri>>, uris: List<Uri>, words: MutableStateFlow<String?>, said: String?) {
     // The arrow works once. A quick second tap would close the page below as well, and in the end leave the app empty.
     val back: () -> Unit = { if (nav.currentBackStackEntry?.lifecycle?.currentState == Lifecycle.State.RESUMED && nav.previousBackStackEntry != null) nav.popBackStack() }
     val preview: (String) -> Unit = { nav.open("preview/$it") }
@@ -240,45 +256,52 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
     val design: (String) -> Unit = { nav.open("design/$it") }
     val usb: () -> Unit = { nav.open("usb") }
     val queue: () -> Unit = {
-        nav.popBackStack("home", false)
-        nav.tab("queue")
+        nav.popBackStack(Edition.START, false)
+        nav.go("queue", tabs)
     }
+    val home: () -> Unit = { if (!nav.popBackStack("home", false)) nav.tab("home") }
+    val ways = Ways(padding, back, preview, design) { name -> routeOf(name)?.let { nav.go(it, tabs) } }
+    // What is a tab in one edition is an ordinary page with an arrow in the other.
+    val page: @Composable (String, @Composable () -> Unit) -> Unit = { route, content -> CompositionLocalProvider(LocalTabBack provides if (tabs.any { it.route == route }) null else back, content = content) }
     val id = listOf(navArgument("id") { type = NavType.StringType })
     NavHost(
-        nav, "home", Modifier.fillMaxSize(),
+        nav, Edition.START, Modifier.fillMaxSize(),
         enterTransition = { slideInHorizontally { it / 8 } + fadeIn() }, exitTransition = { fadeOut() }, popEnterTransition = { fadeIn() }, popExitTransition = { slideOutHorizontally { it / 8 } + fadeOut() },
     ) {
         composable("home") {
-            val home: HomeViewModel = hiltViewModel()
+            val model: HomeViewModel = hiltViewModel()
             LaunchedEffect(uris) {
                 if (uris.isNotEmpty()) {
                     shared.value = emptyList()
-                    home.open(uris)
+                    model.open(uris)
                 }
             }
             LaunchedEffect(said) {
                 said?.let { text ->
                     words.value = null
-                    if (isAddress(text)) nav.open("web?address=${Uri.encode(text.trim())}") else home.note(text, NOTE_PT)
+                    if (isAddress(text)) nav.open("web?address=${Uri.encode(text.trim())}") else model.note(text, NOTE_PT)
                 }
             }
             val links = HomeLinks(
                 document = preview, addPrinter = { nav.open("add") }, printer = { nav.open("printer/$it") }, scan = { nav.open("scan") }, web = { nav.open("web") },
-                tools = { nav.open("tools") }, run = { nav.open("run") }, cover = { nav.open("cover") }, create = create, photos = photos, files = { nav.open("files") }, pdfs = { nav.open("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.open("settings") }, magnifier = { nav.open("magnifier") },
+                tools = { nav.open("tools") }, run = { nav.open("run") }, cover = { nav.open("cover") }, create = create, photos = photos, files = { nav.open("files") }, pdfs = { nav.open("files?show=pdf") }, usb = usb, queue = queue, settings = { nav.open("settings") }, magnifier = { nav.open("magnifier") }, campus = { nav.open("campus") }, widgets = { nav.open("widgets") }, others = Edition.others(ways),
             )
-            HomeScreen(links, padding, home)
+            HomeScreen(links, padding, model)
         }
-        composable("create") { CreateScreen(padding, photos, create) }
+        with(Edition) { pages(ways) }
+        composable("create") { page("create") { CreateScreen(padding, photos, create) } }
         composable("photos") { PhotosScreen(back, preview, design) }
         composable("magnifier") { MagnifierScreen(back) }
+        composable("widgets") { WidgetsScreen(back) }
+        composable("campus") { CampusScreen(back, { ids -> preview(ids.joinToString(",")) }) }
         composable("files?show={show}", listOf(navArgument("show") { type = NavType.StringType; defaultValue = "" })) { FilesScreen(it.arguments?.getString("show") == "pdf", back, preview, photos) }
         composable("usb") { UsbScreen(back, { nav.open("add") }, queue) }
-        composable("printers") { PrintersScreen(padding, { nav.open("add") }, { nav.open("printer/$it") }) }
-        composable("queue") { HistoryScreen(padding, { nav.tab("home") }) }
-        composable("preview/{id}", id) {
-            PreviewScreen(PreviewLinks(back, { nav.open("add") }, { nav.popBackStack("home", false); nav.open("run") }, photos, cover, view))
+        composable("printers") { page("printers") { PrintersScreen(padding, { nav.open("add") }, { nav.open("printer/$it") }) } }
+        composable("queue") { page("queue") { HistoryScreen(padding, home) } }
+        composable("preview/{id}?then={then}", id + navArgument("then") { type = NavType.StringType; defaultValue = "" }) {
+            PreviewScreen(PreviewLinks(back, { nav.open("add") }, { nav.popBackStack(Edition.START, false); nav.open("run") }, photos, cover, view))
         }
-        composable("run") { RunScreen({ nav.popBackStack("home", false) }, queue, cover) }
+        composable("run") { RunScreen(home, queue, cover) }
         composable("cover?document={document}", listOf(navArgument("document") { type = NavType.StringType; defaultValue = "" })) { CoverScreen(back, preview, { nav.open("add") }) }
         composable("view/{id}?mode={mode}", id + navArgument("mode") { type = NavType.StringType; defaultValue = "" }) { ViewerScreen(back, preview, { next -> nav.popBackStack(); view(next) }, cover) }
         composable("add") { AddPrinterScreen(back, onAdded = { nav.popBackStack("add", true) }, onUsb = usb) }
@@ -289,21 +312,41 @@ private fun Screens(nav: NavHostController, padding: PaddingValues, shared: Muta
         composable("designs/{kind}", listOf(navArgument("kind") { type = NavType.StringType })) { GalleryScreen(back, design) }
         composable("design/{id}", id) { EditorScreen(back, preview) }
         composable("make/{type}", listOf(navArgument("type") { type = NavType.StringType })) { MakerScreen(back, preview) }
-        composable("settings") { SettingsScreen(back, { nav.open("page/$it") }, BuildConfig.VERSION_NAME) }
+        composable("settings") { SettingsScreen(back, { nav.open("page/$it") }, { nav.open("widgets") }, BuildConfig.VERSION_NAME) }
         composable("page/{name}", listOf(navArgument("name") { type = NavType.StringType })) { TextPageScreen(it.arguments?.getString("name").orEmpty(), back) }
     }
 }
 
 private const val NOTE_PT = 12f
 
+/** The page behind a name from a notice or a widget. Other apps can send such names too, so what is not known leads nowhere. */
+private fun routeOf(name: String): String? {
+    val what = name.substringBefore('/')
+    val which = name.substringAfter('/', "")
+    Edition.route(what, which)?.let { return it }
+    if (which.isEmpty()) return when (what) {
+        in PAGES -> what
+        "pdfs" -> "files?show=pdf"
+        else -> null
+    }
+    return when (what) {
+        "preview" -> "preview/$which"
+        "send" -> "preview/$which?then=send"
+        "cover" -> "cover?document=$which"
+        "make" -> if (Kind.entries.any { it.id == which }) "designs/$which" else null
+        else -> null
+    }
+}
+
+private val PAGES = setOf("home", "create", "printers", "queue", "scan", "photos", "magnifier", "widgets", "campus", "tools", "web", "usb", "run", "files", "settings", "cover", "add")
+
 /** A link that is shared from a browser opens as a page. Everything else is printed as the words that it is. */
 private fun isAddress(text: String): Boolean = text.trim().let { (it.startsWith("https://") || it.startsWith("http://")) && it.none(Char::isWhitespace) }
 
 /** Shown once. One screen, one button. The dark picture reaches under the clock, so the system icons turn white here. */
 @Composable
-private fun Welcome(onDone: () -> Unit) {
+internal fun FirstPage(onDone: () -> Unit) {
     val extras = LocalExtras.current
-    SystemIcons(onDark = true)
     Box(Modifier.fillMaxSize().background(extras.hero).halftone(lerp(extras.hero, Inks.Cyan, 0.5f), 18.dp).halftone(lerp(extras.hero, Inks.Magenta, 0.6f), 18.dp, fromRight = false, strength = 0.6f)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).safeDrawingPadding().padding(28.dp),

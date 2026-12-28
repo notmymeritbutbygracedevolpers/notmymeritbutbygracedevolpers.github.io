@@ -148,6 +148,9 @@ data class AppSettings(val mode: ThemeMode = ThemeMode.SYSTEM, val color: ThemeC
 /** How messages to customers are written. [paid] stands behind the amount, [sign] at the end, and both are chosen once. */
 data class MessageStyle(val malayalam: Boolean = false, val paid: String = "cash", val sign: String? = null)
 
+/** The print desk of Campus Print: its [page], the [server] behind it, whether new orders are announced, and the time of the newest order that was seen. */
+data class CampusPlace(val page: String = "https://notmymeritbutbygracedevolpers.github.io/", val server: String = "", val watch: Boolean = false, val seen: Long = 0)
+
 private val Context.store: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Singleton
@@ -165,6 +168,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     private val sign = stringPreferencesKey("message_sign")
     private val arrivalsOn = booleanPreferencesKey("arrivals")
     private val looked = longPreferencesKey("arrivals_looked_at")
+    private val campusPage = stringPreferencesKey("campus_page")
+    private val campusServer = stringPreferencesKey("campus_server")
+    private val campusWatch = booleanPreferencesKey("campus_watch")
+    private val campusSeen = longPreferencesKey("campus_seen")
 
     val settings: Flow<AppSettings> = context.store.data.map { p ->
         AppSettings(
@@ -212,6 +219,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     /** Files that are older than this were looked at already. 0 means that the app has never looked. */
     suspend fun lookedAt(): Long = context.store.data.first()[looked] ?: 0
     suspend fun setLookedAt(value: Long) = write { it[looked] = value }
+
+    val campus: Flow<CampusPlace> = context.store.data.map { p -> CampusPlace(p[campusPage] ?: CampusPlace().page, p[campusServer].orEmpty(), p[campusWatch] ?: false, p[campusSeen] ?: 0) }
+    suspend fun setCampus(value: CampusPlace) = write { p ->
+        p[campusPage] = value.page
+        p[campusServer] = value.server
+        p[campusWatch] = value.watch
+        p[campusSeen] = value.seen
+    }
 
     private suspend fun write(change: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         context.store.edit { change(it) }

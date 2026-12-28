@@ -287,4 +287,46 @@ class HubTest {
         assertEquals("9999900011", found[1].phone)
         assertFalse(found[0].contract("x", 1, Source.PORTAL).insurer.isEmpty())
     }
+
+    @Test
+    fun daysThatSomebodyTypesIntoTheSheet() {
+        fun birth(text: String) = Tables.CLIENTS.record(mapOf("id" to "a", "birth" to text))?.birth
+        assertEquals(Day(1975, 8, 15), birth("15/8/1975"))
+        assertEquals(Day(1975, 8, 15), birth("1975-08-15"))
+        assertEquals(Day(2027, 12, 29), birth("29 Dec 2027"))
+        assertEquals(null, birth("31/2/1975"))
+        assertEquals(null, birth("soon"))
+    }
+
+    @Test
+    fun everyRecordCanBeTouchedAndThrownAway() {
+        val all = listOf(Client("a", "Anil"), Contract("b", name = "Anil"), Paper("c", "a"), Task("d", "Call"), Book("e", "NIC"), Line("f", "e", "2026-12"))
+        assertEquals(6, all.map { Sync.table(it).name }.toSet().size)
+        for (r in all) {
+            val gone = r.touched(5, true)
+            assertEquals(r.id, gone.id)
+            assertEquals(5L, gone.changed)
+            assertTrue(gone.gone)
+            assertEquals(r, gone.touched(r.changed, false))
+        }
+    }
+
+    @Test
+    fun theSamePolicyIsFoundAgain() {
+        val old = Contract("a", name = "ANIL VARGHESE", vehicle = "KL-99-A-1234", number = "571300/31/26/6700001", end = Day(2027, 12, 29))
+        val new = Contract("b", name = "Anil Varghese K", vehicle = "KL-99-A-1234", number = "571300/31/26/6700001", end = Day(2027, 12, 29))
+        assertEquals("a", Renewals.twin(new, listOf(old))?.id)
+        assertEquals(null, Renewals.twin(new, listOf(old.copy(gone = true))))
+        assertEquals(null, Renewals.twin(new.copy(number = "571300/31/27/6700009", end = Day(2028, 12, 29)), listOf(old)))
+    }
+
+    @Test
+    fun correctedPricesOfTheCalculatorAreKept() {
+        val usual = MotorRates()
+        assertEquals(usual, MotorRates.read(usual.words()))
+        val new = usual.copy(car = listOf(1000 to 2200L, 1500 to 3600L, MotorRates.ANY to 8200L), tax = 12.4)
+        assertEquals(new, MotorRates.read(new.words()))
+        assertEquals("nonsense changes nothing", usual, MotorRates.read("{\"car\":[[1,2]],\"tax\":-3}"))
+        assertEquals(usual, MotorRates.read(""))
+    }
 }

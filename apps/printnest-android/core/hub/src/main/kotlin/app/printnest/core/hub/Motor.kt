@@ -1,5 +1,7 @@
 package app.printnest.core.hub
 
+import app.printnest.core.design.Bag
+import app.printnest.core.design.Json
 import kotlin.math.roundToLong
 
 enum class Wheels(val label: String) { BIKE("Two-wheeler"), CAR("Private car") }
@@ -25,8 +27,26 @@ data class MotorRates(
     val electricCar: List<Pair<Int, Long>> = listOf(30 to 1780, 65 to 2904, ANY to 6712),
     val ownerAccident: Long = 275, val paidDriver: Long = 50, val tax: Double = 18.0,
 ) {
+    /** The words in which the phone keeps them. */
+    fun words(): String {
+        fun list(l: List<Pair<Int, Long>>) = l.map { (to, price) -> listOf(if (to == ANY) 0 else to, price) }
+        return Json.write(mapOf("bike" to list(bike), "car" to list(car), "electricBike" to list(electricBike), "electricCar" to list(electricCar), "ownerAccident" to ownerAccident, "paidDriver" to paidDriver, "tax" to tax))
+    }
+
     companion object {
         const val ANY = Int.MAX_VALUE
+
+        /** What is missing or makes no sense stays as it was in the beginning. */
+        fun read(text: String): MotorRates {
+            val usual = MotorRates()
+            val bag = Bag.of(text) ?: return usual
+            fun list(name: String, old: List<Pair<Int, Long>>): List<Pair<Int, Long>> {
+                val new = bag.list(name).mapNotNull { row -> (row as? List<*>)?.takeIf { it.size == 2 }?.let { (to, price) -> ((to as? Number)?.toInt() ?: return@mapNotNull null) to ((price as? Number)?.toLong() ?: return@mapNotNull null) } }.map { (to, price) -> (if (to == 0) ANY else to) to price }
+                return if (new.map { it.first } == old.map { it.first } && new.all { it.second >= 0 }) new else old
+            }
+            fun one(name: String, old: Double) = bag.number(name, old).takeIf { it >= 0 } ?: old
+            return MotorRates(list("bike", usual.bike), list("car", usual.car), list("electricBike", usual.electricBike), list("electricCar", usual.electricCar), one("ownerAccident", usual.ownerAccident.toDouble()).toLong(), one("paidDriver", usual.paidDriver.toDouble()).toLong(), one("tax", usual.tax))
+        }
     }
 }
 

@@ -3,8 +3,10 @@ package app.printnest.render.share
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.PhoneLookup
 import androidx.core.content.ContextCompat
 import app.printnest.core.model.shielded
 import app.printnest.core.policy.Person
@@ -30,6 +32,21 @@ class PhoneBook @Inject constructor(@ApplicationContext private val context: Con
         known = withContext(Dispatchers.IO) { read() }
         readAt = SystemClock.elapsedRealtime()
         return known
+    }
+
+    /** What leads to the contact with this [number], also after contacts were joined. Empty when nobody has it, or without the permission. */
+    suspend fun key(number: String): String {
+        if (!allowed || number.isBlank()) return ""
+        return withContext(Dispatchers.IO) {
+            try {
+                shielded({ IOException(it) }) {
+                    context.contentResolver.query(Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number)), arrayOf(PhoneLookup.LOOKUP_KEY), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }.orEmpty()
+                }
+            } catch (_: IOException) {
+                // The contacts app does not answer right now. The page offers a new contact instead.
+                ""
+            }
+        }
     }
 
     private fun read(): List<Person> = try {

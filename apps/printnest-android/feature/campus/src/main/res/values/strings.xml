@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="campus_new_one">A new print order</string>
+    <string name="campus_new_many">%1$d new print orders</string>
+    <string name="campus_open">Open</string>
+    <string name="campus_desk">Campus Print</string>
+    <string name="campus_token">Token %1$s</string>
+    <string name="campus_one_file">%1$s: 1 file, %2$s</string>
+    <string name="campus_files">%1$s: %2$d files, %3$s</string>
+    <string name="campus_in_colour">colour</string>
+    <string name="campus_in_mono">black and white</string>
+    <string name="campus_look_again">Look again</string>
+    <string name="campus_sign_out">Sign out</string>
+    <string name="campus_sign_out_print_desk">Sign out of the print desk?</string>
+    <string name="campus_password_forgotten_phone_orders_stay">The password is forgotten on this phone. The orders stay at the desk.</string>
+    <string name="campus_orders_print_desk_right_beside">The orders of your print desk, right beside the printer. Sign in once with the password of the desk. It is kept locked on this phone.</string>
+    <string name="campus_page_print_desk">Page of the print desk</string>
+    <string name="campus_password_desk">Password of the desk</string>
+    <string name="campus_sign">Sign in</string>
+    <string name="campus_waiting">Waiting</string>
+    <string name="campus_printing">Printing</string>
+    <string name="campus_ready">Ready</string>
+    <string name="campus_collected">Collected</string>
+    <string name="campus_tell_me_about_new_orders">Tell me about new orders</string>
+    <string name="campus_also_when_app_closed_android">Also when the app is closed. Android looks about every quarter of an hour.</string>
+    <string name="campus_nothing_here_at_moment">Nothing here at the moment</string>
+    <string name="campus_at_counter">At the counter</string>
+    <string name="campus_order">Order %1$s</string>
+    <string name="campus_colour">Colour</string>
+    <string name="campus_black_white">Black &amp; white</string>
+    <string name="campus_1_copy">1 copy</string>
+    <string name="campus_copies">%1$d copies</string>
+    <string name="campus_both_sides">Both sides</string>
+    <string name="campus_one_side">One side</string>
+    <string name="campus_p">%1$d p.</string>
+    <string name="campus_print">Print</string>
+    <string name="campus_print_again">Print again</string>
+    <string name="campus_ready_2">It is ready</string>
+    <string name="campus_handed_over">Handed over</string>
+    <string name="campus_paid_cash">Paid in cash</string>
+    <string name="campus_paid_by_upi">Paid by UPI</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_renewals_today">Renewals this week</string>
+    <string name="hub_today">Your day</string>
+    <string name="hub_birthday">Birthday of %1$s</string>
+    <string name="hub_open_renewals">Renewals</string>
+    <string name="hub_open_jobs">Jobs</string>
+    <string name="hub_last_amount">Last amount %1$s</string>
+    <string name="hub_remind">Remind on WhatsApp</string>
+    <string name="hub_look">Open</string>
+    <string name="hub_job_now">Job for now</string>
+</resources>

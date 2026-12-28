@@ -156,6 +156,7 @@ fun PreviewScreen(links: PreviewLinks, viewModel: PreviewViewModel = hiltViewMod
 
     val share: () -> Unit = { scope.launch { parcel = Mishaps.guard { viewModel.parcel() } } }
     val saveAs: () -> Unit = { save.launch(fileName) }
+    LaunchedEffect(state.loading, state.reading) { if (!state.loading && !state.reading && state.document != null && viewModel.sendFirst()) share() }
     val large: (Int) -> Unit = { page -> first = page; full = true }
     if (full && state.pageSizes.isNotEmpty()) {
         FullPreview(state, viewModel, first, ::printNow, { state.document?.let { links.view(it.id) } }) { full = false }

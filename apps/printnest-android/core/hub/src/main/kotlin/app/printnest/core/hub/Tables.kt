@@ -1,11 +1,17 @@
 package app.printnest.core.hub
 
+import app.printnest.core.policy.Dates
 import app.printnest.core.policy.Day
 
 /** One row of a Google Sheet, by the names of its columns. Everything is text there. */
 class Row(private val cells: Map<String, String>) {
     fun text(name: String): String = cells[name].orEmpty().trim()
-    fun day(name: String): Day? = Day.parse(text(name).take(10))
+
+    /** 2027-12-29 as the app writes it, or 29/12/2027 as somebody types it into the sheet. */
+    fun day(name: String): Day? = text(name).let { t -> Day.parse(t.take(10)) ?: typed(t) ?: Dates.all(t).firstOrNull()?.second }
+
+    /** Birthdays can be long ago, and Dates only knows the days of policies. */
+    private fun typed(text: String): Day? = TYPED.find(text)?.destructured?.let { (d, m, y) -> Day(y.toInt(), m.toInt(), d.toInt()).takeIf { it.isDate } }
     fun money(name: String): Long = Money.read(text(name)) ?: 0
     fun flag(name: String): Boolean = text(name).lowercase() in YES
     fun long(name: String): Long = text(name).substringBefore('.').toLongOrNull() ?: 0
@@ -13,6 +19,7 @@ class Row(private val cells: Map<String, String>) {
     inline fun <reified E : Enum<E>> choice(name: String, or: E): E = text(name).let { t -> enumValues<E>().firstOrNull { it.name.equals(t, ignoreCase = true) } } ?: or
 
     private companion object {
+        val TYPED = Regex("^(\\d{1,2})[/.-](\\d{1,2})[/.-](\\d{4})\\b")
         val YES = setOf("yes", "true", "1", "y", "x", "\u2713")
     }
 }

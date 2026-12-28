@@ -12,6 +12,16 @@ sealed interface Kept {
     val gone: Boolean
 }
 
+/** The same record with a new time, and perhaps deleted. */
+fun Kept.touched(at: Long, away: Boolean = gone): Kept = when (this) {
+    is Client -> copy(changed = at, gone = away)
+    is Contract -> copy(changed = at, gone = away)
+    is Paper -> copy(changed = at, gone = away)
+    is Task -> copy(changed = at, gone = away)
+    is Book -> copy(changed = at, gone = away)
+    is Line -> copy(changed = at, gone = away)
+}
+
 /** Somebody the agent works for. */
 data class Client(
     override val id: String, val name: String, val house: String = "", val place: String = "", val pin: String = "", val phones: List<String> = emptyList(), val mail: String = "", val birth: Day? = null,

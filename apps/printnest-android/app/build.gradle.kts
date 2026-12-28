@@ -37,6 +37,19 @@ android {
         }
     }
 
+    // Two apps from one source: PrintNest, and PrintNest Hub with the desk of an insurance agent around it. They can be on one phone together.
+    flavorDimensions += "edition"
+    productFlavors {
+        create("nest") {
+            dimension = "edition"
+            isDefault = true
+        }
+        create("hub") {
+            dimension = "edition"
+            applicationIdSuffix = ".hub"
+        }
+    }
+
     signingConfigs {
         if (releaseKey != null) {
             create("release") {
@@ -115,7 +128,12 @@ dependencies {
     implementation(project(":feature:templates"))
     implementation(project(":feature:history"))
     implementation(project(":feature:tools"))
+    implementation(project(":feature:widgets"))
+    implementation(project(":feature:campus"))
     implementation(project(":feature:settings"))
+    "hubImplementation"(project(":hub:data"))
+    "hubImplementation"(project(":feature:hub"))
+    "hubImplementation"(project(":core:hub"))
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.core)
     implementation(libs.androidx.splash)

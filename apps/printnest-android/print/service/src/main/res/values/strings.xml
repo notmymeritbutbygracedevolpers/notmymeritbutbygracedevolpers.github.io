@@ -6,4 +6,19 @@
     <string name="action_cancel">Cancel</string>
     <string name="error_no_document">The document could not be read. Try printing it again.</string>
     <string name="error_printer_removed">This printer is no longer saved in PrintNest.</string>
+    <string name="channel_policies">New policies</string>
+    <string name="channel_policies_about">Says when a policy was downloaded and can be printed</string>
+    <string name="channel_campus">Print orders</string>
+    <string name="channel_campus_about">Says when somebody has sent files to the print desk</string>
+    <string name="channel_renewals">Renewals</string>
+    <string name="channel_renewals_about">Says when the policy of a customer ends soon</string>
+    <string name="channel_morning">Every morning</string>
+    <string name="channel_morning_about">What is to be done today</string>
+    <string name="channel_jobs">Jobs</string>
+    <string name="channel_jobs_about">Rings at the time that you have set</string>
+    <string name="notice_policy_ready">Policy ready to print</string>
+    <string name="notice_policy_ends">Ends %1$s</string>
+    <string name="notice_print">Print</string>
+    <string name="notice_send">WhatsApp</string>
+    <string name="notice_cover">Cover</string>
 </resources>

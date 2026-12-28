@@ -42,6 +42,8 @@ import app.printnest.core.ui.troubleOf
 import app.printnest.print.service.ActivePrinter
 import app.printnest.print.service.DocumentActions
 import app.printnest.print.service.PrintRuns
+import app.printnest.print.service.PrintWish
+import app.printnest.print.service.PrintWishes
 import app.printnest.print.service.RunCover
 import app.printnest.print.service.RunPart
 import app.printnest.render.DocumentImporter
@@ -85,6 +87,9 @@ private class Slot(val document: PreparedDocument, val pages: PdfPages, val phot
 
     /** Pages that come in black and white although the job is in colour. */
     var mono: Set<Int> = emptySet()
+
+    /** What a customer of the print desk has asked for. */
+    var wish: PrintWish? = null
 
     /** Takes over a way of printing with everything that belongs to it. */
     fun use(idea: List<PrintPart>) {
@@ -169,6 +174,7 @@ class PreviewViewModel @Inject constructor(
     private val covers: CoverStore,
     private val prefs: SettingsRepository,
     private val book: PhoneBook,
+    private val wishes: PrintWishes,
 ) : ViewModel(Mishaps.scope()) {
     private val _state = MutableStateFlow(PreviewState())
     val state: StateFlow<PreviewState> = _state.asStateFlow()
@@ -183,7 +189,7 @@ class PreviewViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val ids = saved.get<ArrayList<String>>("ids") ?: arrayListOf(checkNotNull(saved.get<String>("id")))
+            val ids = saved.get<ArrayList<String>>("ids") ?: checkNotNull(saved.get<String>("id")).split(',')
             ids.forEach { load(it) }
             _state.update { it.copy(loading = false, error = if (slots.isEmpty()) it.error ?: PrintError.FileGone else null) }
             if (slots.isNotEmpty()) {
@@ -224,9 +230,10 @@ class PreviewViewModel @Inject constructor(
         val error = troubleOf {
             val document = withContext(Dispatchers.IO) { documents.load(id) } ?: throw PrintException(PrintError.FileGone)
             val fresh = withContext(Dispatchers.IO) { Slot(document, PdfPages.open(documents.pdf(id)), documents.photos(id).size) }
+            fresh.wish = wishes.of(id)?.also { w -> fresh.settings = fresh.settings.copy(copies = w.copies) }
             slots += fresh
             _state.update { s -> s.copy(documents = slots.map { it.document }) }
-            viewModelScope.launch { recognise(fresh) }
+            viewModelScope.launch { if (fresh.wish == null) recognise(fresh) else known(fresh) }
             viewModelScope.launch {
                 // A file with very much text does not keep anybody from printing.
                 delay(PATIENCE)
@@ -342,7 +349,8 @@ class PreviewViewModel @Inject constructor(
     private fun usual(slot: Slot, printer: Printer?) {
         val usual = printer?.lastSettings ?: PrintSettings(paper = UsualPaper.here())
         val base = if (madeHere(slot)) slot.pages.sizes.firstOrNull()?.let { usual.asMade(it, printer?.capabilities?.papers.orEmpty()) } ?: usual else usual
-        slot.settings = base.copy(copies = slot.settings.copies, pageRange = slot.settings.pageRange)
+        val same = base.copy(copies = slot.settings.copies, pageRange = slot.settings.pageRange)
+        slot.settings = slot.wish?.let { same.copy(color = it.color, duplex = if (it.twoSided) Duplex.LONG_EDGE else Duplex.NONE) } ?: same
     }
 
     private fun madeHere(slot: Slot): Boolean = slot.document.kind == DocumentKind.CREATED
@@ -491,6 +499,9 @@ class PreviewViewModel @Inject constructor(
             _state.update { it.copy(savedPdf = true) }
         }
     }
+
+    /** True once, when the page was opened to send the document and not to print it. */
+    fun sendFirst(): Boolean = saved.remove<String>("then") == "send"
 
     /** The document for the sheet that saves and sends. */
     suspend fun parcel(): Parcel? {

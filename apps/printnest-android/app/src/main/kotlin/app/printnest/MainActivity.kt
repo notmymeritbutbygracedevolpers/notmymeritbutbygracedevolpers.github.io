@@ -14,6 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.AppSettings
+import app.printnest.core.data.Doors
 import app.printnest.core.data.SettingsRepository
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.PrintNestTheme
@@ -38,6 +39,9 @@ class AppViewModel @Inject constructor(private val repository: SettingsRepositor
     /** Words or a web address shared from another app, until Home has taken them over. */
     val words = MutableStateFlow<String?>(null)
 
+    /** The page that a notice, a widget or a shortcut wants to open. */
+    val door = MutableStateFlow<String?>(null)
+
     fun welcomed() {
         viewModelScope.launch { repository.setWelcomed() }
     }
@@ -57,7 +61,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by model.settings.collectAsStateWithLifecycle()
             settings?.let { s ->
-                PrintNestTheme(s.mode, s.color) { AppRoot(s.welcomed, model.shared, model.words, model::welcomed) }
+                PrintNestTheme(s.mode, s.color) { Edition.Frame { AppRoot(s.welcomed, model.shared, model.words, model.door, model::welcomed) } }
             }
         }
     }
@@ -74,6 +78,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun take(intent: Intent) {
+        Doors.page(intent)?.let { model.door.value = it }
         val uris = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
             Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()

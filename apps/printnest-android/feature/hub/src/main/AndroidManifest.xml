@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- So that the hub can open the apps of the insurers, and knows which of them are on the phone. -->
+    <queries>
+        <package android:name="com.genweb.nic.ubportal" />
+        <package android:name="com.dmarketing.ub_inspection" />
+        <package android:name="com.atom3" />
+        <package android:name="in.co.hitpa.partners" />
+        <package android:name="com.nic.mparivahan" />
+        <package android:name="com.lic.customer.superapp" />
+        <package android:name="com.lic.liccustomer" />
+        <package android:name="com.alertbox.app" />
+    </queries>
+
+    <application>
+        <receiver
+            android:name=".RenewalsWidget"
+            android:exported="false"
+            android:label="@string/board_renewals">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/board_renewals" />
+        </receiver>
+
+        <receiver
+            android:name=".TodayWidget"
+            android:exported="false"
+            android:label="@string/board_today">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/board_today" />
+        </receiver>
+
+        <receiver
+            android:name=".JobsWidget"
+            android:exported="false"
+            android:label="@string/board_jobs">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/board_jobs" />
+        </receiver>
+
+        <receiver
+            android:name=".PortalsWidget"
+            android:exported="false"
+            android:label="@string/board_portals">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/board_portals" />
+        </receiver>
+
+        <receiver
+            android:name=".LedgerWidget"
+            android:exported="false"
+            android:label="@string/board_ledger">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/board_ledger" />
+        </receiver>
+
+        <receiver
+            android:name=".NextWidget"
+            android:exported="false"
+            android:label="@string/board_next">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/board_next" />
+        </receiver>
+
+        <!-- A box in a widget was ticked. -->
+        <receiver
+            android:name=".Tick"
+            android:exported="false" />
+    </application>
+</manifest>

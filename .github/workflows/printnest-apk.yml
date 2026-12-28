@@ -60,26 +60,42 @@ jobs:
           python3 ci/texts_check.py
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           set -o pipefail
-          ./gradlew assembleDebug assembleDebugAndroidTest test testDebugUnitTest lintDebug detekt assembleRelease --continue --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ./gradlew :app:assembleDebug :app:assembleNestDebugAndroidTest :app:assembleHubDebugAndroidTest test :app:lintNestDebug :app:lintHubDebug detekt :app:assembleRelease --continue --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
           python3 ci/lost_check.py "$RUNNER_TEMP/build.log"
 
-      - name: Check the release APK
+      # Two apps come out of this: PrintNest (app-*.apk) and PrintNest Hub (hub-*.apk).
+      - name: Collect the APKs
+        if: always()
+        run: |
+          mkdir -p apks
+          for edition in nest hub; do
+            name=$([ $edition = nest ] && echo app || echo hub)
+            cp app/build/outputs/apk/$edition/debug/app-$edition-debug.apk apks/$name-debug.apk || true
+            cp app/build/outputs/apk/androidTest/$edition/debug/app-$edition-debug-androidTest.apk apks/$name-debug-androidTest.apk || true
+            cp app/build/outputs/apk/$edition/release/app-$edition-release.apk apks/$name-release.apk || true
+          done
+          ls -l apks
+
+      - name: Check the release APKs
         run: |
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          APK=app/build/outputs/apk/release/app-release.apk
-          "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | grep -v "^WARNING"
-          "$TOOLS/zipalign" -c -P 16 -v 4 "$APK" | tail -1
-          "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|application-label:"
-          "$TOOLS/aapt2" dump permissions "$APK"
-          python3 ci/trust_check.py "$APK"
-          python3 ci/parts_check.py "$APK"
-          ls -l "$APK"
-          echo "Native libraries:"; unzip -l "$APK" | grep "\.so$" || echo none
-          echo "Parts of the app that Android can start:"
-          "$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -A3 -E "E: (activity|service|receiver|provider)" | grep -oE 'name\([^)]*\)="[^"]*"' | cut -d'"' -f2 | sort | tee parts.txt
-          ./gradlew -q :app:dependencies --configuration releaseRuntimeClasspath | grep -oE "[a-z][a-zA-Z0-9.-]+:[a-zA-Z0-9.-]+:[0-9][^ ]*" | sort -u > libraries.txt
+          for APK in apks/app-release.apk apks/hub-release.apk; do
+            echo "=== $APK"
+            "$TOOLS/apksigner" verify --verbose --print-certs "$APK" | grep -v "^WARNING"
+            "$TOOLS/zipalign" -c -P 16 -v 4 "$APK" | tail -1
+            "$TOOLS/aapt2" dump badging "$APK" | grep -E "^package|sdkVersion|targetSdk|application-label:"
+            "$TOOLS/aapt2" dump permissions "$APK"
+            python3 ci/trust_check.py "$APK"
+            python3 ci/parts_check.py "$APK"
+            ls -l "$APK"
+            echo "Native libraries:"; unzip -l "$APK" | grep "\.so$" || echo none
+            echo "Parts of the app that Android can start:"
+            "$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml "$APK" | grep -A3 -E "E: (activity|service|receiver|provider)" | grep -oE 'name\([^)]*\)="[^"]*"' | cut -d'"' -f2 | sort | tee parts.txt
+            if grep -E "TransportBackendDiscovery" parts.txt; then echo "Usage logging can still be sent"; exit 1; fi
+          done
+          # The hub has every library of PrintNest and a few of its own.
+          ./gradlew -q :app:dependencies --configuration hubReleaseRuntimeClasspath | grep -oE "[a-z][a-zA-Z0-9.-]+:[a-zA-Z0-9.-]+:[0-9][^ ]*" | sort -u > libraries.txt
           echo "Libraries: $(wc -l < libraries.txt)"; grep -E "google\.(android\.gms|mlkit|firebase|android\.datatransport)" libraries.txt || true
-          if grep -E "TransportBackendDiscovery" parts.txt; then echo "Usage logging can still be sent"; exit 1; fi
           if grep -iE "play-services-(ads|measurement|analytics)|firebase-(analytics|crashlytics|perf)|facebook|appsflyer|adjust\.|unity3d|applovin|admob" libraries.txt; then echo "Advertising or tracking library found"; exit 1; fi
 
       - name: Results
@@ -94,18 +110,15 @@ jobs:
               if m: tests += int(m[1]); failures += int(m[2]) + int(m[3])
           print(f'UNIT TESTS: {tests} run, {failures} failed')
           PY
-          grep -hE "errors?, [0-9]+ warn" app/build/reports/lint-results-debug.txt || true
-          grep -hE ": (Error|Warning|Hint|Information): " app/build/reports/lint-results-debug.txt | sed -E 's#^/.*/apps/printnest-android/##' | cut -c1-330 | sort | uniq -c | head -150 || true
+          grep -HE "errors?, [0-9]+ warn" app/build/reports/lint-results-*Debug.txt || true
+          grep -hE ": (Error|Warning|Hint|Information): " app/build/reports/lint-results-*Debug.txt | sed -E 's#^/.*/apps/printnest-android/##' | cut -c1-330 | sort | uniq -c | head -150 || true
           head -80 build/reports/detekt.txt || true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: apks
-          path: |
-            apps/printnest-android/app/build/outputs/apk/debug/app-debug.apk
-            apps/printnest-android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            apps/printnest-android/app/build/outputs/apk/release/app-release.apk
+          path: apps/printnest-android/apks/*.apk
 
   emulator:
     needs: build
@@ -231,14 +244,15 @@ jobs:
           OUT=$RUNNER_TEMP/builds
           mkdir -p "$OUT/screenshots"
           cp "$(find downloaded/apks -name app-release.apk)" "$OUT/printnest.apk"
+          cp "$(find downloaded/apks -name hub-release.apk)" "$OUT/printnest-hub.apk"
           git -C ../.. archive --format=zip --prefix=printnest-android/ -o "$OUT/printnest-source.zip" HEAD:apps/printnest-android
           python3 ci/screenshots.py downloaded "$OUT/screenshots"
           # The documents in the source get the same pictures.
           mkdir -p "$RUNNER_TEMP/zip/printnest-android/docs" && cp -r "$OUT/screenshots" "$RUNNER_TEMP/zip/printnest-android/docs/"
           (cd "$RUNNER_TEMP/zip" && zip -q -r "$OUT/printnest-source.zip" printnest-android)
           cd "$OUT"
-          sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
-          printf '# PrintNest test build\n\nVersion 1.0.%s, built from commit %s. All automatic tests passed.\n\n[Download printnest.apk](https://github.com/%s/raw/printnest-builds/printnest.apk) and open it on your phone.\n' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$GITHUB_REPOSITORY" > README.md
+          sha256sum printnest.apk printnest-hub.apk printnest-source.zip | tee SHA256SUMS.txt
+          printf '# PrintNest test build\n\nVersion 1.0.%s, built from commit %s. All automatic tests passed.\n\n- [Download printnest.apk](https://github.com/%s/raw/printnest-builds/printnest.apk): PrintNest\n- [Download printnest-hub.apk](https://github.com/%s/raw/printnest-builds/printnest-hub.apk): PrintNest Hub, with all of PrintNest inside\n\nOpen the file on your phone.\n' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY" > README.md
           git init -q -b printnest-builds
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com add .
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "PrintNest 1.0.$GITHUB_RUN_NUMBER"
@@ -261,13 +275,14 @@ jobs:
         run: |
           mkdir -p ../../out
           cp "$(find downloaded -name app-release.apk)" ../../out/printnest.apk
+          cp "$(find downloaded -name hub-release.apk)" ../../out/printnest-hub.apk
           git -C ../.. archive --format=zip --prefix=printnest-android/ -o out/printnest-source.zip HEAD:apps/printnest-android
           cd ../../out
-          sha256sum printnest.apk printnest-source.zip | tee SHA256SUMS.txt
+          sha256sum printnest.apk printnest-hub.apk printnest-source.zip | tee SHA256SUMS.txt
           TAG=printnest-android
           NOTES="Prints and scans over a USB cable (OTG) and Wi-Fi, with built-in drivers for Epson inkjets and their scanners. Policies with their covers, photo pages, cards, calendars and PDF tools. Free, without ads, accounts or tracking.
 
-          **Install:** open this page on your phone, download printnest.apk and open it. Android 8.0 or newer.
+          **Install:** open this page on your phone, download printnest.apk and open it. Android 8.0 or newer. printnest-hub.apk is a second app for insurance agents, with clients, renewals, books and portals, and with all of PrintNest inside.
 
           Version 1.0.${{ github.run_number }}, built from commit ${GITHUB_SHA::7}. Tested on emulators with virtual printers, one of them an Epson L3150 on the USB port, not yet on real printers. What was tested: [TEST_REPORT.md](https://github.com/${{ github.repository }}/blob/$GITHUB_REF_NAME/apps/printnest-android/TEST_REPORT.md)."
           NOTES=$(echo "$NOTES" | sed 's/^ *//')
@@ -276,4 +291,4 @@ jobs:
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --title "PrintNest – Android app" --latest=false --notes "$NOTES"
           fi
-          gh release upload "$TAG" printnest.apk printnest-source.zip SHA256SUMS.txt --clobber
+          gh release upload "$TAG" printnest.apk printnest-hub.apk printnest-source.zip SHA256SUMS.txt --clobber

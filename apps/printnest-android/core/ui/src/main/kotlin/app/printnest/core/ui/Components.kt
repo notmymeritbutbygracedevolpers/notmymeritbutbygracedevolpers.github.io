@@ -57,6 +57,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,10 +112,15 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
     )
 }
 
+/** The way back from a page that is a tab in one of the apps, but not in the other. A tab has none. */
+val LocalTabBack: ProvidableCompositionLocal<(() -> Unit)?> = staticCompositionLocalOf { null }
+
 /** The large title of a main screen, with room for a button, so that titles never jump between screens. */
 @Composable
 fun TabHeader(title: String, action: @Composable () -> Unit = {}) {
+    val back = LocalTabBack.current
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (back != null) IconButton(back) { Glyph(R.drawable.ic_arrow_back, label = stringResource(R.string.ui_back)) }
         Text(title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         action()
     }

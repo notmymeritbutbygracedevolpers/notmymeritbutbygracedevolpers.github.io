@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_printer">Printer</string>
+    <string name="widget_printer_about">Your printer, the running job, and four quick buttons</string>
+    <string name="widget_tools">Quick tools</string>
+    <string name="widget_tools_about">Scan, magnifier, photo page, card copies and more in one row</string>
+    <string name="widget_newest">Newest papers</string>
+    <string name="widget_newest_about">The last documents, with buttons to print and to send</string>
+    <string name="widget_pdf">PDF</string>
+    <string name="widget_photos">Photos</string>
+    <string name="widget_scan">Scan</string>
+    <string name="widget_cover">Cover</string>
+    <string name="widget_magnifier">Magnifier</string>
+    <string name="widget_photo_page">Photo page</string>
+    <string name="widget_cards">Cards</string>
+    <string name="widget_passport">Passport</string>
+    <string name="widget_funeral">Funeral</string>
+    <string name="widget_pdf_tools">PDF tools</string>
+    <string name="widget_web">Web</string>
+    <string name="widget_files">Files</string>
+    <string name="widget_no_printer">No printer yet. Tap to add one</string>
+    <string name="widget_ready_to_print">Tap to print</string>
+    <string name="widget_printing">%1$s: %2$s</string>
+    <string name="widget_nothing_new">Documents that you open or download show up here.</string>
+    <string name="widget_print">Print %1$s</string>
+    <string name="widget_send">Send %1$s on WhatsApp</string>
+    <string name="widget_one_page">1 page</string>
+    <string name="widget_pages">%1$d pages</string>
+    <string name="widget_sample_printer">Epson L3150</string>
+    <string name="widget_sample_one">Policy of Anil Varghese</string>
+    <string name="widget_sample_policy">3 pages</string>
+    <string name="widget_sample_two">Letter to the bank</string>
+    <string name="widget_sample_pages">1 page</string>
+    <string name="widgets_widgets">Widgets</string>
+    <string name="widgets_hold_empty_place_home_screen">Hold an empty place on your home screen, tap Widgets, and look for %1$s.</string>
+    <string name="widgets_put_home_screen">Put it on the home screen</string>
+    <string name="widgets_widget_pulled_larger_or_smaller">A widget can be pulled larger or smaller. Then it shows more or less.</string>
+</resources>

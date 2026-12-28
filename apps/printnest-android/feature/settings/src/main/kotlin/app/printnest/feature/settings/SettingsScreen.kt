@@ -59,6 +59,8 @@ import app.printnest.core.ui.TopBar
 import app.printnest.core.ui.openAppSettings
 import app.printnest.core.ui.rememberPermit
 import app.printnest.print.service.PrintJobManager
+import app.printnest.print.service.news.ArrivalWatch
+import app.printnest.print.service.news.Notices
 import app.printnest.render.DocumentStore
 import app.printnest.render.PhoneFiles
 import app.printnest.render.scan.ScanShelf
@@ -78,6 +80,7 @@ import app.printnest.core.ui.R as Ui
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository, private val documents: DocumentStore, private val recents: RecentDao, private val manager: PrintJobManager, private val phone: PhoneFiles, private val shelf: ScanShelf,
+    private val watch: ArrivalWatch, private val notices: Notices,
 ) : ViewModel(Mishaps.scope()) {
     val settings: StateFlow<AppSettings> = repository.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppSettings())
     private val _bytes = MutableStateFlow(0L)
@@ -87,6 +90,18 @@ class SettingsViewModel @Inject constructor(
     private val _allFiles = MutableStateFlow(phone.allowed)
     val allFiles: StateFlow<Boolean> = _allFiles.asStateFlow()
 
+    /** Whether the app tells when a policy has arrived. That needs the right to see the files and the right to show notices. */
+    val arrivals: StateFlow<Boolean> = repository.arrivals.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    private val _notices = MutableStateFlow(notices.allowed)
+    val noticesAllowed: StateFlow<Boolean> = _notices.asStateFlow()
+
+    fun setArrivals(on: Boolean) {
+        viewModelScope.launch {
+            repository.setArrivals(on)
+            watch.wake()
+        }
+    }
+
     init {
         measure()
         viewModelScope.launch { shelf.open() }
@@ -95,6 +110,8 @@ class SettingsViewModel @Inject constructor(
     /** The user may have changed the switch on Android's own page. */
     fun refresh() {
         _allFiles.value = phone.allowed
+        _notices.value = notices.allowed
+        viewModelScope.launch { watch.wake() }
     }
 
     /** Android's page with the switch, or null where a simple question is enough. */
@@ -146,7 +163,7 @@ fun Context.openPrintSettings() {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, version: String, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, onWidgets: () -> Unit, version: String, viewModel: SettingsViewModel = hiltViewModel()) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val bytes by viewModel.bytes.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -161,6 +178,8 @@ fun SettingsScreen(onBack: () -> Unit, onPage: (String) -> Unit, version: String
                 Pills(colours, settings.color, viewModel::setColor, { it.label })
             }
             YourData(viewModel)
+            SectionTitle(stringResource(R.string.settings_home_screen))
+            Panel(padding = 10.dp) { Line(stringResource(R.string.settings_widgets), subtitle = stringResource(R.string.settings_buttons_printer_newest_papers_home), leading = { Glyph(Ui.drawable.ic_widgets) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) }, onClick = onWidgets) }
             SectionTitle(stringResource(R.string.settings_print_from_other_apps))
             Panel {
                 Text(stringResource(R.string.settings_switch_printnest_once_printers_appear))
@@ -209,6 +228,14 @@ private fun YourData(viewModel: SettingsViewModel) {
                 } else if (files) context.openAppSettings() else permit.ask()
             },
             subtitle = stringResource(R.string.settings_decide_new_pdfs_then_listed),
+        )
+        val wanted by viewModel.arrivals.collectAsStateWithLifecycle()
+        val allowed by viewModel.noticesAllowed.collectAsStateWithLifecycle()
+        val notify = rememberPermit(if (android.os.Build.VERSION.SDK_INT >= 33) listOf(android.Manifest.permission.POST_NOTIFICATIONS) else emptyList()) { viewModel.refresh(); if (it) viewModel.setArrivals(true) }
+        SwitchLine(
+            stringResource(R.string.settings_tell_me_when_policy_arrives), wanted && allowed && files,
+            { on -> if (!on) viewModel.setArrivals(false) else if (!notify.granted) notify.ask() else if (!allowed) context.openAppSettings() else viewModel.setArrivals(true) },
+            subtitle = if (files) stringResource(R.string.settings_downloaded_policy_read_notice_says) else stringResource(R.string.settings_first_switch_files_phone_above), enabled = files,
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.settings_printnest_remembers_how_print_each), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
@@ -266,17 +293,27 @@ private fun guide() = listOf(
     Topic(stringResource(R.string.settings_print_photo_or_file), stringResource(R.string.settings_pick_pdf_photo_or_file), art = Guide.PRINT_COLOR),
     Topic(stringResource(R.string.settings_colour_black_white_one_go), stringResource(R.string.settings_tap_also_black_white_choose), art = Guide.PAGES),
     Topic(stringResource(R.string.settings_go_work), stringResource(R.string.settings_printing_goes_by_itself_leave), art = Guide.LEAVE),
+    Topic(stringResource(R.string.settings_some_pages_colour_others_not), stringResource(R.string.settings_above_small_pages_tap_colour), art = Guide.PRINT_COLOR),
     Topic(stringResource(R.string.settings_policy_its_cover), stringResource(R.string.settings_open_policy_pdf_name_address), art = Guide.POLICY),
     Topic(stringResource(R.string.settings_put_cover), stringResource(R.string.settings_when_papers_out_printnest_asks), art = Guide.COVER),
+    Topic(stringResource(R.string.settings_insurer_has_changed_its_papers), stringResource(R.string.settings_cover_page_tap_something_wrong), art = Guide.MAGNIFY),
+    Topic(stringResource(R.string.settings_send_policy_whatsapp), stringResource(R.string.settings_choose_customer_two_numbers_say), art = Guide.EVENT),
+    Topic(stringResource(R.string.settings_downloaded_policies), stringResource(R.string.settings_switch_settings_when_policy_arrives), art = Guide.ARRIVE),
     Topic(stringResource(R.string.settings_scan_camera), stringResource(R.string.settings_hold_phone_above_page_edges), art = Guide.CAMERA),
     Topic(stringResource(R.string.settings_scan_printer), stringResource(R.string.settings_put_paper_face_down_glass), art = Guide.SCAN_GLASS),
     Topic(stringResource(R.string.settings_plain_white_paper), stringResource(R.string.settings_filters_take_shadows_colours_out), art = Guide.CLEAN),
     Topic(stringResource(R.string.settings_crop), stringResource(R.string.settings_pull_dots_tap_find_edges), art = Guide.CROP),
+    Topic(stringResource(R.string.settings_rc_aadhaar_pan_one_page), stringResource(R.string.settings_card_copies_photo_page_or), art = Guide.PHOTO_SHEET),
+    Topic(stringResource(R.string.settings_take_background_away), stringResource(R.string.settings_tap_background_photo_person_cut), art = Guide.CUT_OUT),
+    Topic(stringResource(R.string.settings_magnifier), stringResource(R.string.settings_tap_lens_first_page_hold), art = Guide.MAGNIFY),
+    Topic(stringResource(R.string.settings_memorial_cards), stringResource(R.string.settings_open_funeral_cards_choose_design), art = Guide.CUT_OUT),
     Topic(stringResource(R.string.settings_passport_photos), stringResource(R.string.settings_choose_size_how_many_print), art = Guide.PHOTO_SHEET),
     Topic(stringResource(R.string.settings_write_sign), stringResource(R.string.settings_pdf_tools_or_preview_menu), art = Guide.WRITE),
     Topic(stringResource(R.string.settings_save_send), stringResource(R.string.settings_every_page_saved_as_pdf), art = Guide.SEND),
     Topic(stringResource(R.string.settings_new_files_by_themselves), stringResource(R.string.settings_if_like_printnest_lists_newest), art = Guide.FILES),
     Topic(stringResource(R.string.settings_add_printer), stringResource(R.string.settings_usb_printers_add_themselves_wi)),
+    Topic(stringResource(R.string.settings_widgets), stringResource(R.string.settings_settings_tap_widgets_put_them), art = Guide.JOBS),
+    Topic(stringResource(R.string.settings_campus_print), stringResource(R.string.settings_sign_once_password_print_desk), art = Guide.DESK),
     Topic(stringResource(R.string.settings_several_photos_one_page), stringResource(R.string.settings_choose_two_or_more_photos)),
     Topic(stringResource(R.string.settings_print_from_chrome_gmail_or), stringResource(R.string.settings_open_settings_printnest_tap_open)),
     Topic(stringResource(R.string.settings_make_pdf_smaller), stringResource(R.string.settings_type_size_need_first_everything)),
@@ -290,7 +327,7 @@ private fun guide() = listOf(
 private fun privacy() = listOf(
     Topic(stringResource(R.string.settings_files_stay), stringResource(R.string.settings_printnest_has_no_server_no), art = Guide.PRIVATE),
     Topic(stringResource(R.string.settings_what_uses_network), stringResource(R.string.settings_finding_using_printers_scanners_web)),
-    Topic(stringResource(R.string.settings_permissions), stringResource(R.string.settings_camera_only_while_scan_contacts)),
+    Topic(stringResource(R.string.settings_permissions), stringResource(R.string.settings_camera_only_while_scan_take)),
     Topic(stringResource(R.string.settings_all_files_phone), stringResource(R.string.settings_choice_off_at_first_when)),
     Topic(stringResource(R.string.settings_what_kept), stringResource(R.string.settings_copies_opened_files_30_days)),
     Topic(stringResource(R.string.settings_when_something_breaks), stringResource(R.string.settings_if_app_ever_closes_by)),
@@ -299,7 +336,7 @@ private fun privacy() = listOf(
 @Composable
 private fun licences() = listOf(
     Topic("Apache License 2.0", "AndroidX with Jetpack Compose and CameraX, Kotlin and kotlinx.coroutines, Dagger Hilt, PdfBox-Android (Tom Roush, Apache PDFBox), ZXing core, Material Symbols (Google).", "apache-2.0.txt"),
-    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors. For covers and designs: Inter, Anek Malayalam, Baloo Chettan 2, Chilanka, Gayathri, Manjari, Noto Serif Malayalam, Cinzel, Great Vibes, Montserrat, Oswald, and smaller versions of Dancing Script and Playfair Display. Each is copyright its project authors, who are named in the text.", "ofl-1.1.txt"),
-    Topic("ML Kit Terms of Service", "The letters on scans are read by the text recognition of ML Kit, copyright Google. It is part of the app and works on the phone alone."),
+    Topic("SIL Open Font License 1.1", "Bricolage Grotesque, copyright 2022 The Bricolage Grotesque Project Authors. For covers and designs: Inter, Anek Malayalam, Baloo Chettan 2, Chilanka, Gayathri, Manjari, Noto Serif Malayalam, Dyuthi, Karumbi, Keraleeyam, Rachana, Uroob, Cinzel, Great Vibes, Montserrat, Oswald, and smaller versions of Dancing Script and Playfair Display. Each is copyright its project authors, who are named in the text.", "ofl-1.1.txt"),
+    Topic("ML Kit Terms of Service", "The letters on scans are read by the text recognition of ML Kit, and people are cut out of photos with its selfie segmentation, both copyright Google. They are part of the app and work on the phone alone."),
     Topic("Bouncy Castle Licence", "Bouncy Castle, used by PdfBox-Android for locked PDF files. Copyright 2000-2021 The Legion of the Bouncy Castle Inc.", "bouncy-castle.txt"),
 )

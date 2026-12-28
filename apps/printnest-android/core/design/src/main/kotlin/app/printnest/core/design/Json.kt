@@ -159,6 +159,7 @@ class Bag(private val map: Map<*, *>) {
     fun text(key: String, or: String = ""): String = map[key] as? String ?: or
     fun num(key: String, or: Float = 0f): Float = (map[key] as? Number)?.toFloat() ?: or
     fun int(key: String, or: Int = 0): Int = (map[key] as? Number)?.toLong()?.toInt() ?: or
+    fun number(key: String, or: Double = 0.0): Double = (map[key] as? Number)?.toDouble() ?: or
     fun long(key: String, or: Long = 0): Long = (map[key] as? Number)?.toLong() ?: or
     fun flag(key: String, or: Boolean = false): Boolean = map[key] as? Boolean ?: or
     fun inner(key: String): Bag? = (map[key] as? Map<*, *>)?.let(::Bag)

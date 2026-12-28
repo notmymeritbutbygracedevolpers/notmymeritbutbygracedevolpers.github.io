@@ -59,4 +59,51 @@ class PagesTest {
         assertEquals("ubportal", Portals.of("https://niconline.co.in/ubportal/x")?.id)
         assertNull(Portals.of("about:blank"))
     }
+
+    @Test
+    fun aLoginIsReadAndWrittenWithAnyLetters() {
+        assertEquals(LoginForm(true, "agent \"9\"", "a\\b'c", "https://portal.example/login"), LoginPage.read("\"{\\\"there\\\":true,\\\"user\\\":\\\"agent \\\\\\\"9\\\\\\\"\\\",\\\"password\\\":\\\"a\\\\\\\\b'c\\\",\\\"address\\\":\\\"https://portal.example/login\\\"}\""))
+        assertEquals(null, LoginPage.read("null"))
+        assertEquals(false, LoginPage.read("{\"there\":false}")?.there)
+        val script = LoginPage.fill("portal.example", "x\");alert(1);(\"", "</script>'")
+        assertTrue("nothing that is typed can become a part of the script", "\\\");alert(1);(\\\"" in script)
+    }
+
+    @Test
+    fun theCodeThatAPortalMakesOfAPasswordIsNotKept() {
+        val typed = LoginForm(true, "agent", "Secret#1")
+        assertEquals(typed, LoginPage.typed(null, typed))
+        assertEquals("a checksum of the same field", typed, LoginPage.typed(typed, typed.copy(password = "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8")))
+        assertEquals("the form is gone", typed, LoginPage.typed(typed, LoginForm(false)))
+        assertEquals("the name was emptied while it was sent", typed, LoginPage.typed(typed, typed.copy(user = "")))
+        assertNull("only a code was ever seen", LoginPage.typed(null, typed.copy(password = "a".repeat(64))))
+        assertEquals("a long sentence is a password too", 41, LoginPage.typed(null, typed.copy(password = "a horse eats green apples in the morning!"))?.password?.length)
+    }
+
+    @Test
+    fun aFileOutOfAPageIsTakenApart() {
+        assertEquals(PageFile("application/pdf", "JVBERi0="), PageFiles.read("data:application/pdf;base64,JVBERi0="))
+        assertEquals(PageFile("text/csv", "YQ=="), PageFiles.read("data:text/csv;charset=utf-8;base64,YQ=="))
+        assertNull(PageFiles.read("error"))
+        assertTrue("\\\"" in PageFiles.hold("https://a.example/?x=\"));alert(1);((\""))
+    }
+
+    @Test
+    fun loginsStayWithinTheSiteOfThePortal() {
+        assertEquals("hitpa.co.in", Hosts.site("partners.hitpa.co.in"))
+        assertEquals("niconline.co.in", Hosts.site("niconline.co.in"))
+        assertEquals("nic.co.in", Hosts.site("nicportal.nic.co.in"))
+        assertEquals("starhealth.in", Hosts.site("customer.starhealth.in"))
+        assertEquals("parivahan.gov.in", Hosts.site("mparivahan.parivahan.gov.in"))
+        assertEquals("google.com", Hosts.site("script.google.com"))
+        assertFalse("a bank on the way is another site", Hosts.site("netbanking.bank.example") == Hosts.site("niconline.co.in"))
+    }
+
+    @Test
+    fun theUsersOwnPagesAreKeptAsWords() {
+        val own = Portals.own("Bank\thttps://bank.example/login\nbroken\nUnsafe\thttp://a.example\n\thttps://b.example/x")
+        assertEquals(listOf("Bank", "b.example"), own.map { it.title })
+        assertEquals(own, Portals.own(Portals.words(own)))
+        assertTrue(own.all { it.id.startsWith("own-") && Portals.find(it.id) == null })
+    }
 }

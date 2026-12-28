@@ -76,6 +76,9 @@ object Renewals {
         return Taken(saved.values.toList(), closed.values.toList(), fresh, same)
     }
 
+    /** The policy among the [known] ones that is the same as [new]. */
+    fun twin(new: Contract, known: List<Contract>): Contract? = known.firstOrNull { !it.gone && same(it, new) }
+
     private fun key(text: String): String = text.uppercase().filter { it.isLetterOrDigit() }
 
     private fun same(a: Contract, b: Contract): Boolean {

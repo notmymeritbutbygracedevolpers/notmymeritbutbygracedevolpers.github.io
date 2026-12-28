@@ -103,7 +103,9 @@ import app.printnest.core.ui.R as Ui
 class HomeLinks(
     val document: (String) -> Unit, val addPrinter: () -> Unit, val printer: (String) -> Unit, val scan: () -> Unit, val web: () -> Unit,
     val tools: () -> Unit, val run: () -> Unit, val cover: () -> Unit, val create: (String) -> Unit, val photos: () -> Unit, val files: () -> Unit, val pdfs: () -> Unit, val usb: () -> Unit, val queue: () -> Unit, val settings: () -> Unit,
-    val magnifier: () -> Unit,
+    val magnifier: () -> Unit, val campus: () -> Unit, val widgets: () -> Unit,
+    /** Pages that have no place in the bar at the bottom. */
+    val others: List<TileSpec> = emptyList(),
 )
 
 private class Maker(val id: String, val icon: Int, val title: String)
@@ -163,6 +165,15 @@ fun HomeScreen(links: HomeLinks, padding: PaddingValues, viewModel: HomeViewMode
         if (asking) wide("files") { AskForFiles(viewModel) }
         wide("make-title") { SectionTitle(stringResource(R.string.home_make_something)) }
         wide("make") { Makers(links) { writing = true } }
+        wide("more-title") { SectionTitle(stringResource(R.string.home_more)) }
+        wide("more") {
+            QuickGrid(
+                listOf(
+                    TileSpec(Ui.drawable.ic_zoom_in, stringResource(R.string.home_magnifier), "", links.magnifier), TileSpec(Ui.drawable.ic_school, stringResource(R.string.home_campus_print), "", links.campus),
+                    TileSpec(Ui.drawable.ic_widgets, stringResource(R.string.home_widgets), "", links.widgets), TileSpec(Ui.drawable.ic_photo_frame, stringResource(R.string.home_my_designs), "") { links.create("mine") },
+                ) + links.others,
+            )
+        }
     }
 
     if (writing) NoteDialog({ writing = false }) { text, size -> writing = false; viewModel.note(text, size) }
@@ -357,7 +368,7 @@ private fun Makers(links: HomeLinks, onNote: () -> Unit) {
         Maker("passport", Ui.drawable.ic_id_card, stringResource(R.string.home_passport_photos)), Maker("idcard", Ui.drawable.ic_badge, stringResource(R.string.home_card_copies)), Maker("memorial", Ui.drawable.ic_local_florist, stringResource(R.string.home_funeral_cards)),
         Maker("calendar", Ui.drawable.ic_calendar_month, stringResource(R.string.home_calendar)), Maker("post", Ui.drawable.ic_mail, stringResource(R.string.home_addresses)), Maker(NOTE, Ui.drawable.ic_edit_note, stringResource(R.string.home_write_note)), Maker("cards", Ui.drawable.ic_contacts, stringResource(R.string.home_business_cards)),
         Maker("labels", Ui.drawable.ic_qr_code_2, stringResource(R.string.home_labels_codes)), Maker("postcard", Ui.drawable.ic_photo_prints, stringResource(R.string.home_postcard)), Maker("paper", Ui.drawable.ic_menu_book, stringResource(R.string.home_lined_paper)), Maker("banner", Ui.drawable.ic_campaign, stringResource(R.string.home_banner)),
-        Maker("contacts", Ui.drawable.ic_call, stringResource(R.string.home_contact_list)), Maker(MAGNIFIER, Ui.drawable.ic_zoom_in, stringResource(R.string.home_magnifier)), Maker("mine", Ui.drawable.ic_grid_view, stringResource(R.string.home_my_designs)),
+        Maker("contacts", Ui.drawable.ic_call, stringResource(R.string.home_contact_list)), Maker("mine", Ui.drawable.ic_grid_view, stringResource(R.string.home_my_designs)),
     )
     val tiles = LocalExtras.current.tiles
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -365,7 +376,7 @@ private fun Makers(links: HomeLinks, onNote: () -> Unit) {
             val (container, content) = tiles[(makers.indexOf(m) + 3) % tiles.size]
             Column(
                 Modifier.width(112.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainer)
-                    .clickable(role = Role.Button) { if (m.id == MAGNIFIER) links.magnifier() else if (m.id == NOTE) onNote() else links.create(m.id) }.padding(12.dp).heightIn(min = 110.dp),
+                    .clickable(role = Role.Button) { if (m.id == NOTE) onNote() else links.create(m.id) }.padding(12.dp).heightIn(min = 110.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Badge(m.icon, container, content, size = 52.dp)
@@ -384,7 +395,7 @@ private fun ActiveJob(jobs: List<PrintJob>, onClick: () -> Unit) {
                 Text(job.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(if (job.errorTitle.isNotBlank()) job.errorTitle else stringResource(R.string.home_text, job.state.label, job.printerName), style = MaterialTheme.typography.bodyMedium)
             }
-            if (jobs.size > 1) Tag(stringResource(R.string.home_more, jobs.size - 1), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary)
+            if (jobs.size > 1) Tag(stringResource(R.string.home_more_2, jobs.size - 1), MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary)
         }
         if (job.sheetsTotal > 0) LinearProgressIndicator({ job.progress }, Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary) else LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
     }
@@ -421,5 +432,4 @@ private fun FileCard(title: String, icon: Int, picture: Bitmap?, onClick: () -> 
 private const val MAX_PHOTOS = 60
 private const val MAX_CARDS = 20
 private const val MAX_PICTURES = 5
-private const val MAGNIFIER = "magnifier"
 private const val NOTE = "note"

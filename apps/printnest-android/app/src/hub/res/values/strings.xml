@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">PrintNest Hub</string>
+    <string name="print_service_name" translatable="false">PrintNest Hub</string>
+    <string name="hubapp_shortcut_renewals">Renewals</string>
+    <string name="hubapp_shortcut_clients">Clients</string>
+    <string name="hubapp_shortcut_policy">Policy PDF</string>
+    <string name="hubapp_shortcut_portals">Portals</string>
+    <string name="hubapp_hub">Hub</string>
+    <string name="hubapp_clients">Clients</string>
+    <string name="hubapp_print">Print</string>
+    <string name="hubapp_books">Books</string>
+    <string name="hubapp_portals">Portals</string>
+    <string name="hubapp_create">Create</string>
+    <string name="hubapp_printers">Printers</string>
+    <string name="hubapp_queue">Queue</string>
+</resources>

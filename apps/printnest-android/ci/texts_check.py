@@ -5,7 +5,7 @@ ONE = {"pages": "page", "sheets": "sheet", "photos": "photo", "files": "file", "
 # These are never shown for one: the field is hidden for a single page, and a poster starts with two sheets.
 NEVER_ONE = {"preview_document_has_pages", "preview_there_only_pages", "preview_x_sheets"}
 
-files = [f for f in glob.glob("**/src/main/res/values/strings.xml", recursive=True) if "/build/" not in f]
+files = [f for f in glob.glob("**/src/*/res/values/strings.xml", recursive=True) if "/build/" not in f]
 texts, wrong = 0, []
 for file in files:
     named = {s.get("name"): "".join(s.itertext()) for s in tree.parse(file).getroot().iter("string")}

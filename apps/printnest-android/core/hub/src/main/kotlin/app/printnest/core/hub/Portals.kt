@@ -21,6 +21,15 @@ object Hosts {
     /** The computer that an address leads to, in small letters. Empty when it is no web address. */
     fun of(address: String): String = Regex("^https?://([^/?#:@]+)(?::\\d+)?(?:[/?#]|$)", RegexOption.IGNORE_CASE).find(address.trim())?.groupValues?.get(1)?.lowercase()?.trimEnd('.').orEmpty()
 
+    /** The name that somebody has registered: `partners.hitpa.co.in` belongs to `hitpa.co.in`, and `customer.starhealth.in` to `starhealth.in`. */
+    fun site(host: String): String {
+        val parts = host.lowercase().trimEnd('.').split('.')
+        val short = parts.size > 2 && parts.last().length == 2 && parts[parts.size - 2] in SECOND
+        return parts.takeLast(if (short) 3 else 2).joinToString(".")
+    }
+
+    private val SECOND = setOf("co", "gov", "nic", "org", "net", "ac", "edu", "com", "gen", "firm", "ind", "res")
+
     /** A login belongs to exactly one computer, and it is only filled in over a safe connection. */
     fun mayFill(address: String, host: String): Boolean = host.isNotEmpty() && address.trim().lowercase().startsWith("https://") && of(address) == host
 }
@@ -48,6 +57,18 @@ object Portals {
     )
 
     fun find(id: String): Portal? = ALL.firstOrNull { it.id == id }
+
+    /** Pages that the user has added, one in each line: the name, and the address behind a tab. */
+    fun own(text: String): List<Portal> = text.lines().mapNotNull { line ->
+        val address = line.substringAfter('\t', "").trim()
+        val title = line.substringBefore('\t').trim()
+        if (Hosts.of(address).isEmpty() || !address.startsWith("https://")) null else Portal("own-" + Integer.toHexString(address.hashCode()), title.ifEmpty { Hosts.of(address) }, Hosts.of(address), address, color = COLORS[Math.floorMod(address.hashCode(), COLORS.size)])
+    }.distinctBy { it.id }
+
+    /** The words that [own] reads again. */
+    fun words(own: List<Portal>): String = own.joinToString("\n") { it.title.replace(Regex("[\t\n\r]"), " ") + "\t" + it.address }
+
+    private val COLORS = listOf(0xFF5D4037, 0xFF00796B, 0xFF512DA8, 0xFFC2185B, 0xFF455A64, 0xFF388E3C).map { it.toInt() }
 
     /** The portal that a page belongs to, so that its policies carry the name of the insurer. */
     fun of(address: String): Portal? = Hosts.of(address).let { host -> ALL.firstOrNull { host.isNotEmpty() && it.host == host } }

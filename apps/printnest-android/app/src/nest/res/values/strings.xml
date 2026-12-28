@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nestapp_shortcut_pdf">Print a PDF</string>
+    <string name="nestapp_shortcut_scan">Scan</string>
+    <string name="nestapp_shortcut_photos">Photo page</string>
+    <string name="nestapp_shortcut_cover">Policy cover</string>
+    <string name="nestapp_home">Home</string>
+    <string name="nestapp_create">Create</string>
+    <string name="nestapp_printers">Printers</string>
+    <string name="nestapp_queue">Queue</string>
+</resources>
