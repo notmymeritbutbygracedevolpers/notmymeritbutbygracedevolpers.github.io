@@ -56,7 +56,16 @@ const card = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////
       if (tool === 'append_values') { sheet.rows.push(...input.values.map((r) => r.map(String))); return {}; }
       throw new Error(tool);
     });
-    await p.addInitScript(() => { window.claude = { use: async (n) => (n === 'mcp' ? { callTool: async (s, t, i) => ({ payload: await window.tool(s, t, i) }) } : null) }; });
+    await p.addInitScript(() => {
+      // The installed app has an icon beside the clock and messages, once the computer has been asked.
+      const may = { 'menu-bar': 'prompt', notifications: 'prompt' }, bar = (window.bar = { shown: [], rung: [] });
+      const desktop = {
+        install: { state: async () => 'installed' }, app: { dock: { setIcon: async (d) => { bar.icon = d.length; return { written: true }; } } }, window: { show: async () => { bar.up = true; } },
+        permissions: { state: async () => ({ ...may }), request: async (names) => { for (const n of names) may[n] = 'granted'; return { ...may }; }, manage: async () => {} },
+        tray: { set: async (o) => { bar.shown.push(o); return true; } }, notification: { show: async ({ body }) => { bar.rung.push(body); } },
+      };
+      window.claude = { use: async (n) => (n === 'mcp' ? { callTool: async (s, t, i) => ({ payload: await window.tool(s, t, i) }) } : n === 'desktop' ? desktop : null) };
+    });
   });
   await p.click('text=Find it in my Drive'); await p.click('text=My desk'); await p.waitForSelector('text=Anna P'); console.log('ok    inside Claude the page finds the sheet through the connectors');
   await p.fill('#quick-job', 'Written in Claude'); await p.press('#quick-job', 'Enter');
@@ -65,6 +74,12 @@ const card = Buffer.from('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////
   await p.locator('nav .nav', { hasText: 'Renewals' }).click(); await p.locator('tbody select').first().selectOption('done');
   got = await until(() => { const r = phone({ since }); return r.rows.Policies && r; }, 'stage from Claude'); assert.equal(got.rows.Policies[0].stage, 'done'); assert.equal(got.rows.Policies[0].vehicle, 'KL-05-AB-0001'); console.log('ok    a change there keeps all other cells');
   await p.locator('nav .nav', { hasText: 'Clients' }).click(); await p.locator('.folder').first().click(); await p.waitForSelector('.paper img'); console.log('ok    papers come out of Drive');
+  assert.equal(await p.evaluate(() => window.bar.shown.length + window.bar.rung.length), 0, 'nothing before the computer was asked');
+  await p.locator('nav .nav', { hasText: 'Settings' }).click(); await p.click('text=Turn it on'); await p.waitForSelector('text=It is on.');
+  const bar = await until(() => p.evaluate(() => window.bar.shown.length && window.bar.rung.length && { title: window.bar.shown[0].title, names: window.bar.shown[0].menu.map((m) => m.label || '-'), picture: window.bar.shown[0].icon.slice(0, 22), rung: window.bar.rung, icon: window.bar.icon }), 'icon beside the clock');
+  assert.equal(bar.title, String(bar.names.indexOf('-'))); assert.ok(bar.names.includes('Written in Claude') && bar.rung[0].includes('Written in Claude') && bar.icon > 1000 && bar.picture === 'data:image/png;base64,', JSON.stringify(bar));
+  await p.evaluate(() => window.bar.shown[0].menu.find((m) => m.label === 'Written in Claude').click()); await p.waitForSelector('h1:has-text("To do")'); assert.ok(await p.evaluate(() => window.bar.up));
+  await p.waitForTimeout(400); assert.equal(await p.evaluate(() => window.bar.rung.length), 1, 'nothing is told twice'); console.log('ok    the installed app has an icon beside the clock and tells what is due');
   assert.deepEqual(errors, [], 'errors in the page'); assert.deepEqual([...new Set(calls)].sort(), ['append_values', 'download_file_content', 'get_values', 'search_files', 'update_values']);
   console.log('DESK CHECK PASSED');
   await b.close(); server.close();

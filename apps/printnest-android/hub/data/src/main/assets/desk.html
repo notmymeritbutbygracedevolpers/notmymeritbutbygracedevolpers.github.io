@@ -344,7 +344,7 @@ function sync() {
       S.trouble = e instanceof Trouble ? e.kind : 'other'; S.detail = e.message;
       if (!S.at) paint(true);
     }
-    S.busy = false; running = null; paintSync();
+    S.busy = false; running = null; paintSync(); bell();
     if (S.pending.size && !S.trouble) { await wait(200); sync(); }
   })();
   return running;
@@ -655,7 +655,7 @@ function viewSettings() {
   sign.value = keep.get('sign');
   const install = h('div');
   if (desktop?.install) desktop.install.state().then((s) => { if (s === 'available') install.append(h('button.btn', { onclick: () => desktop.install.request().catch(() => {}) }, 'Install as an app on this computer')); else if (s === 'installed' && !desktop.window) install.append(h('p.soft', null, 'The app is installed on this computer.')); }, () => {});
-  return [h('div.title', null, h('h1', null, 'Settings')), install,
+  return [h('div.title', null, h('h1', null, 'Settings')), install, bellCard(),
     h('section.card.stackv', null, h('h2', null, 'Messages'), h('div.row', null, [['en', 'English'], ['ml', '\u0d2e\u0d32\u0d2f\u0d3e\u0d33\u0d02']].map(([k, n]) => h('button.pill', { 'aria-pressed': lang === k ? 'true' : 'false', onclick: () => { keep.set('lang', k); paint(); } }, n))), h('label.field', null, 'Your name and number, below every message', sign)),
     h('section.card.stackv', null, h('h2', null, 'Google Sheet'), h('p.soft', null, wire === connector ? 'This page works on your sheet through the Google connection in Claude.' : 'This page talks only to your own Google script.'), h('div.row.wrap', null, h('button.btn.quiet', { onclick: sync }, 'Compare now'), h('button.btn.quiet', { onclick: () => { const rows = {}; for (const t in TABLES) rows[t] = all(t); saveFile(`PrintNest Hub ${today()}.json`, JSON.stringify(rows, null, 1), 'application/json'); } }, 'Save a copy of everything'), h('button.btn.warn', { onclick: () => { for (const k of ['key', 'address', 'sheet']) { keep.set(k, ''); keep[k] = ''; } S.at = 0; S.stamp = 0; S.sample = false; for (const t in TABLES) S.rows[t].clear(); paint(true); } }, 'Forget the link on this computer')))];
 }
@@ -840,13 +840,56 @@ function sampleCard(p) {
   return c.toDataURL('image/jpeg', 0.9);
 }
 
+// ---- As an app on this computer: a small icon beside the clock, and a message when something is due ----
+let hung = '';
+/** What has to be done now, for the icon and for the messages. */
+function dueNow() {
+  const d = new Date(), t = today(), clock = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const ends = coming().filter((p) => left(p) >= 0 && left(p) <= 7), jobs = openJobs().filter((j) => day(j.day) && day(j.day) <= t);
+  return { ends, jobs, news: [...jobs.filter((j) => !j.time || day(j.day) < t || j.time <= clock).map((j) => ({ id: j.id, text: j.title })), ...ends.filter((p) => [0, 1, 3, 7].includes(left(p))).map((p) => ({ id: p.id, text: `${p.name || about(p)}, ${about(p)}: ${words(p).toLowerCase()}` }))] };
+}
+async function bell() {
+  if (!desktop?.tray || (!S.at && !S.sample)) return;
+  const may = await desktop.permissions.state().catch(() => ({})), { ends, jobs, news } = dueNow(), n = ends.length + jobs.length;
+  if (may['menu-bar'] === 'granted') {
+    const open = (...place) => () => { desktop.window.show().catch(() => {}); go(...place); };
+    const lines = [...ends.slice(0, 6).map((p) => [`${p.name || about(p)}: ${words(p).toLowerCase()}`, 'renewals']), ...jobs.slice(0, 6).map((j) => [j.title, 'jobs'])], shape = JSON.stringify([n, lines]);
+    if (shape !== hung) {
+      const menu = lines.length ? lines.map(([label, place]) => ({ label: label.slice(0, 80), click: open(place) })) : [{ label: 'Nothing is due today', enabled: false }];
+      const done = await desktop.tray.set({ icon: sign(128), iconIsTemplate: false, title: n ? String(n) : '', toolTip: n ? `${ends.length} renewals this week, ${jobs.length} jobs for today` : 'Nothing is due today', menu: [...menu, { type: 'separator' }, { label: 'Open PrintNest Hub', click: open('today') }, { label: 'Compare with the phone', click: () => { sync(); } }] }).catch(() => false);
+      if (done) hung = shape;
+    }
+  }
+  if (may.notifications === 'granted' && !S.sample) {
+    let told = keep.get('told').split(' ');
+    if (told[0] !== today()) told = [today()];
+    const fresh = news.filter((x) => !told.includes(x.id));
+    if (!fresh.length) return;
+    keep.set('told', [...told, ...fresh.map((x) => x.id)].join(' '));
+    const body = fresh.length === 1 ? fresh[0].text : `${fresh.length} things are due: ${fresh.map((x) => x.text).join('; ')}`;
+    desktop.notification.show({ body: body.length > 290 ? body.slice(0, 289) + '\u2026' : body }).catch(() => {});
+  }
+}
+/** The switch for both. The computer asks once, and the answer can be changed there. */
+function bellCard() {
+  if (!desktop?.tray) return null;
+  const box = h('div.row.wrap');
+  const show = async () => {
+    const may = await desktop.permissions.state().catch(() => ({})), both = [may['menu-bar'], may.notifications];
+    box.replaceChildren(both.every((x) => x === 'granted') ? h('p', null, 'It is on.') : both.includes('denied') ? h('p.soft', null, 'It was not allowed on this computer.') : h('button.btn', { onclick: () => desktop.permissions.request(['menu-bar', 'notifications']).then(() => { show(); bell(); }, () => {}) }, 'Turn it on'),
+      both.some((x) => x === 'granted' || x === 'denied') ? h('button.btn.quiet', { onclick: () => desktop.permissions.manage().then(() => { hung = ''; show(); bell(); }, () => {}) }, 'Change it') : null);
+  };
+  show();
+  return h('section.card.stackv', null, h('h2', null, 'Beside the clock'), h('p.soft', null, 'A small icon with the renewals of this week and the jobs of today, and a message when one of them is due. The app has to be open for it.'), box);
+}
+
 // ---- The beginning ----
 async function begin() {
   if (window.claude?.use) {
     const [mcp, downloads, desk] = await Promise.all(['mcp', 'downloads', 'desktop'].map((n) => window.claude.use(n).catch(() => null)));
     claudeSave = downloads; desktop = desk; wire = connector; connector.mcp = mcp;
     if (!mcp) { S.trouble = ''; startSample(); return; }
-    if (desk?.app) appIcon();
+    if (desk?.app) desk.app.dock.setIcon(sign(256)).catch(() => {});
   }
   if (inScript && google.script.url) await Promise.race([new Promise((ok) => google.script.url.getLocation((l) => { linkFrom(l.hash); ok(); })), wait(2500)]);
   else linkFrom(location.hash.slice(1));
@@ -854,16 +897,18 @@ async function begin() {
 }
 /** The phone sends a link with the key behind the #. It never reaches a server that way. */
 function linkFrom(hash) { const m = /(?:^|&)key=([A-Za-z0-9]{24,})/.exec(hash || ''); if (m) { keep.key = m[1]; keep.set('key', m[1]); if (!inScript && /^https:/.test(location.href)) keep.address = location.href.split('#')[0]; } }
-function appIcon() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+/** The sign of the app as a picture. */
+function sign(size) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.scale(size / 256, size / 256);
   g.fillStyle = '#0b4f6c'; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill(); g.scale(256 / 84, 256 / 84); g.translate(-12, -12);
   for (const [d, fill, stroke, w] of [['M37 28h34a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3H37a3 3 0 0 1-3-3V31a3 3 0 0 1 3-3z', '#fff'], ['M45.500 34a4.600 4.600 0 1 1-.01 0zM37.500 52a8 7 0 0 1 16 0z', '#0b4f6c'], ['M59 37h9M59 43.500h9M59 50h6', '', '#0b4f6c', 2.6], ['M27 52C31 88 77 88 81 52', '', '#00aeef', 6.4], ['M33.500 56C38 80 70 80 74.500 56', '', '#ec008c', 6.4], ['M40.500 59C45 71.500 63 71.500 67.500 59', '', '#ffd400', 6.4]]) { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.lineCap = 'round'; g.stroke(p); } }
-  desktop.app.dock.setIcon(c.toDataURL('image/png')).catch(() => {});
+  return c.toDataURL('image/png');
 }
 document.addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { e.preventDefault(); $('search')?.focus(); } });
 document.addEventListener('click', (e) => { if (!e.target.closest('.search')) $('hits')?.replaceChildren(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.at > 20000) sync(); });
-setInterval(() => { if (!document.hidden) sync(); }, 60000);
+setInterval(() => { if (!document.hidden || (desktop?.tray && Date.now() - S.at > 300000)) sync(); }, 60000);
+setInterval(bell, 20000);
 let now = today();
 setInterval(() => { if (now !== today()) { now = today(); paint(); } }, 30000);
 addEventListener('beforeunload', (e) => { if (S.pending.size) e.preventDefault(); });
