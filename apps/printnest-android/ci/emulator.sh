@@ -1,13 +1,16 @@
 #!/bin/bash
-# Runs on the CI computer while the emulator is up. Usage: emulator.sh API [script]. With "script" only the finished APK is used, through the screen.
+# Runs on the CI computer while the emulator is up. Usage: emulator.sh API [all|script|hub]. With "script" only the finished APK is used,
+# through the screen. With "hub" the second app is tested: PrintNest Hub, which has all of PrintNest inside.
 API=$1
 PART=${2:-all}
 APP=io.github.notmymeritbutbygrace.printnest
+FILE=app
+if [ "$PART" = hub ]; then APP=$APP.hub; FILE=hub; fi
 OUT=$PWD/emulator-results
 mkdir -p "$OUT/shots"
 FAILED=0
 
-adb install -r apks/app-debug.apk && adb install -r apks/app-debug-androidTest.apk || exit 1
+adb install -r apks/$FILE-debug.apk && adb install -r apks/$FILE-debug-androidTest.apk || exit 1
 adb logcat -c
 # The emulator's own launcher sometimes hangs. Its message would cover the app, so such messages stay off.
 # Crashes and hangs of the app itself are still found in the log at the end.
@@ -40,6 +43,9 @@ once() { # name, class, extra arguments
 adb shell mkdir -p /sdcard/Download /sdcard/Documents /sdcard/Pictures
 adb push app/src/androidTest/assets/photo-0.jpg /sdcard/Pictures/
 adb push app/src/androidTest/assets/photo-1.jpg /sdcard/Pictures/
+# The newest photo stands first in Android's own photo page.
+adb push app/src/androidTest/assets/portrait.jpg /sdcard/Pictures/
+adb shell touch /sdcard/Pictures/portrait.jpg
 adb push app/src/androidTest/assets/ten.pdf /sdcard/Download/Ward-report.pdf
 adb push app/src/androidTest/assets/policy.pdf /sdcard/Download/Car-policy.pdf
 adb push app/src/androidTest/assets/old-letter.pdf /sdcard/Download/Old-letter.pdf
@@ -93,6 +99,9 @@ run cover CoverTest
 run agent AgentTest
 run designs DesignsTest
 run tools ToolsTest
+run layers LayersTest
+run campus CampusTest
+run widgets BoardsTest
 run killed "RestartTest#startsAJobThatNeverEnds"
 adb shell am force-stop "$APP"
 run restarted "RestartTest#theInterruptedJobIsExplained"
@@ -122,6 +131,26 @@ if [ "$API" = 34 ]; then
   run photos-tablet PhotoPageTest -e look tablet
 fi
 fi
+if [ "$PART" = hub ]; then
+run hub-pages HubTest
+run hub-world WorldTest
+run hub-news NewsTest
+run hub-widgets BoardsTest
+if [ "$API" = 26 ] || [ "$API" = 34 ]; then
+  shots; adb shell pm clear "$APP"
+  run hub-sideways HubTest#everyPageOpens -e look sideways
+fi
+if [ "$API" = 34 ]; then
+  shots; adb shell pm clear "$APP"
+  adb shell cmd uimode night yes
+  run hub-dark HubTest#everyPageOpens -e look dark
+  adb shell cmd uimode night no
+  shots; adb shell pm clear "$APP"
+  adb shell wm size 1600x2560
+  adb shell wm density 320
+  run hub-tablet HubTest#everyPageOpens -e look tablet
+fi
+fi
 shots
 adb shell dumpsys meminfo "$APP" > "$OUT/meminfo.txt"
 # The finished, optimised APK: used through the screen only, because test code cannot reach into it.
@@ -130,12 +159,16 @@ if [ "$API" = 34 ]; then
   adb shell wm size reset
   adb shell wm density reset
 fi
+if [ "$PART" = hub ]; then
+  timeout 900 python3 ci/hub_check.py apks/hub-release.apk "$OUT/shots" "$API" || { echo "FAILED: release APK of the hub"; FAILED=1; }
+else
 if [ -f apks/published.apk ]; then
   timeout 600 python3 ci/update_check.py apks/published.apk apks/app-release.apk "$OUT/shots" || { echo "FAILED: update from the published version"; FAILED=1; }
 else
   echo "NOT RUN: there is no published version to update from"
 fi
 timeout 900 python3 ci/release_check.py apks/app-release.apk "$OUT/shots" "$API" || { echo "FAILED: release APK"; FAILED=1; }
+fi
 grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
 grep -E "crash wasn.t handled by all associated webviews|>>> $APP <<<" "$OUT/logcat.txt" && { echo "FAILED: native crash in the log"; FAILED=1; }
 grep "ANR in $APP" "$OUT/logcat.txt" && { echo "FAILED: the app stopped answering"; FAILED=1; }

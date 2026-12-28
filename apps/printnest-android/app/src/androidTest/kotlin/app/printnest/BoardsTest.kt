@@ -1,0 +1,110 @@
+package app.printnest
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.os.Build
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import app.printnest.feature.widgets.WidgetKit
+import kotlin.math.ceil
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Widgets are drawn by the home screen, which only knows a few kinds of views. Here each of them is built in the same way, in all of its sizes. */
+@RunWith(AndroidJUnit4::class)
+class BoardsTest {
+    @get:Rule
+    val app = createAndroidComposeRule<MainActivity>()
+    private val context get() = Support.context
+    private val name = if (Support.context.packageName.endsWith(".hub")) "hub" else "nest"
+    private val boards by lazy { Support.hooks.boards().sortedBy { it.provider.simpleName } }
+
+    @Test
+    fun everyWidgetIsDrawnInAllSizes() = runBlocking {
+        assertTrue("each edition has widgets", boards.size >= if (name == "hub") 6 else 3)
+        val density = context.resources.displayMetrics.density
+        for (night in listOf(false, true)) {
+            val mode = if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+            val look = context.createConfigurationContext(Configuration(context.resources.configuration).apply { uiMode = uiMode and Configuration.UI_MODE_NIGHT_MASK.inv() or mode })
+            val pictures = boards.flatMap { board ->
+                val draw = board.look(WidgetKit(context))
+                board.sizes.map { size ->
+                    val picture = Bitmap.createBitmap((size.width * density).toInt(), (size.height * density).toInt(), Bitmap.Config.ARGB_8888)
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                        val view = draw(size).apply(look, FrameLayout(look))
+                        view.measure(View.MeasureSpec.makeMeasureSpec(picture.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(picture.height, View.MeasureSpec.EXACTLY))
+                        view.layout(0, 0, picture.width, picture.height)
+                        view.draw(Canvas(picture))
+                    }
+                    assertTrue("${board.provider.simpleName} at $size is empty", colours(picture) > 12)
+                    "${board.provider.simpleName} ${size.width.toInt()} x ${size.height.toInt()}" to picture
+                }
+            }
+            Support.save(board(pictures, if (night) 0xFF1B2838.toInt() else 0xFF8FB3CC.toInt()), "$name-widgets-${if (night) "dark" else "light"}")
+        }
+    }
+
+    private fun colours(b: Bitmap): Int = (0 until b.height step 3).flatMap { y -> (0 until b.width step 3).map { x -> b.getPixel(x, y) } }.toSet().size
+
+    /** All of them side by side, on a ground like that of a home screen. */
+    private fun board(pictures: List<Pair<String, Bitmap>>, ground: Int): Bitmap {
+        val columns = 4
+        val wide = pictures.maxOf { it.second.width } + GAP
+        val rows = pictures.chunked(columns)
+        val heights = rows.map { r -> r.maxOf { it.second.height } + GAP * 2 }
+        val out = Bitmap.createBitmap(wide * columns + GAP, heights.sum() + GAP, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out).apply { drawColor(ground) }
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = GAP * 0.6f }
+        var top = GAP
+        rows.forEachIndexed { r, row ->
+            row.forEachIndexed { c, (title, picture) ->
+                canvas.drawText(title, GAP + c * wide.toFloat(), top + GAP * 0.6f, pen)
+                canvas.drawBitmap(picture, GAP + c * wide.toFloat(), top + GAP.toFloat(), null)
+            }
+            top += heights[r]
+        }
+        val scale = (BIGGEST.toFloat() / maxOf(out.width, out.height)).coerceAtMost(1f)
+        return if (scale == 1f) out else Bitmap.createScaledBitmap(out, ceil(out.width * scale).toInt(), ceil(out.height * scale).toInt(), true)
+    }
+
+    /** One of them really goes to the home screen of the phone, through the button of the app. */
+    @Test
+    fun aWidgetStandsOnTheHomeScreen() {
+        val manager = AppWidgetManager.getInstance(context)
+        assumeTrue("the home screens of these test phones differ too much before Android 13", Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && manager.isRequestPinAppWidgetSupported)
+        val walk = Walker(app, name)
+        val board = boards.first { it.provider.simpleName in setOf("RenewalsWidget", "ToolsWidget") }
+        val part = ComponentName(context, board.provider)
+        app.waitForIdle()
+        app.runOnUiThread { manager.requestPinAppWidget(part, null, null) }
+        val add = checkNotNull(walk.outside("add( to home screen| automatically| widget)?", 30)) { "the home screen does not ask" }
+        Support.screenshot("$name-widget-question")
+        add.click()
+        val end = System.currentTimeMillis() + 30_000
+        while (manager.getAppWidgetIds(part).isEmpty() && System.currentTimeMillis() < end) Thread.sleep(300)
+        assertTrue("the widget did not arrive", manager.getAppWidgetIds(part).isNotEmpty())
+        walk.device.pressHome()
+        Thread.sleep(3_000)
+        Support.screenshot("$name-widget-home")
+        walk.device.swipe(walk.device.displayWidth * 9 / 10, walk.device.displayHeight / 2, walk.device.displayWidth / 10, walk.device.displayHeight / 2, 20)
+        Thread.sleep(1_500)
+        Support.screenshot("$name-widget-home-2")
+    }
+
+    private companion object {
+        const val GAP = 60
+        const val BIGGEST = 2600
+    }
+}

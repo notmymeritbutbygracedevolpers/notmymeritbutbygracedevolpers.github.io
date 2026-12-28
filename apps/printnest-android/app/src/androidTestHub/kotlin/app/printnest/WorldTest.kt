@@ -1,0 +1,186 @@
+package app.printnest
+
+import android.app.NotificationManager
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
+import app.printnest.core.data.Wire
+import app.printnest.core.design.Bag
+import app.printnest.core.hub.Client
+import app.printnest.core.hub.PaperKind
+import app.printnest.core.hub.Reason
+import app.printnest.core.hub.Source
+import app.printnest.hub.data.SyncResult
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The hub and the world outside: a portal of an insurer, and the user's own Google Sheet. Both are stand-ins, see ci/world.js. */
+@RunWith(AndroidJUnit4::class)
+class WorldTest {
+    @get:Rule
+    val app = createAndroidComposeRule<MainActivity>()
+    private val hub by lazy { HubWalker(app) }
+    private val walk get() = hub.walk
+    private val store get() = Agency.hooks.store()
+
+    private suspend fun world(): Bag = checkNotNull(Bag.of(Wire.get("$WORLD/state"))) { "the stand-ins do not answer" }
+
+    /** A field of the page in the portal. A finger and the keyboard fill it in, as a user would. */
+    private fun write(nth: Int, text: String) {
+        val field = By.clazz("android.widget.EditText")
+        checkNotNull(walk.device.wait(Until.findObject(field), 60_000)) { "the page of the portal has no fields" }
+        walk.device.findObjects(field)[nth].click()
+        Thread.sleep(1_200)
+        Support.shell("input text $text")
+        Thread.sleep(600)
+    }
+
+    private fun onPage(text: String, seconds: Long = 40) = checkNotNull(walk.device.wait(Until.findObject(By.text(text)), seconds * 1000)) { "'$text' is not on the page of the portal" }
+
+    /** Signing in once, taking over the list of renewals, fetching a policy, and coming back without typing anything. */
+    @Test
+    fun aPortalKeepsItsLogin() = walk.follow("portal") {
+        hub.start()
+        Agency.fill()
+        runBlocking { Agency.hooks.logins().forget(HOST) }
+        hub.tab("Portals")
+        walk.press("Add a page")
+        walk.wait("Address")
+        hub.type("Name", "Example Insurance")
+        hub.type("Address", "$HOST:9443/login")
+        Espresso.closeSoftKeyboard()
+        walk.tap("Add")
+        walk.tap("Example Insurance")
+        write(0, "agent7")
+        write(1, "Example-7!")
+        walk.device.pressBack()
+        walk.shot("40-portal-login")
+        onPage("Sign in").click()
+        walk.wait("Keep this login on the phone?", 60)
+        assertNull("nothing is kept before the user says so", runBlocking { Agency.hooks.logins().of("$WORLD/login") })
+        walk.shot("41-portal-keep")
+        walk.tap("Keep")
+        app.waitUntil(20_000) { runBlocking { Agency.hooks.logins().of("$WORLD/login") } != null }
+
+        walk.tap("Read this page")
+        walk.wait("3 policies found")
+        walk.shot("42-portal-found")
+        walk.tap("Take over 3 policies")
+        walk.waitFor("3 new")
+        walk.tap("Done")
+        val taken = checkNotNull(store.state.value).contracts.filter { it.source == Source.PORTAL }
+        assertEquals(setOf("Mathew Varghese", "Leela Nair", "Thomas Kurian"), taken.map { it.name }.toSet())
+        assertTrue("each has a last day, an amount and a folder", taken.all { it.end != null && it.amount > 0 && it.client.isNotEmpty() })
+        assertEquals("a customer who is known keeps the one folder", 1, checkNotNull(store.state.value).clients.count { it.name == "Mathew Varghese" })
+
+        download("Download policy", "43-portal-policy")
+        walk.tap("Open its page in the hub")
+        walk.wait("How far is the renewal?")
+        walk.waitFor("Print or send the policy")
+        walk.shot("44-portal-policy-page")
+        hub.back()
+
+        onPage("Sign out").click()
+        walk.wait("Login filled in", 60)
+        assertEquals("agent7", onPage("agent7").text)
+        walk.shot("45-portal-filled")
+        onPage("Sign in").click()
+        onPage("Sign out")
+        // This one is made by a script in the page, which no download tool could fetch by its address.
+        download("Download again", "46-portal-policy-again")
+        walk.closeSheet()
+        assertFalse("a login that is kept is not asked for again", walk.shows("Keep this login on the phone?"))
+        hub.back()
+        hub.tab("Hub")
+        hub.tab("Portals")
+        walk.waitForName("The login is kept. Tap to forget it")
+        walk.press("The login is kept. Tap to forget it")
+        walk.tap("Forget it")
+        app.waitUntil(20_000) { runBlocking { Agency.hooks.logins().of("$WORLD/login") } == null }
+        assertEquals("signed in twice, once typed and once filled in", 2, runBlocking { world() }.int("logins"))
+    }
+
+    private fun download(button: String, picture: String) {
+        onPage(button).click()
+        walk.wait("The policy is ready to print", 120)
+        Thread.sleep(1_000)
+        walk.shot(picture)
+        val manager = Support.context.getSystemService(NotificationManager::class.java)
+        if (manager.areNotificationsEnabled()) app.waitUntil(20_000) { manager.activeNotifications.any { it.notification.channelId == "policies" } }
+    }
+
+    /** What is on the phone is in the sheet, what is written at the computer is on the phone, and papers go into Drive and come back. */
+    @Test
+    fun theSheetAndThePhoneAgree() = runBlocking {
+        hub.start()
+        Agency.fill()
+        val sync = Agency.hooks.sync()
+        val prefs = Agency.hooks.prefs()
+        prefs.change { it.copy(sheet = "$WORLD/exec", sheetName = "Test sheet", stamp = 0) }
+        store.sendAll()
+        sync.setKey("a wrong key")
+        assertEquals("a wrong key opens nothing", Reason.WRONG_KEY, sync.run().reason)
+        sync.setKey(KEY)
+        val first = settled { sync.run() }
+        assertTrue("$first", first.worked && first.sent > 40)
+        var state = store.open()
+        val rows = checkNotNull(world().inner("sheets"))
+        assertTrue("every client has a line in the sheet", rows.int("Clients") >= state.clients.size)
+        assertTrue("every policy has a line in the sheet", rows.int("Policies") >= state.contracts.size)
+        assertTrue("every line of the books is there", rows.int("Ledger") >= state.lines.size)
+
+        // Papers are sent a few at a time.
+        repeat(6) { sync.run() }
+        state = store.open()
+        assertTrue("all papers are in Drive", state.papers.filter { it.file.isNotEmpty() }.all { it.drive.isNotEmpty() })
+        assertEquals(state.papers.count { it.file.isNotEmpty() }, world().int("drive"))
+        val paper = state.papers.first { it.kind == PaperKind.RC_FRONT }
+        Agency.hooks.files().delete(paper.file)
+        assertFalse(Agency.hooks.files().has(paper.file))
+        assertTrue("a paper comes back from Drive", sync.fetch(paper))
+        assertNotNull(Agency.hooks.files().picture(paper.file, 200))
+
+        Wire.get("$WORLD/computer?job=Call%20Mary")
+        val second = settled { sync.run() }
+        assertTrue("$second", second.worked && second.got >= 1)
+        assertTrue("a job from the computer", store.open().tasks.any { it.title == "Call Mary" && !it.done })
+        // A change on the phone goes out by itself a few seconds later, without any button.
+        val before = world().int("sheet")
+        store.save(Client("client-new", "Nina George", place = "Pala"))
+        var waited = 0
+        while (world().int("sheet") <= before + 1 && waited++ < 40) delay(500)
+        delay(1_500)
+        assertEquals("nothing is left to be sent", 0, store.countWaiting())
+        assertTrue(checkNotNull(world().inner("sheets")).int("Clients") > rows.int("Clients"))
+        sync.unlink()
+        assertTrue(prefs.now().sheet.isEmpty())
+    }
+
+    /** Sometimes the network between an emulator and its computer stands still for a moment. */
+    private suspend fun settled(run: suspend () -> SyncResult): SyncResult {
+        repeat(3) {
+            val result = run()
+            if (!result.offline) return result
+            println("REPEATED: the sheet did not answer at first: ${result.detail}")
+            delay(4_000)
+        }
+        return run()
+    }
+
+    private companion object {
+        const val WORLD = "https://$HOST:9443"
+
+        /** The same key stands in the script that the test of core/hub has written. */
+        const val KEY = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ"
+    }
+}

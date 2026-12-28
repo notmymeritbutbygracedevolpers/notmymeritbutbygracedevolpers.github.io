@@ -137,7 +137,11 @@ class HubViewModel @Inject constructor(
         viewModelScope.launch {
             Mishaps.guard {
                 store.remove(records.toList())
-                records.filterIsInstance<Paper>().forEach { p -> sync.bin(p); files.delete(p.file) }
+                records.filterIsInstance<Paper>().forEach { p ->
+                    sync.bin(p)
+                    files.delete(p.file)
+                    hub.value?.client(p.client)?.takeIf { p.file.isNotEmpty() && it.photo == p.file }?.let { store.save(it.copy(photo = "")) }
+                }
             }
         }
     }
@@ -166,7 +170,7 @@ class HubViewModel @Inject constructor(
         val key = book.key(number)
         val photo = files.contactPhoto(key)?.let { files.keep(it) }.orEmpty()
         val client = Client(newId(), name.ifBlank { number }, phones = person?.numbers?.map { ContactMatcher.ten(it) }?.distinct() ?: listOf(number), photo = photo, contact = key)
-        store.save(client)
+        store.save(listOfNotNull(client, if (photo.isEmpty()) null else Paper(newId(), client.id, PaperKind.PHOTO, photo)))
         onMade(client.id)
     }
 
@@ -179,14 +183,18 @@ class HubViewModel @Inject constructor(
     }
 
     fun setPhoto(client: Client, brought: Brought) = doing {
-        val name = bring(brought).firstOrNull() ?: return@doing
-        files.delete(client.photo)
-        store.save(client.copy(photo = name))
+        setPhoto(client, bring(brought).firstOrNull() ?: return@doing)
     }
 
-    private suspend fun setPhoto(client: Client, picture: Bitmap) {
+    private suspend fun setPhoto(client: Client, picture: Bitmap) = setPhoto(client, files.keep(picture))
+
+    /** The photo is one of the papers as well. So it can be printed, and it goes to the computer like all others. */
+    private suspend fun setPhoto(client: Client, name: String) {
+        val old = hub.value?.papers.orEmpty().filter { it.client == client.id && client.photo.isNotEmpty() && it.file == client.photo }
+        store.remove(old)
+        old.forEach { sync.bin(it) }
         files.delete(client.photo)
-        store.save(client.copy(photo = files.keep(picture)))
+        store.save(client.copy(photo = name), Paper(newId(), client.id, PaperKind.PHOTO, name))
     }
 
     private suspend fun bring(brought: Brought): List<String> = brought.uris.map { files.keep(it) } + listOfNotNull(brought.picture?.let { files.keep(it) }) + brought.files.map { files.keep(Uri.fromFile(it)) }

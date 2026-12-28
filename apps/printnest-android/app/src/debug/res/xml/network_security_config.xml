@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only in builds for testing: they also believe the certificate of the stand-ins in ci/world.js. The authority behind it is made anew by
+     ci/tls.sh for every run of the tests, and its key is thrown away at once. The finished app knows nothing of it. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="@raw/test_ca" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>

@@ -4,11 +4,14 @@ import app.printnest.core.data.JobRepository
 import app.printnest.core.data.PrinterRepository
 import app.printnest.core.data.RecentDao
 import app.printnest.core.data.SettingsRepository
+import app.printnest.core.data.Vault
+import app.printnest.feature.widgets.Board
 import app.printnest.print.service.PrintJobManager
 import app.printnest.print.service.PrintRuns
 import app.printnest.print.service.PrinterGateway
 import app.printnest.print.service.ScannerGateway
 import app.printnest.print.service.UsbCable
+import app.printnest.print.service.news.Arrivals
 import app.printnest.render.DocumentImporter
 import app.printnest.render.DocumentStore
 import app.printnest.render.PhoneFiles
@@ -42,4 +45,7 @@ interface TestHooks {
     fun phone(): PhoneFiles
     fun recents(): RecentDao
     fun settings(): SettingsRepository
+    fun vault(): Vault
+    fun arrivals(): Arrivals
+    fun boards(): Set<@JvmSuppressWildcards Board>
 }

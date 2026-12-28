@@ -2,6 +2,7 @@
 import io, os, re, shutil
 import pymupdf
 from PIL import Image, ImageDraw, ImageFilter
+import people
 
 OUT = "app/src/androidTest/assets"
 os.makedirs(OUT, exist_ok=True)
@@ -44,6 +45,7 @@ photo(1200, 1600).save(f"{OUT}/photo-0.jpg", quality=88)
 photo(1600, 1200, (255, 214, 170), (255, 120, 60), (150, 70, 120), (70, 40, 90)).save(f"{OUT}/photo-1.jpg", quality=88)
 photo(1200, 1600, (20, 33, 61), (240, 240, 250), (40, 90, 130), (0, 160, 150)).save(f"{OUT}/photo-2.jpg", quality=88)
 photo(1600, 1200, (205, 235, 200), (255, 230, 90), (60, 140, 80), (20, 95, 70)).save(f"{OUT}/photo-3.jpg", quality=88)
+people.save(OUT)
 photo(8160, 6120).save(f"{OUT}/photo50mp.jpg", quality=80)
 
 # A sheet of paper photographed at an angle on a dark table, with a shadow.

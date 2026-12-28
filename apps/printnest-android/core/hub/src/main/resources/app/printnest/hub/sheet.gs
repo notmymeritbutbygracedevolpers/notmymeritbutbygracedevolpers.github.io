@@ -81,6 +81,10 @@ function sync(ask) {
         // Somebody has typed this line into the sheet by hand.
         data[r][id] = Utilities.getUuid(); data[r][changed] = String(now); data[r][stamp] = String(now); touched[r] = true;
       }
+      if (data[r][id] && !data[r][stamp]) {
+        // The page in Claude writes without a stamp. This line is new for everybody else.
+        data[r][stamp] = String(now); data[r][changed] = data[r][changed] || String(now); touched[r] = true;
+      }
       if (data[r][id]) at[data[r][id]] = r;
     }
     var sent = {};

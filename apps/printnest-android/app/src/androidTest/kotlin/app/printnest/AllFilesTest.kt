@@ -1,9 +1,12 @@
 package app.printnest
 
+import android.app.Notification
+import android.app.NotificationManager
 import android.os.Build
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.printnest.render.FileKind
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -39,7 +42,7 @@ class AllFilesTest {
 
     @After
     fun tidyUp() {
-        Support.shell("rm -f $FOLDER/Holiday.jpg $FOLDER/Half-bill.pdf $FOLDER/New-bill.pdf")
+        Support.shell("rm -f $FOLDER/Holiday.jpg $FOLDER/Half-bill.pdf $FOLDER/New-bill.pdf $FOLDER/Fresh-policy.pdf")
     }
 
     /** What an agent does all day: a policy is downloaded, and has to be there without a search. */
@@ -67,6 +70,40 @@ class AllFilesTest {
         walk.wait(PREVIEW, 60)
         walk.waitFor("Policy of ASHA THOMAS", 60)
         walk.shot("04-opened")
+    }
+
+    /** Nobody has to look for a new policy: the phone says that it is there, and one tap leads to printing it. */
+    @Test
+    fun aNewPolicyIsAnnounced() = walk.follow("arrival") {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(Support.context.packageName, "android.permission.POST_NOTIFICATIONS")
+        walk.start()
+        val manager = Support.context.getSystemService(NotificationManager::class.java)
+        fun told() = manager.activeNotifications.filter { it.notification.channelId == "policies" }
+        manager.cancelAll()
+        runBlocking {
+            Support.hooks.settings().setArrivals(true)
+            Support.hooks.settings().setLookedAt(System.currentTimeMillis())
+        }
+        Thread.sleep(1_500)
+        Support.shell("cp $FOLDER/Ward-report.pdf $FOLDER/New-bill.pdf")
+        Support.shell("cp $FOLDER/Car-policy.pdf $FOLDER/Fresh-policy.pdf")
+        app.waitUntil(90_000) { runBlocking { Support.hooks.arrivals().look() }.let { Thread.sleep(500); told().isNotEmpty() } }
+        val notice = told().single().notification
+        assertEquals("the name on the policy is the title", "ASHA THOMAS", notice.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertTrue("it has a picture and buttons", notice.extras.get(Notification.EXTRA_PICTURE) != null && notice.actions.size == 3)
+        walk.device.openNotification()
+        Thread.sleep(2_500)
+        Support.screenshot("all-05-announced")
+        walk.device.pressBack()
+        notice.contentIntent.send()
+        walk.wait(PREVIEW, 60)
+        walk.waitFor("Policy of ASHA THOMAS", 60)
+        walk.shot("06-announced-opened")
+        // The same file is not announced twice.
+        manager.cancelAll()
+        runBlocking { Support.hooks.arrivals().look() }
+        assertTrue(told().isEmpty())
+        runBlocking { Support.hooks.settings().setArrivals(false) }
     }
 
     /** A hundred new photos must not push the papers off the list. */

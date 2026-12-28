@@ -1,0 +1,262 @@
+package app.printnest
+
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.printnest.core.design.PhotoItem
+import app.printnest.core.hub.BookKind
+import app.printnest.core.hub.Stage
+import app.printnest.render.cover.PolicyStep
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Uses PrintNest Hub the way an insurance agent would, and keeps a picture of every page. */
+@RunWith(AndroidJUnit4::class)
+class HubTest {
+    @get:Rule
+    val app = createAndroidComposeRule<MainActivity>()
+    private val hub by lazy { HubWalker(app) }
+    private val walk get() = hub.walk
+    private val store get() = Agency.hooks.store()
+
+    @Test
+    fun everyPageOpens() = walk.follow("pages") {
+        hub.start()
+        Agency.fill()
+        walk.wait("Next renewals")
+        walk.shot("01-hub")
+        walk.find("To do")
+        walk.shot("02-hub-jobs")
+        walk.find("Portals and recharge")
+        walk.shot("03-hub-portals")
+        clients()
+        renewals()
+        jobs()
+        books()
+        portals()
+        calculators()
+        settings()
+        printNest()
+    }
+
+    private fun clients() {
+        hub.tab("Clients")
+        walk.wait("Leela Nair")
+        Thread.sleep(800)
+        walk.shot("04-clients")
+        hub.type("Name, place, phone, vehicle", "4411")
+        walk.wait("In your contacts")
+        assertTrue("the vehicle leads to its owner", walk.shows("Mathew Varghese") && !walk.shows("Leela Nair"))
+        walk.shot("05-clients-search")
+        walk.press("Empty this field")
+        Espresso.closeSoftKeyboard()
+        walk.tap("Leela Nair")
+        walk.wait("Papers")
+        Thread.sleep(1_000)
+        walk.shot("06-client")
+        walk.press("Change the photo")
+        walk.wait("From the contacts")
+        walk.shot("07-client-photo")
+        walk.closeSheet()
+        walk.press("Change the details")
+        walk.wait("Phone numbers, with commas")
+        walk.shot("08-client-details")
+        walk.closeSheet()
+        hub.back()
+    }
+
+    private fun renewals() {
+        hub.tab("Hub")
+        walk.tap("Renewals")
+        walk.wait("All policies")
+        walk.shot("09-renewals")
+        walk.press("Add policies")
+        walk.wait("From a portal")
+        walk.shot("10-renewals-add")
+        walk.closeSheet()
+        walk.tap("Leela Nair")
+        walk.wait("How far is the renewal?")
+        walk.shot("11-policy")
+        walk.tap("Remind on WhatsApp")
+        walk.wait("Words for the customer")
+        Thread.sleep(800)
+        walk.shot("12-policy-remind")
+        walk.closeSheet()
+        walk.tap(Stage.entries.first { it == Stage.DONE }.label)
+        app.waitUntil(20_000) { store.state.value?.contract("contract-1")?.stage == Stage.DONE }
+        hub.back()
+        hub.back()
+    }
+
+    private fun jobs() {
+        walk.tap("Jobs")
+        walk.wait("Late")
+        walk.shot("13-jobs")
+        walk.press("New job")
+        walk.wait("What is to be done?")
+        walk.tap("CD recharge")
+        walk.tap("Tomorrow")
+        walk.shot("14-job-new")
+        walk.tap("Save")
+        app.waitUntil(20_000) { store.state.value?.tasks?.any { it.title == "CD recharge" && it.day != null } == true }
+        hub.back()
+    }
+
+    private fun books() {
+        hub.tab("Books")
+        walk.wait("NIC register")
+        walk.shot("15-books")
+        walk.tap("NIC register")
+        walk.wait("Write a line")
+        walk.shot("16-book")
+        walk.tap("Write a line")
+        walk.wait("New line")
+        hub.type("Name", "Tony Jacob")
+        hub.type("Income", "7900")
+        Espresso.closeSoftKeyboard()
+        walk.shot("17-book-line")
+        walk.tap("Save")
+        app.waitUntil(20_000) { store.state.value?.lines?.any { it.name == "Tony Jacob" && it.income == 790_000L && it.spent == 790_000L } == true }
+        walk.press("Print")
+        walk.wait("Twelve months at a glance")
+        walk.shot("18-book-print")
+        walk.tap("Twelve months at a glance")
+        walk.wait(PREVIEW, 120)
+        Thread.sleep(2_000)
+        walk.shot("19-book-year")
+        hub.back()
+        walk.press("Print")
+        walk.wait("This page, on A4")
+        walk.tap("This page, on A4")
+        walk.wait(PREVIEW, 120)
+        Thread.sleep(2_000)
+        walk.shot("20-book-page")
+        hub.back()
+        hub.back()
+    }
+
+    private fun portals() {
+        hub.tab("Portals")
+        walk.wait("NIC UB Portal")
+        walk.shot("21-portals")
+        walk.find("LIC Digital")
+        walk.shot("22-portals-apps")
+    }
+
+    private fun calculators() {
+        hub.tab("Hub")
+        walk.tap("Premium")
+        walk.wait("Motor premium")
+        hub.type("Engine in cc", "1197")
+        hub.type("Insured value (IDV)", "450000")
+        Espresso.closeSoftKeyboard()
+        walk.shot("23-premium")
+        walk.bring("Total")
+        walk.shot("23-premium-total")
+        hub.back()
+        walk.tap("Age")
+        walk.wait("Date of birth")
+        walk.shot("24-age")
+        hub.back()
+    }
+
+    private fun settings() {
+        walk.press("Google Sheet")
+        walk.wait("Get the script")
+        walk.shot("25-sheet")
+        hub.back()
+        walk.press("Settings")
+        walk.wait("Settings of the hub")
+        walk.shot("26-settings")
+        hub.back()
+        walk.tap("Widgets")
+        walk.waitFor("A widget can be pulled")
+        walk.shot("27-widgets")
+        hub.back()
+        walk.tap("Magnifier")
+        walk.waitForOne("Magnifier", "Continue")
+        walk.shot("28-magnifier")
+        hub.back()
+    }
+
+    /** All of PrintNest is inside. */
+    private fun printNest() {
+        hub.tab("Print")
+        walk.find(HOME)
+        walk.shot("29-print")
+        for (page in listOf("Create", "Printers", "Queue")) {
+            walk.tap(page)
+            walk.waitForName("Back")
+            walk.shot("30-${page.lowercase()}")
+            hub.back()
+        }
+    }
+
+    /** The RC book and the Aadhaar card on one sheet: ticked in the folder, placed by themselves, changed in the editor, printed. */
+    @Test
+    fun papersGoOnOnePage() = walk.follow("papers") {
+        hub.start()
+        Agency.fill()
+        hub.tab("Clients")
+        walk.tap("Leela Nair")
+        walk.wait("Papers")
+        fun paper(name: String) = app.onAllNodes(hasContentDescription(name) and hasClickAction()).onFirst()
+        // The first one is held, the others are only tapped.
+        walk.waitForName("RC book, front")
+        paper("RC book, front").performTouchInput { longClick() }
+        walk.wait("1 ticked")
+        for (name in listOf("RC book, back", "Aadhaar, front")) paper(name).performSemanticsAction(SemanticsActions.OnClick).also { app.waitForIdle() }
+        walk.wait("3 ticked")
+        walk.shot("31-papers-ticked")
+        walk.tap("Put on one page")
+        walk.wait("Choose a layout")
+        Thread.sleep(1_500)
+        walk.shot("32-papers-layouts")
+        walk.tap("2 in a row")
+        walk.wait("Elements", 60)
+        Thread.sleep(1_500)
+        walk.shot("33-papers-page")
+        val made = checkNotNull(store.state.value).papers.first { it.title.startsWith("layout:") }
+        val design = runBlocking { Support.hooks.designs().load(made.title.substringAfter(':')) }
+        assertEquals("all three papers are on the page", 3, checkNotNull(design).pages.sumOf { p -> p.items.count { it is PhotoItem && it.photo.isNotEmpty() } })
+        walk.tap("Print")
+        walk.wait(PREVIEW, 90)
+        Thread.sleep(1_500)
+        walk.shot("34-papers-preview")
+        hub.back()
+        hub.back()
+        walk.find("Pages made from them")
+        walk.shot("35-papers-kept")
+    }
+
+    /** Whoever prints a policy has done all the writing with it: a folder, a renewal and a line in the register. */
+    @Test
+    fun aPrintedPolicyWritesTheBooks() = walk.follow("policy") {
+        hub.start()
+        Agency.fill()
+        runBlocking {
+            val document = Support.open("policy.pdf")
+            Support.hooks.desk().tell(PolicyStep.PRINTED, document.id)
+        }
+        app.waitUntil(30_000) { store.state.value?.contracts?.any { it.name.contains("ASHA THOMAS", ignoreCase = true) && it.paper.isNotEmpty() } == true }
+        val state = checkNotNull(store.state.value)
+        val contract = state.contracts.first { it.paper.isNotEmpty() }
+        val client = checkNotNull(state.client(contract.client))
+        assertEquals("one folder, not two for the same person", 1, state.clients.count { it.name.equals(client.name, ignoreCase = true) })
+        assertTrue("the policy is in the folder", state.papers.any { it.client == client.id && it.file == contract.paper })
+        val register = state.books.first { it.kind == BookKind.REGISTER }
+        app.waitUntil(20_000) { store.state.value?.lines?.any { it.book == register.id && it.contract == contract.id && it.filed } == true }
+        walk.shot("36-after-printing")
+    }
+}

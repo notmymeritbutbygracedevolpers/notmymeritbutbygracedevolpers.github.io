@@ -50,6 +50,7 @@ jobs:
         run: |
           pip install --quiet pymupdf pillow numpy
           python3 ci/fixtures.py
+          ci/tls.sh apks
 
       - name: Build, unit tests, lint, detekt
         env:
@@ -63,6 +64,13 @@ jobs:
           ./gradlew :app:assembleDebug :app:assembleNestDebugAndroidTest :app:assembleHubDebugAndroidTest test :app:lintNestDebug :app:lintHubDebug detekt :app:assembleRelease --continue --console=plain 2>&1 | tee "$RUNNER_TEMP/build.log"
           python3 ci/lost_check.py "$RUNNER_TEMP/build.log"
 
+      # The page for the computer, the script in the Google Sheet and a phone, with stand-ins for Google and Claude.
+      - name: Check the page for the computer
+        run: |
+          node ci/desk/script_check.js
+          npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" playwright-core@1.56.1
+          PLAYWRIGHT="$RUNNER_TEMP/tools/node_modules/playwright-core" node ci/desk/check.js core/hub/build/desk
+
       # Two apps come out of this: PrintNest (app-*.apk) and PrintNest Hub (hub-*.apk).
       - name: Collect the APKs
         if: always()
@@ -74,6 +82,8 @@ jobs:
             cp app/build/outputs/apk/androidTest/$edition/debug/app-$edition-debug-androidTest.apk apks/$name-debug-androidTest.apk || true
             cp app/build/outputs/apk/$edition/release/app-$edition-release.apk apks/$name-release.apk || true
           done
+          # The stand-ins of ci/world.js need the script for the sheet, and the certificate that lies beside it.
+          cp core/hub/build/desk/script.gs apks/ || true
           ls -l apks
 
       - name: Check the release APKs
@@ -118,11 +128,12 @@ jobs:
         if: always()
         with:
           name: apks
-          path: apps/printnest-android/apks/*.apk
+          path: apps/printnest-android/apks
 
+  # The mark [script] in a message is for quick tries of the finished APK, and [hub] for the second app alone. On main everything is checked.
   emulator:
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || !contains(github.event.head_commit.message, '[hub]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     strategy:
@@ -138,7 +149,7 @@ jobs:
           path: apps/printnest-android/downloaded
       - name: Virtual printers
         run: |
-          mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \;
+          mkdir -p apks && find downloaded -type f -exec cp {} apks/ \;
           # What people have on their phones now. The new version is installed over it.
           curl -fsSL -o apks/published.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/printnest-android/printnest.apk" || rm -f apks/published.apk
           ls -l apks
@@ -152,7 +163,8 @@ jobs:
           nohup ippeveprinter $common -d spool/urf -p 8633 -m "Virtual URF" -f image/urf "URF only" > ipp-urf.log 2>&1 &
           sudo nohup python3 ci/capture.py captures > capture.log 2>&1 &
           nohup python3 ci/epson_scanner.py 1865 scanner.log > scanner-errors.log 2>&1 &
-          sleep 3; cat ipp-*.log capture.log; ss -ltn | grep -E "863|910|9515|1865"
+          nohup node ci/world.js 9443 apks > world.log 2>&1 &
+          sleep 3; cat ipp-*.log capture.log world.log; ss -ltn | grep -E "863|910|9515|1865|9443"
       - name: Hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -184,11 +196,62 @@ jobs:
             apps/printnest-android/emulator-results
             apps/printnest-android/*.log
 
+  # The second app, PrintNest Hub, with stand-ins for the portal of an insurer and for the user's Google Sheet.
+  hub:
+    needs: build
+    if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || !contains(github.event.head_commit.message, '[script]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(github.ref == 'refs/heads/main' && '[34, 36]' || '[26, 30, 33, 34, 36]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: apps/printnest-android/downloaded
+      - name: Preparations
+        run: |
+          mkdir -p apks && find downloaded -type f -exec cp {} apks/ \;
+          pip install --quiet pymupdf pillow numpy
+          python3 ci/fixtures.py > /dev/null
+          nohup node ci/world.js 9443 apks > world.log 2>&1 &
+          sleep 2; cat world.log; ss -ltn | grep 9443
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Tests of the hub on Android API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ contains(fromJSON('[30, 34]'), matrix.api) && 'emulated' || 'none' }} ${{ contains(fromJSON('[26, 34]'), matrix.api) && '-timezone Asia/Kolkata' || ' ' }}
+          working-directory: apps/printnest-android
+          script: bash ci/emulator.sh ${{ matrix.api }} hub
+      - name: What the stand-ins were asked
+        if: always()
+        run: grep -v "^GET /state" world.log | tail -60
+      - name: Pictures of the screens
+        if: always()
+        run: python3 ci/pictures.py emulator-results ${{ contains(fromJSON('[30, 33, 36]'), matrix.api) && 'failed release widget notices portal' || ' ' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hub-${{ matrix.api }}
+          path: |
+            apps/printnest-android/emulator-results
+            apps/printnest-android/*.log
+
   # A virtual Epson L3150 on a USB port, used through Android's own USB code.
   usb:
     needs: build
     # The mark [script] in a message is for quick tries on the branch. On main everything is always checked.
-    if: ${{ github.ref == 'refs/heads/main' || !contains(github.event.head_commit.message, '[script]') }}
+    if: ${{ github.ref == 'refs/heads/main' || !(contains(github.event.head_commit.message, '[script]') || contains(github.event.head_commit.message, '[hub]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -204,7 +267,7 @@ jobs:
           path: apps/printnest-android/downloaded
       - name: Preparations
         run: |
-          mkdir -p apks && find downloaded -name "*.apk" -exec cp {} apks/ \;
+          mkdir -p apks && find downloaded -type f -exec cp {} apks/ \;
           pip install --quiet pymupdf pillow numpy
           # The virtual printer runs as root and draws what its scanner sees.
           sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil > /dev/null
@@ -228,7 +291,7 @@ jobs:
   # Only when a commit message asks for it with [deliver]: puts the tested APK, the source and the pictures of the screens on a
   # branch of their own, so that they can be downloaded and tried before anything is merged. The branch never has more than one commit.
   deliver:
-    needs: [build, emulator, usb]
+    needs: [build, emulator, hub, usb]
     if: github.ref == 'refs/heads/printnest-android' && contains(github.event.head_commit.message, '[deliver]')
     runs-on: ubuntu-latest
     steps:
@@ -260,7 +323,7 @@ jobs:
 
   # Published when the owner merges into main, and only if everything above passed.
   release:
-    needs: [build, emulator, usb]
+    needs: [build, emulator, hub, usb]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:

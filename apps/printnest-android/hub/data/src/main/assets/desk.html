@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrintNest Hub</title>
+<meta name="claude:search" content="The desktop side of PrintNest Hub, an insurance agent's desk. It lists clients with their papers, renewals that end soon, jobs, and a register with one page for each month, and prints register pages and card copies on A4. It works on the Google Sheet that the phone app has made. Navy side bar, white pages, cyan, pink and yellow accents. Also: insurance CRM, renewal tracker, premium register.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications", "menu-bar"]}</script>
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0d1320);--panel:light-dark(#f2f5f8,#151e2e);--raised:light-dark(#fff,#1b2638);--ink:light-dark(#121a24,#e9eff7);--soft:light-dark(#4b5969,#a9b7c8);--line:light-dark(#dce4eb,#2b394e);
+--navy:#14213d;--navy2:#1f3158;--cyan:light-dark(#00709e,#63cdf5);--on:light-dark(#fff,#0d1320);--cyanb:light-dark(#d2effb,#0f3b50);--pink:light-dark(#b0005a,#ff94c6);--pinkb:light-dark(#fcdcea,#4a1530);--yellow:#ffd400;--yellowb:light-dark(#fff1ad,#473d05);
+--green:light-dark(#0b6b3a,#84e3b1);--greenb:light-dark(#d0f1df,#0f3f29);--red:light-dark(#b3261e,#ffb4ab);--redb:light-dark(#fbdad6,#561c17);--violetb:light-dark(#e2dcfb,#2f2759);
+--font:"Segoe UI",Inter,"Helvetica Neue",Roboto,"Noto Sans Malayalam",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);display:grid;grid-template-columns:232px minmax(0,1fr);overflow:hidden}
+h1,h2,h3,p{margin:0}h1{font-size:30px;line-height:1.1;letter-spacing:-.02em}h2{font-size:20px;letter-spacing:-.01em}h3{font-size:16px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.soft{color:var(--soft)}.small{font-size:14px}.right{text-align:right}.num{font-variant-numeric:tabular-nums}.grow{flex:1}.row{display:flex;gap:10px;align-items:center}.wrap{flex-wrap:wrap}.stackv{display:grid;gap:12px}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.btn{border:0;border-radius:999px;padding:10px 18px;min-height:44px;background:var(--cyan);color:var(--on);font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}.btn[disabled]{opacity:.45;cursor:default}.btn.quiet{background:var(--panel);color:var(--ink)}.btn.warn{background:var(--redb);color:var(--red)}.btn.wa{background:var(--greenb);color:var(--green)}
+.btn.slim{padding:6px 12px;min-height:36px;font-size:14px}.btn.icon{padding:0;width:40px;min-height:40px}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill{border:0;border-radius:999px;padding:8px 14px;min-height:38px;background:var(--panel);font-size:15px;font-weight:500}.pill[aria-pressed=true]{background:var(--cyan);color:var(--on)}
+.field{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.field input,.field select,.field textarea,.box{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:var(--ink);font-size:16px}
+.field textarea{min-height:96px;resize:vertical}
+.card{background:var(--panel);border-radius:20px;padding:18px}.card .btn.quiet,.card .pill:not([aria-pressed=true]){background:var(--raised)}
+.badge{display:inline-block;border-radius:14px;min-width:58px;padding:6px 8px;text-align:center;line-height:1.1;background:var(--cyanb);font-size:12px}.badge b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.badge.late{background:light-dark(#b3261e,#ffb4ab);color:light-dark(#fff,#3b0a06)}.badge.week{background:var(--yellow);color:#14213d}
+.face{border-radius:50%;width:44px;height:44px;display:grid;place-items:center;font-weight:700;flex:none;background:var(--cyanb);object-fit:cover}
+.t1{background:var(--pinkb)}.t2{background:var(--yellowb)}.t3{background:var(--greenb)}.t4{background:var(--violetb)}
+
+nav{background:linear-gradient(180deg,var(--navy) 58%,#14213d00),radial-gradient(circle,#00aeef 1.9px,transparent 2.1px) 0 0/16px 16px var(--navy);color:#fff;padding:20px 14px;display:flex;flex-direction:column;gap:4px;overflow-y:auto}
+.mark{display:flex;gap:10px;align-items:center;font-weight:700;font-size:18px;padding:2px 8px 18px;line-height:1.1}.mark svg{width:38px;height:38px;flex:none}
+.nav{border:0;background:transparent;color:#d6e1f2;border-radius:14px;padding:11px 12px;min-height:46px;display:flex;gap:12px;align-items:center;font-weight:600;text-align:left;width:100%}
+.nav:hover{background:#ffffff1a}.nav[aria-current=page]{background:#fff;color:var(--navy)}.nav .count{margin-left:auto;background:var(--yellow);color:#14213d;border-radius:99px;min-width:24px;padding:1px 7px;text-align:center;font-size:13px}
+.nav:focus-visible{outline-color:var(--yellow)}
+#sync{margin-top:auto;font-size:13px;color:#dbe6f6;padding:8px 12px;background:var(--navy);border-radius:12px}#sync:empty{display:none}
+#main{overflow-y:auto;height:100%;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:12px;align-items:center;padding:14px 28px;border-bottom:1px solid var(--line)}
+.search{position:relative;flex:1;max-width:560px}.search input{width:100%;min-height:46px;border-radius:999px;border:1px solid var(--line);background:var(--panel);padding:8px 18px;font-size:16px}
+#hits{position:absolute;left:0;right:0;top:52px;background:var(--raised);border:1px solid var(--line);border-radius:18px;box-shadow:0 18px 50px #0004;overflow:hidden;z-index:9}#hits:empty{display:none}
+#hits button{width:100%;border:0;background:transparent;display:flex;gap:12px;align-items:center;padding:10px 14px;text-align:left}#hits button:hover,#hits button:focus{background:var(--cyanb);outline:0}
+#page{padding:24px 28px 60px;display:grid;gap:22px;align-content:start;flex:1}
+.title{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.title h1{flex:1 1 240px}
+.banner{background:var(--yellowb);border-radius:14px;padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.banner.bad{background:var(--redb)}
+
+.hero{background:var(--navy);color:#fff;border-radius:28px;padding:30px 32px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:26px;align-items:center;position:relative;overflow:hidden;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,#00aeef 2.6px,transparent 2.9px) 0 0/20px 20px;-webkit-mask:linear-gradient(100deg,transparent 45%,#000);mask:linear-gradient(100deg,transparent 45%,#000);opacity:.75}
+.hero h1{font-size:clamp(28px,3.4vw,44px)}.hero p{color:#cfdbee;margin-top:10px;font-size:17px}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.counts button{border:0;border-radius:20px;padding:16px 8px;color:#14213d;font-weight:600;background:#fff}.counts b{display:block;font-size:clamp(28px,3vw,44px);line-height:1;font-variant-numeric:tabular-nums}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start}
+.list{display:grid;gap:8px}.item{display:flex;gap:14px;align-items:center;background:var(--panel);border-radius:18px;padding:10px 14px;border:0;text-align:left;width:100%}.item:hover{background:var(--cyanb)}
+.bars{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:190px;align-items:end}.bars div{display:grid;grid-template-rows:auto 1fr auto;height:100%;text-align:center;font-size:12px;gap:4px;color:var(--soft)}.bars i{display:block;align-self:end;border-radius:9px 9px 4px 4px;background:light-dark(#9fd9f0,#1f5f7d)}.bars div:last-child i{background:var(--cyan)}.bars div:last-child{color:var(--ink);font-weight:600}
+
+.folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px 16px}
+.folder{border:0;background:transparent;text-align:left;padding:14px 0 0;position:relative}
+.folder::before{content:"";position:absolute;left:14px;top:0;width:44%;height:26px;border-radius:12px 12px 0 0;background:light-dark(#f6cf6c,#8c6a10)}
+.folder>span{position:relative;display:grid;gap:10px;border-radius:6px 18px 18px 18px;background:light-dark(#fbe3a3,#5d4812);color:light-dark(#2b1f00,#ffeeb9);padding:16px;min-height:132px;transition:transform .15s}.folder:hover>span{transform:translateY(-3px)}
+.folder .face{width:56px;height:56px;border:3px solid #fff;color:#14213d;background:#fff}
+.papers{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.paper{border:2px solid transparent;border-radius:16px;background:var(--panel);padding:8px;text-align:left;display:grid;gap:8px}.paper[aria-pressed=true]{border-color:var(--cyan);background:var(--cyanb)}.paper img,.paper .none{width:100%;height:118px;object-fit:contain;background:var(--raised);border-radius:10px}.paper .none{display:grid;place-items:center;color:var(--soft)}
+
+.scroll{overflow-x:auto;border-radius:18px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}th{position:sticky;top:0;background:var(--panel);font-weight:600;font-size:14px}td.wide{white-space:normal;min-width:170px}tbody tr:hover{background:var(--panel)}tfoot td{font-weight:700;background:var(--panel);border-bottom:0}
+tr.click{cursor:pointer}td .box{min-height:36px;padding:4px 8px;font-size:15px}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:transparent;display:inline-grid;place-items:center;padding:0;color:transparent;font-size:15px;line-height:1}.tick[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--on)}
+.book{border:0;text-align:left;border-radius:8px 20px 20px 8px;color:#fff;padding:18px 18px 18px 30px;min-height:190px;display:grid;align-content:space-between;gap:14px;position:relative;background:var(--c)}.book::before{content:"";position:absolute;inset:0 auto 0 0;width:15px;background:#0003;border-radius:8px 0 0 8px}.book em{font-style:normal;background:#fff6dd;color:#2b1f00;border-radius:10px;padding:10px 12px;font-weight:700;display:block}.book b{font-size:26px}
+.sign{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px;flex:none}
+
+dialog{border:0;border-radius:26px;padding:0;background:var(--bg);color:var(--ink);width:min(680px,calc(100vw - 32px));max-height:calc(100dvh - 32px);box-shadow:0 30px 90px #0007}dialog::backdrop{background:#0b1220b0}
+dialog form{padding:24px;display:grid;gap:16px}dialog.large{width:min(1120px,calc(100vw - 32px))}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fields .all{grid-column:1/-1}
+.foot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}.foot .warn{margin-right:auto}
+.sheet{width:min(100%,430px);aspect-ratio:210/297;background:#fff;box-shadow:0 8px 40px #0004;position:relative;margin:auto;overflow:hidden}.sheet img{position:absolute;object-fit:contain}
+.login{max-width:640px;margin:4vh auto;display:grid;gap:18px}
+#paper{display:none}
+@media (max-width:980px){.two,.hero{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){body{display:flex;flex-direction:column}nav{flex-direction:row;padding:8px;overflow-x:auto;flex:none}.mark,#sync{display:none}.nav{width:auto;flex:none;padding:8px 12px}#main{flex:1}.top{padding:10px 16px;flex-wrap:wrap}.search{flex:1 1 100%}.top .grow{display:none}.top .btn{flex:1;padding:8px 10px}#page{padding:18px 16px 60px}.counts{grid-template-columns:repeat(2,minmax(0,1fr))}.fields{grid-template-columns:minmax(0,1fr)}}
+@media print{@page{size:A4;margin:0}html,body{height:auto;display:block;overflow:visible;background:#fff}body>*:not(#paper){display:none!important}#paper{display:block;color:#000}}
+.a4{width:210mm;height:296mm;position:relative;overflow:hidden;background:#fff;color:#000;break-after:page;font:10.5pt/1.25 "Segoe UI",Roboto,"Noto Sans Malayalam",sans-serif}.a4 img{position:absolute;object-fit:contain}
+.a4 .in{position:absolute;inset:11mm 10mm 10mm 14mm;display:flex;flex-direction:column}.a4 h1{font-size:17pt;letter-spacing:0;text-align:center}.a4 .sub{display:flex;justify-content:space-between;margin:1mm 0 3mm;font-size:11pt}
+.a4 table{font-size:9.5pt;table-layout:fixed;border:.35mm solid #14213d}.a4 th,.a4 td{border:.2mm solid #7d8fa3;padding:0 1.2mm;height:6.45mm;overflow:hidden;text-overflow:ellipsis;position:static;background:none;color:#000}.a4 th{background:#e8f1f7;font-size:8.6pt;text-align:center;height:8mm;padding:0 .3mm;text-overflow:clip;white-space:normal;-webkit-print-color-adjust:exact;print-color-adjust:exact}.a4 tfoot td{background:#f3f6f9;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.a4 .notes{margin-top:3mm;font-size:10pt;white-space:pre-line}.a4 .c{text-align:center}.a4 .r{text-align:right}
+</style>
+</head>
+<body>
+<nav id="nav" aria-label="Pages"></nav>
+<div id="main"><div class="top" id="top"></div><main id="page"><div class="login"><h1>PrintNest Hub</h1><p class="soft">Opening your desk &hellip;</p></div></main></div>
+<div id="paper"></div>
+<script>
+/* PrintNest Hub on the computer. The same page runs in three places: served by the user's own Google script, opened as a
+   file, and as an artifact in Claude. Only the way to the Google Sheet differs, see "The way to the sheet". */
+'use strict';
+{
+// ---- The records, with the same columns as on the phone ----
+const TABLES = {
+  Clients: ['name', 'house', 'place', 'pin', 'phones', 'mail', 'birth', 'photo', 'contact', 'note'],
+  Policies: ['client', 'name', 'phone', 'insurer', 'type', 'vehicle', 'number', 'amount', 'start', 'end', 'stage', 'told', 'paper', 'source', 'note'],
+  Papers: ['client', 'kind', 'title', 'file', 'drive'],
+  Jobs: ['title', 'note', 'day', 'time', 'done', 'client', 'every'],
+  Books: ['title', 'kind', 'company', 'place'],
+  Ledger: ['book', 'month', 'place', 'day', 'name', 'income', 'spent', 'paid', 'filed', 'covered', 'posted', 'renewal', 'type', 'paidOn', 'rate', 'kg', 'note', 'client', 'contract'],
+};
+const KINDS = { rc_front: 'RC book, front', rc_back: 'RC book, back', aadhaar_front: 'Aadhaar, front', aadhaar_back: 'Aadhaar, back', pan: 'PAN card', licence: 'Driving licence', mediclaim: 'Mediclaim card', photo: 'Passport photo', policy: 'Policy', old_policy: 'Earlier policy', vehicle: 'Photo of the vehicle', other: 'Other paper' };
+const CARDS = ['rc_front', 'rc_back', 'aadhaar_front', 'aadhaar_back', 'pan', 'licence', 'mediclaim'];
+const STAGES = { open: 'To do', told: 'Told', done: 'Renewed', lost: 'Not renewed' };
+const EVERY = { once: 'Once', day: 'Every day', week: 'Every week', month: 'Every month', year: 'Every year' };
+const PAID = { '': 'Not yet', G: 'GPay', C: 'Cash', CH: 'Cheque', CD: 'Card' };
+const BOOKS = { register: 'Insurance register', life: 'LIC register', cash: 'Income and expense', trade: 'Sales by weight' };
+const COVERS = ['#7a1f2b', '#1f3f7a', '#1b5e3a', '#6b3e0c', '#4a1e6b', '#0b5563'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const PORTALS = [
+  ['UB', 'NIC UB Portal', 'Policies, renewals, registers', 'https://niconline.co.in/ubportal/', '#0b7a75', 'Quick Renewal \u203a Download Policy'],
+  ['CD', 'CD account recharge', 'Pay into the CD account', 'https://niconline.co.in/ubportal/', '#00695c', 'Menu \u203a CD Recharge'],
+  ['PD', 'PD account deposit', 'Pay into the PD account', 'https://nicportal.nic.co.in/nicportal/signin/login/corporate-agent', '#283593', ''],
+  ['\u2605', 'Star Atom Pro', 'Star Health: renewals and policies', 'https://atompro.starhealth.in/sso/login', '#1565c0', ''],
+  ['\u2606', 'Star customer portal', 'Star Health: page for customers', 'https://customer.starhealth.in/sso/login', '#0277bd', ''],
+  ['HI', 'HITPA Partners', 'Health claims of the government insurers', 'https://partners.hitpa.co.in/login', '#c62828', ''],
+  ['RTO', 'mParivahan', 'RC, licence, challan', 'https://mparivahan.parivahan.gov.in/#/', '#ef6c00', ''],
+  ['NIA', 'New India Assurance', 'Portal for agents and customers', 'https://www.newindia.co.in/', '#ad1457', ''],
+  ['WA', 'WhatsApp Web', 'Chats with your customers', 'https://web.whatsapp.com/', '#1b7f4b', ''],
+];
+
+// ---- Small tools ----
+/** Makes an element. Everything that is shown goes in as text, so nothing from the sheet can become a part of the page. */
+function h(what, props, ...inside) {
+  const [tag, ...classes] = what.split('.');
+  const e = document.createElement(tag || 'div');
+  if (classes.length) e.className = classes.join(' ');
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'style') e.style.cssText = v; else if (k in e && typeof v !== 'string') e[k] = v; else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...inside.flat(9).filter((x) => x !== null && x !== undefined && x !== false && x !== '').map((x) => (x instanceof Node ? x : String(x))));
+  return e;
+}
+const PATHS = {
+  today: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4', clients: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6.6M17.5 14.4c2.1.8 3.5 2.900 3.500 5.600', renewals: 'M20 11a8 8 0 0 0-14.500-4L4 8.500M4 4v4.500h4.500M4 13a8 8 0 0 0 14.500 4l1.500-1.500M20 20v-4.500h-4.500',
+  jobs: 'M4 6l1.500 1.500L8 5M4 12l1.500 1.500L8 11M4 18l1.500 1.500L8 17M12 6h8M12 12h8M12 18h8', books: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6', portals: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.500 2.500 3.700 5.500 3.700 9s-1.200 6.500-3.700 9c-2.500-2.500-3.700-5.500-3.700-9S9.500 5.500 12 3z',
+  settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM8 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z', print: 'M7 9V4h10v5M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3M7 14h10v6H7z', add: 'M12 5v14M5 12h14', chat: 'M20 11.500a8 8 0 0 1-11.700 7.100L4 20l1.400-4.200A8 8 0 1 1 20 11.500z', back: 'M19 12H5M11 6l-6 6 6 6', next: 'M5 12h14M13 6l6 6-6 6', edit: 'M4 20l1-4L16.500 4.500a2 2 0 0 1 3 3L8 19z', file: 'M6 3h8l4 4v14H6zM14 3v4h4', upload: 'M12 16V5M7 10l5-5 5 5M5 20h14',
+};
+function icon(name) {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', 'i');
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', PATHS[name]); s.append(p);
+  return s;
+}
+const $ = (id) => document.getElementById(id);
+const keep = { get(k) { try { return localStorage.getItem('printnest.' + k) || ''; } catch { return ''; } }, set(k, v) { try { if (v) localStorage.setItem('printnest.' + k, v); else localStorage.removeItem('printnest.' + k); } catch { /* This browser keeps nothing. Everything works, it only has to be typed again. */ } } };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const newId = () => (crypto.randomUUID ? crypto.randomUUID() : 'desk-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12));
+const yes = (t) => ['yes', 'true', '1', 'y', 'x', '\u2713'].includes(String(t || '').trim().toLowerCase());
+
+// Days are written as 2027-12-29. Somebody may also type 29/12/2027 into the sheet.
+const iso = (y, m, d) => `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const isDay = (y, m, d) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+function day(text) {
+  const t = String(text || '').trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
+  if (m) return isDay(+m[1], +m[2], +m[3]) ? m[0] : '';
+  m = /(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4}|\d{2})\b/.exec(t);
+  if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return isDay(y, +m[2], +m[1]) ? iso(y, +m[2], +m[1]) : ''; }
+  m = /(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ ,-]+(\d{4}|\d{2})\b/.exec(t);
+  const at = m ? MONTHS.findIndex((n) => n.slice(0, 3).toLowerCase() === m[2].toLowerCase()) : -1;
+  if (at >= 0) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return isDay(y, at + 1, +m[1]) ? iso(y, at + 1, +m[1]) : ''; }
+  // Spreadsheets keep days as numbers that count from the end of 1899.
+  if (/^\d{5}(\.\d+)?$/.test(t) && +t > 36526 && +t < 73050) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+t) * 864e5); return iso(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); }
+  return '';
+}
+const count = (d) => Math.round(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5);
+const today = () => { const n = new Date(); return iso(n.getFullYear(), n.getMonth() + 1, n.getDate()); };
+const plus = (d, n) => { const x = new Date((count(d) + n) * 864e5); return iso(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()); };
+const show = (d) => { const x = day(d); return x ? `${x.slice(8, 10)}-${x.slice(5, 7)}-${x.slice(0, 4)}` : ''; };
+const monthPlus = (key, n) => { const at = +key.slice(0, 4) * 12 + +key.slice(5, 7) - 1 + n; return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}`; };
+const monthName = (key) => `${MONTHS[+key.slice(5, 7) - 1]} ${key.slice(0, 4)}`;
+
+// Money is counted in paise, so that no sum is ever off by one.
+function paise(text) {
+  const t = String(text || '').replace(/[^0-9.-]/g, '');
+  const m = /^(-?)(\d*)(?:\.(\d{0,2})\d*)?$/.exec(t);
+  return m && (m[2] || m[3]) ? (m[1] ? -1 : 1) * (Number(m[2] || 0) * 100 + Number((m[3] || '').padEnd(2, '0') || 0)) : 0;
+}
+const plain = (p) => (p % 100 ? (p / 100).toFixed(2) : String(p / 100));
+function rupees(p) {
+  const whole = String(Math.floor(Math.abs(p) / 100)), rest = Math.abs(p) % 100;
+  const head = whole.length > 3 ? whole.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + ',' + whole.slice(-3) : whole;
+  return `${p < 0 ? '-' : ''}\u20b9${head}${rest ? '.' + String(rest).padStart(2, '0') : ''}`;
+}
+const ten = (t) => String(t || '').replace(/\D/g, '').slice(-10);
+const phones = (c) => String(c.phones || '').split(/[\/,;]/).map((p) => p.replace(/[^\d+]/g, '')).filter((p) => p.length >= 5);
+const letters = (name) => (String(name || '').split(/[ .]+/).filter((w) => /^\p{L}/u.test(w) && !/^(mr|mrs|ms|dr|smt)$/i.test(w)).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?');
+
+// ---- What is known ----
+const S = { rows: {}, stamp: 0, pending: new Map(), view: ['today'], busy: false, at: 0, trouble: '', sample: false, files: new Map(), filter: { stage: 'open', words: '' }, month: today().slice(0, 7), picked: new Set() };
+for (const t in TABLES) S.rows[t] = new Map();
+const all = (t) => [...S.rows[t].values()].filter((r) => !yes(r.gone));
+const one = (t, id) => (id && S.rows[t].get(id) && !yes(S.rows[t].get(id).gone) ? S.rows[t].get(id) : null);
+
+const about = (p) => p.vehicle || p.type || p.insurer || 'Policy';
+const left = (p) => { const e = day(p.end); return e ? count(e) - count(today()) : null; };
+const words = (p) => { const n = left(p); return n === null ? 'No date' : n === 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : n === -1 ? 'Ended yesterday' : n > 0 ? `${n} days left` : `Ended ${-n} days ago`; };
+const stage = (p) => (STAGES[String(p.stage || '').toLowerCase()] ? String(p.stage).toLowerCase() : 'open');
+const due = () => all('Policies').filter((p) => ['open', 'told'].includes(stage(p)) && (left(p) ?? 0) >= -90).sort((a, b) => (day(a.end) || '9').localeCompare(day(b.end) || '9') || a.name.localeCompare(b.name));
+/** The nearest end first. What has ended already stands behind it. */
+const coming = () => due().filter((p) => left(p) !== null).sort((a, b) => { const x = left(a), y = left(b); return (x < 0 ? 1e5 - x : x) - (y < 0 ? 1e5 - y : y); });
+const openJobs = () => all('Jobs').filter((j) => !yes(j.done)).sort((a, b) => (day(a.day) || '9').localeCompare(day(b.day) || '9') || String(a.time || '').localeCompare(b.time || ''));
+const books = () => all('Books').sort((a, b) => (+a.place || 0) - (+b.place || 0));
+const lines = (book, month) => all('Ledger').filter((l) => l.book === book && String(l.month).slice(0, 7) === month && !(+l.place < 0)).sort((a, b) => (+a.place || 0) - (+b.place || 0) || (day(a.day) || '9').localeCompare(day(b.day) || '9'));
+const remarks = (book, month) => all('Ledger').filter((l) => l.book === book && String(l.month).slice(0, 7) === month && +l.place < 0);
+function totals(list) {
+  const t = { count: list.length, income: 0, spent: 0, g: 0, c: 0, open: 0 };
+  for (const l of list) { const i = paise(l.income), p = String(l.paid || '').toUpperCase(); t.income += i; t.spent += paise(l.spent); if (p === 'G') t.g += i; if (p === 'C') t.c += i; if (!p && i > 0) t.open++; }
+  return t;
+}
+const before = (book, month) => all('Ledger').filter((l) => l.book === book && String(l.month) < month && !(+l.place < 0)).reduce((s, l) => s + paise(l.income) - paise(l.spent), 0);
+
+// ---- The way to the sheet ----
+class Trouble extends Error { constructor(kind, detail) { super(detail || kind); this.kind = kind; } }
+/** The user's own Google script. It answers from inside its page, or over the web when this page was opened as a file. */
+const script = {
+  name: 'script',
+  async ask(what) {
+    const text = JSON.stringify({ key: keep.key, ...what });
+    let answer;
+    if (inScript) answer = await new Promise((ok, no) => google.script.run.withSuccessHandler(ok).withFailureHandler((e) => no(new Trouble('offline', String(e)))).call(text));
+    else {
+      let r;
+      try { r = await fetch(keep.address, { method: 'POST', body: text }); } catch (e) { throw new Trouble('offline', String(e)); }
+      answer = await r.text();
+    }
+    let a;
+    try { a = JSON.parse(answer); } catch { throw new Trouble('nosheet'); }
+    if (!a.ok) throw new Trouble(a.error === 'key' ? 'key' : a.error === 'busy' ? 'busy' : 'other', a.error);
+    return a;
+  },
+  async sync(since, rows) { const a = await this.ask({ action: 'sync', since, rows }); return { stamp: a.stamp, rows: a.rows }; },
+  async file(id) { return this.ask({ action: 'get', id }); },
+  async put(client, name, mime, data) { return (await this.ask({ action: 'put', client, name, mime, data })).id; },
+};
+/** Inside Claude the page uses the Google Sheets and Drive that the user has connected there. */
+const connector = {
+  name: 'connector', mcp: null, busy: Promise.resolve(),
+  async tool(server, tool, input) {
+    try {
+      const r = await this.mcp.callTool(server, tool, input);
+      const p = r && r.payload !== undefined ? r.payload : r;
+      if (typeof p === 'string') { try { return JSON.parse(p); } catch { return {}; } }
+      return p || {};
+    } catch (e) {
+      const kind = { needs_reauth: 'reconnect', server_not_connected: 'reconnect', selection_required: 'reconnect', not_in_manifest: 'notallowed', blocked_by_policy: 'notallowed', approval_required: 'approve', cancelled: 'approve', server_unavailable: 'offline', rate_limited: 'busy', response_too_large: 'other', tool_error: 'nosheet' }[e && e.code] || 'other';
+      throw new Trouble(kind, `${server}: ${(e && e.message) || e}`);
+    }
+  },
+  async read(table) { return (await this.tool('Google Sheets', 'get_values', { spreadsheetId: keep.sheet, range: `${table}!A1:Z` })).values || []; },
+  async sync(since, rows) {
+    for (const [table, changed] of Object.entries(rows)) if (changed.length) await this.write(table, changed);
+    const out = {};
+    for (const table of Object.keys(TABLES)) {
+      const [head = [], ...body] = await this.read(table);
+      if (!head.includes('id')) throw new Trouble('nosheet', table);
+      // A line without a number was typed by hand a moment ago. The phone gives it one when it comes by.
+      out[table] = body.map((cells) => Object.fromEntries(head.map((c, i) => [c, cells[i] === undefined || cells[i] === null ? '' : String(cells[i])]))).filter((r) => r.id);
+    }
+    return { stamp: Date.now(), rows: out, whole: true };
+  },
+  /** The place of a line is looked up right before it is written, because the sheet can have changed in between. */
+  async write(table, changed) {
+    const known = await this.read(table), head = known[0] || [], at = head.indexOf('id');
+    if (at < 0) throw new Trouble('nosheet', table);
+    const last = String.fromCharCode(64 + head.length), fresh = [];
+    for (const row of changed) {
+      // Without a stamp the script knows that the phone has not seen this line yet.
+      const cells = head.map((c) => (c === 'stamp' ? '' : String(row[c] ?? '')));
+      const line = known.findIndex((r, i) => i > 0 && r[at] === row.id);
+      if (line < 0) fresh.push(cells); else await this.tool('Google Sheets', 'update_values', { spreadsheetId: keep.sheet, range: `${table}!A${line + 1}:${last}${line + 1}`, values: [cells] });
+    }
+    if (fresh.length) await this.tool('Google Sheets', 'append_values', { spreadsheetId: keep.sheet, range: `${table}!A1:${last}1`, values: fresh });
+  },
+  async find() { return (await this.tool('Google Drive', 'search_files', { query: "mimeType = 'application/vnd.google-apps.spreadsheet' and fullText contains 'covered posted renewal'", pageSize: 10, excludeContentSnippets: true, orderBy: 'modifiedTime desc' })).files || []; },
+  async file(id) {
+    const f = await this.tool('Google Drive', 'download_file_content', { fileId: id });
+    const data = f.base64Content || f.content || f.data || '';
+    if (!data) throw new Trouble('other', 'The file could not be read');
+    return { mime: f.mimeType || f.contentMimeType || (data.startsWith('/9j/') ? 'image/jpeg' : data.startsWith('iVBOR') ? 'image/png' : data.startsWith('JVBER') ? 'application/pdf' : 'image/jpeg'), data, name: f.title || f.name || '' };
+  },
+  async folder(name, parent) {
+    const q = `title = '${name.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}' and mimeType = 'application/vnd.google-apps.folder'` + (parent ? ` and parentId = '${parent}'` : '');
+    const found = (await this.tool('Google Drive', 'search_files', { query: q, pageSize: 1, excludeContentSnippets: true })).files || [];
+    return found.length ? found[0].id : (await this.tool('Google Drive', 'create_file', { title: name, contentMimeType: 'application/vnd.google-apps.folder', ...(parent ? { parentId: parent } : {}) })).id;
+  },
+  async put(client, name, mime, data) {
+    const home = await this.folder('PrintNest Hub'), place = await this.folder(client || 'Others', home);
+    return (await this.tool('Google Drive', 'create_file', { title: name, base64Content: data, contentMimeType: mime, parentId: place, disableConversionToGoogleType: true })).id;
+  },
+};
+const inScript = typeof google !== 'undefined' && !!(google.script && google.script.run);
+let wire = script;
+let claudeSave = null, desktop = null;
+Object.assign(keep, { key: keep.get('key'), address: keep.get('address'), sheet: keep.get('sheet') });
+const linked = () => (wire === connector ? !!keep.sheet : inScript ? !!keep.key : !!(keep.key && keep.address));
+
+/** Takes over rows. What waits here to be sent is newer and stays. */
+function take(rows, whole) {
+  let n = 0;
+  for (const [table, list] of Object.entries(rows || {})) {
+    if (!S.rows[table]) continue;
+    if (whole) for (const id of [...S.rows[table].keys()]) if (!S.pending.has(table + ' ' + id)) S.rows[table].delete(id);
+    for (const r of list) {
+      if (!r.id || S.pending.has(table + ' ' + r.id)) continue;
+      const old = S.rows[table].get(r.id);
+      if (!old || JSON.stringify(old) !== JSON.stringify(r)) n++;
+      S.rows[table].set(r.id, r);
+    }
+  }
+  return n;
+}
+let running = null;
+/** Sends what has changed here and fetches what is new. Only one at a time. */
+function sync() {
+  if (S.sample || !linked()) return Promise.resolve();
+  if (running) return running;
+  running = (async () => {
+    S.busy = true; paintSync();
+    const sent = [...S.pending.entries()];
+    const rows = {};
+    for (const [where, r] of sent) (rows[where.split(' ')[0]] ||= []).push(r);
+    try {
+      const a = await wire.sync(S.stamp, rows);
+      for (const [where, r] of sent) if (S.pending.get(where) === r) S.pending.delete(where);
+      const first = !S.at, n = take(a.rows, a.whole);
+      S.stamp = a.stamp; S.at = Date.now(); S.trouble = '';
+      if (first || n) paint(first);
+    } catch (e) {
+      S.trouble = e instanceof Trouble ? e.kind : 'other'; S.detail = e.message;
+      if (!S.at) paint(true);
+    }
+    S.busy = false; running = null; paintSync();
+    if (S.pending.size && !S.trouble) { await wait(200); sync(); }
+  })();
+  return running;
+}
+let calm = 0;
+/** Writes records down here at once, and into the sheet a moment later. */
+function save(table, ...records) {
+  for (const r of records) {
+    const row = { gone: '', ...r, changed: String(Math.max(Date.now(), (Number(S.rows[table].get(r.id)?.changed) || 0) + 1)) };
+    S.rows[table].set(row.id, row);
+    if (!S.sample) S.pending.set(table + ' ' + row.id, row);
+  }
+  paint(); clearTimeout(calm); calm = setTimeout(sync, 700);
+}
+const remove = (table, ...records) => save(table, ...records.map((r) => ({ ...r, gone: 'yes' })));
+const blank = (table, values) => ({ id: newId(), ...Object.fromEntries(TABLES[table].map((c) => [c, ''])), ...values });
+
+const TROUBLES = {
+  key: 'The key does not fit this sheet. Copy it from the phone: Google Sheet and computer, then Show the address and the key.', busy: 'The sheet is busy. It is tried again by itself.', offline: 'There is no connection right now. It is tried again by itself.', nosheet: 'This does not answer like the sheet of PrintNest Hub. Check the address, and that the phone has been linked once.',
+  reconnect: 'Google Sheets or Google Drive is not connected in Claude. Connect them in the settings of Claude under Connectors.', notallowed: 'This page may not use Google Sheets here. Allow it when Claude asks.', approve: 'Claude needs your permission for Google Sheets. Tap Try again and allow it.', other: 'Something went wrong with the sheet.',
+};
+
+// ---- The frame ----
+const NAV = [['today', 'Today'], ['clients', 'Clients'], ['renewals', 'Renewals'], ['jobs', 'Jobs'], ['books', 'Books'], ['portals', 'Portals'], ['settings', 'Settings']];
+function go(...view) { S.view = view; S.picked.clear(); $('hits')?.replaceChildren(); paint(true); }
+function paintNav() {
+  const week = due().filter((p) => { const n = left(p); return n !== null && n >= 0 && n <= 7; }).length, late = openJobs().filter((j) => day(j.day) && day(j.day) <= today()).length;
+  const mark = h('div.mark', null);
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '20 18 68 68'); s.setAttribute('aria-hidden', 'true');
+  for (const [d, fill, stroke, w] of [['M37 28h34a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3H37a3 3 0 0 1-3-3V31a3 3 0 0 1 3-3z', '#fff'], ['M45.500 34a4.600 4.600 0 1 1-.01 0zM37.500 52a8 7 0 0 1 16 0z', '#0b4f6c'], ['M59 37h9M59 43.500h9M59 50h6', 'none', '#0b4f6c', 2.6], ['M27 52C31 88 77 88 81 52', 'none', '#00aeef', 6.4], ['M33.500 56C38 80 70 80 74.500 56', 'none', '#ec008c', 6.4], ['M40.500 59C45 71.500 63 71.500 67.500 59', 'none', '#ffd400', 6.4]]) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); p.setAttribute('fill', fill); if (stroke) { p.setAttribute('stroke', stroke); p.setAttribute('stroke-width', w); p.setAttribute('stroke-linecap', 'round'); } s.append(p);
+  }
+  mark.append(s, h('span', null, 'PrintNest Hub'));
+  const counts = { renewals: week, jobs: late };
+  $('nav').replaceChildren(mark, ...NAV.map(([id, name]) => h('button.nav', { onclick: () => go(id), 'aria-current': S.view[0] === id || (S.view[0] === 'client' && id === 'clients') || (S.view[0] === 'book' && id === 'books') ? 'page' : null }, icon(id), name, counts[id] ? h('span.count', null, counts[id]) : null)), h('div', { id: 'sync', role: 'status' }));
+  paintSync();
+}
+function paintSync() {
+  const e = $('sync');
+  if (e) e.textContent = S.sample ? 'Sample data. Nothing is saved.' : S.busy ? 'Comparing with the Google Sheet \u2026' : S.trouble ? 'Not up to date' : S.at ? `Up to date, ${new Date(S.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : linked() ? '' : 'Not linked yet';
+}
+function paintTop() {
+  const box = h('input', { id: 'search', type: 'search', placeholder: 'Search a name, number or vehicle', 'aria-label': 'Search', autocomplete: 'off', oninput: (e) => hits(e.target.value), onkeydown: (e) => { if (e.key === 'Escape') { e.target.value = ''; hits(''); } if (e.key === 'ArrowDown' || e.key === 'Enter') { e.preventDefault(); $('hits').querySelector('button')?.[e.key === 'Enter' ? 'click' : 'focus'](); } } });
+  $('top').replaceChildren(h('div.search', null, box, h('div', { id: 'hits' })), h('div.grow'), h('button.btn.quiet', { onclick: () => editPolicy(blank('Policies', { stage: 'open', source: 'hand' })) }, icon('add'), 'Policy'), h('button.btn.quiet', { onclick: () => editClient(blank('Clients', {})) }, icon('add'), 'Client'), h('button.btn', { onclick: () => editJob(blank('Jobs', { every: 'once' })) }, icon('add'), 'Job'));
+}
+const find = (text) => {
+  const w = String(text).toLowerCase().split(/[ ,]+/).filter(Boolean);
+  const cars = {};
+  for (const p of all('Policies')) if (p.client) (cars[p.client] ||= []).push(`${p.vehicle} ${String(p.vehicle).replace(/-/g, '')} ${p.number} ${p.type} ${p.insurer}`);
+  return { w, clients: all('Clients').filter((c) => { const t = `${c.name} ${c.house} ${c.place} ${c.pin} ${c.phones} ${c.note} ${(cars[c.id] || []).join(' ')}`.toLowerCase(); return w.every((x) => t.includes(x)); }).sort((a, b) => a.name.localeCompare(b.name)) };
+};
+function hits(text) {
+  if (text.trim().length < 2) return $('hits').replaceChildren();
+  const { w, clients } = find(text);
+  const loose = all('Policies').filter((p) => !p.client && w.every((x) => `${p.name} ${p.vehicle} ${p.number} ${p.phone}`.toLowerCase().includes(x)));
+  $('hits').replaceChildren(...clients.slice(0, 7).map((c) => h('button', { onclick: () => go('client', c.id) }, face(c), h('span.grow', null, h('b', null, c.name), h('div.small.soft.cut', null, [c.house, c.place, phones(c)[0]].filter(Boolean).join(' \u00b7 '))))), ...loose.slice(0, 4).map((p) => h('button', { onclick: () => editPolicy(p) }, badge(p), h('span.grow', null, h('b', null, p.name || about(p)), h('div.small.soft', null, about(p))))), clients.length + loose.length ? null : h('p.soft', { style: 'padding:14px' }, 'Nothing fits these words.'));
+}
+function face(c, big) {
+  const tone = [...String(c?.name || '')].reduce((s, x) => (s * 31 + x.charCodeAt(0)) >>> 0, 7) % 5;
+  const plate = h('span.face' + (tone ? '.t' + tone : ''), big ? { style: `width:${big}px;height:${big}px;font-size:${Math.round(big / 2.8)}px` } : null, letters(c?.name));
+  const paper = c && all('Papers').find((p) => p.client === c.id && p.kind === 'photo' && p.drive);
+  if (paper) picture(paper).then((url) => { if (url) plate.replaceWith(h('img.face', { src: url, alt: '', style: big ? `width:${big}px;height:${big}px` : '' })); }, () => {});
+  return plate;
+}
+const badge = (p) => { const n = left(p); return h('span.badge' + (n === null ? '' : n <= 0 ? '.late' : n <= 7 ? '.week' : ''), null, h('b', null, n === null ? '?' : Math.abs(n)), n === null ? 'no date' : n === 0 ? 'today' : n < 0 ? 'days ago' : n === 1 ? 'day' : 'days'); };
+/** The picture of a paper, fetched once from the user's Drive. */
+function picture(paper) {
+  if (!paper.drive) return Promise.resolve('');
+  if (!S.files.has(paper.drive)) S.files.set(paper.drive, (async () => {
+    if (S.sample) return sampleCard(paper);
+    const f = await wire.file(paper.drive);
+    const raw = atob(f.data), bytes = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes], { type: f.mime }));
+  })().catch((e) => { S.files.delete(paper.drive); throw e; }));
+  return S.files.get(paper.drive);
+}
+
+const VIEWS = { today: viewToday, clients: viewClients, client: viewClient, renewals: viewRenewals, jobs: viewJobs, books: viewBooks, book: viewBook, portals: viewPortals, settings: viewSettings };
+/** Draws the page anew. What the user is typing right now stays where it is. */
+function paint(top) {
+  const typing = document.activeElement;
+  if (!top && typing && $('page').contains(typing) && /INPUT|TEXTAREA|SELECT/.test(typing.tagName)) { S.late = true; return paintNav(); }
+  S.late = false;
+  paintNav();
+  if (!$('search')) paintTop();
+  const page = $('page');
+  const at = $('main').scrollTop;
+  if (!linked() && !S.sample) { page.replaceChildren(viewLink()); return; }
+  if (!S.at && !S.sample) { page.replaceChildren(h('div.login', null, h('h1', null, 'PrintNest Hub'), S.trouble ? note() : h('p.soft', null, 'Fetching your desk from the Google Sheet \u2026'), S.trouble ? viewLink() : null)); return; }
+  page.replaceChildren(...[S.trouble ? note() : null, S.sample ? h('div.banner', null, h('span.grow', null, 'These people and policies are made up, to look around. Nothing is saved.'), h('button.btn.slim', { onclick: endSample }, 'Link my own sheet')) : null, ...[VIEWS[S.view[0]](...S.view.slice(1))].flat()].filter(Boolean));
+  $('main').scrollTop = top ? 0 : at;
+}
+const note = () => h('div.banner.bad', { role: 'alert' }, h('span.grow', null, TROUBLES[S.trouble] || TROUBLES.other, S.trouble === 'other' && S.detail ? ` (${S.detail})` : ''), S.pending.size ? h('span.small', null, S.pending.size === 1 ? '1 change is waiting' : `${S.pending.size} changes are waiting`) : null, h('button.btn.slim', { onclick: sync }, 'Try again'));
+document.addEventListener('focusout', () => setTimeout(() => { if (S.late && !(document.activeElement && $('page').contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) paint(); }, 60));
+
+// ---- Pages ----
+function viewLink() {
+  const box = h('div.login');
+  const again = async () => { S.trouble = ''; S.at = 0; paint(true); await sync(); };
+  if (wire === connector) {
+    const field = h('input', { id: 'sheet-link', value: keep.sheet ? `https://docs.google.com/spreadsheets/d/${keep.sheet}/` : '', placeholder: 'https://docs.google.com/spreadsheets/d/\u2026' });
+    const found = h('div.list');
+    const use = (id) => { keep.sheet = id; keep.set('sheet', id); again(); };
+    box.append(h('h1', null, 'Your desk, from your own Google Sheet'), h('p.soft', null, 'The app on your phone writes clients, renewals, jobs and books into a Google Sheet of yours. This page works on the same sheet, through the Google connection that you have in Claude. What you change here is on the phone a moment later.'),
+      h('label.field', null, 'Address of the sheet', field), h('div.row.wrap', null, h('button.btn', { onclick: () => { const id = /\/d\/([\w-]{20,})/.exec(field.value)?.[1] || (/^[\w-]{20,}$/.test(field.value.trim()) ? field.value.trim() : ''); if (id) use(id); else field.focus(); } }, 'Open'), h('button.btn.quiet', { onclick: async (e) => { e.target.disabled = true; found.replaceChildren(h('p.soft', null, 'Looking in your Drive \u2026')); try { const list = await connector.find(); found.replaceChildren(...(list.length ? list.map((f) => h('button.item', { onclick: () => use(f.id) }, icon('file'), h('b.grow', null, f.title || f.name || 'Google Sheet'))) : [h('p.soft', null, 'No sheet of PrintNest Hub was found. Link the phone first: Hub, then the cloud at the top.')])); } catch (x) { found.replaceChildren(h('p', null, TROUBLES[x.kind] || TROUBLES.other)); } e.target.disabled = false; } }, 'Find it in my Drive'), h('button.btn.quiet', { onclick: startSample }, 'Look around first')), found);
+    return box;
+  }
+  const address = h('input', { id: 'web-address', value: keep.address, placeholder: 'https://script.google.com/macros/s/\u2026/exec', type: 'url' }), key = h('input', { id: 'web-key', value: keep.key, autocomplete: 'off', spellcheck: false }), stay = h('input', { type: 'checkbox', checked: true, id: 'web-stay', style: 'width:22px;min-height:22px' });
+  box.append(h('h1', null, 'Link this computer'), h('p.soft', null, 'On the phone, open Google Sheet and computer, then Show the address and the key. Your data comes from your own Google Sheet and goes nowhere else.'), inScript ? null : h('label.field', null, 'Web app address', address), h('label.field', null, 'Key', key), h('label.row', null, stay, 'Remember it on this computer'),
+    h('div.row.wrap', null, h('button.btn', { onclick: () => { keep.key = key.value.trim(); keep.address = address.value.trim(); keep.set('key', stay.checked ? keep.key : ''); keep.set('address', stay.checked ? keep.address : ''); if (linked()) again(); else key.focus(); } }, 'Open my desk'), h('button.btn.quiet', { onclick: startSample }, 'Look around first')));
+  return box;
+}
+
+const renewalItem = (p) => h('div.item', { style: 'cursor:pointer', onclick: (e) => { if (!e.target.closest('button,a')) editPolicy(p); } }, badge(p), h('span.grow', null, h('b.cut', { style: 'display:block' }, p.name || about(p)), h('div.small.soft.cut', null, [about(p), p.insurer, paise(p.amount) ? rupees(paise(p.amount)) : ''].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join(' \u00b7 '))), stage(p) === 'told' ? h('span.small', { style: 'color:var(--cyan)' }, 'Told') : null, h('button.btn.wa.icon', { onclick: () => remind(p), 'aria-label': `Remind ${p.name || about(p)} on WhatsApp`, title: 'Remind on WhatsApp' }, icon('chat')));
+function jobItem(j) {
+  const d = day(j.day), late = d && d < today() && !yes(j.done), c = one('Clients', j.client);
+  return h('div.item', null, h('button.tick', { 'aria-pressed': yes(j.done) ? 'true' : 'false', 'aria-label': yes(j.done) ? 'Open it again' : `${j.title} is done`, onclick: () => tick(j) }, '\u2713'), h('button.grow', { style: 'border:0;background:transparent;text-align:left;padding:4px 0', onclick: () => editJob(j) }, h('b', null, j.title), h('div.small', { style: late ? 'color:var(--red)' : 'color:var(--soft)' }, [d ? (d === today() ? 'Today' : show(d)) : '', j.time, c?.name].filter(Boolean).join(' \u00b7 '))));
+}
+function tick(j) {
+  const d = day(j.day), done = yes(j.done), out = [{ ...j, done: done ? '' : 'yes' }];
+  const [y, m, dd] = d ? d.split('-').map(Number) : [];
+  const nextDay = done || !d ? '' : { day: () => plus(d, 1), week: () => plus(d, 7), month: () => { const k = monthPlus(d.slice(0, 7), 1); return iso(+k.slice(0, 4), +k.slice(5), Math.min(dd, new Date(Date.UTC(+k.slice(0, 4), +k.slice(5), 0)).getUTCDate())); }, year: () => (isDay(y + 1, m, dd) ? iso(y + 1, m, dd) : iso(y + 1, m, dd - 1)) }[j.every]?.();
+  if (nextDay) out.push({ ...j, id: newId(), day: nextDay, done: '' });
+  save('Jobs', ...out);
+}
+
+function viewToday() {
+  const list = due(), n = (from, to) => list.filter((p) => { const x = left(p); return x !== null && x >= from && x <= to; }).length;
+  const week = n(0, 7), jobs = openJobs(), now = jobs.filter((j) => day(j.day) && day(j.day) <= today()).length, next = coming();
+  const born = all('Clients').filter((c) => day(c.birth) && day(c.birth).slice(5) === today().slice(5));
+  const reg = books().find((b) => b.kind === 'register') || books()[0], month = today().slice(0, 7);
+  const count4 = [[n(-90, -1), 'ended', '#ffb3ab'], [week, 'next 7 days', '#ffd400'], [n(8, 30), 'next 30 days', '#8fe3ff'], [now, 'jobs for today', '#a5f0c8']];
+  const first = next.find((p) => left(p) >= 0);
+  const out = [
+    h('section.hero', null, h('div', null, h('h1', null, n(0, 0) ? (n(0, 0) === 1 ? '1 policy ends today' : `${n(0, 0)} policies end today`) : week ? (week === 1 ? '1 policy ends this week' : `${week} policies end this week`) : 'All renewals are in time'), h('p', null, first ? `Next: ${first.name || about(first)}, ${about(first)}, ${words(first).toLowerCase()}.` : 'Policies that you print on the phone show up here with their next renewal.'), born.length ? h('p', null, `Birthday today: ${born.map((c) => c.name).join(', ')}`) : null),
+      h('div.counts', null, count4.map(([v, name, c], i) => h('button', { style: `background:${c}`, onclick: () => go(i === 3 ? 'jobs' : 'renewals') }, h('b', null, v), name)))),
+    h('div.two', null, h('section.stackv', null, h('div.title', null, h('h2.grow', null, 'Next renewals'), h('button.btn.quiet.slim', { onclick: () => go('renewals') }, 'All renewals')), h('div.list', null, next.slice(0, 7).map(renewalItem), next.length ? null : h('p.soft', null, 'Nothing to renew yet.'))),
+      h('section.stackv', null, h('div.title', null, h('h2.grow', null, 'To do'), h('button.btn.quiet.slim', { onclick: () => go('jobs') }, 'All jobs')), quickJob(), h('div.list', null, jobs.slice(0, 6).map(jobItem)))),
+  ];
+  if (reg) {
+    const year = [...Array(12)].map((_, i) => monthPlus(month, i - 11)).map((m) => [m, totals(lines(reg.id, m))]), most = Math.max(1, ...year.map((y) => y[1].income)), t = year[11][1];
+    out.push(h('section.card.stackv', null, h('div.title', null, h('h2.grow', null, `${reg.title}, ${monthName(month)}`), h('button.btn.slim', { onclick: () => { S.month = month; go('book', reg.id); } }, 'Open the page')), h('div.row.wrap', { style: 'gap:34px' }, [[rupees(t.income), 'income'], [rupees(t.spent), `to ${reg.company || 'the company'}`], [rupees(t.g), 'GPay'], [rupees(t.c), 'cash'], [t.open, 'not paid yet']].map(([v, k]) => h('div', null, h('div.num', { style: 'font-size:26px;font-weight:700' }, v), h('div.small.soft', null, k)))),
+      h('div.bars', { role: 'img', 'aria-label': `Income of twelve months, ${rupees(t.income)} in ${monthName(month)}` }, year.map(([m, x]) => h('div', { title: `${monthName(m)}: ${rupees(x.income)}` }, h('span.num', null, x.income ? short(x.income) : ''), h('i', { style: `height:${Math.max(2, (100 * x.income) / most)}%` }), MONTHS[+m.slice(5) - 1].slice(0, 3))))));
+  }
+  return out;
+}
+const short = (p) => { const r = p / 100; return r >= 1e7 ? (r / 1e7).toFixed(1) + ' cr' : r >= 1e5 ? (r / 1e5).toFixed(1) + ' L' : r >= 1000 ? Math.round(r / 1000) + 'k' : String(Math.round(r)); };
+function quickJob() {
+  const box = h('input.box', { placeholder: 'New job, then Enter', 'aria-label': 'New job', id: 'quick-job', onkeydown: (e) => { if (e.key === 'Enter' && e.target.value.trim()) { const t = e.target.value.trim(); e.target.value = ''; e.target.blur(); save('Jobs', blank('Jobs', { title: t, day: today(), every: 'once' })); } } });
+  return box;
+}
+
+function viewClients() {
+  const { clients } = find(S.filter.words), have = {};
+  for (const p of all('Papers')) have[p.client] = (have[p.client] || 0) + 1;
+  const near = {};
+  for (const p of coming()) if (p.client && !near[p.client]) near[p.client] = p;
+  const box = h('input.box', { id: 'client-words', style: 'max-width:420px', value: S.filter.words, placeholder: 'Name, place, number or vehicle', 'aria-label': 'Search clients', oninput: (e) => { S.filter.words = e.target.value; fill(); } });
+  const grid = h('div.folders');
+  const fill = () => { const list = find(S.filter.words).clients; grid.replaceChildren(...list.slice(0, 300).map((c) => h('button.folder', { onclick: () => go('client', c.id) }, h('span', null, h('span.row', null, face(c), h('b.grow', null, c.name)), h('span.small', null, [c.house, c.place].filter(Boolean).join(', ') || phones(c)[0] || '\u00a0'), h('span.small', null, [near[c.id] ? words(near[c.id]) : '', have[c.id] ? (have[c.id] === 1 ? '1 paper' : `${have[c.id]} papers`) : ''].filter(Boolean).join(' \u00b7 ')))))); };
+  fill();
+  return [h('div.title', null, h('h1', null, clients.length === 1 ? '1 client' : `${all('Clients').length} clients`), box, h('button.btn', { onclick: () => editClient(blank('Clients', {})) }, icon('add'), 'New client')), all('Clients').length ? grid : h('p.soft', null, 'Clients that you add on the phone or here stand here like folders in a cabinet.')];
+}
+
+function viewClient(id) {
+  const c = one('Clients', id);
+  if (!c) return h('p', null, 'This client was deleted.');
+  const mine = all('Policies').filter((p) => p.client === id).sort((a, b) => (day(b.end) || '').localeCompare(day(a.end) || '')), papers = all('Papers').filter((p) => p.client === id && !p.title?.startsWith('layout:'));
+  const file = h('input', { type: 'file', accept: 'image/*,application/pdf', multiple: true, hidden: true, onchange: (e) => addPapers(c, [...e.target.files]) });
+  const cells = papers.map((p) => {
+    const img = h('div.none', null, p.drive ? '\u2026' : 'Only on the phone');
+    if (p.drive) picture(p).then((url) => img.replaceWith(p.file?.endsWith('.pdf') ? h('div.none', null, 'PDF') : h('img', { src: url, alt: KINDS[p.kind] || '' })), () => { img.textContent = 'Could not be fetched'; });
+    return h('button.paper', { 'aria-pressed': S.picked.has(p.id) ? 'true' : 'false', onclick: (e) => { if (S.picked.has(p.id)) S.picked.delete(p.id); else S.picked.add(p.id); e.currentTarget.setAttribute('aria-pressed', S.picked.has(p.id)); act.replaceChildren(...actions()); }, ondblclick: () => openPaper(p) }, img, h('b.small', null, KINDS[p.kind] || 'Paper'), p.title ? h('span.small.soft.cut', null, p.title) : null);
+  });
+  const act = h('div.row.wrap');
+  const actions = () => { const list = papers.filter((p) => S.picked.has(p.id)); return [h('button.btn', { disabled: !list.some((p) => p.drive && !p.file?.endsWith('.pdf')), onclick: () => cardSheet(c, list) }, icon('print'), 'On one A4 page'), h('button.btn.quiet', { disabled: list.length !== 1 || !list[0].drive, onclick: () => openPaper(list[0]) }, 'Open'), h('button.btn.quiet', { disabled: list.length !== 1, onclick: () => editPaper(list[0]) }, 'Name'), h('button.btn.quiet', { onclick: () => file.click() }, icon('upload'), 'Add papers'), file]; };
+  act.append(...actions());
+  return [
+    h('div.title', null, face(c, 84), h('div.grow', null, h('h1', null, c.name), h('p.soft', null, [c.house, c.place, c.pin].filter(Boolean).join(', '))), h('button.btn.quiet', { onclick: () => editClient(c) }, icon('edit'), 'Change')),
+    h('div.row.wrap', null, phones(c).map((n) => h('a.btn.wa', { href: wa(n, ''), target: '_blank', rel: 'noopener' }, icon('chat'), n)), c.mail ? h('span.soft', null, c.mail) : null, day(c.birth) ? h('span.soft', null, `Born ${show(c.birth)}`) : null),
+    c.note ? h('p.card', { style: 'white-space:pre-line' }, c.note) : null,
+    h('div.two', null, h('section.stackv', null, h('div.title', null, h('h2.grow', null, 'Policies'), h('button.btn.quiet.slim', { onclick: () => editPolicy(blank('Policies', { client: id, name: c.name, phone: ten(phones(c)[0]), stage: 'open', source: 'hand' })) }, icon('add'), 'Policy')), h('div.list', null, mine.map(renewalItem), mine.length ? null : h('p.soft', null, 'None yet.'))),
+      h('section.stackv', null, h('div.title', null, h('h2.grow', null, 'Jobs'), h('button.btn.quiet.slim', { onclick: () => editJob(blank('Jobs', { client: id, every: 'once' })) }, icon('add'), 'Job')), h('div.list', null, all('Jobs').filter((j) => j.client === id).sort((a, b) => yes(a.done) - yes(b.done)).slice(0, 8).map(jobItem), all('Jobs').some((j) => j.client === id) ? null : h('p.soft', null, 'None.')))),
+    h('section.stackv', { ondragover: (e) => e.preventDefault(), ondrop: (e) => { e.preventDefault(); addPapers(c, [...e.dataTransfer.files]); } }, h('h2', null, 'Papers'), act, papers.length ? h('div.papers', null, cells) : h('p.soft', null, 'Drop pictures of the RC book, Aadhaar, PAN or a policy here. They go into your Google Drive.')),
+  ];
+}
+async function addPapers(c, files) {
+  for (const f of files) {
+    if (f.size > 24e6) { alertBox('This file is too large', `${f.name} has more than 24 MB.`); continue; }
+    const kind = /pdf/.test(f.type) ? 'policy' : guess(f.name), p = blank('Papers', { client: c.id, kind, title: f.name.replace(/\.\w+$/, '').slice(0, 60) });
+    try {
+      if (S.sample) p.drive = 'sample-' + p.id; else {
+        const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+        S.busy = true; paintSync();
+        p.drive = await wire.put([c.name, c.house].filter(Boolean).join(', '), `${c.name} - ${KINDS[kind]} - ${f.name}`, f.type || 'application/octet-stream', data);
+        S.busy = false;
+      }
+      S.files.set(p.drive, Promise.resolve(URL.createObjectURL(f)));
+      if (/pdf/.test(f.type)) p.file = '';
+      save('Papers', p);
+    } catch (e) { S.busy = false; paintSync(); alertBox('The file was not saved', TROUBLES[e.kind] || String(e.message || e)); return; }
+  }
+}
+const guess = (name) => { const t = name.toLowerCase(); return /aadh|adhar|uid/.test(t) ? (/back|2/.test(t) ? 'aadhaar_back' : 'aadhaar_front') : /\brc|book/.test(t) ? (/back|2/.test(t) ? 'rc_back' : 'rc_front') : /pan/.test(t) ? 'pan' : /licen|\bdl/.test(t) ? 'licence' : /medi|health/.test(t) ? 'mediclaim' : /photo|pass/.test(t) ? 'photo' : 'other'; };
+async function openPaper(p) {
+  try { const url = await picture(p); dialog(KINDS[p.kind] || 'Paper', [p.file?.endsWith('.pdf') || p.kind === 'policy' ? h('p', null, h('a.btn', { href: url, target: '_blank', download: `${p.title || 'policy'}.pdf` }, 'Open the PDF')) : h('img', { src: url, alt: '', style: 'max-width:100%;max-height:70vh;margin:auto;display:block' })], [], true); } catch (e) { alertBox('The paper could not be fetched', TROUBLES[e.kind] || String(e.message || e)); }
+}
+const editPaper = (p) => form('Paper', p, [['kind', 'What is it?', { options: KINDS }], ['title', 'Name', { all: true }]], (v) => save('Papers', { ...p, ...v }), () => remove('Papers', p));
+
+/** Puts cards onto one A4 page. A card is 85.6 by 54 mm, as in real life, and can be made larger. */
+const LAYOUTS = { two: ['Two, one below the other', 1, 2], side: ['Front and back side by side', 2, 1], four: ['Four', 2, 2], six: ['Six', 2, 3], one: ['Whole page', 1, 1] };
+async function cardSheet(c, papers) {
+  const list = papers.filter((p) => p.drive && !p.file?.endsWith('.pdf'));
+  const urls = [];
+  for (const p of list) try { urls.push(await picture(p)); } catch { /* It is left out. The preview shows what is there. */ }
+  let layout = urls.length <= 1 ? 'one' : urls.length === 2 ? 'two' : urls.length <= 4 ? 'four' : 'six', size = 100;
+  const sheet = h('div.sheet'), bar = h('div.row.wrap'), scale = h('input', { type: 'range', min: 60, max: 200, value: size, 'aria-label': 'Size', id: 'card-size', oninput: (e) => { size = +e.target.value; draw(); } }), said = h('span.small.soft');
+  const places = () => {
+    const [, across, down] = LAYOUTS[layout], w0 = layout === 'one' ? 190 : 85.6, h0 = layout === 'one' ? 277 : 54;
+    const k = Math.min((size / 100), 196 / (across * w0 + (across - 1) * 6), 283 / (down * h0 + (down - 1) * 8)), w = w0 * k, hh = h0 * k, gx = layout === 'one' ? 0 : 6, gy = layout === 'one' ? 0 : Math.max(8, Math.min(26, (283 - down * hh) / (down + 1)));
+    const x0 = (210 - across * w - (across - 1) * gx) / 2, y0 = layout === 'one' ? 10 : Math.min(24, (297 - down * hh - (down - 1) * gy) / 2);
+    return urls.map((u, i) => { const n = across * down, at = i % n; return { u, page: Math.floor(i / n), x: x0 + (at % across) * (w + gx), y: y0 + Math.floor(at / across) * (hh + gy), w, h: hh }; });
+  };
+  const draw = () => { const all = places(); sheet.replaceChildren(...all.filter((p) => !p.page).map((p) => h('img', { src: p.u, alt: '', style: `left:${p.x / 2.1}%;top:${p.y / 2.97}%;width:${p.w / 2.1}%;height:${p.h / 2.97}%` }))); said.textContent = all.length ? `${Math.round(all[0].w)} \u00d7 ${Math.round(all[0].h)} mm each` + (all.at(-1).page ? `, ${all.at(-1).page + 1} pages` : '') : ''; bar.replaceChildren(...Object.entries(LAYOUTS).map(([k, [name]]) => h('button.pill', { type: 'button', 'aria-pressed': k === layout ? 'true' : 'false', onclick: () => { layout = k; draw(); } }, name))); };
+  draw();
+  dialog(`Papers of ${c.name}`, [bar, h('label.row', null, 'Size', scale, said), h('div', { style: 'background:var(--panel);padding:18px;border-radius:18px' }, sheet)], [h('button.btn', { type: 'button', onclick: () => { const all = places(), pages = []; for (const p of all) (pages[p.page] ||= h('div.a4')).append(h('img', { src: p.u, alt: '', style: `left:${p.x}mm;top:${p.y}mm;width:${p.w}mm;height:${p.h}mm` })); print(pages, `Papers of ${c.name}`); } }, icon('print'), 'Print')], true);
+}
+
+function viewRenewals() {
+  const f = S.filter, chips = [['open', 'To renew'], ['told', 'Told'], ['done', 'Renewed'], ['all', 'All policies']];
+  const grid = h('tbody'), head = h('span.soft');
+  const box = h('input.box', { id: 'policy-words', style: 'max-width:360px', value: f.words, placeholder: 'Name, vehicle, policy number', 'aria-label': 'Search policies', oninput: (e) => { f.words = e.target.value; fill(); } });
+  const fill = () => {
+    const w = f.words.toLowerCase().split(/[ ,]+/).filter(Boolean);
+    const list = (f.stage === 'open' ? due() : all('Policies').filter((p) => f.stage === 'all' || stage(p) === f.stage).sort((a, b) => (day(b.end) || '').localeCompare(day(a.end) || ''))).filter((p) => { const t = `${p.name} ${p.vehicle} ${String(p.vehicle).replace(/-/g, '')} ${p.number} ${p.insurer} ${p.type} ${p.phone}`.toLowerCase(); return w.every((x) => t.includes(x)); });
+    head.textContent = list.length === 1 ? '1 policy' : `${list.length} policies` + (list.length > 400 ? ', the first 400 are shown' : '');
+    grid.replaceChildren(...list.slice(0, 400).map((p) => h('tr.click', { onclick: (e) => { if (!e.target.closest('button,select,a')) editPolicy(p); } }, h('td', null, badge(p)), h('td.wide', null, h('b', null, p.name || '\u2013'), h('div.small.soft', null, p.phone)), h('td', null, p.vehicle || p.type), h('td', null, p.insurer), h('td.num', null, show(p.end)), h('td.num.right', null, paise(p.amount) ? rupees(paise(p.amount)) : ''), h('td', null, h('select.box', { 'aria-label': 'State of the renewal', onchange: (e) => { const v = e.target.value; e.target.blur(); save('Policies', { ...p, stage: v, told: v === 'told' ? today() : p.told }); } }, Object.entries(STAGES).map(([k, n]) => h('option', { value: k, selected: stage(p) === k }, n)))), h('td', null, h('button.btn.wa.icon', { onclick: () => remind(p), 'aria-label': 'Remind on WhatsApp', title: 'Remind on WhatsApp' }, icon('chat'))))));
+  };
+  fill();
+  return [h('div.title', null, h('h1', null, 'Renewals'), h('button.btn.quiet', { onclick: importList }, icon('upload'), 'Take over a list'), h('button.btn', { onclick: () => editPolicy(blank('Policies', { stage: 'open', source: 'hand' })) }, icon('add'), 'Policy')),
+    h('div.row.wrap', null, chips.map(([k, n]) => h('button.pill', { 'aria-pressed': f.stage === k ? 'true' : 'false', onclick: () => { f.stage = k; paint(true); } }, n)), box, head),
+    h('div.scroll', null, h('table', null, h('thead', null, h('tr', null, ['', 'Name', 'Vehicle or kind', 'Insurer', 'Until', 'Amount', 'State', ''].map((t) => h('th', null, t)))), grid))];
+}
+
+function viewJobs() {
+  const open = openJobs(), t = today(), groups = [['Late', open.filter((j) => day(j.day) && day(j.day) < t)], ['Today', open.filter((j) => day(j.day) === t)], ['Later', open.filter((j) => day(j.day) > t)], ['Without a day', open.filter((j) => !day(j.day))], ['Done', all('Jobs').filter((j) => yes(j.done)).sort((a, b) => b.changed - a.changed).slice(0, 25)]];
+  return [h('div.title', null, h('h1', null, 'To do'), h('button.btn', { onclick: () => editJob(blank('Jobs', { every: 'once' })) }, icon('add'), 'New job')), quickJob(), ...groups.filter((g) => g[1].length).map(([name, list]) => h('section.stackv', null, h('h2', null, name), h('div.list', null, list.map(jobItem)))), open.length ? null : h('p.soft', null, 'Nothing is open.')];
+}
+
+function viewBooks() {
+  const month = today().slice(0, 7);
+  return [h('div.title', null, h('h1', null, 'Books'), h('button.btn', { onclick: () => editBook(blank('Books', { kind: 'cash', place: String(books().length) })) }, icon('add'), 'New book')),
+    h('div.folders', null, books().map((b, i) => { const t = totals(lines(b.id, month)), cash = b.kind === 'cash' || b.kind === 'trade'; return h('button.book', { style: `--c:${COVERS[i % COVERS.length]}`, onclick: () => { S.month = month; go('book', b.id); } }, h('em', null, b.title, h('span.small', { style: 'display:block;font-weight:400' }, BOOKS[b.kind] || '')), h('span', null, h('span.small', null, monthName(month)), h('b', { style: 'display:block' }, rupees(cash ? t.income - t.spent : t.income)), h('span.small', null, t.count === 1 ? '1 line' : `${t.count} lines`))); }))];
+}
+
+const COLUMNS = {
+  register: (b) => [['day', 'Date'], ['name', 'Name'], ['income', 'Income'], ['spent', `To ${b.company || 'NIC'}`], ['paid', 'Paid'], ['filed', 'File'], ['covered', 'Cover'], ['posted', 'Post'], ['renewal', 'Renewal'], ['type', 'Type']],
+  life: (b) => [['renewal', 'Due date'], ['paidOn', 'Paid on'], ['name', 'Name'], ['income', 'Premium'], ['spent', `To ${b.company || 'LIC'}`], ['note', 'Note']],
+  cash: () => [['day', 'Date'], ['name', 'Item'], ['income', 'Income'], ['spent', 'Expense'], ['balance', 'Balance'], ['note', 'Note']],
+  trade: () => [['day', 'Date'], ['name', 'Item'], ['rate', 'For 1 kg'], ['kg', 'Kg'], ['income', 'Income'], ['spent', 'Expense'], ['balance', 'Balance']],
+};
+const MONEY = ['income', 'spent', 'rate', 'balance'], DAYS = ['day', 'renewal', 'paidOn'], TICKS = ['filed', 'covered', 'posted'];
+function viewBook(id) {
+  const b = one('Books', id);
+  if (!b) return h('p', null, 'This book was deleted.');
+  const m = S.month, list = lines(id, m), t = totals(list), cols = (COLUMNS[b.kind] || COLUMNS.cash)(b), notes = remarks(id, m);
+  let run = before(id, m);
+  const cell = (l, c) => {
+    if (TICKS.includes(c)) return h('td', null, h('button.tick', { 'aria-pressed': yes(l[c]) ? 'true' : 'false', 'aria-label': `${c} of ${l.name}`, onclick: () => save('Ledger', { ...l, [c]: yes(l[c]) ? '' : 'yes' }) }, '\u2713'));
+    if (c === 'paid') return h('td', null, h('button.pill', { style: `min-height:32px;padding:4px 12px;font-size:14px;${!l.paid ? 'background:var(--redb);color:var(--red)' : ''}`, onclick: () => save('Ledger', { ...l, paid: !l.paid ? 'G' : l.paid === 'G' ? 'C' : '' }) }, PAID[String(l.paid || '').toUpperCase()] || l.paid));
+    if (c === 'balance') { run += paise(l.income) - paise(l.spent); return h('td.num.right', null, rupees(run)); }
+    return h(MONEY.includes(c) ? 'td.num.right' : DAYS.includes(c) ? 'td.num' : 'td.wide', null, MONEY.includes(c) ? (paise(l[c]) ? rupees(paise(l[c])) : '') : DAYS.includes(c) ? show(l[c]) : l[c]);
+  };
+  const fresh = () => editLine(b, blank('Ledger', { book: id, month: m, place: '', day: m === today().slice(0, 7) ? today() : `${m}-01`, ...(b.kind === 'register' ? { paid: '' } : {}) }));
+  return [
+    h('div.title', null, h('h1', null, b.title), h('div.row', null, h('button.btn.quiet.icon', { 'aria-label': 'Month before', onclick: () => { S.month = monthPlus(m, -1); paint(true); } }, icon('back')), h('input.box', { type: 'month', value: m, id: 'book-month', 'aria-label': 'Month', style: 'width:190px', onchange: (e) => { if (/^\d{4}-\d{2}$/.test(e.target.value)) { S.month = e.target.value; e.target.blur(); paint(true); } } }), h('button.btn.quiet.icon', { 'aria-label': 'Next month', onclick: () => { S.month = monthPlus(m, 1); paint(true); } }, icon('next')))),
+    h('div.row.wrap', null, h('button.btn', { onclick: fresh }, icon('add'), 'Write a line'), h('button.btn.quiet', { onclick: () => printBook(b, m) }, icon('print'), 'Print this page'), h('button.btn.quiet', { onclick: () => printBook(b, m, true) }, 'Empty page'), h('button.btn.quiet', { onclick: () => editLine(b, blank('Ledger', { book: id, month: m, place: '-1' })) }, 'Remark'), h('button.btn.quiet', { onclick: () => editBook(b) }, icon('edit'), 'Book'), h('button.btn.quiet', { onclick: () => saveFile(`${b.title} ${m}.csv`, csv([['No', ...cols.map((c) => c[1])], ...list.map((l, i) => [i + 1, ...cols.map(([c]) => (c === 'balance' ? '' : MONEY.includes(c) ? plain(paise(l[c])) : DAYS.includes(c) ? show(l[c]) : TICKS.includes(c) ? (yes(l[c]) ? 'yes' : '') : l[c]))])]), 'text/csv') }, 'Excel file')),
+    h('div.scroll', null, h('table', null, h('thead', null, h('tr', null, h('th', null, 'No'), cols.map(([c, n]) => h(MONEY.includes(c) ? 'th.right' : 'th', null, n)))), h('tbody', null, list.map((l, i) => h('tr.click', { onclick: (e) => { if (!e.target.closest('button')) editLine(b, l); } }, h('td.num', null, i + 1), cols.map(([c]) => cell(l, c)))), list.length ? null : h('tr', null, h('td', { colSpan: cols.length + 1 }, 'Nothing is written on this page yet.'))),
+      h('tfoot', null, h('tr', null, h('td', null, ''), cols.map(([c], i) => h(MONEY.includes(c) ? 'td.num.right' : 'td', null, c === 'income' ? rupees(t.income) : c === 'spent' ? rupees(t.spent) : c === 'balance' ? rupees(before(id, m) + t.income - t.spent) : i === 0 ? 'Total' : '')))))),
+    b.kind === 'register' ? h('p.soft', null, `GPay ${rupees(t.g)} \u00b7 Cash ${rupees(t.c)}${t.open ? ` \u00b7 ${t.open === 1 ? '1 line is' : `${t.open} lines are`} not paid yet` : ''}`) : null,
+    notes.length ? h('section.card.stackv', null, h('h3', null, 'Remarks'), notes.map((n) => h('button', { style: 'border:0;background:transparent;text-align:left;padding:4px 0', onclick: () => editLine(b, n) }, n.note))) : null,
+  ];
+}
+const csv = (rows) => '\ufeff' + rows.map((r) => r.map((c) => { let t = String(c ?? ''); if (/^[=+@]|^-[^\d]/.test(t)) t = "'" + t; return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; }).join(',')).join('\r\n');
+
+/** The page as it lies in the paper register, with room for the pen. */
+function printBook(b, m, empty) {
+  const list = empty ? [] : lines(b.id, m), cols = (COLUMNS[b.kind] || COLUMNS.cash)(b), wide = { day: 18, renewal: 18, paidOn: 18, name: 0, income: 19, spent: 19, paid: 11, filed: 9, covered: 12, posted: 10, type: 20, note: 30, balance: 21, rate: 17, kg: 14 };
+  const PER = 33, pages = Math.max(1, Math.ceil(list.length / PER)), t = totals(list), out = [];
+  let run = before(b.id, m);
+  for (let n = 0; n < pages; n++) {
+    const part = list.slice(n * PER, n * PER + PER), last = n === pages - 1;
+    const text = (l, c) => { if (!l) return ''; if (c === 'balance') { run += paise(l.income) - paise(l.spent); return rupees(run).replace('\u20b9', ''); } if (TICKS.includes(c)) return yes(l[c]) ? '\u2713' : ''; if (MONEY.includes(c)) return paise(l[c]) ? rupees(paise(l[c])).replace('\u20b9', '') : ''; if (DAYS.includes(c)) return show(l[c]).replace(/-(\d\d)(\d\d)$/, '-$2'); return l[c] || ''; };
+    out.push(h('div.a4', null, h('div.in', null, h('h1', null, b.title), h('div.sub', null, h('b', null, monthName(m)), pages > 1 ? h('span', null, `Page ${n + 1} of ${pages}`) : null),
+      h('table', null, h('colgroup', null, h('col', { style: 'width:8mm' }), cols.map(([c]) => h('col', { style: wide[c] ? `width:${wide[c]}mm` : '' }))), h('thead', null, h('tr', null, h('th', null, 'No'), cols.map(([, name]) => h('th', null, name)))),
+        h('tbody', null, [...Array(PER)].map((_, i) => h('tr', null, h('td.c', null, n * PER + i + 1), cols.map(([c]) => h(MONEY.includes(c) ? 'td.r' : TICKS.includes(c) || c === 'paid' || DAYS.includes(c) ? 'td.c' : 'td', null, text(part[i], c)))))),
+        last ? h('tfoot', null, h('tr', null, h('td', null, ''), cols.map(([c], i) => h(MONEY.includes(c) ? 'td.r' : 'td', null, empty ? '' : c === 'income' ? rupees(t.income).replace('\u20b9', '') : c === 'spent' ? rupees(t.spent).replace('\u20b9', '') : i === 1 ? 'Total' : '')))) : null),
+      last && !empty ? h('div.notes', null, remarks(b.id, m).map((r) => r.note).join('\n')) : null)));
+  }
+  print(out, `${b.title} ${monthName(m)}`);
+}
+
+function viewPortals() { return [h('div.title', null, h('h1', null, 'Portals')), h('p.soft', null, 'They open in your browser, where you sign in yourself. Copy a list of renewals there and paste it under Renewals, Take over a list.'), h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px' }, PORTALS.map(([sign, name, what, url, color, steps]) => h('a.item', { href: url, target: '_blank', rel: 'noopener', style: 'text-decoration:none;color:inherit;padding:16px' }, h('span.sign', { style: `background:${color}` }, sign), h('span', null, h('b', null, name), h('div.small.soft', null, what), steps ? h('div.small.soft', null, steps) : null))))]; }
+
+function viewSettings() {
+  const sign = h('textarea', { id: 'sign', value: keep.get('sign'), oninput: (e) => keep.set('sign', e.target.value) }), lang = keep.get('lang') || 'en';
+  sign.value = keep.get('sign');
+  const install = h('div');
+  if (desktop?.install) desktop.install.state().then((s) => { if (s === 'available') install.append(h('button.btn', { onclick: () => desktop.install.request().catch(() => {}) }, 'Install as an app on this computer')); else if (s === 'installed' && !desktop.window) install.append(h('p.soft', null, 'The app is installed on this computer.')); }, () => {});
+  return [h('div.title', null, h('h1', null, 'Settings')), install,
+    h('section.card.stackv', null, h('h2', null, 'Messages'), h('div.row', null, [['en', 'English'], ['ml', '\u0d2e\u0d32\u0d2f\u0d3e\u0d33\u0d02']].map(([k, n]) => h('button.pill', { 'aria-pressed': lang === k ? 'true' : 'false', onclick: () => { keep.set('lang', k); paint(); } }, n))), h('label.field', null, 'Your name and number, below every message', sign)),
+    h('section.card.stackv', null, h('h2', null, 'Google Sheet'), h('p.soft', null, wire === connector ? 'This page works on your sheet through the Google connection in Claude.' : 'This page talks only to your own Google script.'), h('div.row.wrap', null, h('button.btn.quiet', { onclick: sync }, 'Compare now'), h('button.btn.quiet', { onclick: () => { const rows = {}; for (const t in TABLES) rows[t] = all(t); saveFile(`PrintNest Hub ${today()}.json`, JSON.stringify(rows, null, 1), 'application/json'); } }, 'Save a copy of everything'), h('button.btn.warn', { onclick: () => { for (const k of ['key', 'address', 'sheet']) { keep.set(k, ''); keep[k] = ''; } S.at = 0; S.stamp = 0; S.sample = false; for (const t in TABLES) S.rows[t].clear(); paint(true); } }, 'Forget the link on this computer')))];
+}
+
+// ---- Dialogs ----
+function dialog(title, body, foot, large) {
+  const d = h('dialog' + (large ? '.large' : ''), { 'aria-label': title });
+  const close = () => d.close();
+  d.append(h('form', { method: 'dialog', onsubmit: (e) => e.preventDefault() }, h('div.title', null, h('h2.grow', null, title), h('button.btn.quiet.icon', { type: 'button', 'aria-label': 'Close', onclick: close }, '\u2715')), body, h('div.foot', null, foot)));
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => { if (e.target === d) close(); });
+  document.body.append(d); d.showModal();
+  return d;
+}
+const alertBox = (title, text) => { const d = dialog(title, h('p', null, text), h('button.btn', { type: 'button', onclick: () => d.close() }, 'OK')); return d; };
+/** A form from a few lines: [column, label, {options, type, all, list}]. */
+function form(title, record, fields, onSave, onDelete, more) {
+  const inputs = {};
+  const known = !!S.rows[Object.keys(TABLES).find((t) => S.rows[t].has(record.id))]?.has(record.id);
+  const body = h('div.fields', null, fields.map(([c, label, o = {}]) => {
+    const value = record[c] ?? '';
+    const input = o.options ? h('select', { id: 'f-' + c }, Object.entries(o.options).map(([k, n]) => h('option', { value: k, selected: String(value) === k }, n))) : o.lines ? h('textarea', { id: 'f-' + c }) : h('input', { id: 'f-' + c, type: DAYS.concat('birth', 'start', 'end').includes(c) ? 'date' : c === 'time' ? 'time' : 'text', inputMode: MONEY.includes(c) || c === 'amount' || c === 'kg' ? 'decimal' : c === 'phone' || c === 'phones' ? 'tel' : 'text', autocomplete: 'off', ...(o.list ? { list: 'l-' + c } : {}) });
+    if (!o.options) input.value = input.type === 'date' ? day(value) : c === 'amount' || MONEY.includes(c) ? (paise(value) ? plain(paise(value)) : '') : value;
+    inputs[c] = input;
+    return h('label.field' + (o.all ? '.all' : ''), null, label, input, o.list ? h('datalist', { id: 'l-' + c }, o.list.map((x) => h('option', { value: x }))) : null);
+  }));
+  const read = () => Object.fromEntries(Object.entries(inputs).map(([c, i]) => [c, MONEY.includes(c) || c === 'amount' ? (paise(i.value) ? plain(paise(i.value)) : '') : i.value.trim()]));
+  let sure = false;
+  const d = dialog(title, [body, more ? more(inputs, read) : null], [known && onDelete ? h('button.btn.warn', { type: 'button', onclick: (e) => { if (!sure) { sure = true; e.target.textContent = 'Really delete it?'; return; } d.close(); onDelete(); } }, 'Delete') : null, h('button.btn', { type: 'submit' }, 'Save')]);
+  d.querySelector('form').addEventListener('submit', () => { const v = read(); d.close(); onSave(v); });
+  Object.values(inputs)[0]?.focus();
+  return d;
+}
+const used = (table, column) => [...new Set(all(table).map((r) => r[column]).filter(Boolean))].sort().slice(0, 60);
+const editClient = (c) => form(c.name || 'New client', c, [['name', 'Name', { all: true }], ['house', 'House'], ['place', 'Place', { list: used('Clients', 'place') }], ['pin', 'PIN code'], ['phones', 'Phone numbers, with / between them'], ['mail', 'Mail'], ['birth', 'Date of birth'], ['note', 'Note', { all: true, lines: true }]], (v) => { if (!v.name) return; save('Clients', { ...c, ...v }); go('client', c.id); }, () => { save('Policies', ...all('Policies').filter((p) => p.client === c.id).map((p) => ({ ...p, client: '' }))); remove('Papers', ...all('Papers').filter((p) => p.client === c.id)); remove('Clients', c); go('clients'); });
+const editPolicy = (p) => form(p.name || 'Policy', p, [['name', 'Name', { all: true, list: used('Clients', 'name') }], ['phone', 'Phone number'], ['end', 'Last day of the policy'], ['vehicle', 'Vehicle number'], ['type', 'Kind', { list: ['Car', 'Bike', 'Goods vehicle', 'Health', 'Life', 'Fire', 'Accident'] }], ['insurer', 'Insurer', { list: [...new Set(['National Insurance', 'Star Health', 'New India Assurance', 'LIC', ...used('Policies', 'insurer')])] }], ['number', 'Policy number'], ['amount', 'Amount'], ['stage', 'State', { options: STAGES }], ['note', 'Note', { all: true }]], (v) => {
+  if (!v.name && !v.vehicle) return;
+  let client = p.client;
+  if (!client && v.name) { const c = all('Clients').find((x) => (ten(v.phone).length === 10 && phones(x).some((n) => ten(n) === ten(v.phone))) || x.name.toLowerCase() === v.name.toLowerCase()) || null; if (c) client = c.id; else { const n = blank('Clients', { name: v.name, phones: v.phone }); save('Clients', n); client = n.id; } }
+  save('Policies', { ...p, ...v, vehicle: v.vehicle.toUpperCase(), client });
+}, () => remove('Policies', p), () => h('div.row.wrap', null, p.phone ? h('button.btn.wa.slim', { type: 'button', onclick: () => remind(p) }, icon('chat'), 'Remind on WhatsApp') : null, day(p.end) ? h('a.btn.quiet.slim', { href: calendar(p), target: '_blank', rel: 'noopener' }, 'Into my Google calendar') : null, p.client && one('Clients', p.client) ? h('button.btn.quiet.slim', { type: 'button', onclick: (e) => { e.target.closest('dialog').close(); go('client', p.client); } }, 'Folder of the customer') : null));
+const editJob = (j) => form(j.title || 'New job', j, [['title', 'What is to be done?', { all: true, list: ['CD recharge', 'PD deposit', 'Vehicle inspection', 'Post the covers', 'Collect the premium'] }], ['day', 'Day'], ['time', 'Time'], ['every', 'Again', { options: EVERY }], ['client', 'Client', { options: { '': '', ...Object.fromEntries(all('Clients').sort((a, b) => a.name.localeCompare(b.name)).map((c) => [c.id, c.name])) } }], ['note', 'Note', { all: true }]], (v) => { if (v.title) save('Jobs', { ...j, ...v, day: v.day || (v.time || v.every !== 'once' ? today() : '') }); }, () => remove('Jobs', j));
+const editBook = (b) => form(b.title || 'New book', b, [['title', 'What is it called?', { all: true }], ['kind', 'Columns', { options: BOOKS }], ['company', 'Company, above its column']], (v) => { if (v.title) save('Books', { ...b, ...v }); }, () => { remove('Ledger', ...all('Ledger').filter((l) => l.book === b.id)); remove('Books', b); go('books'); });
+function editLine(b, l) {
+  if (+l.place < 0) return form('Remark', l, [['note', 'Words', { all: true, lines: true }]], (v) => { if (v.note) save('Ledger', { ...l, ...v }); }, () => remove('Ledger', l));
+  const cols = (COLUMNS[b.kind] || COLUMNS.cash)(b).filter(([c]) => c !== 'balance' && !TICKS.includes(c)).map(([c, n]) => [c, n, c === 'paid' ? { options: PAID } : c === 'name' ? { all: true, list: used('Clients', 'name') } : c === 'type' ? { list: ['Car', 'Bike', 'Health', 'Goods vehicle', 'Fire', 'Accident'] } : {}]);
+  if (!cols.some(([c]) => c === 'note')) cols.push(['note', 'Note', { all: true }]);
+  const d = form(l.name || 'New line', l, cols, (v) => {
+    if (!v.name && !v.note && !v.income && !v.spent) return;
+    const row = { ...l, ...v };
+    if (b.kind === 'trade' && !v.income && v.rate && v.kg) row.income = plain(Math.round((paise(v.rate) * Math.round(parseFloat(v.kg) * 1000 || 0)) / 1000));
+    if (!row.place) row.place = String(Math.max(0, ...lines(b.id, l.month).map((x) => +x.place || 0)) + 1);
+    save('Ledger', row);
+  }, () => remove('Ledger', l));
+  // What comes in goes on to the company as a rule. Both are the same until somebody types something else.
+  const [i, s] = [d.querySelector('#f-income'), d.querySelector('#f-spent')];
+  if (['register', 'life'].includes(b.kind) && !l.spent) { let own = false; s.addEventListener('input', () => { own = true; }); i.addEventListener('input', () => { if (!own) s.value = i.value; }); }
+}
+
+// ---- Messages ----
+const wa = (number, text) => `https://wa.me/${number.startsWith('+') ? number.slice(1) : '91' + ten(number)}${text ? '?text=' + encodeURIComponent(text) : ''}`;
+function message(p, lang) {
+  const n = left(p), end = show(p.end), sign = keep.get('sign'), amount = paise(p.amount) ? rupees(paise(p.amount)) + '/-' : '';
+  if (lang === 'ml') return [[p.name ? `${p.name},` : '', `\u0d35\u0d3e\u0d39\u0d28\u0d02 / \u0d2a\u0d4b\u0d33\u0d3f\u0d38\u0d3f: *${about(p)}*`, `\u0d28\u0d3f\u0d19\u0d4d\u0d19\u0d33\u0d41\u0d1f\u0d46 \u0d07\u0d7b\u0d37\u0d41\u0d31\u0d7b\u0d38\u0d4d \u0d05\u0d35\u0d38\u0d3e\u0d28\u0d3f\u0d15\u0d4d\u0d15\u0d41\u0d28\u0d4d\u0d28 \u0d24\u0d40\u0d2f\u0d24\u0d3f: *${end}*`, '\u0d05\u0d24\u0d3f\u0d28\u0d4d \u0d2e\u0d41\u0d2e\u0d4d\u0d2a\u0d4d \u0d2a\u0d41\u0d24\u0d41\u0d15\u0d4d\u0d15\u0d41\u0d15.'].filter(Boolean).join('\n'), sign].filter(Boolean).join('\n\n');
+  const what = p.vehicle ? `The insurance of your vehicle *${p.vehicle}*` : `Your *${p.type ? p.type + ' insurance' : 'insurance'}*`;
+  const ends = n === null ? 'is due for renewal.' : n < 0 ? `ended on *${end}*. Please renew it soon, because there is no cover now.` : n === 0 ? 'ends *today*. Please renew it today.' : `ends on *${end}*. Please renew it before that day.`;
+  const rows = [['Insurer', p.insurer], ['Last amount', amount]].filter((r) => r[1]), w = Math.max(0, ...rows.map((r) => r[0].length));
+  return [p.name ? `Dear ${p.name},` : 'Hello,', `${what} ${ends}`, rows.length ? '```' + rows.map(([a, b]) => `${a.padEnd(w)} : ${b}`).join('\n') + '```' : '', sign].filter(Boolean).join('\n\n');
+}
+function remind(p) {
+  const c = one('Clients', p.client), numbers = [...new Set([p.phone, ...(c ? phones(c) : [])].map(ten).filter((n) => n.length === 10))];
+  let lang = keep.get('lang') || 'en';
+  const number = h('input', { id: 'wa-number', type: 'tel', value: numbers[0] || '' }), text = h('textarea', { id: 'wa-text', style: 'min-height:220px' }), link = h('a.btn.wa', { target: '_blank', rel: 'noopener', onclick: () => { save('Policies', { ...p, phone: p.phone || ten(number.value), stage: 'told', told: today() }); d.close(); } }, icon('chat'), 'Open WhatsApp');
+  const fresh = () => { link.href = wa(number.value, text.value); link.style.pointerEvents = ten(number.value).length === 10 ? '' : 'none'; link.style.opacity = ten(number.value).length === 10 ? '' : '.45'; };
+  text.value = message(p, lang); number.addEventListener('input', fresh); text.addEventListener('input', fresh);
+  const pills = h('div.row.wrap'), draw = () => pills.replaceChildren(...[['en', 'English'], ['ml', '\u0d2e\u0d32\u0d2f\u0d3e\u0d33\u0d02']].map(([k, n]) => h('button.pill', { type: 'button', 'aria-pressed': lang === k ? 'true' : 'false', onclick: () => { lang = k; keep.set('lang', k); text.value = message(p, k); draw(); fresh(); } }, n)), ...(numbers.length > 1 ? numbers.map((n) => h('button.pill', { type: 'button', 'aria-pressed': ten(number.value) === n ? 'true' : 'false', onclick: () => { number.value = n; draw(); fresh(); } }, n)) : []));
+  draw(); fresh();
+  const d = dialog(`Remind ${p.name || about(p)}`, [pills, h('label.field', null, 'Phone number', number), h('label.field', null, 'Words for the customer', text)], [h('button.btn.quiet', { type: 'button', onclick: (e) => { navigator.clipboard?.writeText(text.value).then(() => { e.target.textContent = 'Copied'; }, () => { text.select(); }); } }, 'Copy'), link]);
+}
+function calendar(p) {
+  const from = plus(day(p.end), -7), q = new URLSearchParams({ action: 'TEMPLATE', text: `Insurance renewal ${about(p)}`, dates: `${from.replace(/-/g, '')}/${plus(from, 1).replace(/-/g, '')}`, details: [p.name, p.insurer, p.number, `Ends on ${show(p.end)}`].filter(Boolean).join('\n') });
+  return 'https://calendar.google.com/calendar/render?' + q;
+}
+
+// ---- Lists of insurers ----
+const ROLES = [['number', /policy\s*(?:no|num|#|id)|^policy$|pol\.?\s*no/i, /prev|old|expir/i], ['phone', /mobile|phone|contact|whats|\bcell\b|\bmob\b/i, /person|name|office|agent/i], ['vehicle', /vehicle|reg(?:n|istration)?\.?\s*(?:no|num|mark)|\bregn\b/i, /make|model|class|type|year/i], ['end', /expir|\bdue\b|renewal\s*(?:date|due|on)|\bend\b|valid\s*(?:till|up)|risk\s*(?:end|to)|to\s*date|policy\s*to|ends/i, /premium|amount|start/i], ['start', /start|incept|from\s*date|commence|risk\s*from|policy\s*from|issue|effective/i, /premium|amount/i], ['amount', /premium|amount|payable|\btotal\b|\bnet\b/i, /insured|\bidv\b|commission|brok|\bod\b|\btp\b|sum|tax|gst|cover|date|mode/i], ['type', /product|\btype\b|class|\bplan\b|\blob\b|department|scheme|category/i, /business|payment|agent|renewal/i], ['insurer', /insurer|company/i, /previous/i], ['name', /(?:insured|customer|client|proposer|holder|party|member|owner).*name|name.*(?:insured|customer|client|proposer|holder|owner)|^\s*name\s*$|^(?:insured|customer|client|proposer|policy\s*holder)$/i, /agent|office|nominee|father|product|plan|branch|\bid\b|code/i]];
+const role = (t) => (t.length > 48 ? null : ROLES.find(([, y, n]) => y.test(t) && !n.test(t))?.[0] || null);
+function split(text) {
+  const start = text.split('\n').slice(0, 25), mark = ['\t', ';', ','].map((m) => [m, start.reduce((s, l) => s + l.split(m).length - 1, 0)]).sort((a, b) => b[1] - a[1])[0][0], out = [];
+  let row = [], cell = '', quoted = false;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    if (quoted && c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = !quoted; else if (c === undefined || (!quoted && (c === '\n' || c === '\r'))) { row.push(cell.trim()); cell = ''; if (row.some(Boolean)) out.push(row); row = []; } else if (!quoted && c === mark) { row.push(cell.trim()); cell = ''; } else cell += c;
+  }
+  return out;
+}
+function readList(text) {
+  const rows = split(text);
+  const roles = (r) => { const o = {}; r.forEach((c, i) => { const x = role(c.trim()); if (x && !(x in o)) o[x] = i; }); return o; };
+  let at = -1, best = {};
+  rows.slice(0, 25).forEach((r, i) => { const o = roles(r); if (Object.keys(o).length > Object.keys(best).length && Object.keys(o).length >= 2 && ('end' in o || 'number' in o || 'vehicle' in o)) { best = o; at = i; } });
+  const plate = (t) => { const m = /\b([A-Z]{2})[ -]?(\d{1,2})[ -]?([A-Z]{0,3})[ -]?(\d{1,4})\b/i.exec(t || ''); return m ? [m[1], m[2].padStart(2, '0'), m[3], m[4].padStart(4, '0')].filter(Boolean).join('-').toUpperCase() : ''; };
+  return rows.slice(at + 1).map((r) => {
+    if (at >= 0) { const v = (c) => (c in best ? r[best[c]] || '' : ''); return { name: v('name'), phone: ten(v('phone')).length === 10 ? ten(v('phone')) : '', number: v('number'), vehicle: plate(v('vehicle')) || v('vehicle').toUpperCase(), insurer: v('insurer'), type: v('type').slice(0, 30), amount: paise(v('amount')) ? plain(paise(v('amount'))) : '', start: day(v('start')), end: day(v('end')) }; }
+    const days = r.map(day).filter(Boolean).sort(), phone = r.map((c) => /^\+?[\d -]{10,14}$/.test(c) && /^[6-9]/.test(ten(c)) ? ten(c) : '').find(Boolean) || '';
+    return { name: r.find((c) => /^[A-Za-z][A-Za-z .&]{2,48}$/.test(c)) || '', phone, number: r.find((c) => c.length >= 8 && (c.match(/\d/g) || []).length >= 6 && !/[ .]/.test(c) && !day(c) && ten(c) !== phone) || '', vehicle: r.map(plate).find(Boolean) || '', insurer: '', type: '', amount: r.filter((c) => /^(?:\u20b9|rs\.?)?\s*\d{1,3}(?:,?\d{2,3})*(?:\.\d{1,2})?$/i.test(c) && paise(c) >= 10000 && paise(c) <= 5e7).map((c) => plain(paise(c))).pop() || '', start: days.length > 1 ? days[0] : '', end: days.pop() || '' };
+  }).filter((f) => f.end && (f.name || f.vehicle || f.number));
+}
+function importList() {
+  const box = h('textarea', { id: 'list-text', style: 'min-height:170px', placeholder: 'Mark the table on the portal or in Excel, copy it, and paste it here.' }), out = h('div.scroll', { style: 'max-height:340px' }), insurer = h('input', { id: 'list-insurer', list: 'l-ins', placeholder: 'If it does not stand in the list' });
+  let found = [], leave = new Set();
+  const go2 = h('button.btn', { type: 'button', disabled: true, onclick: () => { d.close(); takeOver(found.filter((_, i) => !leave.has(i)).map((f) => ({ ...f, insurer: f.insurer || insurer.value.trim() }))); } }, 'Take over');
+  const look = () => { found = readList(box.value); leave = new Set(); draw(); };
+  const draw = () => { const n = found.length - leave.size; go2.disabled = !n; go2.textContent = n === 1 ? 'Take over 1 policy' : `Take over ${n} policies`; out.replaceChildren(box.value.trim() ? h('table', null, h('tbody', null, found.slice(0, 300).map((f, i) => h('tr', null, h('td', null, h('button.tick', { type: 'button', 'aria-pressed': leave.has(i) ? 'false' : 'true', 'aria-label': f.name, onclick: () => { if (leave.has(i)) leave.delete(i); else leave.add(i); draw(); } }, '\u2713')), h('td.wide', null, f.name || '\u2013'), h('td', null, f.vehicle || f.number), h('td.num', null, show(f.end)), h('td.num.right', null, f.amount ? rupees(paise(f.amount)) : ''))), found.length ? null : h('tr', null, h('td', null, 'No policies were recognised. The list needs a last day together with a name, a vehicle or a number.')))) : ''); };
+  box.addEventListener('input', look);
+  const file = h('input', { type: 'file', accept: '.csv,.txt,.tsv', onchange: async (e) => { if (e.target.files[0]) { box.value = await e.target.files[0].text(); look(); } } });
+  const d = dialog('Take over a list', [h('label.field', null, 'The list', box), h('div.row.wrap', null, h('label.field', null, 'Or a CSV file', file), h('label.field.grow', null, 'Insurer', insurer)), out], go2, true);
+}
+/** The same policy is never kept twice, and a newer one closes the one of the year before. */
+function takeOver(list) {
+  const key = (t) => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), clients = [...all('Clients')], known = [...all('Policies')], outP = new Map(), outC = [];
+  let fresh = 0;
+  for (const f of list) {
+    const same = known.find((p) => (key(f.number).length >= 8 && key(p.number) === key(f.number) && (!day(p.end) || day(p.end) === f.end)) || (day(p.end) === f.end && ((key(f.vehicle).length >= 5 && key(p.vehicle) === key(f.vehicle)) || (!f.vehicle && !p.vehicle && key(p.name) === key(f.name) && key(f.name)))));
+    if (same) { const full = { ...same }; for (const c of ['name', 'phone', 'insurer', 'type', 'vehicle', 'number', 'amount', 'start']) if (!full[c] && f[c]) full[c] = f[c]; if (JSON.stringify(full) !== JSON.stringify(same)) { Object.assign(same, full); outP.set(same.id, full); } continue; }
+    let c = clients.find((x) => (f.phone && phones(x).some((n) => ten(n) === f.phone)) || (key(x.name) && key(x.name) === key(f.name)));
+    if (!c && f.name) { c = blank('Clients', { name: f.name, phones: f.phone }); clients.push(c); outC.push(c); }
+    const p = blank('Policies', { ...f, client: c?.id || '', phone: f.phone || ten(phones(c || {})[0]), stage: 'open', source: 'list' });
+    const old = (a, b) => { const n = day(b.end) && day(a.end) ? count(day(b.end)) - count(day(a.end)) : 0; return n >= 90 && n <= 460 && (key(a.vehicle).length >= 5 || key(b.vehicle).length >= 5 ? key(a.vehicle) === key(b.vehicle) : a.type && a.type === b.type && key(a.name) === key(b.name)); };
+    if (known.some((k) => old(p, k))) p.stage = 'done';
+    for (const k of known) if (['open', 'told'].includes(stage(k)) && old(k, p)) { k.stage = 'done'; outP.set(k.id, k); }
+    known.push(p); outP.set(p.id, p); fresh++;
+  }
+  if (outC.length) save('Clients', ...outC);
+  if (outP.size) save('Policies', ...outP.values());
+  alertBox('Taken over', `${fresh} new, ${list.length - fresh} known already.`);
+}
+
+// ---- Printing and saving ----
+async function print(pages, title) {
+  const paper = $('paper');
+  paper.replaceChildren(...pages);
+  await Promise.all([...paper.querySelectorAll('img')].map((i) => i.decode().catch(() => {})));
+  document.querySelectorAll('dialog').forEach((d) => d.close());
+  if (desktop?.window?.print) { try { await desktop.window.print(); return; } catch (e) { alertBox('The print window did not open', String(e.message || e)); return; } }
+  if (!claudeSave) { window.print(); return; }
+  // Inside Claude a page may not print. It hands over a file that prints itself when it is opened.
+  const copy = paper.cloneNode(true);
+  for (const i of copy.querySelectorAll('img')) if (i.src.startsWith('blob:')) i.src = await fetch(i.src).then((r) => r.blob()).then((b) => new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }));
+  const css = [...document.styleSheets[0].cssRules].map((r) => r.cssText).filter((t) => t.includes('.a4')).join('\n');
+  saveFile(`${title}.html`, `<!DOCTYPE html><meta charset="utf-8"><title>${title.replace(/[<&]/g, '')}</title><style>*{box-sizing:border-box}@page{size:A4;margin:0}body{margin:0}table{border-collapse:collapse;width:100%}h1{margin:0}${css}</style>${copy.innerHTML}<script>onload=()=>print()<\/script>`, 'text/html');
+}
+function saveFile(name, text, mime) {
+  const clean = name.replace(/[\\/:*?"<>|]/g, ' ').trim();
+  if (claudeSave) return claudeSave.save({ filename: clean, data: text }).catch((e) => { if (e?.code !== 'declined') alertBox('The file was not saved', String(e?.message || e)); });
+  const url = URL.createObjectURL(new Blob([text], { type: mime + ';charset=utf-8' })), a = h('a', { href: url, download: clean });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// ---- Made-up data, to look around ----
+function startSample() {
+  S.sample = true; S.trouble = '';
+  for (const t in TABLES) S.rows[t].clear();
+  const put = (t, o) => { const r = blank(t, o); S.rows[t].set(r.id, r); return r; }, T = today();
+  const people = [['Anil Varghese', 'Kunnel House', 'Pala', '9000000101'], ['Lisa Thomas', 'Rose Villa', 'Kottayam', '9000000102 / 9000000112'], ['Joseph Mathew', 'Puthenpura', 'Erattupetta', '9000000103'], ['Suma Nair', 'Sree Nilayam', 'Pala', '9000000104'], ['Biju Kurian', 'Mannil', 'Mundakayam', '9000000105'], ['Rahul Menon', 'Lake View', 'Vaikom', '9000000106'], ['Mercy George', 'Chirayil', 'Ponkunnam', '9000000107'], ['Shaji Paul', 'Thekkel', 'Pala', '9000000108']].map(([name, house, place, phones], i) => put('Clients', { name, house, place, phones, birth: i === 2 ? '1974' + T.slice(4) : '' }));
+  [[0, 'Car', 'KL-05-AB-1234', 'National Insurance', 8450, 2], [1, 'Health', '', 'Star Health', 21860, 5], [2, 'Bike', 'KL-35-C-0777', 'National Insurance', 1650, 0], [3, 'Car', 'KL-35-H-4321', 'New India Assurance', 11200, 9], [4, 'Goods vehicle', 'KL-34-D-9090', 'National Insurance', 32500, 16], [5, 'Bike', 'KL-36-F-2468', 'National Insurance', 1720, -4], [6, 'Health', '', 'Star Health', 18400, 27], [7, 'Car', 'KL-05-Z-0055', 'National Insurance', 9640, 118]].forEach(([c, type, vehicle, insurer, amount, n]) => put('Policies', { client: people[c].id, name: people[c].name, phone: ten(people[c].phones.split('/')[0]), insurer, type, vehicle, number: `3507${c}1${n + 30}6120000${c}1`, amount: String(amount), start: plus(T, n - 364), end: plus(T, n), stage: c === 3 ? 'told' : 'open', told: c === 3 ? T : '', source: 'policy' }));
+  [['rc_front', 'rc_back', 'aadhaar_front', 'pan', 'photo']].forEach((k) => k.forEach((kind) => put('Papers', { client: people[0].id, kind, drive: 'sample-' + kind })));
+  put('Jobs', { title: 'CD recharge', day: T, time: '11:00', every: 'week' }); put('Jobs', { title: 'Vehicle inspection', day: plus(T, 1), client: people[4].id, every: 'once' }); put('Jobs', { title: 'Post the covers', day: plus(T, -1), every: 'once' }); put('Jobs', { title: 'Collect the premium', client: people[6].id, every: 'once' });
+  const reg = put('Books', { title: 'NIC register', kind: 'register', company: 'NIC', place: '0' }); put('Books', { title: 'LIC register', kind: 'life', company: 'LIC', place: '1' }); const cash = put('Books', { title: 'Income and expense', kind: 'cash', place: '2' }); put('Books', { title: 'Rubber', kind: 'trade', place: '3' });
+  for (let m = 0; m < 12; m++) { const key = monthPlus(T.slice(0, 7), -m), n = m ? 9 + ((m * 5) % 7) : 6; for (let i = 0; i < n; i++) { const c = people[(i + m) % 8], a = [1650, 8450, 2310, 11200, 5480, 1720, 9640, 3275][(i * 3 + m) % 8]; put('Ledger', { book: reg.id, month: key, place: String(i + 1), day: `${key}-${String(1 + i * 2).padStart(2, '0')}`, name: c.name, income: String(a), spent: String(a), paid: m || i < n - 2 ? (i % 3 ? 'G' : 'C') : '', filed: m || i < n - 1 ? 'yes' : '', covered: m || i < n - 2 ? 'yes' : '', posted: m ? 'yes' : '', renewal: `${+key.slice(0, 4) + 1}-${key.slice(5)}-${String(1 + i * 2).padStart(2, '0')}`, type: ['Bike', 'Car', 'Health'][(i + m) % 3], client: c.id }); } }
+  [['Commission', 18450, 0], ['Printer ink', 0, 1240], ['Postage', 0, 360], ['Petrol', 0, 900]].forEach(([name, i, s], n) => put('Ledger', { book: cash.id, month: T.slice(0, 7), place: String(n + 1), day: `${T.slice(0, 7)}-${String(2 + n * 3).padStart(2, '0')}`, name, income: i ? String(i) : '', spent: s ? String(s) : '' }));
+  put('Ledger', { book: reg.id, month: T.slice(0, 7), place: '-1', note: 'Two covers to be posted on Monday' });
+  S.view = ['today']; paint(true);
+}
+function endSample() { S.sample = false; S.files.clear(); for (const t in TABLES) S.rows[t].clear(); S.at = 0; S.stamp = 0; S.view = ['today']; paint(true); sync(); }
+/** A stand-in for a card, only for looking around. */
+function sampleCard(p) {
+  const c = document.createElement('canvas'); c.width = p.kind === 'photo' ? 420 : 856; c.height = 540;
+  const g = c.getContext('2d'), tone = { rc_front: '#cfe8f5', rc_back: '#dfeee0', aadhaar_front: '#fbe6d0', pan: '#d5dcf7', photo: '#bcd9ee' }[p.kind] || '#eee';
+  g.fillStyle = tone; g.fillRect(0, 0, c.width, 540); g.fillStyle = '#14213d';
+  if (p.kind === 'photo') { g.beginPath(); g.arc(210, 210, 88, 0, 7); g.fill(); g.beginPath(); g.ellipse(210, 520, 170, 190, 0, Math.PI, 0); g.fill(); } else { g.font = '700 46px sans-serif'; g.fillText('SAMPLE', 48, 84); g.font = '30px sans-serif'; g.fillText(KINDS[p.kind], 48, 134); g.fillStyle = '#14213d33'; g.fillRect(48, 190, 190, 240); for (let i = 0; i < 5; i++) g.fillRect(280, 200 + i * 48, 480 - i * 60, 20); }
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+// ---- The beginning ----
+async function begin() {
+  if (window.claude?.use) {
+    const [mcp, downloads, desk] = await Promise.all(['mcp', 'downloads', 'desktop'].map((n) => window.claude.use(n).catch(() => null)));
+    claudeSave = downloads; desktop = desk; wire = connector; connector.mcp = mcp;
+    if (!mcp) { S.trouble = ''; startSample(); return; }
+    if (desk?.app) appIcon();
+  }
+  if (inScript && google.script.url) await Promise.race([new Promise((ok) => google.script.url.getLocation((l) => { linkFrom(l.hash); ok(); })), wait(2500)]);
+  else linkFrom(location.hash.slice(1));
+  paint(true); sync();
+}
+/** The phone sends a link with the key behind the #. It never reaches a server that way. */
+function linkFrom(hash) { const m = /(?:^|&)key=([A-Za-z0-9]{24,})/.exec(hash || ''); if (m) { keep.key = m[1]; keep.set('key', m[1]); if (!inScript && /^https:/.test(location.href)) keep.address = location.href.split('#')[0]; } }
+function appIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = '#0b4f6c'; g.beginPath(); g.roundRect(8, 8, 240, 240, 56); g.fill(); g.scale(256 / 84, 256 / 84); g.translate(-12, -12);
+  for (const [d, fill, stroke, w] of [['M37 28h34a3 3 0 0 1 3 3v30a3 3 0 0 1-3 3H37a3 3 0 0 1-3-3V31a3 3 0 0 1 3-3z', '#fff'], ['M45.500 34a4.600 4.600 0 1 1-.01 0zM37.500 52a8 7 0 0 1 16 0z', '#0b4f6c'], ['M59 37h9M59 43.500h9M59 50h6', '', '#0b4f6c', 2.6], ['M27 52C31 88 77 88 81 52', '', '#00aeef', 6.4], ['M33.500 56C38 80 70 80 74.500 56', '', '#ec008c', 6.4], ['M40.500 59C45 71.500 63 71.500 67.500 59', '', '#ffd400', 6.4]]) { const p = new Path2D(d); if (fill) { g.fillStyle = fill; g.fill(p); } if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.lineCap = 'round'; g.stroke(p); } }
+  desktop.app.dock.setIcon(c.toDataURL('image/png')).catch(() => {});
+}
+document.addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { e.preventDefault(); $('search')?.focus(); } });
+document.addEventListener('click', (e) => { if (!e.target.closest('.search')) $('hits')?.replaceChildren(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.at > 20000) sync(); });
+setInterval(() => { if (!document.hidden) sync(); }, 60000);
+let now = today();
+setInterval(() => { if (now !== today()) { now = today(); paint(); } }, 30000);
+addEventListener('beforeunload', (e) => { if (S.pending.size) e.preventDefault(); });
+begin();
+}
+</script>
+</body>
+</html>

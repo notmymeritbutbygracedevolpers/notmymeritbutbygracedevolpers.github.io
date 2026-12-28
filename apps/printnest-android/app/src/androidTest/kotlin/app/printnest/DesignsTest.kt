@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
@@ -315,6 +316,14 @@ class DesignsTest {
         // The photo is seen turned at once, and the cut stays upright.
         walk.tap("Turn")
         walk.shot("14-passport-cut")
+        repeat(3) { walk.tap("Turn") }
+        walk.tap("Done")
+        // The person is found, and the wall becomes white. The tools for the edge are there in case something was missed.
+        walk.wait("Wipe away", 60)
+        app.waitUntil(60_000) { app.onAllNodes(hasText("Done") and hasClickAction() and isEnabled()).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
+        assertTrue("the person in the portrait was not found", !walk.says("Nobody was found"))
+        Thread.sleep(1_500)
+        walk.shot("14b-passport-background")
         walk.tap("Done")
         walk.wait("Elements", 60)
         val id = runBlocking { store.list().first().id }
@@ -322,6 +331,8 @@ class DesignsTest {
         val start = checkNotNull(runBlocking { store.load(id) }).places()
         assertEquals("a photo card is filled", 8, start.size)
         assertTrue("every place has the photo", start.all { it.photo.isNotEmpty() && it.photo == start[0].photo })
+        val clean = ImageTools.decode(store.photo(id, start[0].photo), 500_000)
+        for (x in listOf(3, clean.width - 4)) assertTrue("the wall behind the head is white", ImageTools.luma(clean.getPixel(x, 4)) > 245)
         assertEquals("the photo has the shape of a passport photo", Passports.SIZES[0].let { it.width / it.height }, ImageTools.ratio(store.photo(id, start[0].photo)), 0.02f)
         app.onAllNodes(hasText("best with", substring = true) and hasClickAction()).onFirst().performSemanticsAction(SemanticsActions.OnClick)
         step("a border on all of them", id, { walk.tap("Frame"); press("More: Border, mm") }) { d -> d.places().all { it.borderWidth > 0 } }
