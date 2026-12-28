@@ -92,6 +92,8 @@ class CampusViewModel @Inject constructor(private val desk: CampusDesk, private 
         _state.update { it.copy(fetching = true) }
         try {
             val documents = desk.fetch(job)
+            // Whoever has left the page does not print this order now, so it goes on waiting.
+            if (gone) return@work
             if (job.waiting) desk.mark(job, CampusStep.PRINTING.key)
             _state.update { it.copy(ready = documents) }
             show()
@@ -128,7 +130,13 @@ class CampusViewModel @Inject constructor(private val desk: CampusDesk, private 
 
     fun opened() = _state.update { it.copy(ready = null) }
 
-    private val turns = Turns(viewModelScope) { busy -> _state.update { it.copy(busy = busy) } }
+    /** A change reaches the desk although the page has been left. */
+    private val turns = Turns(Mishaps.scope()) { busy -> _state.update { it.copy(busy = busy) } }
+    private var gone = false
+
+    override fun onCleared() {
+        gone = true
+    }
 
     /** One thing after the other, and what goes wrong is said on the page. */
     private fun work(name: String = "", block: suspend () -> Unit) {

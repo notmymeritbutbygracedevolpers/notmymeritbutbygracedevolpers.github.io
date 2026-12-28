@@ -106,6 +106,19 @@ class RealTest {
         assertEquals("other things have no light", 1f, checkNotNull(Reals.of("cross-gold")).body, 0f)
     }
 
+    /** Leaves once reached into the dates, and the second ring into the first name. */
+    @Test fun onAWideCardTheWordsStandBesideThePhoto() {
+        val words = setOf("Title", "Name and age", "House and place", "Dates")
+        for (t in Tributes.ALL) for (s in Sheets.CARDS.flatMap { listOf(it, it.turned) }.filter { it.width > it.height * 1.18f }) {
+            val items = t.on(s).pages.single().items
+            val left = items.filter { it is TextItem && it.role in words }.minOf { it.frame.x }
+            // Where the photo goes over into the dark, a veil lies between it and the words.
+            val things = items.filter { (it is PictureItem && !it.cover) || (it is PhotoItem && it.rim == null && t.id != "real-photo") }
+            for (i in things) assertTrue("${t.id} on ${s.label}: ${(i as? PictureItem)?.picture ?: i.role} reaches ${i.frame.x + i.frame.w}, the words begin at $left", i.frame.x + i.frame.w <= left + s.width * 0.004f)
+            for (i in items.filterIsInstance<PhotoItem>()) i.rim?.let { rim -> assertTrue("${t.id} on ${s.label}: the frame reaches into the words", rim.around(i.frame.box).right <= left + 0.01f) }
+        }
+    }
+
     @Test fun papersFindTheirPlaces() {
         val sheet = CardSheets.ALL.first { it.id == "card-rc-aadhaar-pan" }.on(Sheets.A4)
         val (full, left) = sheet.placed(listOf("PAN card" to "p", "RC book, front" to "r1", "Aadhaar, back" to "a2", "Bank book" to "b"))

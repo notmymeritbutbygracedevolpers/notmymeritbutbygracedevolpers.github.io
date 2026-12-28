@@ -120,7 +120,15 @@ class HubViewModel @Inject constructor(
     fun seen() = _work.update { it.copy(document = null, design = null, open = null) }
     fun read() = _work.update { it.copy(error = null, said = "") }
 
-    private val turns = Turns(viewModelScope) { busy -> _work.update { it.copy(busy = busy) } }
+    /** What was begun here is finished although the page is closed, so that nobody has to wait until pictures and policies are saved. */
+    private val lasting = Mishaps.scope()
+    private var gone = false
+
+    override fun onCleared() {
+        gone = true
+    }
+
+    private val turns = Turns(lasting) { busy -> _work.update { it.copy(busy = busy) } }
 
     /** One thing after the other. What goes wrong is said on the page. What makes no sense twice has a [name], so that two quick taps do it once. */
     private fun doing(name: String = "", block: suspend () -> Unit) {
@@ -143,11 +151,11 @@ class HubViewModel @Inject constructor(
     fun save(vararg records: Kept) = save(records.toList())
 
     fun save(records: List<Kept>) {
-        viewModelScope.launch { Mishaps.guard { store.save(records) } }
+        lasting.launch { Mishaps.guard { store.save(records) } }
     }
 
     fun remove(vararg records: Kept) {
-        viewModelScope.launch {
+        lasting.launch {
             Mishaps.guard {
                 store.remove(records.toList())
                 records.filterIsInstance<Paper>().forEach { p ->
@@ -160,11 +168,11 @@ class HubViewModel @Inject constructor(
     }
 
     fun change(edit: (HubSettings) -> HubSettings) {
-        viewModelScope.launch { prefs.change(edit) }
+        lasting.launch { prefs.change(edit) }
     }
 
     fun syncNow() {
-        viewModelScope.launch { sync.run() }
+        lasting.launch { sync.run() }
     }
 
     // ---- Clients ----
@@ -184,7 +192,7 @@ class HubViewModel @Inject constructor(
         val photo = files.contactPhoto(key)?.let { files.keep(it) }.orEmpty()
         val client = Client(newId(), name.ifBlank { number }, phones = person?.numbers?.map { ContactMatcher.ten(it) }?.distinct() ?: listOf(number), photo = photo, contact = key)
         store.save(listOfNotNull(client, if (photo.isEmpty()) null else Paper(newId(), client.id, PaperKind.PHOTO, photo)))
-        onMade(client.id)
+        if (!gone) onMade(client.id)
     }
 
     /** Takes the photo from the contacts of the phone. */
@@ -288,18 +296,18 @@ class HubViewModel @Inject constructor(
             }
         }
         if (unread > 0) _work.update { it.copy(said = if (unread == uris.size) NO_POLICY else "$unread of ${uris.size} files are no policies that can be read.") }
-        if (last.isNotEmpty() && uris.size == 1) onMade(last)
+        if (last.isNotEmpty() && uris.size == 1 && !gone) onMade(last)
     }
 
     suspend fun takeOver(news: List<Found>, source: Source): Taken = policies.takeOver(news.map { it.contract(newId(), System.currentTimeMillis(), source) }, source)
 
     /** Reads the page of a portal, and gives back what stands there. */
-    fun readPage(read: suspend () -> List<Found>, onRead: (List<Found>) -> Unit) = doing("read") { onRead(read()) }
+    fun readPage(read: suspend () -> List<Found>, onRead: (List<Found>) -> Unit) = doing("read") { read().let { if (!gone) onRead(it) } }
 
     fun mark(contract: Contract, stage: Stage) = save(contract.copy(stage = stage, told = if (stage == Stage.TOLD) today() else contract.told))
 
     fun setStyle(value: MessageStyle) {
-        viewModelScope.launch { app.setMessages(value) }
+        lasting.launch { app.setMessages(value) }
     }
 
     fun words(contract: Contract, style: MessageStyle): String = Messages.reminder(policyOf(contract), today(), if (style.malayalam) Tongue.MALAYALAM else Tongue.ENGLISH, style.sign.orEmpty())
@@ -323,7 +331,7 @@ class HubViewModel @Inject constructor(
     // ---- Jobs ----
 
     fun tick(task: Task) {
-        viewModelScope.launch { Mishaps.guard { store.tick(task.id) } }
+        lasting.launch { Mishaps.guard { store.tick(task.id) } }
     }
 
     // ---- Books ----

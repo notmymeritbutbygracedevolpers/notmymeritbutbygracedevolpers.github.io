@@ -167,20 +167,26 @@ class WidgetKit(val context: Context) {
 
     /**
      * One entry of a list. At its beginning stands a [badge] with a few letters, or an [icon]. The parts of [about] stand in
-     * one line, the one that counts most at its beginning. In a narrow widget it stands there alone, and a long title takes two lines.
+     * one line, the one that counts most at its beginning, and only as many as fit. In a narrow widget a long title takes two lines.
      */
     fun item(size: SizeF, title: String, about: List<String>, tap: PendingIntent, tile: Tile, badge: String = "", @DrawableRes icon: Int = 0, first: WidgetButton? = null, second: WidgetButton? = null): Piece {
-        val parts = about.filter { it.isNotBlank() }
-        val words = if (size.slim) parts.firstOrNull().orEmpty() else parts.joinToString(DOT)
-        val lines = if (size.slim && !size.low) lines(title, size.width - SLIM_EDGES - max(34f, wide(badge) + 8) - listOfNotNull(first, second).size * 34, most = 2) else 1
+        val buttons = listOfNotNull(first, second).size
+        // What the edges of the widget, the sign at the beginning, the gap behind it and the buttons leave for the words.
+        val room = if (size.slim) size.width - 23 - max(34f, wide(badge, 13f, bold = true) + 8) - buttons * 34 else size.width - (if (size.low) 26 else 30) - max(40f, wide(badge, 15f, bold = true) + 12) - buttons * 42
+        val words = fitting(about.filter { it.isNotBlank() }, room, if (size.slim) 11f else 12f)
+        val lines = if (size.slim && !size.low) ceil(wide(title, 13f, bold = true) * 1.03f / room).toInt().coerceIn(1, 2) else 1
         val high = if (size.slim) lines * LINE_13 + LINE_11 else LINE_14 + LINE_12
         return Piece(itemViews(size, title, words, tap, tile, badge, icon, first, second).apply { if (lines > 1) setInt(R.id.widget_item_title, "setMaxLines", lines) }, max(48f, high * letters + 6))
     }
 
-    /** How wide [text] is in the bold letters of a narrow widget, in dp. */
-    private fun wide(text: String): Float = Paint().apply { textSize = 13f * letters; typeface = Typeface.DEFAULT_BOLD }.measureText(text)
+    /** How wide [text] is, in dp. */
+    private fun wide(text: String, size: Float, bold: Boolean = false): Float = Paint().apply { textSize = size * letters; if (bold) typeface = Typeface.DEFAULT_BOLD }.measureText(text)
 
-    private fun lines(text: String, room: Float, most: Int): Int = ceil(wide(text) * 1.03f / room).toInt().coerceIn(1, most)
+    /** As many of [parts] as fit into one line. A number that is cut in two would say something wrong. */
+    private fun fitting(parts: List<String>, room: Float, size: Float): String = parts.drop(1).fold(parts.firstOrNull().orEmpty() to true) { (line, more), part ->
+        val longer = line + DOT + part
+        if (more && wide(longer, size) * 1.02f <= room) longer to true else line to false
+    }.first
 
     private fun itemViews(size: SizeF, title: String, about: String, tap: PendingIntent, tile: Tile, badge: String, @DrawableRes icon: Int, first: WidgetButton?, second: WidgetButton?): RemoteViews =
         views(if (size.slim) R.layout.widget_item_slim else R.layout.widget_item).apply {
@@ -264,8 +270,6 @@ class WidgetKit(val context: Context) {
     private companion object {
         const val PICTURE = 320
 
-        /** What the edges and the gaps of an entry take in a narrow widget. */
-        const val SLIM_EDGES = 23f
         const val DOT = " \u00b7 "
         const val USUAL = 1.05f
         const val FINE = 2f

@@ -180,6 +180,7 @@ fi
 grep -A1 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep "Process: $APP," && { echo "FAILED: crash in the log"; FAILED=1; }
 grep -E "crash wasn.t handled by all associated webviews|>>> $APP <<<" "$OUT/logcat.txt" && { echo "FAILED: native crash in the log"; FAILED=1; }
 grep "ANR in $APP" "$OUT/logcat.txt" && { echo "FAILED: the app stopped answering"; FAILED=1; }
+[ "$PART" = hub ] && grep "RAN:" "$OUT/logcat.txt" | sed 's/.*RAN:/RAN:/' | cut -c1-200
 if [ "$FAILED" = 1 ]; then
   echo "---- around crashes"
   grep -nE -B25 -A5 "Process crashed|crash wasn.t handled|Fatal signal|>>> $APP <<<" "$OUT/logcat.txt" | tail -n 120 | cut -c1-240

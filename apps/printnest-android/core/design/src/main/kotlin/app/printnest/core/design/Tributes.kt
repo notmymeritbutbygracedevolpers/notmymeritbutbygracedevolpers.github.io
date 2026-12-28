@@ -18,8 +18,8 @@ object Tributes {
         init {
             if (wide) {
                 frame = Box(w * 0.005f, h * 0.005f, w * 0.47f, h * 0.81f)
-                val x = w * 0.475f
-                val r = w * 0.5f
+                val x = w * 0.487f
+                val r = w * 0.493f
                 title = Box(x, h * 0.06f, r, h * 0.2f)
                 name = Box(x, h * 0.3f, r, h * 0.17f)
                 house = Box(x, h * 0.485f, r, h * 0.13f)
@@ -81,7 +81,8 @@ object Tributes {
         ground(paper)
         val all = framed("Photo", frame, r.frame)
         more(r, all)
-        if (flowers.isNotEmpty()) below(all, flowers, share, sink)
+        // On a wide card the words begin where the leaves end.
+        if (flowers.isNotEmpty()) below(all, flowers, if (r.wide) share * 0.93f else share, sink)
         words(r, ink, words, titleFace, nameFace)
     }
 
@@ -147,21 +148,28 @@ object Tributes {
         tribute("two", "Two people") { r ->
             ground("bokeh-gold")
             val f = r.frame
-            val half = if (r.wide) f.w * 0.62f else f.w * 0.56f
-            val y = if (r.wide) f.y else f.y + f.h * 0.04f
+            val half = if (r.wide) f.w * 0.54f else f.w * 0.56f
+            val y = f.y + f.h * if (r.wide) 0.06f else 0.04f
             val high = if (r.wide) f.h * 0.8f else f.h * 0.86f
             val a = framed("Photo 1", "ring-gold", Box(if (r.wide) w * 0.005f else w * 0.01f, y, half, high))
-            val b = framed("Photo 2", "ring-gold", Box(if (r.wide) w * 0.235f else w * 0.99f - half, y, half, high))
+            val b = framed("Photo 2", "ring-gold", Box(if (r.wide) w * 0.222f else w * 0.99f - half, y, half, high))
             real("swag-white", (a.cx + b.cx) / 2, maxOf(a.bottom, b.bottom) - a.h * 0.03f, (b.right - a.x) * 0.78f)
             words(r, ON_DARK, Words(Memorials.LOVE, "\u0D2A\u0D47\u0D30\u0D4D 1   \u2665   \u0D2A\u0D47\u0D30\u0D4D 2", strip = Memorials.GRIEF), titleFace = Face.GAYATHRI)
         },
         usual("heart", "Golden heart", "wash-rose", "heart-gold", "swag-pink", MAROON, Words(Memorials.LOVE, strip = Memorials.GRIEF), titleFace = Face.GAYATHRI, share = 0.9f, sink = 0.05f),
         usual("english", "In loving memory", "linen-beige", "ring-gold", "swag-peach", BROWN, Words("In Loving Memory", "Full Name", "House name, Place", "1949 \u2013 2026", "Funeral service: day, date and time\nChurch and place"), titleFace = Face.VIBES, nameFace = Face.PLAYFAIR),
         tribute("photo", "Photo over the whole page") { r ->
-            // The photo fills the page, and the words stand on a dark veil.
-            photo("Photo", Box(0f, 0f, w, h), PhotoShape.BOX)
-            form(0f, h * 0.48f, w, h * 0.52f, Paint(listOf(Tint.fade(Tint.BLACK, 0f), Tint.fade(Tint.of(0x14060A), 0.88f), Tint.of(0x14060A)), 90f))
-            if (!r.wide) form(0f, 0f, w, h * 0.2f, Paint(listOf(Tint.fade(Tint.of(0x14060A), 0.72f), Tint.fade(Tint.BLACK, 0f)), 90f))
+            // The photo fills the page, and the words stand on a dark veil. On a wide card it goes over into the dark at the right, so that no word lies on the face.
+            val dark = Tint.of(0x14060A)
+            if (r.wide) {
+                form(0f, 0f, w, h, Paint(dark))
+                photo("Photo", Box(0f, 0f, w * 0.56f, h), PhotoShape.BOX)
+                form(w * 0.36f, 0f, w * 0.21f, h, Paint(listOf(Tint.fade(dark, 0f), dark), 0f))
+            } else {
+                photo("Photo", Box(0f, 0f, w, h), PhotoShape.BOX)
+                form(0f, h * 0.48f, w, h * 0.52f, Paint(listOf(Tint.fade(dark, 0f), Tint.fade(dark, 0.88f), dark), 90f))
+                form(0f, 0f, w, h * 0.2f, Paint(listOf(Tint.fade(dark, 0.72f), Tint.fade(dark, 0f)), 90f))
+            }
             words(r, ON_DARK)
         },
         usual("thanks", "Thank you", "bokeh-white", "circle-rose", "swag-pink", PURPLE, Words(Memorials.THANKS, dates = "\u0D28\u0D3F\u0D19\u0D4D\u0D19\u0D33\u0D41\u0D1F\u0D46 \u0D2A\u0D4D\u0D30\u0D3E\u0D7C\u0D24\u0D4D\u0D25\u0D28\u0D15\u0D7E\u0D15\u0D4D\u0D15\u0D4D \u0D28\u0D28\u0D4D\u0D26\u0D3F", strip = Memorials.GRIEF), titleFace = Face.GAYATHRI),

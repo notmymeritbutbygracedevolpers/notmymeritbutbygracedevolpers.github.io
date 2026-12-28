@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -90,6 +91,7 @@ import app.printnest.core.ui.LocalSideways
 import app.printnest.core.ui.LocalTabBack
 import app.printnest.core.ui.Mishaps
 import app.printnest.core.ui.halftone
+import app.printnest.core.ui.isCramped
 import app.printnest.core.ui.isSideways
 import app.printnest.core.ui.lowAndWide
 import app.printnest.feature.campus.CampusScreen
@@ -249,6 +251,8 @@ private fun FloatingBar(tabs: List<Tab>, current: String?, modifier: Modifier, o
 
 @Composable
 private fun SideRail(tabs: List<Tab>, current: String?, onPick: (String) -> Unit) {
+    // While somebody types there is hardly any height left. The bar stays empty then, and nothing beside it moves.
+    if (isCramped()) return Box(Modifier.fillMaxHeight().width(116.dp).background(MaterialTheme.colorScheme.surfaceContainer))
     // On a phone that lies on its side the five places share the little height that there is.
     val low = isSideways()
     Column(

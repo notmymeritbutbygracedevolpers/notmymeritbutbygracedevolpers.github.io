@@ -20,7 +20,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | Both apps: `assembleDebug`, the test APKs, `assembleRelease` with R8 | RAN: PASS |
-| `test`: 311 tests | RAN: PASS |
+| `test`: 312 tests | RAN: PASS |
 | `lint` for both apps | RAN: PASS. 0 errors, about 170 warnings each. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -37,7 +37,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 |---|---|
 | Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, names of files, unexpected errors, TIFF and Photoshop pictures, pages in colour and in black and white, cutting out persons: 85 tests | RAN: PASS |
 | Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand, papers that are no policies are put aside after three pages, places that a user has shown are found on the next paper, messages for WhatsApp: 38 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
-| Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, their SVG files, real frames and their openings, candles that stand on their feet, layouts for papers: 28 tests | RAN: PASS |
+| Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, their SVG files, real frames and their openings, candles that stand on their feet, words that stay clear of flowers and frames on wide cards, layouts for papers: 29 tests | RAN: PASS |
 | Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
 | What the page of a print run says while papers come out, fail, are stopped, or are deleted from the queue: 4 tests | RAN: PASS |
@@ -207,7 +207,9 @@ On the computer:
 | Root cause | Fix | Test that catches it |
 |---|---|---|
 | While a page of the hub was still saving something, the next wish was dropped without a word, for example the pictures of a second paper. In Campus Print, **It is ready** right after **Paid in cash** did nothing. Found on a phone in the cloud that was slow for a moment | Every wish waits for its turn, and Campus Print shows a change at once | `TurnsTest`, `anOrderIsPrintedAsAskedFor` |
-| In narrow widgets names, numbers of vehicles and dates ended in dots | Smaller letters, two lines for a long name, and only what counts most in the line below it | `everyWidgetIsDrawnInAllSizes` |
+| Whoever added pictures of a paper, or tapped a change in Campus Print, and went back at once, interrupted the saving. Found by reading the code | What was begun is finished although the page is closed | none, the time is too short for a test tool |
+| On wide memorial cards leaves reached into the dates, and on the card with one large photo the words lay on the face | The words begin where the leaves end, and the photo goes over into the dark beside the face | `onAWideCardTheWordsStandBesideThePhoto`, `everyRealCardIsDrawn` |
+| In narrow widgets names, numbers of vehicles and dates ended in dots, and amounts could be cut in two | Smaller letters, two lines for a long name, and below it only as many facts as fit as a whole | `everyWidgetIsDrawnInAllSizes` |
 | In low widgets numbers and words were cut in two at the lower edge. The test had only looked whether anything was drawn | Every piece of a widget says how high it is. What does not fit stays out | `everyWidgetIsDrawnInAllSizes`, `largeLettersFitToo` |
 | A login could have been kept without its last letters. The app looked at the form every 0.7 seconds, and somebody who types quickly and taps at once is faster | The form is also read in the moment when the finger touches the page | `aPortalKeepsItsLogin` |
 | After going back to the login page of a portal the name was there, put in by the page itself, and the password stayed empty | The password is filled in when the name is the same | `aPortalKeepsItsLogin` |

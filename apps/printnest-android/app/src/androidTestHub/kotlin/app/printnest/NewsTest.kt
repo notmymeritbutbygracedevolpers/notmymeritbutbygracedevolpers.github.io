@@ -24,6 +24,9 @@ class NewsTest {
     private val walk get() = hub.walk
     private val manager get() = Support.context.getSystemService(NotificationManager::class.java)
 
+    /** What the app says. Android adds a notice of its own that holds them together as soon as there are four. */
+    private fun told() = manager.activeNotifications.filter { it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 }
+
     @Test
     fun thePhoneTellsWhatIsDue() = walk.follow("news") {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) InstrumentationRegistry.getInstrumentation().uiAutomation.grantRuntimePermission(Support.context.packageName, "android.permission.POST_NOTIFICATIONS")
@@ -36,8 +39,8 @@ class NewsTest {
             Agency.hooks.prefs().setTold(emptySet())
             Agency.hooks.reminders().look()
         }
-        app.waitUntil(20_000) { manager.activeNotifications.size >= 4 }
-        val shown = manager.activeNotifications.associate { it.tag to it.notification }
+        app.waitUntil(20_000) { told().size >= 4 }
+        val shown = told().associate { it.tag to it.notification }
         assertNotNull("the notice of the morning", shown["morning"])
         assertTrue("the policy that ends today: ${shown.keys}", "contract-1" in shown)
         assertTrue("the policy that ends in three days: ${shown.keys}", "contract-2" in shown)
@@ -60,6 +63,6 @@ class NewsTest {
         manager.cancelAll()
         runBlocking { Agency.hooks.reminders().look() }
         Thread.sleep(1_000)
-        assertEquals(0, manager.activeNotifications.size)
+        assertEquals(emptyList<String>(), told().map { it.tag })
     }
 }

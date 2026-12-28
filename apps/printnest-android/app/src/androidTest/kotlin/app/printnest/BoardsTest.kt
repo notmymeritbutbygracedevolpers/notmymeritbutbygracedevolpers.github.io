@@ -113,8 +113,8 @@ class BoardsTest {
     }
 
     /**
-     * The words that end in dots although they are the app's own, or the first thing that a line has to say. Titles of
-     * jobs, files and printers can be of any length, so they may be shortened.
+     * The words that end in dots. Titles of jobs, files and printers can be of any length, so only they may be shortened. An
+     * amount that is cut in two would say something wrong.
      */
     private fun shortened(view: View): List<String> = when (view) {
         is ViewGroup -> (0 until view.childCount).map(view::getChildAt).filter { it.visibility == View.VISIBLE }.flatMap(::shortened)
@@ -122,9 +122,8 @@ class BoardsTest {
             val lines = view.layout
             val hidden = if (lines == null || lines.lineCount == 0) 0 else lines.getEllipsisCount(lines.lineCount - 1)
             val called = if (view.id == View.NO_ID) "" else view.resources.getResourceEntryName(view.id)
-            val seen = view.text.length - hidden
             val given = called == "widget_item_title" || (called in setOf("widget_title", "widget_about") && view.text.toString() in names)
-            if (hidden == 0 || given || (called == "widget_item_about" && seen > view.text.toString().substringBefore(" \u00b7 ").length)) emptyList() else listOf("$called: ${view.text}")
+            if (hidden == 0 || given) emptyList() else listOf("$called: ${view.text}")
         }
         else -> emptyList()
     }

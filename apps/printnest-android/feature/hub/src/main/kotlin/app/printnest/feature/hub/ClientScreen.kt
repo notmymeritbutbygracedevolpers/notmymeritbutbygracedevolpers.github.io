@@ -174,7 +174,7 @@ private fun LazyGridScope.policies(state: HubState, client: Client, links: HubLi
                 if (c.stage == Stage.DONE) Badge(Ui.drawable.ic_check, Inks.Green, Color.White) else DaysLeft(c)
                 Column(Modifier.weight(1f)) {
                     Text(c.about, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOf(c.end?.let { stringResource(R.string.hub_until, it.words()) }.orEmpty(), Renewals.spoken(c.insurer)).filter { it.isNotBlank() }.joinToString(" \u00b7 "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Facts(listOf(c.end?.let { stringResource(R.string.hub_until, it.words()) }.orEmpty(), Renewals.spoken(c.insurer)).filter { it.isNotBlank() })
                 }
                 if (c.amount > 0) Amount(c.amount)
             }

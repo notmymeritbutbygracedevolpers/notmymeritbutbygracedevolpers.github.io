@@ -234,7 +234,7 @@ class PortalViewModel @Inject constructor(
 
     fun keep() {
         val login = _state.value.typed ?: return
-        viewModelScope.launch {
+        lasting.launch {
             logins.keep(place, login)
             _state.update { it.copy(typed = null) }
         }
@@ -246,7 +246,7 @@ class PortalViewModel @Inject constructor(
     }
 
     fun forget() {
-        viewModelScope.launch {
+        lasting.launch {
             _state.value.portal?.let { logins.forget(it.host) }
             kept = null
         }
@@ -259,7 +259,9 @@ class PortalViewModel @Inject constructor(
         viewModelScope.launch { web.ask(PageFiles.WATCH) }
     }
 
-    private val turns = Turns(viewModelScope) { busy -> _state.update { it.copy(busy = busy) } }
+    /** A policy that is on its way arrives although the portal has been left. */
+    private val lasting = Mishaps.scope()
+    private val turns = Turns(lasting) { busy -> _state.update { it.copy(busy = busy) } }
 
     /** One thing after the other, so that two policies can be downloaded in quick succession. */
     private fun doing(name: String = "", block: suspend () -> Unit) {
@@ -271,19 +273,22 @@ class PortalViewModel @Inject constructor(
     private fun show(new: Fetched) = _state.update { s -> if (new.contract != null && s.files.any { it.contract?.id == new.contract.id }) s else s.copy(files = s.files + new) }
 
     /** Fetches a file that the portal gives out, reads it, and tells that it is ready to print. */
-    fun fetch(web: WebView, address: String, agent: String, disposition: String, mime: String) = doing {
+    fun fetch(web: WebView, address: String, agent: String, disposition: String, mime: String) {
+        // The page may have moved on when it is the turn of this file.
         val from = web.url.orEmpty()
-        val direct = if (address.startsWith("https://")) try {
-            portalFiles.fetch(address, agent, from, disposition, mime)
-        } catch (_: IOException) {
-            // The page itself may still get it, because it knows more about the session.
-            null
-        } else null
-        val file = direct ?: inside(web, address, disposition) ?: throw PrintException(PrintError.ScannerProblem("The portal did not give out the file.", "Sign in again and tap the download once more. If it still does not come, open the portal in the browser: a policy in your downloads is recognised as well."))
-        try {
-            take(file)
-        } finally {
-            file.parentFile?.deleteRecursively()
+        doing {
+            val direct = if (address.startsWith("https://")) try {
+                portalFiles.fetch(address, agent, from, disposition, mime)
+            } catch (_: IOException) {
+                // The page itself may still get it, because it knows more about the session.
+                null
+            } else null
+            val file = direct ?: inside(web, address, disposition) ?: throw PrintException(PrintError.ScannerProblem("The portal did not give out the file.", "Sign in again and tap the download once more. If it still does not come, open the portal in the browser: a policy in your downloads is recognised as well."))
+            try {
+                take(file)
+            } finally {
+                file.parentFile?.deleteRecursively()
+            }
         }
     }
 

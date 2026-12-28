@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -59,7 +60,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,6 +84,18 @@ import app.printnest.hub.data.today
 import java.util.Calendar
 import java.util.TimeZone
 import app.printnest.core.ui.R as Ui
+
+/** As many of the [parts] as fit into one line, the one that counts most at its beginning. An amount that is cut in two would say something wrong. */
+@Composable
+internal fun Facts(parts: List<String>) = BoxWithConstraints {
+    val pen = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodyMedium
+    val room = constraints.maxWidth
+    val line = remember(parts, style, room) {
+        parts.indices.reversed().map { parts.take(it + 1).joinToString(" \u00b7 ") }.firstOrNull { pen.measure(it, style, softWrap = false, maxLines = 1).size.width <= room } ?: parts.firstOrNull().orEmpty()
+    }
+    Text(line, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
 
 /** The photo of a client, or the first letters of the name on a colour that always stays the same. */
 @Composable
