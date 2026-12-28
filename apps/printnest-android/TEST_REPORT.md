@@ -19,7 +19,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 214 tests | RAN: PASS |
+| `test testDebugUnitTest`: 215 tests | RAN: PASS |
 | `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -35,7 +35,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, names of files, unexpected errors, TIFF and Photoshop pictures: 70 tests | RAN: PASS |
-| Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand: 20 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
+| Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand, papers that are no policies are put aside after three pages: 21 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
 | Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, and their SVG files: 16 tests | RAN: PASS |
 | Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |

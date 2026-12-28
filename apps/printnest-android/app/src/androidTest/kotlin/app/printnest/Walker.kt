@@ -155,7 +155,11 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
     }
 
     fun start() {
-        if (onItsSide) turned {}
+        // An earlier test may have left the phone on its side.
+        if (onItsSide) turned {} else if (!device.isNaturalOrientation) {
+            device.setOrientationNatural()
+            settle(wide = false)
+        }
         app.waitForIdle()
         if (shows("Start")) {
             shot("00-welcome")

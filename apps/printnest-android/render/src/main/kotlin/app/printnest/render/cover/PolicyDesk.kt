@@ -31,7 +31,8 @@ class PolicyDesk @Inject constructor(private val documents: DocumentStore, priva
     private suspend fun known(id: String): Known = door.withLock {
         held[id] ?: withContext(Dispatchers.IO) {
             val texts = try {
-                PdfText.read(documents.pdf(id), MOST_PAGES)
+                // Printing waits for this answer, so a paper that does not sound like insurance is put aside after a few pages.
+                PdfText.read(documents.pdf(id), MOST_PAGES) { read -> read.count { !it.isEmpty } >= FIRST_PAGES && !PolicyReader.likely(read) }
             } catch (_: PrintException) {
                 // A document without letters, such as a scan, is no policy that can be read.
                 emptyList()
@@ -60,6 +61,7 @@ class PolicyDesk @Inject constructor(private val documents: DocumentStore, priva
 
     private companion object {
         const val MOST_PAGES = 12
+        const val FIRST_PAGES = 3
         const val LEAST = 3
     }
 }

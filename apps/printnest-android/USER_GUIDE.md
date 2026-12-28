@@ -32,7 +32,7 @@ From then on the printer connects by itself.
 2. Look at the preview. Every page has a **tick**. Tap a tick to leave the page out. **Only this one**, **First two**, **1, 3, 5** and **The others** do it with one tap. Tap a page to see it large, and tick there as well.
 3. Choose colour or black and white, and how many. **Also in black & white** adds a second way: for example 1 in colour and 2 in black and white. Everything comes out in one go.
 4. **Add a document** puts more papers into the same job. Each has its own pages and copies.
-5. Tap **Print**. A small picture shows what the printer is doing. Go back and do something else: nothing stops. **Stop** ends a job, and if one of them does not work, **Go on without it** leaves it out.
+5. Tap **Print**. In the first moment a small circle stands in its place, while PrintNest looks whether the paper is a policy. Then a small picture shows what the printer is doing. Go back and do something else: nothing stops. **Stop** ends a job, and if one of them does not work, **Go on without it** leaves it out.
 
 PrintNest remembers how you print each kind of paper and offers it under **Like last time**.
 

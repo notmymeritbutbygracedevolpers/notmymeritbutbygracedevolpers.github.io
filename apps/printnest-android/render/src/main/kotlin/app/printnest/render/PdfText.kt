@@ -13,10 +13,15 @@ import java.io.Writer
 
 /** Reads the text of a PDF together with its places on the page. */
 object PdfText {
-    /** The text of the first [most] pages. A page that cannot be read comes back empty. */
-    fun read(file: File, most: Int = Int.MAX_VALUE, first: Int = 0): List<PageText> = shielded({ IOException("The PDF is damaged", it) }) {
+    /** The text of the first [most] pages. After each page, [enough] can say that the rest is not needed. A page that cannot be read comes back empty. */
+    fun read(file: File, most: Int = Int.MAX_VALUE, first: Int = 0, enough: (List<PageText>) -> Boolean = { false }): List<PageText> = shielded({ IOException("The PDF is damaged", it) }) {
         PDDocument.load(file, "", MemoryUsageSetting.setupMixed(HEAP, -1).setTempDir(file.parentFile)).use { document ->
-            (first until minOf(document.numberOfPages, first + most.coerceAtMost(document.numberOfPages))).map { page(document, it) }
+            val pages = ArrayList<PageText>()
+            for (i in first until minOf(document.numberOfPages, first + most.coerceAtMost(document.numberOfPages))) {
+                pages += page(document, i)
+                if (enough(pages)) break
+            }
+            pages
         }
     }
 

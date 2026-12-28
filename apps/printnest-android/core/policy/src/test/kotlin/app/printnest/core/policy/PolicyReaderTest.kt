@@ -1,6 +1,7 @@
 package app.printnest.core.policy
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,14 @@ class PolicyReaderTest {
         assertNull(PolicyReader(listOf(Sheet().at(20.0, 40.0, "Minutes of the meeting").page())).read())
         assertNull(PolicyReader(listOf(Sheet().at(20.0, 40.0, "Our insurance policy is to wear a helmet").page())).read())
         assertNull(PolicyReader(emptyList()).read())
+    }
+
+    /** The button for printing waits until it is known whether a paper is a policy. All others must be put aside quickly. */
+    @Test fun otherPapersArePutAsideEarly() {
+        val policies = listOf(Layouts.nationalMotor(), Layouts.nationalPortal(), Layouts.nationalHealth(), Layouts.united(), Layouts.newIndia(), Layouts.starHealth())
+        policies.forEachIndexed { i, pages -> assertTrue("layout $i", PolicyReader.likely(pages.take(2))) }
+        assertFalse(PolicyReader.likely(listOf(Sheet().at(20.0, 40.0, "Minutes of the meeting").page(), Sheet().at(20.0, 40.0, "The roof has to be repaired").page())))
+        assertFalse(PolicyReader.likely(emptyList()))
     }
 
     @Test fun theCoverIsFilledTheWayTheOriginalLooks() {
