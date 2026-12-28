@@ -55,6 +55,7 @@ import app.printnest.core.ui.Note
 import app.printnest.core.ui.Panel
 import app.printnest.core.ui.SwitchLine
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.Turns
 import app.printnest.core.ui.troubleOf
 import app.printnest.hub.data.HubPrefs
 import app.printnest.hub.data.HubSettings
@@ -96,23 +97,23 @@ class SheetViewModel @Inject constructor(@ApplicationContext private val context
         _state.update { it.copy(waiting = store.waiting(MOST).size, key = sync.key()) }
     }
 
-    private fun doing(block: suspend () -> Unit) {
-        if (_state.value.busy) return
-        _state.update { it.copy(busy = true, error = null, result = null) }
-        viewModelScope.launch {
-            val error = troubleOf(block)
+    private val turns = Turns(viewModelScope) { busy -> _state.update { it.copy(busy = busy) } }
+
+    private fun doing(name: String, block: suspend () -> Unit) {
+        _state.update { it.copy(error = null, result = null) }
+        turns.add(name) {
+            troubleOf(block)?.let { error -> _state.update { it.copy(error = error) } }
             count()
-            _state.update { it.copy(busy = false, error = error) }
         }
     }
 
-    fun copy() = doing {
+    fun copy() = doing("copy") {
         context.copy(sync.script())
         _state.update { it.copy(copied = true) }
     }
 
     /** The script as a file, for a mail to oneself or for Google Drive. */
-    fun send() = doing {
+    fun send() = doing("send") {
         val file = File(context.cacheDir, "shared/printnest-hub-script.txt").apply { parentFile?.mkdirs() }
         withContext(Dispatchers.IO) { file.writeText(sync.script()) }
         val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
@@ -122,15 +123,15 @@ class SheetViewModel @Inject constructor(@ApplicationContext private val context
     fun sent() = _state.update { it.copy(send = null) }
 
     /** The phone keeps the address, tries it, and sends everything over at once. */
-    fun link(address: String) = doing {
+    fun link(address: String) = doing("link") {
         val hello = sync.link(address)
         val result = if (hello.worked) { sync.wake(); sync.run() } else hello
         _state.update { it.copy(result = result) }
     }
 
-    fun useKey(key: String) = doing { sync.setKey(key) }
-    fun run() = doing { sync.run().let { r -> _state.update { it.copy(result = r) } } }
-    fun unlink() = doing { sync.unlink() }
+    fun useKey(key: String) = doing("key") { sync.setKey(key) }
+    fun run() = doing("run") { sync.run().let { r -> _state.update { it.copy(result = r) } } }
+    fun unlink() = doing("unlink") { sync.unlink() }
 
     fun change(edit: (HubSettings) -> HubSettings) {
         viewModelScope.launch { prefs.change(edit) }

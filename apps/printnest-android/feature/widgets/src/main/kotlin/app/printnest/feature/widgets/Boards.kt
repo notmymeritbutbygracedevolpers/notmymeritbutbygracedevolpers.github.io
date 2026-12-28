@@ -35,7 +35,7 @@ class PrinterBoard @Inject constructor(private val active: ActivePrinter, privat
         val tools = QuickTools(kit)
         return { size ->
             val head = kit.sheet(size, Ui.drawable.ic_print_fill, printer?.displayName ?: kit.words(R.string.widget_printer), about, if (running != null) "queue" else if (printer == null) "add" else "home", guide = guide).progress(running?.progress)
-            tools.first.chunked(if (size.width < 220) 3 else if (size.width < 300) 4 else 5).take(if (size.low) 1 else 2).forEach { row -> head.add(kit.line(row.map { kit.tool(it) }), kit.line(row.map { kit.tool(it, short = true) })) }
+            tools.first.chunked(if (size.slim) 3 else if (size.width < 300) 4 else 5).take(if (size.low) 1 else 2).forEach { row -> head.add(kit.line(row.map { kit.tool(it) }), kit.line(row.map { kit.tool(it, short = true) })) }
             head.views
         }
     }
@@ -81,7 +81,7 @@ fun WidgetKit.rows(size: SizeF, tools: List<WidgetTool>, guide: Guide): RemoteVi
     val sheet = bare(size)
     val across = (size.width / 62).toInt().coerceIn(2, 5)
     for (row in tools.chunked(across).filter { it.size == across }) {
-        sheet.add(line(row.map { tool(it) }), line(row.map { tool(it, short = true) }))
+        sheet.add(line(row.map { tool(it, small = size.width < 120) }), line(row.map { tool(it, short = true) }))
         if (sheet.full) break
     }
     if (!sheet.full) sheet.rest(guide)
@@ -101,13 +101,13 @@ class NewestBoard @Inject constructor(private val recents: RecentDao) : Board {
         val list = recents.latest().first()
         return { size ->
             with(kit) {
-                val head = sheet(size, Ui.drawable.ic_picture_as_pdf, words(R.string.widget_newest), "", "files", WidgetButton(Ui.drawable.ic_document_scanner, words(R.string.widget_scan), door("scan")), guide)
+                val head = sheet(size, Ui.drawable.ic_picture_as_pdf, words(if (size.slim) R.string.widget_newest_short else R.string.widget_newest), "", "files", WidgetButton(Ui.drawable.ic_document_scanner, words(R.string.widget_scan), door("scan")), guide)
                 if (list.isEmpty()) head.add(sentence(size, words(R.string.widget_nothing_new), "files", if (size.low) 2 else 3)) else head.addAll(
                     list.mapIndexed { i, r ->
                         val icon = if (r.kind == DocumentKind.PHOTO.name) Ui.drawable.ic_image else Ui.drawable.ic_description
                         val print = WidgetButton(Ui.drawable.ic_print, words(R.string.widget_print, r.title), door("preview/${r.documentId}"))
                         val send = WidgetButton(Ui.drawable.ic_chat, words(R.string.widget_send, r.title), door("send/${r.documentId}"))
-                        item(r.title, if (r.pages == 1) words(R.string.widget_one_page) else words(R.string.widget_pages, r.pages), door("preview/${r.documentId}"), Tile.entries[i % 6], icon = icon, first = print, second = if (size.width < 220) null else send)
+                        item(size, r.title, listOf(if (r.pages == 1) words(R.string.widget_one_page) else words(R.string.widget_pages, r.pages)), door("preview/${r.documentId}"), Tile.entries[i % 6], icon = icon, first = print, second = if (size.slim) null else send)
                     },
                 )
                 head.rest(guide)

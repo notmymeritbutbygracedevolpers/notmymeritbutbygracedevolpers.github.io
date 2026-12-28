@@ -20,7 +20,7 @@ All test files are made up. The policies in them have the layout of real ones, w
 | Check | Result |
 |---|---|
 | Both apps: `assembleDebug`, the test APKs, `assembleRelease` with R8 | RAN: PASS |
-| `test`: 307 tests | RAN: PASS |
+| `test`: 311 tests | RAN: PASS |
 | `lint` for both apps | RAN: PASS. 0 errors, about 170 warnings each. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
@@ -154,7 +154,7 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Release APK: start, make a calendar, open the photo page, add a printer by address, print a test page, and print a download (from Android 10) | PASS | PASS | PASS | PASS | PASS |
 | Release APK: read a policy and fill in its cover, open a PDF with a password, set a password, read the letters of a scan, open the camera | NOT RUN | NOT RUN | PASS | PASS | PASS |
 
-| All widgets of PrintNest in all sizes, light and dark, and with letters 15% and 30% larger: not one part is cut off | PASS | PASS | PASS | PASS | PASS |
+| All widgets of PrintNest in all sizes, light and dark, and with letters 15% and 30% larger: not one part is cut off, and with usual letters no word of the app is shortened | PASS | PASS | PASS | PASS | PASS |
 
 All rows marked PASS or FAIL were run (`RAN`).
 
@@ -173,7 +173,7 @@ The world around the hub is made up: `ci/world.js` is the portal of an invented 
 | **Portal:** a list of three renewals is read from the page and taken over. A policy that is downloaded is recognised and announced, also when a script in the page has made the file | PASS | PASS | PASS | PASS | PASS |
 | **Google Sheet:** a wrong key is explained. All lines arrive there, papers go to the Drive and come back. A job that was written at the computer arrives on the phone. A change goes out by itself | PASS | PASS | PASS | PASS | PASS |
 | **Notices** for a renewal, a job and the morning are in Android's list, with their pictures and buttons, and lead to the right page | PASS | PASS | PASS | PASS | PASS |
-| **All nine widgets in all sizes**, light and dark, and with letters 15% and 30% larger: not one part is cut off | PASS | PASS | PASS | PASS | PASS |
+| **All nine widgets in all sizes**, light and dark, and with letters 15% and 30% larger: not one part is cut off, and with usual letters no word of the app is shortened | PASS | PASS | PASS | PASS | PASS |
 | A widget is put on the home screen through Android's own question | NOT RUN | NOT RUN | PASS | PASS | PASS |
 | Seal, covers, designs, signatures and printers come over from PrintNest. A parcel with a name that leads elsewhere does no harm | PASS | PASS | PASS | PASS | PASS |
 | **Finished APK, by finger only:** the hub asks PrintNest for its things and gets them, a folder, a job, a page of the register up to the preview, and PrintNest inside | PASS | PASS | PASS | PASS | PASS |
@@ -182,7 +182,8 @@ On the computer:
 
 | Check | Result |
 |---|---|
-| Renewals, groups by days, books, money, premium, age, sync, lists of insurers in Excel and CSV, reading tables and cards of a page, Campus Print: 48 tests | RAN: PASS |
+| Renewals, groups by days, books, money, premium, age, sync, lists of insurers in Excel and CSV, reading tables and cards of a page, Campus Print: 49 tests | RAN: PASS |
+| What is asked for while a page is still busy waits for its turn, two taps on the same button count once, and an error does not hold up the rest: 3 tests | RAN: PASS |
 | The script for the Google Sheet, run with stand-ins for Google's services. `ci/desk/script_check.js` | RAN: PASS |
 | The page for the computer as a file, served by the script, and inside Claude: phone, sheet and page change the same data, and all three agree afterwards. The icon beside the clock tells what is due, once. `ci/desk/check.js` | RAN: PASS |
 | The scripts for portals in Chrome: a login is found, filled in once, and only on its own computer. Files are caught from links, from scripts that throw them away at once, from frames, out of the link itself, and as the answer to a form. `ci/desk/pages_check.js` | RAN: PASS |
@@ -205,6 +206,8 @@ On the computer:
 
 | Root cause | Fix | Test that catches it |
 |---|---|---|
+| While a page of the hub was still saving something, the next wish was dropped without a word, for example the pictures of a second paper. In Campus Print, **It is ready** right after **Paid in cash** did nothing. Found on a phone in the cloud that was slow for a moment | Every wish waits for its turn, and Campus Print shows a change at once | `TurnsTest`, `anOrderIsPrintedAsAskedFor` |
+| In narrow widgets names, numbers of vehicles and dates ended in dots | Smaller letters, two lines for a long name, and only what counts most in the line below it | `everyWidgetIsDrawnInAllSizes` |
 | In low widgets numbers and words were cut in two at the lower edge. The test had only looked whether anything was drawn | Every piece of a widget says how high it is. What does not fit stays out | `everyWidgetIsDrawnInAllSizes`, `largeLettersFitToo` |
 | A login could have been kept without its last letters. The app looked at the form every 0.7 seconds, and somebody who types quickly and taps at once is faster | The form is also read in the moment when the finger touches the page | `aPortalKeepsItsLogin` |
 | After going back to the login page of a portal the name was there, put in by the page itself, and the password stayed empty | The password is filled in when the name is the same | `aPortalKeepsItsLogin` |
@@ -293,7 +296,7 @@ On the computer:
 
 ## About the test bench
 
-On a fresh emulator Google Play services restarts itself once, and Android then ends every app that is using it at that moment. This happened to PrintNest in one run on Android 14. The log named the cause: "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". WebView asks that provider for fonts, so no app with a WebView can prevent it. In another run on Android 14 the screen turned black in the middle of a test, because something else on the emulator had come to the front. A test is repeated once if, and only if, the log contains that line, or the test tool reports that another app covers this one. The log of the run says so then.
+On a fresh emulator Google Play services restarts itself once, and Android then ends every app that is using it at that moment. This happened to PrintNest in one run on Android 14. The log named the cause: "depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc". WebView asks that provider for fonts, so no app with a WebView can prevent it. In two other runs on Android 14 the screen stayed black for a while, because something else on the emulator had come to the front or the emulator drew nothing. A test is repeated if, and only if, the log contains that line, or the test tool reports that something covers the app. The log of the run says so then.
 
 Two more things that looked like faults of the app came from the test tools:
 

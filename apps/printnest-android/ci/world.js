@@ -55,7 +55,7 @@ https.createServer({ key: pem, cert: pem }, (request, answer) => {
     const json = (value) => send(200, 'application/json', JSON.stringify(value));
     // A web app of Google answers a question from another address, to which it sends the caller on.
     const google302 = (value) => { const id = String(++turn); echoes.set(id, JSON.stringify(value)); answer.writeHead(302, { Location: `https://${request.headers.host}/echo?id=${id}` }); answer.end(); };
-    console.log(request.method, url.pathname, body.length, inside ? 'signed in' : '');
+    console.log(new Date().toISOString().slice(11, 19), request.method, url.pathname, body.length, inside ? 'signed in' : '');
     try {
       if (url.pathname === '/login' && request.method === 'GET') return html(form(false));
       if (url.pathname === '/login') {

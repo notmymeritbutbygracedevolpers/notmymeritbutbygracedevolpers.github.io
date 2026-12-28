@@ -12,6 +12,7 @@ import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -33,6 +34,7 @@ import app.printnest.core.parts.GuideArt
 import app.printnest.feature.widgets.Board
 import app.printnest.feature.widgets.WidgetKit
 import kotlin.math.ceil
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -40,6 +42,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import app.printnest.feature.widgets.R as Widgets
 
 /** Widgets are drawn by the home screen, which only knows a few kinds of views. Here each of them is built in the same way, in all of its sizes. */
 @RunWith(AndroidJUnit4::class)
@@ -50,18 +53,25 @@ class BoardsTest {
     private val name = if (Support.context.packageName.endsWith(".hub")) "hub" else "nest"
     private val boards by lazy { Support.hooks.boards().sortedBy { it.provider.simpleName } }
 
+    /** What the user has named: the printer, and the document that it is printing. */
+    private val names by lazy {
+        runBlocking { Support.hooks.printers().printers.first().map { it.displayName } + Support.hooks.jobs().jobs.first().map { context.getString(Widgets.string.widget_printing, it.state.label, it.title) } }.toSet()
+    }
+
     @Test
     fun everyWidgetIsDrawnInAllSizes() = runBlocking {
         assertTrue("each edition has widgets", boards.size >= if (name == "hub") 6 else 3)
+        val wrong = mutableListOf<String>()
         for (night in listOf(false, true)) {
             val pictures = boards.flatMap { board -> drawn(board, night, letters = 1f).map { (size, view, picture) ->
                 val called = "${board.provider.simpleName} ${size.width.toInt()} x ${size.height.toInt()}"
                 assertTrue("$called is empty", colours(picture) > 12)
-                assertEquals("$called: the home screen would cut something off", emptyList<String>(), cut(view))
+                wrong += cut(view).map { "$called, cut off: $it" } + shortened(view).map { "$called, shortened: $it" }
                 called to picture
             } }
             pictures.chunked(EACH).forEachIndexed { i, some -> Support.save(board(some, if (night) 0xFF1B2838.toInt() else 0xFF8FB3CC.toInt()), "$name-widgets-${if (night) "dark" else "light"}-${i + 1}") }
         }
+        assertEquals(emptyList<String>(), wrong.distinct())
     }
 
     /** Many people have set larger letters on their phone. Then a widget shows less, but nothing is cut in two. */
@@ -100,6 +110,23 @@ class BoardsTest {
             val called = if (part.id == View.NO_ID) part.javaClass.simpleName else view.resources.getResourceEntryName(part.id)
             (if (over > hair) listOf("$called by ${(over / hair).toInt()} dp") else emptyList()) + cut(part)
         }
+    }
+
+    /**
+     * The words that end in dots although they are the app's own, or the first thing that a line has to say. Titles of
+     * jobs, files and printers can be of any length, so they may be shortened.
+     */
+    private fun shortened(view: View): List<String> = when (view) {
+        is ViewGroup -> (0 until view.childCount).map(view::getChildAt).filter { it.visibility == View.VISIBLE }.flatMap(::shortened)
+        is TextView -> {
+            val lines = view.layout
+            val hidden = if (lines == null || lines.lineCount == 0) 0 else lines.getEllipsisCount(lines.lineCount - 1)
+            val called = if (view.id == View.NO_ID) "" else view.resources.getResourceEntryName(view.id)
+            val seen = view.text.length - hidden
+            val given = called == "widget_item_title" || (called in setOf("widget_title", "widget_about") && view.text.toString() in names)
+            if (hidden == 0 || given || (called == "widget_item_about" && seen > view.text.toString().substringBefore(" \u00b7 ").length)) emptyList() else listOf("$called: ${view.text}")
+        }
+        else -> emptyList()
     }
 
     private fun colours(b: Bitmap): Int = (0 until b.height step 3).flatMap { y -> (0 until b.width step 3).map { x -> b.getPixel(x, y) } }.toSet().size

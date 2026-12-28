@@ -187,6 +187,9 @@ jobs:
       - name: Check what the printers received
         if: always()
         run: python3 ci/check_output.py captures spool emulator-results/received
+      - name: What the print desk was asked for
+        if: always()
+        run: grep -v " GET /state" world.log | tail -30
       - name: Pictures of the screens
         if: always()
         run: python3 ci/pictures.py emulator-results ${{ contains(fromJSON('[30, 33, 36]'), matrix.api) && 'failed android- release epson keyboard 24-sign' || ' ' }}
@@ -238,7 +241,7 @@ jobs:
           script: bash ci/emulator.sh ${{ matrix.api }} hub
       - name: What the stand-ins were asked
         if: always()
-        run: grep -v "^GET /state" world.log | tail -60
+        run: grep -v " GET /state" world.log | tail -60
       - name: Pictures of the screens
         if: always()
         run: python3 ci/pictures.py emulator-results ${{ contains(fromJSON('[30, 33, 36]'), matrix.api) && 'failed release widget notices portal' || ' ' }}

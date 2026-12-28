@@ -193,7 +193,7 @@ internal fun RenewalRow(contract: Contract, state: HubState, viewModel: HubViewM
         DaysLeft(contract)
         Column(Modifier.weight(1f)) {
             Text(contract.name.ifBlank { contract.about }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(listOf(contract.about.takeIf { contract.name.isNotBlank() }.orEmpty(), contract.insurer, if (contract.amount > 0) Money.rupees(contract.amount) else "").filter { it.isNotBlank() }.distinct().joinToString(" \u00b7 "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Renewals.facts(contract).joinToString(" \u00b7 "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (contract.stage.label.isNotEmpty() && contract.told != null) Text(stringResource(R.string.hub_told, contract.told?.words().orEmpty()), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         state.client(contract.client)?.takeIf { it.photo.isNotEmpty() }?.let { Face(it, it.name, viewModel.files, 40.dp) }

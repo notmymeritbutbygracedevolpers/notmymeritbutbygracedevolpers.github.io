@@ -6,8 +6,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Typeface
 import android.net.Uri
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.DrawableRes
@@ -37,7 +39,11 @@ class WidgetButton(@DrawableRes val icon: Int, val name: String, val tap: Pendin
 /** One row of the home screen. Everything is a little smaller there, and only what counts is shown. */
 val SizeF.low: Boolean get() = height < LOW
 
+/** Three of five columns, or fewer. Letters and signs are a little smaller there, so that names and numbers are not cut off. */
+val SizeF.slim: Boolean get() = width < SLIM
+
 private const val LOW = 140f
+private const val SLIM = 220f
 
 /** A piece of a widget, and how many dp of the height it takes. */
 class Piece(val views: RemoteViews, val high: Float)
@@ -46,7 +52,7 @@ class Piece(val views: RemoteViews, val high: Float)
  * A widget that is put together from the top to the bottom. The home screen would cut a piece in two for which there is
  * no room any more, so such a piece stays out.
  */
-class Sheet internal constructor(private val kit: WidgetKit, val views: RemoteViews, private val low: Boolean, private val wide: Float, private var room: Float) {
+class Sheet internal constructor(private val kit: WidgetKit, val views: RemoteViews, private val small: Boolean, private val wide: Float, private var room: Float) {
     private var pieces = 0
 
     /** True as soon as a piece had to stay out. */
@@ -88,7 +94,7 @@ class Sheet internal constructor(private val kit: WidgetKit, val views: RemoteVi
         views.setViewVisibility(R.id.widget_progress, if (part == null) View.GONE else View.VISIBLE)
         if (part != null) {
             views.setProgressBar(R.id.widget_progress, 100, (part * 100).toInt(), part <= 0f)
-            room -= if (low) 4f else 8f
+            room -= if (small) 4f else 8f
         }
     }
 
@@ -111,18 +117,18 @@ class WidgetKit(val context: Context) {
     fun call(number: String): PendingIntent = PendingIntent.getActivity(context, 0, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     private fun views(layout: Int) = RemoteViews(context.packageName, layout)
 
-    /** The whole widget with its head: a sign or a small picture, two lines of text, and perhaps a button at the right. A tap on the head opens [page]. */
+    /** The whole widget with its head: a sign or a small picture, two lines of text, and perhaps a button at the right. A tap on the head opens [page]. Without an [icon] the words get its place. */
     fun sheet(size: SizeF, @DrawableRes icon: Int, title: String, about: String, page: String, action: WidgetButton? = null, guide: Guide? = null): Sheet {
-        val low = size.low
+        val small = size.low || size.slim
         // In one row of the home screen there is only room for a second line when the letters are not large.
-        val more = if (low && letters > USUAL) "" else about
-        val views = views(if (low) R.layout.widget_frame_low else R.layout.widget_frame).apply {
-            setImageViewResource(R.id.widget_icon, icon)
+        val more = if (size.low && letters > USUAL) "" else about
+        val views = views(if (small) R.layout.widget_frame_low else R.layout.widget_frame).apply {
+            if (icon == 0) setViewVisibility(R.id.widget_icon, View.GONE) else setImageViewResource(R.id.widget_icon, icon)
             setTextViewText(R.id.widget_title, title)
             setTextViewText(R.id.widget_about, more)
             setViewVisibility(R.id.widget_about, if (more.isEmpty()) View.GONE else View.VISIBLE)
             setOnClickPendingIntent(R.id.widget_head, door(page))
-            if (guide != null && !low && size.width >= PICTURE_FROM) {
+            if (guide != null && !small) {
                 setViewVisibility(R.id.widget_icon, View.GONE)
                 setViewVisibility(R.id.widget_picture, View.VISIBLE)
                 setImageViewBitmap(R.id.widget_picture, picture(guide))
@@ -130,8 +136,8 @@ class WidgetKit(val context: Context) {
             if (action != null) button(R.id.widget_action, action)
             removeAllViews(R.id.widget_body)
         }
-        val head = if (low) max(34f, (LINE_14 + if (more.isEmpty()) 0f else LINE_11) * letters) else max(40f, (LINE_16 + if (more.isEmpty()) 0f else LINE_12) * letters)
-        return Sheet(this, views, low, size.width - if (low) 16 else 20, size.height - head - if (low) 18 else 24)
+        val head = if (small) max(34f, (LINE_14 + if (more.isEmpty()) 0f else LINE_11) * letters) else max(40f, (LINE_16 + if (more.isEmpty()) 0f else LINE_12) * letters)
+        return Sheet(this, views, small, size.width - if (small) 16 else 20, size.height - head - if (small) 18 else 24)
     }
 
     /** A widget without a head, for buttons or for one large number. */
@@ -146,21 +152,38 @@ class WidgetKit(val context: Context) {
         parts.maxOfOrNull { it.high } ?: 0f,
     )
 
-    /** A tool with its name below it, or with [short] only its picture. */
-    fun tool(tool: WidgetTool, short: Boolean = false): Piece = Piece(
+    /** A tool with its name below it, or with [short] only its picture. When only two of them fit side by side, the letters are [small]. */
+    fun tool(tool: WidgetTool, short: Boolean = false, small: Boolean = false): Piece = Piece(
         views(if (short) R.layout.widget_tool_low else R.layout.widget_tool).apply {
             setImageViewResource(R.id.widget_tool_icon, tool.icon)
             setInt(R.id.widget_tool_icon, "setBackgroundResource", tool.tile.ground)
             if (!short) setTextViewText(R.id.widget_tool_name, tool.name)
+            if (!short && small) setTextViewTextSize(R.id.widget_tool_name, TypedValue.COMPLEX_UNIT_SP, 11f)
             setContentDescription(R.id.widget_tool, tool.name)
             setOnClickPendingIntent(R.id.widget_tool, door(tool.page))
         },
         if (short) 44f else 52f + LINE_12 * letters,
     )
 
-    /** One entry of a list. At its beginning stands a [badge] with a few letters, or an [icon]. */
-    fun item(title: String, about: String, tap: PendingIntent, tile: Tile, badge: String = "", @DrawableRes icon: Int = 0, first: WidgetButton? = null, second: WidgetButton? = null): Piece = Piece(
-        views(R.layout.widget_item).apply {
+    /**
+     * One entry of a list. At its beginning stands a [badge] with a few letters, or an [icon]. The parts of [about] stand in
+     * one line, the one that counts most at its beginning. In a narrow widget it stands there alone, and a long title takes two lines.
+     */
+    fun item(size: SizeF, title: String, about: List<String>, tap: PendingIntent, tile: Tile, badge: String = "", @DrawableRes icon: Int = 0, first: WidgetButton? = null, second: WidgetButton? = null): Piece {
+        val parts = about.filter { it.isNotBlank() }
+        val words = if (size.slim) parts.firstOrNull().orEmpty() else parts.joinToString(DOT)
+        val lines = if (size.slim && !size.low) lines(title, size.width - SLIM_EDGES - max(34f, wide(badge) + 8) - listOfNotNull(first, second).size * 34, most = 2) else 1
+        val high = if (size.slim) lines * LINE_13 + LINE_11 else LINE_14 + LINE_12
+        return Piece(itemViews(size, title, words, tap, tile, badge, icon, first, second).apply { if (lines > 1) setInt(R.id.widget_item_title, "setMaxLines", lines) }, max(48f, high * letters + 6))
+    }
+
+    /** How wide [text] is in the bold letters of a narrow widget, in dp. */
+    private fun wide(text: String): Float = Paint().apply { textSize = 13f * letters; typeface = Typeface.DEFAULT_BOLD }.measureText(text)
+
+    private fun lines(text: String, room: Float, most: Int): Int = ceil(wide(text) * 1.03f / room).toInt().coerceIn(1, most)
+
+    private fun itemViews(size: SizeF, title: String, about: String, tap: PendingIntent, tile: Tile, badge: String, @DrawableRes icon: Int, first: WidgetButton?, second: WidgetButton?): RemoteViews =
+        views(if (size.slim) R.layout.widget_item_slim else R.layout.widget_item).apply {
             setTextViewText(R.id.widget_item_title, title)
             setTextViewText(R.id.widget_item_about, about)
             setViewVisibility(R.id.widget_item_about, if (about.isEmpty()) View.GONE else View.VISIBLE)
@@ -177,9 +200,7 @@ class WidgetKit(val context: Context) {
             }
             if (first != null) button(R.id.widget_item_first, first)
             if (second != null) button(R.id.widget_item_second, second)
-        },
-        max(48f, (LINE_14 + LINE_12) * letters + 6),
-    )
+        }
 
     private fun RemoteViews.button(id: Int, button: WidgetButton) {
         setViewVisibility(id, View.VISIBLE)
@@ -242,7 +263,10 @@ class WidgetKit(val context: Context) {
 
     private companion object {
         const val PICTURE = 320
-        const val PICTURE_FROM = 220f
+
+        /** What the edges and the gaps of an entry take in a narrow widget. */
+        const val SLIM_EDGES = 23f
+        const val DOT = " \u00b7 "
         const val USUAL = 1.05f
         const val FINE = 2f
         const val LINE_16 = 21.5f

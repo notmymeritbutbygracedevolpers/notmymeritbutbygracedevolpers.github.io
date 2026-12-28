@@ -32,6 +32,7 @@ import app.printnest.feature.widgets.WidgetKit
 import app.printnest.feature.widgets.WidgetTool
 import app.printnest.feature.widgets.low
 import app.printnest.feature.widgets.rows
+import app.printnest.feature.widgets.slim
 import app.printnest.hub.data.HubPrefs
 import app.printnest.hub.data.HubState
 import app.printnest.hub.data.HubStore
@@ -76,8 +77,6 @@ private fun HubState.coming(today: Day): List<Contract> = Renewals.open(contract
 
 private fun tile(contract: Contract, today: Day): Tile = when (Renewals.due(contract, today)) { Due.LATE, Due.TODAY -> Tile.LATE; Due.WEEK -> Tile.YELLOW; else -> Tile.CYAN }
 
-private fun about(c: Contract): String = listOf(c.about, c.insurer, if (c.amount > 0) Money.rupees(c.amount) else "").filter { it.isNotBlank() }.distinct().joinToString(" \u00b7 ")
-
 private const val LATER = 100_000
 
 /** The day in four numbers, and below it the tools that an agent needs first. */
@@ -105,10 +104,10 @@ class TodayBoard @Inject constructor(private val store: HubStore, private val pr
                 val tools = listOf(
                     WidgetTool(Ui.drawable.ic_person_search, words(R.string.board_clients), "clients", Tile.VIOLET), WidgetTool(Ui.drawable.ic_picture_as_pdf, words(R.string.board_policy_pdf), "pdfs", Tile.ORANGE),
                     WidgetTool(Ui.drawable.ic_document_scanner, words(R.string.board_scan), "scan", Tile.GREEN), WidgetTool(Ui.drawable.ic_badge, words(R.string.board_card_copies), "make/idcard", Tile.CYAN),
-                ).take(if (size.width < 220) 3 else 4)
-                val date = "${Ages.weekday(now)}, ${now.day} ${Months.of(now).title.substringBefore(' ')}"
+                ).take(if (size.slim) 3 else 4)
+                val date = "${Ages.weekday(now).let { if (size.slim) it.take(3) else it }}, ${now.day} ${Months.of(now).title.substringBefore(' ')}"
                 val sheet = sheet(size, Ui.drawable.ic_wb_sunny, name.ifBlank { words(R.string.board_today) }, date, "hub", guide = guide)
-                sheet.add(line(if (size.width < 220) listOf(numbers[1], numbers[3]) else numbers))
+                sheet.add(line(if (size.slim) listOf(numbers[1], numbers[3]) else numbers))
                 // The buttons stay at the lower end. What is left above them belongs to the next renewals.
                 val more = ((size.height - ROOM_FOR_TOOLS) / ROOM_FOR_ONE).toInt().coerceAtLeast(0)
                 state.coming(now).take(more).forEach { sheet.add(entry(state, it, now, size)) }
@@ -131,7 +130,7 @@ private fun WidgetKit.entry(state: HubState, c: Contract, now: Day, size: SizeF)
     val number = (listOf(c.phone) + state.client(c.client)?.phones.orEmpty()).firstOrNull { it.isNotBlank() }
     val remind = WidgetButton(Ui.drawable.ic_chat, words(R.string.board_remind, who), door("remind/${c.id}"))
     val dial = number?.takeIf { size.width >= WIDE }?.let { WidgetButton(Ui.drawable.ic_call, words(R.string.board_call, who), call(it)) }
-    return item(who, about(c), door("policy/${c.id}"), tile(c, now), badge = if (left == 0 && size.width >= 250) words(R.string.board_today) else words(R.string.board_day_short, left), first = remind, second = dial)
+    return item(size, who, Renewals.facts(c), door("policy/${c.id}"), tile(c, now), badge = if (left == 0) words(R.string.board_today) else words(R.string.board_day_short, left), first = remind, second = dial)
 }
 
 private const val WIDE = 290f
@@ -155,7 +154,7 @@ class RenewalsBoard @Inject constructor(private val store: HubStore) : Board {
         return { size ->
             with(kit) {
                 val week = list.count { (Renewals.left(it, now) ?: LATER) in 0..7 }
-                val head = sheet(size, Ui.drawable.ic_event_repeat, words(R.string.board_renewals), if (size.low || week == 0) "" else words(R.string.board_this_week, week), "renewals", WidgetButton(Ui.drawable.ic_add, words(R.string.board_add_policy), door("pdfs")), guide)
+                val head = sheet(size, Ui.drawable.ic_event_repeat, words(R.string.board_renewals), if (size.low || week == 0) "" else words(if (size.slim) R.string.board_this_week_short else R.string.board_this_week, week), "renewals", WidgetButton(Ui.drawable.ic_add, words(R.string.board_add_policy), door("pdfs")), guide)
                 if (list.isEmpty()) head.add(sentence(size, words(R.string.board_no_renewals), "hub", if (size.low) 2 else 3)) else head.addAll(list.map { entry(state, it, now, size) })
                 head.rest(Guide.RENEW)
                 head.views
@@ -214,9 +213,9 @@ class JobsBoard @Inject constructor(private val store: HubStore) : Board {
                 if (open.isEmpty()) head.add(sentence(size, words(R.string.board_no_jobs), "jobs/new", if (size.low) 2 else 3)) else head.addAll(
                     open.map { t ->
                         val late = t.day?.let { it < now } == true
-                        val about = listOf(t.day?.words().orEmpty(), state.client(t.client)?.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
+                        val about = listOf(t.day?.words().orEmpty(), state.client(t.client)?.name.orEmpty())
                         val done = WidgetButton(Ui.drawable.ic_check_circle, words(R.string.board_done, t.title), Tick.pending(context, t.id))
-                        item(t.title, about, door("jobs"), if (late) Tile.LATE else Tile.GREEN, badge = badge(t, now), first = done)
+                        item(size, t.title, about, door("jobs"), if (late) Tile.LATE else Tile.GREEN, badge = badge(t, now), first = done)
                     },
                 )
                 head.rest(guide)
@@ -227,6 +226,7 @@ class JobsBoard @Inject constructor(private val store: HubStore) : Board {
 
     private fun WidgetKit.badge(t: Task, now: Day): String = when {
         t.day == now && t.minute >= 0 -> "%02d:%02d".format(t.minute / 60, t.minute % 60)
+        t.day == now -> words(R.string.board_today)
         else -> t.day?.let { words(R.string.board_day_short, it.count - now.count) } ?: "\u2022"
     }
 }
@@ -249,12 +249,12 @@ class LedgerBoard @Inject constructor(private val store: HubStore) : Board {
             with(kit) {
                 if (book == null || totals == null) return@with bare(size).also { it.add(sentence(size, words(R.string.board_no_book), "books")); it.rest(guide) }.views
                 val page = "book/${book.id}"
-                val slim = size.width < 170
+                val tiny = size.width < 170
                 val income = number(Money.rupees(totals.income), words(R.string.board_income), Tile.GREEN, page, size.low)
                 val open = if (book.kind == BookKind.REGISTER) number("${totals.open}", words(R.string.board_unpaid), if (totals.open > 0) Tile.PINK else Tile.CYAN, page, size.low) else number("${totals.count}", words(R.string.board_lines), Tile.CYAN, page, size.low)
                 val write = WidgetButton(Ui.drawable.ic_edit_note, words(R.string.board_add_line), door("line/${book.id}"))
-                val sheet = sheet(size, Ui.drawable.ic_menu_book, if (slim) month.title.take(3) else book.title, if (slim) "" else month.title, page, write, guide)
-                sheet.add(line(if (slim) listOf(income) else listOf(income, open)))
+                val sheet = sheet(size, if (tiny) 0 else Ui.drawable.ic_menu_book, if (tiny) month.title.take(3) else book.title, if (tiny) "" else month.title, page, write, guide)
+                sheet.add(line(if (tiny) listOf(income) else listOf(income, open)))
                 sheet.bars(Ledgers.year(state.lines, book.id, month).takeLast(6).map { (m, t) -> m.title.take(3) to t.income })
                 sheet.views
             }

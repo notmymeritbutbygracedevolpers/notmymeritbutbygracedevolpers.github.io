@@ -74,11 +74,19 @@ run() {
   if [ "$(play_restarts)" -gt "$before" ]; then
     echo "REPEATED: $1, because Google Play services restarted"
     once "$@" && return
-  # Another app of the emulator came to the front. The test tool says so in these words, and the log tells which one it was.
-  elif grep -q "RootViewWithoutFocusException" "$OUT/$1.txt"; then
-    echo "REPEATED: $1, because something else covered the app:"
-    adb logcat -d -b events | grep -E "wm_set_resumed_activity|input_focus.*entering" | tail -6 | cut -c1-200
-    once "$@" && return
+  # Another app of the emulator came to the front, or its screen stays black for a while. The test tool says so in these words,
+  # and the log tells what was in front. The emulator gets half a minute to come round.
+  else
+    for _ in 1 2; do
+      grep -q "RootViewWithoutFocusException" "$OUT/$1.txt" || break
+      echo "REPEATED: $1, because something else covered the app:"
+      adb logcat -d -b events | grep -E "wm_set_resumed_activity|input_focus.*entering" | tail -6 | cut -c1-200
+      adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | head -4
+      grep -E " [VDIWE]/(WindowManager|WindowManagerShell|ShellTransitions|InputDispatcher|ActivityTaskManager|OpenGLRenderer|SurfaceFlinger) *\(" "$OUT/logcat.txt" | tail -12 | cut -c1-220
+      adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; adb shell input keyevent KEYCODE_HOME
+      sleep 30
+      once "$@" && return
+    done
   fi
   echo "FAILED: $1"; FAILED=1
 }

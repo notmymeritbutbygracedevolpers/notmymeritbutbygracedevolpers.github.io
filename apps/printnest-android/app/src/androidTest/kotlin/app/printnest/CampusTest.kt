@@ -55,12 +55,12 @@ class CampusTest {
         walk.tap("Campus Print")
         walk.tap("Printing  1")
         walk.wait("It is ready")
+        // A quick finger does not wait for the internet. The page shows both changes at once, and the desk gets them one after the other.
         walk.tap("Paid in cash")
-        app.waitUntil(30_000) { "j1 paid true cash" in state() }
         walk.tap("It is ready")
-        app.waitUntil(30_000) { "j1 status finished" in state() }
         walk.tap("Ready  1")
         walk.wait("Handed over")
+        app.waitUntil(120_000) { state().let { "j1 paid true cash" in it && "j1 status finished" in it } }
         walk.shot("04-order-ready")
         walk.press("Sign out")
         walk.tap("Sign out")

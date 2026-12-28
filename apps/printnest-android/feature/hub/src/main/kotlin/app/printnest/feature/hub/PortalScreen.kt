@@ -96,6 +96,7 @@ import app.printnest.core.ui.Pill
 import app.printnest.core.ui.StateView
 import app.printnest.core.ui.ToolRow
 import app.printnest.core.ui.TopBar
+import app.printnest.core.ui.Turns
 import app.printnest.core.ui.troubleOf
 import app.printnest.hub.data.HubPrefs
 import app.printnest.hub.data.Login
@@ -140,8 +141,12 @@ data class PortalState(
     /** A login that was typed and that the page has accepted. The user is asked whether to keep it. */
     val typed: Login? = null, val filled: Boolean = false,
     /** Policies that stand on the page right now. */
-    val found: List<Found> = emptyList(), val file: Fetched? = null,
-)
+    val found: List<Found> = emptyList(),
+    /** What the portal has given out. The next one is shown when the sheet of the one before it is closed. */
+    val files: List<Fetched> = emptyList(),
+) {
+    val file: Fetched? get() = files.firstOrNull()
+}
 
 /** Everything that happens around the page of a portal. The page itself is used only by the user. */
 @HiltViewModel
@@ -254,14 +259,16 @@ class PortalViewModel @Inject constructor(
         viewModelScope.launch { web.ask(PageFiles.WATCH) }
     }
 
-    private fun doing(block: suspend () -> Unit) {
-        if (_state.value.busy) return
-        _state.update { it.copy(busy = true, error = null) }
-        viewModelScope.launch {
-            val error = troubleOf(block)
-            _state.update { it.copy(busy = false, error = error) }
-        }
+    private val turns = Turns(viewModelScope) { busy -> _state.update { it.copy(busy = busy) } }
+
+    /** One thing after the other, so that two policies can be downloaded in quick succession. */
+    private fun doing(name: String = "", block: suspend () -> Unit) {
+        _state.update { it.copy(error = null) }
+        turns.add(name) { troubleOf(block)?.let { error -> _state.update { it.copy(error = error) } } }
     }
+
+    /** An impatient second tap on a download brings the same policy again. It is shown once. */
+    private fun show(new: Fetched) = _state.update { s -> if (new.contract != null && s.files.any { it.contract?.id == new.contract.id }) s else s.copy(files = s.files + new) }
 
     /** Fetches a file that the portal gives out, reads it, and tells that it is ready to print. */
     fun fetch(web: WebView, address: String, agent: String, disposition: String, mime: String) = doing {
@@ -300,7 +307,7 @@ class PortalViewModel @Inject constructor(
 
     private suspend fun take(file: File) {
         val list = if (file.extension.lowercase() in LISTS) withContext(Dispatchers.IO) { ListFile.read(context, Uri.fromFile(file)) } else emptyList()
-        if (list.isNotEmpty()) return _state.update { it.copy(file = Fetched(title = file.name, found = list)) }
+        if (list.isNotEmpty()) return show(Fetched(title = file.name, found = list))
         when (val result = importer.import(listOf(Uri.fromFile(file)))) {
             is ImportResult.Ready -> {
                 val document = result.document
@@ -308,7 +315,7 @@ class PortalViewModel @Inject constructor(
                 val policy = desk.policy(document.id)
                 val contract = policy?.let { policies.note(it, document.id) }
                 if (policy != null) arrivals.tell(document, policy)
-                _state.update { it.copy(file = Fetched(document.id, document.title, contract)) }
+                show(Fetched(document.id, document.title, contract))
             }
             is ImportResult.Failed -> throw PrintException(result.error)
             is ImportResult.Locked -> _state.update { it.copy(ready = result.folderId) }
@@ -317,7 +324,7 @@ class PortalViewModel @Inject constructor(
     }
 
     /** Puts the page on paper as it is. */
-    fun capture(web: WebView) = doing {
+    fun capture(web: WebView) = doing("capture") {
         val paper = UsualPaper.here()
         val document = documents.create(web.title?.ifBlank { null } ?: "Web page", DocumentKind.WEB) { out ->
             withContext(Dispatchers.Main) { WebPdf.write(web, WebPageSetup(paper.widthMm, paper.heightMm, MARGIN, MARGIN, MARGIN, MARGIN), out) }
@@ -328,7 +335,7 @@ class PortalViewModel @Inject constructor(
 
     fun seen() = _state.update { it.copy(ready = null) }
     fun read() = _state.update { it.copy(error = null) }
-    fun closed() = _state.update { it.copy(file = null) }
+    fun closed() = _state.update { it.copy(files = it.files.drop(1)) }
 
     private companion object {
         const val LOOK_MS = 700L

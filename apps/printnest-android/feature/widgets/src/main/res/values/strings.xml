@@ -5,6 +5,7 @@
     <string name="widget_tools">Quick tools</string>
     <string name="widget_tools_about">Scan, magnifier, photo page, card copies and more in one row</string>
     <string name="widget_newest">Newest papers</string>
+    <string name="widget_newest_short">Newest</string>
     <string name="widget_newest_about">The last documents, with buttons to print and to send</string>
     <string name="widget_pdf">PDF</string>
     <string name="widget_photos">Photos</string>
@@ -17,7 +18,7 @@
     <string name="widget_funeral">Funeral</string>
     <string name="widget_pdf_tools">PDF tools</string>
     <string name="widget_web">Web</string>
-    <string name="widget_no_printer">No printer yet. Tap to add one</string>
+    <string name="widget_no_printer">Tap to add a printer</string>
     <string name="widget_ready_to_print">Tap to print</string>
     <string name="widget_printing">%1$s: %2$s</string>
     <string name="widget_nothing_new">Documents that you open or download show up here.</string>

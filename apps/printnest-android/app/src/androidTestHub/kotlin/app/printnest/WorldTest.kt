@@ -75,17 +75,29 @@ class WorldTest {
     private fun tapOnPage(text: String) {
         val find = "var e = [].filter.call(document.querySelectorAll('a,button'), function (x) { return x.textContent.trim() === '$text'; })[0];"
         waitOnPage("'$text'", "(function () { $find if (!e) return ''; e.scrollIntoView(false); return 'there'; })()")
-        Thread.sleep(700)
-        val (x, y) = waitOnPage("'$text'", "(function () { $find var r = e.getBoundingClientRect(); return [r.left + r.width / 2 + window.pageXOffset, r.top + r.height / 2 + window.pageYOffset].join(' '); })()").split(' ').map { it.toFloat() }
-        val (left, top) = app.runOnUiThread {
-            checkNotNull(page()).run {
-                val corner = IntArray(2).also(::getLocationOnScreen)
-                // Pages ask for other widths than that of the phone, and engines count them in different ways. The view knows how large it draws the page.
-                @Suppress("DEPRECATION") val large = scale
-                corner[0] + x * large - scrollX to corner[1] + y * large - scrollY
+        var seen = ""
+        repeat(6) {
+            Thread.sleep(700)
+            val (x, y) = waitOnPage("'$text'", "(function () { $find var r = e.getBoundingClientRect(); return [r.left + r.width / 2 + window.pageXOffset, r.top + r.height / 2 + window.pageYOffset].join(' '); })()").split(' ').map { it.toFloat() }
+            val spot = app.runOnUiThread {
+                checkNotNull(page()).run {
+                    val corner = IntArray(2).also(::getLocationOnScreen)
+                    // Pages ask for other widths than that of the phone, and engines count them in different ways. The view knows how large it draws the page.
+                    @Suppress("DEPRECATION") val large = scale
+                    val (left, top) = x * large - scrollX to y * large - scrollY
+                    seen = "at $left, $top in a view of $width x $height, scrolled to $scrollX, $scrollY, drawn $large times as large"
+                    val (across, down) = (left > EDGE && left < width - EDGE) to (top > EDGE && top < height - EDGE)
+                    // A page that is wider than the phone counts more as visible than there is to be seen. A finger would go on scrolling.
+                    if (!across || !down) scrollBy(if (across) 0 else (left - width / 2).toInt(), if (down) 0 else (top - height / 2).toInt())
+                    if (across && down) corner[0] + left to corner[1] + top else null
+                }
+            }
+            if (spot != null) {
+                walk.device.click(spot.first.toInt(), spot.second.toInt())
+                return
             }
         }
-        walk.device.click(left.toInt(), top.toInt())
+        error("'$text' does not come into the visible part of the page. It is $seen")
     }
 
     /** Signing in once, taking over the list of renewals, fetching a policy, and coming back without typing anything. */
@@ -220,6 +232,7 @@ class WorldTest {
 
     private companion object {
         const val WORLD = "https://$HOST:9443"
+        const val EDGE = 12
 
         /** The same key stands in the script that the test of core/hub has written. */
         const val KEY = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ"

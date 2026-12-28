@@ -23,6 +23,7 @@
     <string name="board_day_left">day left</string>
     <string name="board_last_day">last day</string>
     <string name="board_this_week">%1$d in the next 7 days</string>
+    <string name="board_this_week_short">%1$d within 7 days</string>
     <string name="board_days_ago">days ago</string>
     <string name="board_day_ago">day ago</string>
     <string name="board_no_renewals">All is in time. Printed policies show up here with their next renewal.</string>
@@ -38,7 +39,7 @@
     <string name="board_one_open">1 open</string>
     <string name="board_day_short">%1$d d</string>
     <string name="board_clients">Clients</string>
-    <string name="board_policy_pdf">Policy PDF</string>
+    <string name="board_policy_pdf">Policy</string>
     <string name="board_scan">Scan</string>
     <string name="board_card_copies">Cards</string>
     <string name="board_sample_month">Four in the next 7 days</string>

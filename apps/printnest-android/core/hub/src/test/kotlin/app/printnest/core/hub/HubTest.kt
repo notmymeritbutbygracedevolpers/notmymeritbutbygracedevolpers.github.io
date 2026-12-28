@@ -114,6 +114,19 @@ class HubTest {
         assertEquals("Ended 8 days ago", Renewals.words(all[0], today))
     }
 
+    /** Rows are narrow and cut off at their end. The vehicle and the amount have to be seen in every case. */
+    @Test
+    fun aRowSaysTheMostImportantFirst() {
+        for ((full, spoken) in mapOf(
+            "National Insurance" to "National", "NATIONAL INSURANCE COMPANY LIMITED" to "NATIONAL", "The New India Assurance Co. Ltd." to "New India", "New India Assurance" to "New India", "Star Health and Allied Insurance Co Ltd" to "Star Health", "Star Health" to "Star Health",
+            "United India Insurance" to "United India", "HDFC ERGO General Insurance" to "HDFC ERGO", "Life Insurance Corporation of India" to "LIC", "LIC" to "LIC", "Insurance" to "Insurance", "" to "",
+        )) assertEquals(full, spoken, Renewals.spoken(full))
+        val car = contract("a", vehicle = "KL-99-J-1234", type = "Car").copy(insurer = "National Insurance", amount = 845000)
+        assertEquals(listOf("KL-99-J-1234", "\u20B98,450", "National"), Renewals.facts(car))
+        assertEquals("without a name the vehicle is the title already", listOf("\u20B98,450", "National"), Renewals.facts(car.copy(name = "")))
+        assertEquals(listOf("Health", "Star Health"), Renewals.facts(contract("b", type = "Health").copy(insurer = "Star Health")))
+    }
+
     @Test
     fun theSamePolicyIsKeptOnceAndClosesTheOldOne() {
         val old = contract("old", vehicle = "KL-99-J-2662", end = Day(2026, 12, 29), type = "Car", number = "111122223333")

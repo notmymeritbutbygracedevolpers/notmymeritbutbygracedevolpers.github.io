@@ -39,6 +39,7 @@ import app.printnest.core.policy.Policy
 import app.printnest.core.policy.PolicyKind
 import app.printnest.core.policy.Tongue
 import app.printnest.core.ui.Mishaps
+import app.printnest.core.ui.Turns
 import app.printnest.core.ui.troubleOf
 import app.printnest.hub.data.HubFiles
 import app.printnest.hub.data.HubPrefs
@@ -119,14 +120,12 @@ class HubViewModel @Inject constructor(
     fun seen() = _work.update { it.copy(document = null, design = null, open = null) }
     fun read() = _work.update { it.copy(error = null, said = "") }
 
-    /** One thing at a time. What goes wrong is said on the page. */
-    private fun doing(block: suspend () -> Unit) {
-        if (_work.value.busy) return
-        _work.update { it.copy(busy = true, error = null, said = "") }
-        viewModelScope.launch {
-            val error = troubleOf(block)
-            _work.update { it.copy(busy = false, error = error) }
-        }
+    private val turns = Turns(viewModelScope) { busy -> _work.update { it.copy(busy = busy) } }
+
+    /** One thing after the other. What goes wrong is said on the page. What makes no sense twice has a [name], so that two quick taps do it once. */
+    private fun doing(name: String = "", block: suspend () -> Unit) {
+        _work.update { it.copy(error = null, said = "") }
+        turns.add(name) { troubleOf(block)?.let { error -> _work.update { it.copy(error = error) } } }
     }
 
     /** Whether PrintNest is on this phone as well, with things that can be taken over. */
@@ -135,7 +134,7 @@ class HubViewModel @Inject constructor(
     fun askPrintNest(): Intent = handover.question()
 
     /** Brings over what was set up in PrintNest. The hub starts anew afterwards. */
-    fun takeOver(file: Uri, name: String) = doing {
+    fun takeOver(file: Uri, name: String) = doing("take over") {
         prefs.change { it.copy(name = name.trim().ifEmpty { it.name }, welcomed = true) }
         handover.unpack(context.contentResolver.openInputStream(file) ?: throw IOException("The other app has given nothing"))
         handover.restart()
@@ -179,7 +178,7 @@ class HubViewModel @Inject constructor(
     val contactsAllowed: Boolean get() = book.allowed
 
     /** Makes a client of a contact, with all of the numbers and with the photo. */
-    fun fromContact(name: String, number: String, onMade: (String) -> Unit) = doing {
+    fun fromContact(name: String, number: String, onMade: (String) -> Unit) = doing("contact") {
         val person = book.people().firstOrNull { p -> p.name == name && p.numbers.any { ContactMatcher.ten(it) == ContactMatcher.ten(number) } }
         val key = book.key(number)
         val photo = files.contactPhoto(key)?.let { files.keep(it) }.orEmpty()
@@ -189,7 +188,7 @@ class HubViewModel @Inject constructor(
     }
 
     /** Takes the photo from the contacts of the phone. */
-    fun photoFromContacts(client: Client) = doing {
+    fun photoFromContacts(client: Client) = doing("photo of a contact") {
         val key = client.contact.ifEmpty { client.phones.firstNotNullOfOrNull { n -> book.key(n).ifEmpty { null } }.orEmpty() }
         val picture = files.contactPhoto(key)
         if (picture == null) throw PrintException(PrintError.ScannerProblem("There is no photo of this person in your contacts.", "Take a picture, or choose one from your photos."))
@@ -204,17 +203,19 @@ class HubViewModel @Inject constructor(
 
     /** The photo is one of the papers as well. So it can be printed, and it goes to the computer like all others. */
     private suspend fun setPhoto(client: Client, name: String) {
-        val old = hub.value?.papers.orEmpty().filter { it.client == client.id && client.photo.isNotEmpty() && it.file == client.photo }
+        // Something else about the client may have been changed while the picture was on its way.
+        val now = hub.value?.client(client.id) ?: client
+        val old = hub.value?.papers.orEmpty().filter { it.client == now.id && now.photo.isNotEmpty() && it.file == now.photo }
         store.remove(old)
         old.forEach { sync.bin(it) }
-        files.delete(client.photo)
-        store.save(client.copy(photo = name), Paper(newId(), client.id, PaperKind.PHOTO, name))
+        files.delete(now.photo)
+        store.save(now.copy(photo = name, contact = now.contact.ifEmpty { client.contact }), Paper(newId(), now.id, PaperKind.PHOTO, name))
     }
 
     private suspend fun bring(brought: Brought): List<String> = brought.uris.map { files.keep(it) } + listOfNotNull(brought.picture?.let { files.keep(it) }) + brought.files.map { files.keep(Uri.fromFile(it)) }
 
     /** The entry of the phone's contacts, or a new one that is filled in already. */
-    fun openContact(client: Client) = doing {
+    fun openContact(client: Client) = doing("open contact") {
         val key = client.contact.ifEmpty { client.phones.firstNotNullOfOrNull { n -> book.key(n).ifEmpty { null } }.orEmpty() }
         val place = if (book.allowed) files.contact(key) else null
         val intent = if (place != null) Intent(Intent.ACTION_VIEW, place) else Intent(ContactsContract.Intents.Insert.ACTION, ContactsContract.RawContacts.CONTENT_URI).setType(ContactsContract.RawContacts.CONTENT_TYPE)
@@ -244,7 +245,7 @@ class HubViewModel @Inject constructor(
     private fun other(kind: PaperKind): PaperKind = when (kind) { PaperKind.RC_FRONT -> PaperKind.RC_BACK; PaperKind.AADHAAR_FRONT -> PaperKind.AADHAAR_BACK; else -> kind }
 
     /** Puts papers into a layout. It opens in the editor and stays with the client. */
-    fun layout(client: Client, papers: List<Paper>, choice: LayoutChoice) = doing {
+    fun layout(client: Client, papers: List<Paper>, choice: LayoutChoice) = doing("layout") {
         val here = papers.filter { sync.fetch(it) }.mapNotNull { p -> files.file(p.file)?.takeIf { it.extension != "pdf" }?.let { p to it } }
         val made = designs.newId()
         val named = here.map { (paper, file) -> paper.kind.label to designs.addPhoto(made, file) }
@@ -258,7 +259,7 @@ class HubViewModel @Inject constructor(
     fun openLayout(design: String) = _work.update { it.copy(design = design) }
 
     /** Opens a paper in the usual preview, where it can be printed, read and sent. */
-    fun printPapers(papers: List<Paper>) = doing {
+    fun printPapers(papers: List<Paper>) = doing("print") {
         val here = papers.filter { sync.fetch(it) }.mapNotNull { files.file(it.file) }
         if (here.isEmpty()) throw PrintException(PrintError.FileGone)
         val ids = here.map { f ->
@@ -293,7 +294,7 @@ class HubViewModel @Inject constructor(
     suspend fun takeOver(news: List<Found>, source: Source): Taken = policies.takeOver(news.map { it.contract(newId(), System.currentTimeMillis(), source) }, source)
 
     /** Reads the page of a portal, and gives back what stands there. */
-    fun readPage(read: suspend () -> List<Found>, onRead: (List<Found>) -> Unit) = doing { onRead(read()) }
+    fun readPage(read: suspend () -> List<Found>, onRead: (List<Found>) -> Unit) = doing("read") { onRead(read()) }
 
     fun mark(contract: Contract, stage: Stage) = save(contract.copy(stage = stage, told = if (stage == Stage.TOLD) today() else contract.told))
 
@@ -340,7 +341,7 @@ class HubViewModel @Inject constructor(
     }
 
     /** Draws pages of a book and opens them in the usual preview. */
-    fun printBook(book: Book, months: List<Months>, year: Boolean = false, empty: Boolean = false) = doing {
+    fun printBook(book: Book, months: List<Months>, year: Boolean = false, empty: Boolean = false) = doing("print") {
         val state = store.open()
         val faces = Typefaces.of(context)
         val pen = android.graphics.Paint().apply { textSize = MEASURE }

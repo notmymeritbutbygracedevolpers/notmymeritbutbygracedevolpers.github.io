@@ -36,6 +36,19 @@ object Renewals {
         else -> if (n > 0) "$n days left" else "Ended ${-n} days ago"
     }
 
+    /** The name of an insurer as people say it: "National" for "National Insurance Company Limited". */
+    fun spoken(insurer: String): String {
+        val name = insurer.trim()
+        if (LIC.containsMatchIn(name)) return "LIC"
+        return name.replace(COMPANY, "").removePrefix("The ").trim().ifEmpty { name }
+    }
+
+    /** What counts about a policy, for one line below its name. The end of a line may be cut off, so the vehicle or the kind comes first, then the amount. */
+    fun facts(contract: Contract): List<String> = listOf(contract.about.takeIf { contract.name.isNotBlank() }.orEmpty(), if (contract.amount > 0) Money.rupees(contract.amount) else "", spoken(contract.insurer)).filter { it.isNotBlank() }.distinct()
+
+    private val LIC = Regex("(?i)^(the )?(lic\\b|life insurance corporation)")
+    private val COMPANY = Regex("(?i)\\s+(and allied\\s+|general\\s+)?(insurance|assurance)\\b.*$")
+
     fun of(policy: Policy, id: String, now: Long, paper: String = "", source: Source = Source.POLICY): Contract = Contract(
         id, name = policy.name, phone = policy.mobile.takeIf { !policy.mobileHidden }.orEmpty(), insurer = policy.insurer, type = policy.type, vehicle = policy.vehicle, number = policy.number, amount = (Money.read(policy.amount) ?: 0), start = policy.start, end = policy.expiry, paper = paper, source = source, changed = now,
     )

@@ -153,12 +153,12 @@ private fun Orders(state: CampusState, viewModel: CampusViewModel, modifier: Mod
                 Text(stringResource(R.string.campus_nothing_here_at_moment), style = MaterialTheme.typography.titleMedium)
             }
         }
-        items(shown, key = { it.id }) { Order(it, step, state.busy, viewModel) }
+        items(shown, key = { it.id }) { Order(it, step, state.fetching, viewModel) }
     }
 }
 
 @Composable
-private fun Order(job: CampusJob, step: CampusStep, busy: Boolean, viewModel: CampusViewModel) = Panel(padding = 14.dp) {
+private fun Order(job: CampusJob, step: CampusStep, fetching: Boolean, viewModel: CampusViewModel) = Panel(padding = 14.dp) {
     val context = LocalContext.current
     val tiles = LocalExtras.current.tiles
     val (container, content) = tiles[step.ordinal % tiles.size]
@@ -185,15 +185,15 @@ private fun Order(job: CampusJob, step: CampusStep, busy: Boolean, viewModel: Ca
     }
     if (job.note.isNotBlank()) Note(job.note, icon = Ui.drawable.ic_edit_note)
     ToolRow {
-        if (job.files.isNotEmpty()) Pill(if (step == CampusStep.WAITING) stringResource(R.string.campus_print) else stringResource(R.string.campus_print_again), step == CampusStep.WAITING, enabled = !busy, icon = Ui.drawable.ic_print) { viewModel.print(job) }
+        if (job.files.isNotEmpty()) Pill(if (step == CampusStep.WAITING) stringResource(R.string.campus_print) else stringResource(R.string.campus_print_again), step == CampusStep.WAITING, enabled = !fetching, icon = Ui.drawable.ic_print) { viewModel.print(job) }
         when (step) {
-            CampusStep.WAITING, CampusStep.PRINTING -> Pill(stringResource(R.string.campus_ready_2), false, enabled = !busy, icon = Ui.drawable.ic_check) { viewModel.mark(job, CampusStep.READY) }
-            CampusStep.READY -> Pill(stringResource(R.string.campus_handed_over), false, enabled = !busy, icon = Ui.drawable.ic_task_alt) { viewModel.mark(job, CampusStep.DONE) }
+            CampusStep.WAITING, CampusStep.PRINTING -> Pill(stringResource(R.string.campus_ready_2), false, icon = Ui.drawable.ic_check) { viewModel.mark(job, CampusStep.READY) }
+            CampusStep.READY -> Pill(stringResource(R.string.campus_handed_over), false, icon = Ui.drawable.ic_task_alt) { viewModel.mark(job, CampusStep.DONE) }
             CampusStep.DONE -> Unit
         }
         if (!job.paid && job.price > 0) {
-            Pill(stringResource(R.string.campus_paid_cash), false, enabled = !busy, icon = Ui.drawable.ic_payments) { viewModel.paid(job, "cash") }
-            Pill(stringResource(R.string.campus_paid_by_upi), false, enabled = !busy, icon = Ui.drawable.ic_qr_code_2) { viewModel.paid(job, "upi") }
+            Pill(stringResource(R.string.campus_paid_cash), false, icon = Ui.drawable.ic_payments) { viewModel.paid(job, "cash") }
+            Pill(stringResource(R.string.campus_paid_by_upi), false, icon = Ui.drawable.ic_qr_code_2) { viewModel.paid(job, "upi") }
         }
     }
 }
