@@ -460,3 +460,29 @@ table.pat td:last-child{min-width:180px}
 .exam-chip.today{background:var(--grad);color:#fff;border-color:transparent}
 .exam-chip.today b,.exam-chip.today span,.exam-chip.today em{color:#fff}
 .exam-chip.done{opacity:.55}
+
+/* ---------- model exam: plan chooser + teacher's questions */
+.plan-card h3{display:flex;align-items:center;gap:.4rem}
+.plan-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.plan-opt{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card2);color:var(--ink);cursor:pointer;font:inherit}
+.plan-opt b{font-size:.95rem}
+.plan-opt span{font-size:.8rem;color:var(--muted);line-height:1.4}
+.plan-opt.on{border-color:var(--brand);background:var(--brand-soft)}
+.plan-opt.on b{color:var(--brand)}
+.plan-date{margin-top:12px;align-items:center;gap:10px}
+.plan-date label{font-size:.88rem}
+.plan-date input{width:auto;min-height:44px}
+.plan-date .tiny{flex:1 1 220px}
+.tile.hl{border:2px solid var(--brand);background:var(--brand-soft)}
+.tq{border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.tq.done{opacity:.72}
+.tq .chk{margin:0;padding:4px 0;border:0;background:none}
+.tq-meta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px;align-items:center}
+.tq-links{gap:6px;margin-top:6px;align-items:center}
+.tq .seclink{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:.8rem}
+.tq-more{margin-top:6px}
+.tq-more summary{cursor:pointer;font-weight:700;font-size:.84rem;color:var(--brand);display:flex;align-items:center;gap:.35rem;min-height:32px}
+.tq-ans p{background:var(--card2);border-left:3px solid var(--brand);padding:8px 10px;border-radius:8px}
+.chip.hot{background:#FEE2E2;color:#991B1B;border-color:transparent}
+[data-theme=dark] .chip.hot{background:#4C1D1D;color:#FCA5A5}
+.tq-links .chip{white-space:normal;border-radius:12px}

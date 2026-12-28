@@ -61,6 +61,9 @@
       C.plan.sort((a, b) => a.date < b.date ? -1 : 1);
     } catch (e) { console.warn('updates.js skipped', e); }
   })(window.UPDATES);
+  /* data/model.js – revision (model) exam timetable + teacher's important questions; data/planner.js – date-adjustable plan */
+  const M = window.MODEL || { exams: [], tq: [], nr: [] }; const TQ = {}; (M.tq || []).forEach(x => { TQ[x.id] = x; });
+  C.planOrig = C.plan.slice();
   // memory tricks may be stored as {title,x} or as plain text – normalise both
   Object.values(A).forEach(x => { if (x && typeof x.mnemonic === 'string') x.mnemonic = { title: 'Memory trick', x: x.mnemonic }; });
   const KEY = 'vii-prep-v2';
@@ -151,6 +154,20 @@
   const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
   const fmt = (s, o) => parse(s).toLocaleDateString('en-IN', o || { weekday: 'short', day: 'numeric', month: 'short' });
   const examDate = () => S.exam || C.exam;
+  const PLAN_MIN = '2026-12-12', PLAN_MAX = '2027-01-17';
+  function planCfg() {
+    if (!S.planCfg || !/^\d{4}-\d\d-\d\d$/.test(S.planCfg.start || '')) { let st = today(); if (st < PLAN_MIN) st = PLAN_MIN; S.planCfg = { mode: 'model', start: st }; sset(KEY, JSON.stringify(S)); }
+    return S.planCfg;
+  }
+  function rebuildPlan() {
+    if (!window.PLANNER) return;
+    try { const r = window.PLANNER.build(C, M, planCfg()); C.plan = r.plan; C.phaseNames = r.phases; C.planExtra = r.extra; } catch (e) { console.warn('planner', e); C.plan = C.planOrig; }
+  }
+  rebuildPlan();
+  const PHASE_DEF = { 1: 'Learn everything once', 2: 'Write answers from memory', 3: 'Mocks & final revision' };
+  const phaseName = p => (C.phaseNames || PHASE_DEF)[p] || PHASE_DEF[p];
+  const TQCAT = { SA: 'Short answer', VSA: 'Very short answer', LA: 'Long / short answer' };
+  const meNext = () => (M.exams || []).find(e => e.date >= today());
   const T = id => { if (!id) return null; const s = id.split('-')[0]; return C.subjects[s] && C.subjects[s].topics[id]; };
   const subjOf = id => id.split('-')[0];
   const isStat = id => (C.statTopics || []).includes(id);
@@ -298,6 +315,11 @@
       if (levelCards(tids).length) items.push(!!S.checks['f:' + k]);
       if (levelMCQs(tids).length) items.push(quizDone('L' + k, levelMCQs(tids).length));
       practiceQs(tids).forEach((q, i) => items.push(!!S.checks['p:' + k + ':' + i]));
+      (day.tq || []).forEach(id => items.push(!!S.checks['tq:' + id]));
+    } else if (day.kind === 'mexam') {
+      items.push(!!S.checks[`d:${k}:am`]); items.push(!!S.checks[`d:${k}:main`]); if (day.next) items.push(!!S.checks[`d:${k}:pm`]);
+    } else if (day.kind === 'tqrev') {
+      items.push(!!S.checks[`d:${k}:sa`]); items.push(!!S.checks[`d:${k}:vsa`]);
     } else if (day.kind === 'answer') {
       day.blocks.forEach((b, bi) => { b.essays.forEach((q, i) => items.push(!!S.checks[`w:${k}:${bi}:e${i}`])); b.notes.forEach((q, i) => items.push(!!S.checks[`w:${k}:${bi}:n${i}`])); if (b.extra) items.push(!!S.checks[`w:${k}:${bi}:x`]); });
       if (levelMCQs(tids).length) items.push(quizDone('L' + k, Math.min(15, levelMCQs(tids).length)));
@@ -361,23 +383,71 @@
     const r = (size - stroke) / 2, c = 2 * Math.PI * r, off = c * (1 - p / 100);
     return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="rgba(255,255,255,.25)" stroke-width="${stroke}" fill="none"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="${col || '#fff'}" stroke-width="${stroke}" fill="none" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}"/></svg>`;
   }
+  /* ------------------------------------------------------------------ MODEL EXAM: teacher's questions, plan chooser, timetable */
+  function tqItem(x) {
+    if (!x) return '';
+    const on = !!S.checks['tq:' + x.id], main = x.tids.find(t => A[t]) || x.tids[0], ex = (M.exams || []).find(e => e.subj === x.s);
+    const asked = x.n ? `<span class="chip ${x.n >= 5 ? 'hot' : 'ok'}" title="Past-paper questions on this same point, counted across all collected papers">${x.n}× in past papers</span>` : `<span class="chip">Not in past papers</span>`;
+    const secs = Object.entries(x.sec || {}).flatMap(([tid, is]) => A[tid] ? is.filter(i => A[tid].sections[i]).map(i => `<a href="#/topic/${tid}/ans/${i}">→ §${i + 1} ${esc(shortName(A[tid].sections[i].h).slice(0, 42))}</a>`) : []).join(' ');
+    const topics = x.tids.filter(T).map(tid => `<a class="chip br" href="#/topic/${tid}">${esc(shortName(T(tid).name).slice(0, 36))}</a>`).join('');
+    const pyq = (x.pyq || []).length ? `<details class="tq-more"><summary>${ic('file')} How it was asked in past papers</summary>${x.pyq.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${esc(CSH[q.cat] || q.cat)} · ${esc((q.src || []).join(' · '))}</div></div>`).join('')}</details>` : '';
+    const ans = x.a ? `<details class="tq-more tq-ans"><summary>${ic('bulb')} Quick answer (write this in 2–3 lines)</summary><p class="small" style="margin:6px 0 2px">${esc(x.a)}</p></details>` : '';
+    const full = A[main] ? `<button class="btn sm pri" data-act="open-q-ans" data-tid="${main}" data-q="${esc(x.q)}" data-cat="${esc("Teacher's question · " + TQCAT[x.cat])}" data-src="${esc('Revision exam' + (ex ? ' · ' + fmt(ex.date) : ''))}">${ic('book')} Full answer</button>` : '';
+    return `<div class="tq ${on ? 'done' : ''}"><label class="chk ${on ? 'done' : ''}"><input type="checkbox" data-key="tq:${x.id}" data-xp="${x.cat === 'VSA' ? 3 : 6}" ${on ? 'checked' : ''}><span class="tx"><b>${esc(x.q)}</b></span></label>
+      <div class="tq-meta">${subjChip(x.s)}<span class="chip">${esc(TQCAT[x.cat])}</span>${asked}</div>${ans}<div class="row tq-links">${full}${topics}</div>${secs ? `<div class="seclink">${secs}</div>` : ''}${pyq}</div>`;
+  }
+  function tqProgress(s) { const l = (M.tq || []).filter(x => !s || x.s === s); return { done: l.filter(x => S.checks['tq:' + x.id]).length, total: l.length }; }
+  function examChip(e, t0) { const dl = diffDays(t0, e.date); const st = dl < 0 ? 'done' : dl === 0 ? 'today' : ''; return `<div class="exam-chip ${st}"><b>${parse(e.date).getDate()}</b><span>${esc(fmt(e.date, { weekday: 'short' }) + ' · ' + fmt(e.date, { month: 'short' }))}</span><i>${esc(e.short || e.subj)}</i><em>${dl < 0 ? 'Done' : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : 'in ' + dl + ' d'}</em></div>`; }
+  function examsCard() {
+    const t0 = today(); let h = `<div class="card soft exams-card">`;
+    if ((M.exams || []).length) h += `<h3>${ic('edit')} Revision (model) exam · ${esc(M.time || '1–3 PM')} · all units</h3><div class="exrow">${M.exams.map(e => examChip(e, t0)).join('')}</div><a class="small" href="#/model/CHN" style="display:inline-block;margin-top:8px">Teacher's questions for these papers →</a>`;
+    if (Array.isArray(C.exams) && C.exams.length) h += `<h3 style="margin-top:14px">${ic('clock')} University exam · FN 10 AM – 1 PM</h3><div class="exrow">${C.exams.map(e => examChip(e, t0)).join('')}</div>`;
+    return h + `${window.VIIApp ? '<p class="tiny muted" style="margin:8px 0 0">Home-screen widgets: long-press your home screen → Widgets → VII Sem Prep.</p>' : ''}</div>`;
+  }
+  function planCard() {
+    const c = planCfg(), first = C.plan[0], last = C.plan[C.plan.length - 1];
+    const opts = [['model', 'Option 1 · Model exam first', "Teacher's questions for the 4–6 Jan revision exam first (CHN II, OBG + top NR topics), then the rest of the syllabus, 3 mocks and the university exams."],
+      ['full', 'Option 2 · Original full plan', 'Your original plan: the whole syllabus in the same topic order, re-timed from your start date. The model-exam days stay free for the exam.']];
+    return `<div class="card plan-card"><div class="row between"><h3 style="margin:0">${ic('target')} Choose your plan</h3><a class="small" href="#/sprint">See every day →</a></div>
+      <div class="plan-opts" role="radiogroup" aria-label="Study plan">${opts.map(([m, t, d]) => `<button class="plan-opt ${c.mode === m ? 'on' : ''}" role="radio" aria-checked="${c.mode === m}" data-act="plan-mode" data-mode="${m}"><b>${c.mode === m ? '✓ ' : ''}${t}</b><span>${d}</span></button>`).join('')}</div>
+      <div class="row plan-date"><label for="plan-start"><b>I'm starting on</b></label><input type="date" id="plan-start" min="${PLAN_MIN}" max="${PLAN_MAX}" value="${esc(c.start)}"><span class="tiny muted">${C.plan.length} levels · ${fmt(first.date)} → ${fmt(last.date)}. Change the date any time – the days re-plan themselves; ticked topics stay ticked.</span></div></div>`;
+  }
+  function vModel(s) {
+    s = ['CHN', 'OBG', 'NR'].includes(s) ? s : 'CHN';
+    const ex = (M.exams || []).find(e => e.subj === s), list = (M.tq || []).filter(x => x.s === s), pr = tqProgress(s), all = tqProgress();
+    let h = `<div class="card"><h1>${ic('edit')} Revision (model) exam</h1><p class="small muted" style="margin-top:0">${esc(M.note || '')}. Your teachers said these questions will come – learn them first. Each one is linked to its answer in the app and to the same question in past university papers.</p>
+      <div class="exrow">${(M.exams || []).map(e => examChip(e, today())).join('')}</div><div class="row between" style="margin-top:10px"><span class="small"><b>${all.done}/${all.total}</b> teacher's questions prepared</span><span class="small muted">${esc(M.time || '')} · all units</span></div><div class="bar" style="margin-top:6px"><i style="width:${all.total ? Math.round(all.done / all.total * 100) : 0}%"></i></div></div>`;
+    h += `<div class="seg" role="tablist">${['CHN', 'OBG', 'NR'].map(x => `<button role="tab" aria-selected="${x === s}" data-go="#/model/${x}">${SHORT[x]}${(M.tq || []).some(q => q.s === x) ? ` · ${tqProgress(x).done}/${tqProgress(x).total}` : ''}</button>`).join('')}</div>`;
+    if (ex) h += `<p class="small" style="margin:10px 2px">${subjChip(s)} <b>${esc(ex.name)}</b> · ${esc(ex.code)} · ${fmt(ex.date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${esc(M.time || '')}</p>`;
+    if (!list.length) {
+      h += `<div class="notice">${ic('bulb')} No teacher's list for ${esc(SHORT[s])} yet. Until you get one, these are the topics asked most often in past ${esc(SHORT[s])} papers – learn them in this order.</div>`;
+      h += (M.nr || []).filter(T).map(id => tcard(id, true)).join('');
+      return h;
+    }
+    h += `<div class="row between" style="margin:6px 2px"><span class="small"><b>${pr.done}/${pr.total}</b> prepared</span><span class="tiny muted">Tick a question when you can write it without looking</span></div>`;
+    ['LA', 'SA', 'VSA'].forEach(c => {
+      const qs = list.filter(x => x.cat === c); if (!qs.length) return;
+      h += `<div class="sec-title"><h2>${esc(TQCAT[c])}s · ${qs.length}</h2><span class="small muted">${qs.filter(x => x.n).length} asked before in past papers</span></div>` + qs.map(tqItem).join('');
+    });
+    return h;
+  }
   function vHome() {
     const o = overall(), left = Math.max(0, diffDays(today(), examDate())), li = currentLevel(), day = C.plan[li];
     const lp = Math.round(levelPct(day) * 100), rk = rank();
     const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     let h = `<section class="hero"><div class="hero-grid"><div class="ring">${ringSvg(o.pct, 128, 11)}<div class="val"><div><b>${o.pct}%</b><br><span>Prepared</span></div></div></div>
-      <div style="flex:1;min-width:210px"><div class="hi">${hi}! 👋</div><h1>Your revision vitals — ${left} days to exam</h1>
+      <div style="flex:1;min-width:210px"><div class="hi">${hi}! 👋</div><h1>Your revision vitals — ${left} days to exam</h1>${meNext() ? `<div class="small" style="font-weight:800;margin:-2px 0 4px">Model exam: ${esc(SHORT[meNext().subj])} ${diffDays(today(), meNext().date) === 0 ? 'today' : 'in ' + diffDays(today(), meNext().date) + ' day' + (diffDays(today(), meNext().date) === 1 ? '' : 's')} (${fmt(meNext().date)}, ${esc(M.time || '')})</div>` : ''}
       <div class="small" style="opacity:.92">${o.learned} of ${o.total} syllabus topics learned · ${Object.keys(A).length} topic answers ready · ${AR.length} papers archived</div></div></div>
       <div class="stats3"><div class="stat"><b>${o.learned}/${o.total}</b><span>Topics cleared</span></div><div class="stat"><b>${o.hyPct}%</b><span>High-yield done</span></div><div class="stat"><b>${rk.name}</b><span>${rk.xp} XP${rk.next ? ' · next ' + rk.next[0] : ''}</span></div></div></section>`;
+    h += planCard();
     h += `<div class="today-card"><div class="lvl"><div><small>LEVEL</small>${li + 1}</div></div><div class="info"><div class="tiny muted" style="font-weight:800;text-transform:uppercase;letter-spacing:.04em">${today() < C.plan[0].date ? 'Starts ' + fmt(C.plan[0].date) : li === levelIdx(today()) ? 'Today · ' + fmt(day.date) : fmt(day.date)}</div>
       <h2 style="margin:.15rem 0">${esc(levelTitle(day))}</h2><div class="small muted">${esc(levelSummary(day))}</div><div class="bar" style="margin-top:8px"><i style="width:${lp}%"></i></div></div>
       <a class="btn pri" href="#/level/${day.date}">${ic('play')} ${lp ? (lp >= 100 ? 'Review' : 'Continue') : 'Start'} level</a></div>`;
-    if (Array.isArray(C.exams) && C.exams.length) {
-      const t0 = today();
-      h += `<div class="card soft exams-card"><h3>${ic('clock')} Exam timetable · FN 10 AM – 1 PM</h3><div class="exrow">${C.exams.map(e => { const dl = diffDays(t0, e.date); const st = dl < 0 ? 'done' : dl === 0 ? 'today' : ''; return `<div class="exam-chip ${st}"><b>${parse(e.date).getDate()}</b><span>${esc(fmt(e.date, { weekday: 'short' }) + ' · ' + fmt(e.date, { month: 'short' }))}</span><i>${esc(e.short || e.subj)}</i><em>${dl < 0 ? 'Done' : dl === 0 ? 'Today' : dl === 1 ? 'Tomorrow' : 'in ' + dl + ' d'}</em></div>`; }).join('')}</div>${window.VIIApp ? '<p class="tiny muted" style="margin:8px 0 0">Home-screen widgets: long-press your home screen → Widgets → VII Sem Prep.</p>' : ''}</div>`;
-    }
+    h += examsCard();
     const due = dueList();
+    const tp = tqProgress();
     h += `<div class="tiles">
+      <button class="tile hl" data-go="#/model/CHN"><span class="ti p">${ic('edit')}</span><b>Model exam questions</b><span>${tp.done}/${tp.total} teacher's questions prepared</span></button>
       <button class="tile" data-go="#/revise"><span class="ti o">${ic('repeat')}</span><b>Revision due</b><span>${due.length} topic${due.length !== 1 ? 's' : ''} today (1-3-7 rule)</span></button>
       <button class="tile" data-go="#/pyq/OBG/ESSAY"><span class="ti p">${ic('file')}</span><b>PYQ Bank</b><span>${countGroups()} repeated questions · tiers</span></button>
       <button class="tile" data-go="#/syllabus/OBG"><span class="ti g">${ic('book')}</span><b>Syllabus & answers</b><span>Unit → topic → answer</span></button>
@@ -386,10 +456,10 @@
       <button class="tile" data-go="#/methods"><span class="ti v">${ic('brain')}</span><b>Study methods</b><span>Recall, spacing, mnemonics</span></button></div>`;
     h += `<div class="sec-title"><h2>${ic('map')} Your level path</h2><span class="small muted">${C.plan.filter(d => S.checks['lc:' + d.date]).length}/${C.plan.length} levels</span></div><div class="card path">`;
     [1, 2, 3].forEach(p => {
-      const ds = C.plan.filter(d => d.phase === p);
-      h += `<div class="phase-head"><span class="n">${p}</span><div><b>${['', 'Learn everything once', 'Write answers from memory', 'Mocks & final revision'][p]}</b><div class="tiny muted">${fmt(ds[0].date)} – ${fmt(ds[ds.length - 1].date)}</div></div></div><div class="nodes">`;
+      const ds = C.plan.filter(d => d.phase === p); if (!ds.length) return;
+      h += `<div class="phase-head"><span class="n">${p}</span><div><b>${esc(phaseName(p))}</b><div class="tiny muted">${fmt(ds[0].date)} – ${fmt(ds[ds.length - 1].date)}</div></div></div><div class="nodes">`;
       ds.forEach(d => {
-        const i = levelIdx(d.date), pc = levelPct(d), cls = [S.checks['lc:' + d.date] ? 'done' : pc > 0 ? 'part' : '', i === li ? 'cur' : '', i > li && !pc ? 'locked' : '', d.kind === 'mock' ? 'mock' : '', d.kind === 'review' ? 'rest' : ''].join(' ');
+        const i = levelIdx(d.date), pc = levelPct(d), cls = [S.checks['lc:' + d.date] ? 'done' : pc > 0 ? 'part' : '', i === li ? 'cur' : '', i > li && !pc ? 'locked' : '', d.kind === 'mock' || d.kind === 'mexam' ? 'mock' : '', d.kind === 'review' ? 'rest' : ''].join(' ');
         h += `<button class="node ${cls}" data-go="#/level/${d.date}" aria-label="Level ${i + 1}, ${fmt(d.date)}, ${Math.round(pc * 100)}% done"><span class="b">${S.checks['lc:' + d.date] ? '✓' : i > li && !pc ? ic('lock') : i + 1}</span><span class="d">${fmt(d.date, { day: 'numeric', month: 'short' })}</span></button>`;
       });
       h += `</div>`;
@@ -412,12 +482,13 @@
     if (!IN_APP && /Android/i.test(navigator.userAgent)) h += `<a class="card soft row" style="text-decoration:none;color:inherit;align-items:center" href="${APK}" rel="noopener">${ic('download')}<span style="flex:1"><b>Get the Android app</b><br><span class="small muted">Own icon, full screen, works offline</span></span>${ic('arrowr')}</a>`;
     return h;
   }
-  function levelTitle(d) { return { study: 'Learn & master', review: 'Weekly review', answer: 'Answer-writing day', mock: 'Full mock exam', revision: d.title }[d.kind] || d.title; }
+  function levelTitle(d) { return { study: d.title || 'Learn & master', review: 'Weekly review', answer: 'Answer-writing day', mock: 'Full mock exam', revision: d.title, mexam: d.title, tqrev: d.title }[d.kind] || d.title; }
   function levelSummary(d) {
     if (d.kind === 'study') return d.blocks.map(b => `${SHORT[b.subj]}: ${b.topics.length ? b.topics.map(id => shortName(T(id).name).split(' – ')[0]).join(', ') : 'catch-up'}`).join(' · ');
     if (d.kind === 'answer') return d.blocks.map(b => `${SHORT[b.subj]}: ${b.essays.length} essays + ${b.notes.length} notes`).join(' · ');
     if (d.kind === 'review') return 'Flashcards + quiz + headings recall of this week\'s topics';
     if (d.kind === 'mock') return d.title.replace('Full mock – ', '') + ' – 3 hours, exam conditions';
+    if (d.kind === 'mexam' || d.kind === 'tqrev') return d.note || '';
     return d.note || '';
   }
   function dueList() { const t = today(), out = []; Object.keys(S.topics).forEach(id => { const d = nextDue(id); if (d && d <= t && T(id)) out.push([id, d]); }); return out.sort((a, b) => a[1] < b[1] ? -1 : 1); }
@@ -440,6 +511,7 @@
     if (d.kind === 'study') {
       const blocks = d.blocks.map(b => `<div class="small muted" style="margin-top:10px;font-weight:800">${subjChip(b.subj)} Block ${esc(b.slot)}</div>` + (b.topics.length ? b.topics.map(id => tcard(id, true)).join('') : `<p class="small muted">Catch-up slot – finish any pending topics or revise yesterday's.</p>`)).join('');
       const pyqBody = tids.map(id => `<details class="card flat soft" style="margin:8px 0"><summary style="cursor:pointer;font-weight:800">${subjChip(subjOf(id))} ${esc(shortName(T(id).name))} <span class="small muted">· asked ${T(id).n}×</span></summary>${patternTable(id)}${studyPlanFor(id)}<div class="small" style="margin-top:10px"><b>Past questions</b> (tap → § to jump to the part of the answer):</div>${todaysPyqs(id)}<a class="small" href="#/topic/${id}/pyq">All PYQs of this topic →</a></details>`).join('');
+      if (d.tq && d.tq.length) h += step(d.tq.every(id => S.checks['tq:' + id]), `${ic('edit')} Teacher's questions in today's topics (${d.tq.length})`, 'Your teachers gave these for the revision (model) exam. Learn these parts of today\'s topics first, then tick each question you can write without looking.', d.tq.map(id => tqItem(TQ[id])).join(''));
       h += step(false, "Today's past questions & what to study", 'For each topic: how it is asked and for how many marks, a checklist of answer parts (with the marks each part has earned in past papers), and every past question linked to the part that answers it.', pyqBody);
       h += step(tids.every(learned), 'Learn the topics', 'Open each topic, read the answer heading by heading, look at the mind map, then tick ✓ when you can explain it without looking.', blocks);
       const heads = tids.filter(id => A[id]).map(id => `<details class="card flat soft" style="margin:8px 0"><summary class="small" style="cursor:pointer;font-weight:800">${esc(shortName(T(id).name))} – reveal headings</summary><ol class="ladder">${A[id].sections.map(s => `<li><div>${esc(s.h)}${s.subs.filter(b => b.h).length ? `<small>${s.subs.filter(b => b.h).map(b => esc(b.h)).join(' · ')}</small>` : ''}</div></li>`).join('')}</ol></details>`).join('');
@@ -463,6 +535,16 @@
       h += step(!!S.checks['b:' + k], 'Headings recall', 'For every topic of this week, write the headings from memory (5 min each).', tids.map(id => tcard(id, false)).join('') + chk('b:' + k, '<b>Done – headings written and checked</b>', 10));
       const mc = levelMCQs(tids).slice(0, 15);
       if (mc.length) h += step(quizDone('L' + k, mc.length), 'Mini-test', `${mc.length} MCQs`, `<a class="btn" href="#/quiz/${k}">${ic('quiz')} Start mini-test</a>`);
+    } else if (d.kind === 'mexam') {
+      const ex = (M.exams || []).find(e => e.date === d.date) || {}, mine = (d.tq || []).map(id => TQ[id]).filter(Boolean), nx = d.next;
+      const quick = mine.length ? mine.filter(x => x.cat === 'VSA').map(tqItem).join('') + `<details class="tq-more"><summary>${ic('list')} Longer questions (${mine.filter(x => x.cat !== 'VSA').length}) – read the headings only</summary>${mine.filter(x => x.cat !== 'VSA').map(tqItem).join('')}</details>` : (M.nr || []).filter(T).map(id => tcard(id, false)).join('');
+      h += step(!!S.checks[`d:${k}:am`], `Morning: rapid revision – ${esc(SHORT[d.subj])}`, mine.length ? 'Say each very short answer aloud, then glance at the headings of the longer questions. No new topics today.' : 'No teacher\'s list for this paper – skim the headings of the most-asked topics.', quick + chk(`d:${k}:am`, '<b>Rapid revision done</b>', 10));
+      h += step(!!S.checks[`d:${k}:main`], `Model exam · ${esc(ex.name || SHORT[d.subj])} · ${esc(M.time || '1–3 PM')}`, `${esc(ex.code || '')} · all units. Read every question first, start with the ones you know best, and leave 10 minutes to check.`, chk(`d:${k}:main`, '<b>I wrote the model exam</b>', 30));
+      if (nx) { const nl = (M.tq || []).filter(x => x.s === nx); h += step(!!S.checks[`d:${k}:pm`], `Evening: get ready for tomorrow – ${esc(SHORT[nx])}`, nl.length ? `${nl.length} teacher's questions for ${esc(SHORT[nx])}. Go through the ones you have not ticked yet.` : `No teacher's list for ${esc(SHORT[nx])} – revise the most-asked topics.`, `<a class="btn" href="#/model/${nx}">${ic('edit')} Open ${esc(SHORT[nx])} questions</a>` + chk(`d:${k}:pm`, `<b>${esc(SHORT[nx])} revision done</b>`, 10)); }
+    } else if (d.kind === 'tqrev') {
+      const mine = (d.tq || []).map(id => TQ[id]).filter(Boolean);
+      h += step(!!S.checks[`d:${k}:sa`], `Write the headings of all ${mine.filter(x => x.cat !== 'VSA').length} longer questions`, 'For each: definition + 4–6 headings + one diagram or table if it fits. Then open the answer and add what you missed.', mine.filter(x => x.cat !== 'VSA').map(tqItem).join('') + chk(`d:${k}:sa`, '<b>All headings written and checked</b>', 15));
+      h += step(!!S.checks[`d:${k}:vsa`], `Say the ${mine.filter(x => x.cat === 'VSA').length} very short answers aloud`, 'Cover the answer, say it, then open the quick answer to check.', mine.filter(x => x.cat === 'VSA').map(tqItem).join('') + chk(`d:${k}:vsa`, '<b>All very short answers done</b>', 15));
     } else if (d.kind === 'mock') {
       const [s, m] = d.mock.split('-'); const r = S.mocks[d.mock] || {};
       h += step(!!r.done, esc(d.title), '3 hours · 75 marks · DRMGR-ERI pattern. Sit like the exam, then correct with the answers.', `<a class="btn pri" href="#/mock/${s}/${m}">${ic('edit')} Open mock paper & timer</a>${r.score ? ` <span class="small">Score ${esc(r.score)}/75</span>` : ''}`);
@@ -787,16 +869,17 @@
   }
   function vSprint() {
     const li = currentLevel();
-    let h = `<div class="card"><h1>Sprint plan</h1><p class="small muted" style="margin-bottom:0">${C.plan.length} levels from ${fmt(C.plan[0].date)} to ${fmt(C.plan[C.plan.length - 1].date)} · exam ${fmt(examDate(), { day: 'numeric', month: 'long', year: 'numeric' })} (${Math.max(0, diffDays(today(), examDate()))} days left). Daily blocks: A 07:00–09:30 OBG · B 11:00–13:30 CHN II · C 16:00–18:00 NR&S · night recall 21:00.</p></div>`;
+    let h = `<div class="card"><h1>Sprint plan</h1><p class="small muted" style="margin-bottom:0">${C.plan.length} levels from ${fmt(C.plan[0].date)} to ${fmt(C.plan[C.plan.length - 1].date)} · model exam ${fmt((M.exams[0] || {}).date || examDate())}–${fmt((M.exams[M.exams.length - 1] || {}).date || examDate())} · university exam ${fmt(examDate(), { day: 'numeric', month: 'long', year: 'numeric' })} (${Math.max(0, diffDays(today(), examDate()))} days left). Daily blocks: A 07:00–10:00 · B 11:00–14:00 · C 16:00–19:00 · night recall 21:00.</p></div>` + planCard();
     [1, 2, 3].forEach(p => {
-      const ds = C.plan.filter(d => d.phase === p);
-      h += `<div class="sec-title"><h2>Phase ${p} · ${['', 'Learn everything once (Tier 1 topics get the most time)', 'Write answers from memory', 'Mocks & final revision'][p]}</h2></div><div class="stepper">`;
+      const ds = C.plan.filter(d => d.phase === p); if (!ds.length) return;
+      h += `<div class="sec-title"><h2>Phase ${p} · ${esc(phaseName(p))}</h2></div><div class="stepper">`;
       ds.forEach(d => {
         const i = levelIdx(d.date), pc = Math.round(levelPct(d) * 100);
         h += `<div class="si ${S.checks['lc:' + d.date] ? 'done' : ''} ${i === li ? 'cur' : ''}"><span class="num">${i + 1}</span><a class="box" href="#/level/${d.date}"><div class="row between"><b>${fmt(d.date, { weekday: 'short', day: 'numeric', month: 'short' })} — ${esc(levelTitle(d))}</b><span class="mono tiny">${pc}%</span></div><div class="small muted">${esc(levelSummary(d))}</div></a></div>`;
       });
       h += `</div>`;
     });
+    if ((C.planExtra || []).length) h += `<div class="sec-title"><h2>${ic('list')} If time permits</h2><span class="small muted">Rarely asked – not in the daily plan</span></div><div class="card"><div class="row">${C.planExtra.filter(T).map(id => `<a class="chip br" href="#/topic/${id}">${subjChip(subjOf(id))} ${esc(shortName(T(id).name).slice(0, 40))}</a>`).join('')}</div></div>`;
     h += `<div class="sec-title"><h2>${ic('edit')} Mock papers</h2><a class="small" href="#/mocks">All mocks →</a></div>`;
     const pairs = comparePairs();
     if (pairs.length) h += `<div class="sec-title"><h2>${ic('list')} Compare & contrast pairs</h2></div><div class="card"><div class="row">${pairs.map(p => `<a class="chip br" href="#/topic/${p.tid}">${esc(p.title)}</a>`).join('')}</div></div>`;
@@ -977,7 +1060,7 @@
   const APK = 'https://github.com/notmymeritbutbygracedevolpers/notmymeritbutbygracedevolpers.github.io/releases/download/android-latest/vii-sem-prep.apk';
   const appCard = () => IN_APP ? '' : `<div class="card soft"><h2>${ic('download')} Android app</h2><p class="small">Install VII Sem Prep on your Android phone: it opens this study app full screen with its own icon, keeps your progress and works offline. New content arrives automatically, so you never need to reinstall for updates.</p><a class="btn pri" style="white-space:normal" href="${APK}" rel="noopener">${ic('download')} Download Android app (APK)</a><p class="tiny muted" style="margin-bottom:0">After downloading, open the file and allow “Install unknown apps” for your browser when Android asks. iPhone: open this site in Safari → Share → Add to Home Screen.</p></div>`;
   function vSettings() {
-    return appCard() + `<div class="card"><h1>${ic('gear')} Settings</h1><div class="row" style="margin-top:10px"><span class="small" style="width:7rem;font-weight:700">Theme</span><div class="seg">${['auto', 'light', 'dark'].map(x => `<button aria-selected="${S.theme === x}" data-act="settheme" data-v="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div></div>
+    return appCard() + planCard() + `<div class="card"><h1>${ic('gear')} Settings</h1><div class="row" style="margin-top:10px"><span class="small" style="width:7rem;font-weight:700">Theme</span><div class="seg">${['auto', 'light', 'dark'].map(x => `<button aria-selected="${S.theme === x}" data-act="settheme" data-v="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div></div>
       <div class="row" style="margin-top:10px"><label class="small" style="width:7rem;font-weight:700" for="exd">Exam date</label><input type="date" id="exd" style="width:auto" value="${esc(examDate())}"></div></div>
       <div class="card"><h2>Backup & move devices</h2><p class="small muted">Progress is saved on this device. Export it and import on your phone or laptop to continue there.</p><div class="row"><button class="btn" data-act="export">${ic('download')} Export progress</button><label class="btn">${ic('upload')} Import<input type="file" accept="application/json" id="imp" hidden></label><button class="btn" data-act="reset">${ic('reset')} Reset progress</button></div></div>
       <div class="card"><h2>About</h2><p class="small">Built from ${AR.length} previous papers (DRMGR-ERI, TNMGRMU, KUHS, RGUHS, MUHS · 2009–2026). Questions are sorted into the INC 2021 syllabus. Answers are written point-wise from the standard textbooks (CBS, Park, Dutta, Suresh K Sharma) and official guidelines; check programme figures against the latest government data. Content updates arrive automatically when you're online; everything works offline after the first visit.</p>${IN_APP ? '<p class="tiny muted">You are using the Android app.</p>' : ''}<a class="btn sm" href="${esc(C.vault)}" target="_blank" rel="noopener noreferrer">Open Drive vault ↗</a></div>`;
@@ -1003,6 +1086,7 @@
       case 'mock': html = vMock(p[1], p[2]); tab = 'sprint'; break;
       case 'archive': html = vArchive(p[1], p[2]); tab = 'archive'; break;
       case 'revise': html = vRevise(); break;
+      case 'model': html = vModel(p[1]); tab = 'sprint'; break;
       case 'search': html = vSearch(params.get('q')); break;
       case 'methods': html = vMethods(); break;
       case 'settings': html = vSettings(); break;
@@ -1031,6 +1115,7 @@
     switch (a) {
       case 'open-q-ans': openQuestionAnswer(b.dataset.tid, b.dataset.q, b.dataset.cat, b.dataset.src); return;
       case 'pyqshowall': pyqUI.showAll = true; break;
+      case 'plan-mode': planCfg().mode = b.dataset.mode === 'full' ? 'full' : 'model'; save(); rebuildPlan(); toast(b.dataset.mode === 'full' ? 'Switched to Option 2 · original full plan' : 'Switched to Option 1 · model exam first'); break;
       case 'copy-prompt': {
         const txt = b.dataset.text || '';
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1067,7 +1152,7 @@
       case 'treset': confirmModal('Reset the timer to 3:00:00?', () => { delete S.timers[id]; save(); toast('Timer reset'); }); return;
       case 'mockdone': { const m = S.mocks[id] = S.mocks[id] || {}; m.done = !m.done; const sc = document.getElementById('score'); if (sc) m.score = sc.value; if (m.done) award('M:' + id, 40); else unaward('M:' + id); save(); const d = C.plan.find(p => p.mock === id); if (d) setTimeout(() => checkLevelComplete(d), 50); } break;
       case 'export': { const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob), l = document.createElement('a'); l.href = u; l.download = `vii-sem-prep-progress-${today()}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); } return;
-      case 'reset': confirmModal('Delete ALL progress on this device? Export a backup first if you might need it.', () => { S = blank(); S.migrated = 1; save(); applyTheme(); toast('Progress reset'); }); return;
+      case 'reset': confirmModal('Delete ALL progress on this device? Export a backup first if you might need it.', () => { S = blank(); S.migrated = 1; rebuildPlan(); save(); applyTheme(); toast('Progress reset'); }); return;
       case 'preview': openDrivePreview(id, b.dataset.title || ''); return;
       case 'docpreview': openDocPreview(id, b.dataset.title || ''); return;
       case 'fullmap': openFullMindmap(id); return;
@@ -1082,14 +1167,15 @@
     const el = e.target;
     if (el.dataset.key) {
       if (el.checked) { S.checks[el.dataset.key] = 1; if (el.dataset.xp) award('C:' + el.dataset.key, Number(el.dataset.xp), true); } else { delete S.checks[el.dataset.key]; unaward('C:' + el.dataset.key); }
-      save(); const date = el.dataset.key.split(':')[1]; const d = C.plan[levelIdx(date)]; rerender(); if (d) checkLevelComplete(d); return;
+      save(); const date = el.dataset.key.startsWith('tq:') ? (location.hash.match(/level\/(\d{4}-\d\d-\d\d)/) || [])[1] : el.dataset.key.split(':')[1]; const d = date && C.plan[levelIdx(date)]; rerender(); if (d) checkLevelComplete(d); return;
     }
     if (el.dataset.mockscore) { const m = S.mocks[el.dataset.mockscore] = S.mocks[el.dataset.mockscore] || {}; m.score = el.value; save(); toast('Score saved'); return; }
     if (el.id === 'pyqHide') { pyqUI.hide = el.checked; rerender(); return; }
+    if (el.id === 'plan-start') { let v = el.value; if (!/^\d{4}-\d\d-\d\d$/.test(v)) return; if (v < PLAN_MIN) v = PLAN_MIN; if (v > PLAN_MAX) v = PLAN_MAX; planCfg().start = v; save(); rebuildPlan(); toast('Plan re-made from ' + fmt(v)); rerender(); return; }
     if (el.id === 'exd') { S.exam = el.value; save(); toast('Exam date saved'); return; }
     if (el.id === 'imp' && el.files[0]) {
       const r = new FileReader();
-      r.onload = () => { try { const o = JSON.parse(r.result); if (typeof o !== 'object' || !o.topics) throw 0; S = Object.assign(blank(), o); S.migrated = 1; save(); applyTheme(); toast('Progress imported'); rerender(); } catch (x) { toast('That file is not a progress backup'); } };
+      r.onload = () => { try { const o = JSON.parse(r.result); if (typeof o !== 'object' || !o.topics) throw 0; S = Object.assign(blank(), o); S.migrated = 1; rebuildPlan(); save(); applyTheme(); toast('Progress imported'); rerender(); } catch (x) { toast('That file is not a progress backup'); } };
       r.readAsText(el.files[0]);
     }
   });
