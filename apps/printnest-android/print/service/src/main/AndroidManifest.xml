@@ -5,6 +5,12 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
+        <!-- Keeps a running print job alive, also when the screen goes dark. -->
+        <service
+            android:name=".PrintJobService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice" />
+
         <!-- Looks at files that have just arrived, when the user has allowed that. -->
         <service
             android:name=".news.ArrivalJob"

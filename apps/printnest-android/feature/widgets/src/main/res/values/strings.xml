@@ -17,7 +17,6 @@
     <string name="widget_funeral">Funeral</string>
     <string name="widget_pdf_tools">PDF tools</string>
     <string name="widget_web">Web</string>
-    <string name="widget_files">Files</string>
     <string name="widget_no_printer">No printer yet. Tap to add one</string>
     <string name="widget_ready_to_print">Tap to print</string>
     <string name="widget_printing">%1$s: %2$s</string>

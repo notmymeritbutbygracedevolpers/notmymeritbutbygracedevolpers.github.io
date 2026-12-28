@@ -27,23 +27,22 @@ import app.printnest.feature.hub.SheetScreen
 import app.printnest.core.ui.R as Ui
 
 /** The personal app of an insurance agent: clients, renewals, jobs, books and portals, with all of PrintNest inside. */
-internal object Edition {
-    /** The page that the app begins with. */
-    const val START = "hub"
+internal object Edition : AppEdition {
+    override val start = "hub"
 
-    val SHORTCUTS: List<Shortcut> = listOf(
+    override val shortcuts: List<Shortcut> = listOf(
         Shortcut("renewals", R.string.hubapp_shortcut_renewals, Ui.drawable.ic_event_repeat), Shortcut("clients", R.string.hubapp_shortcut_clients, Ui.drawable.ic_person_search),
         Shortcut("pdfs", R.string.hubapp_shortcut_policy, Ui.drawable.ic_policy), Shortcut("portals", R.string.hubapp_shortcut_portals, Ui.drawable.ic_language),
     )
 
     @Composable
-    fun tabs(): List<Tab> = listOf(
+    override fun tabs(): List<Tab> = listOf(
         Tab("hub", stringResource(R.string.hubapp_hub), Ui.drawable.ic_space_dashboard, Ui.drawable.ic_space_dashboard_fill), Tab("clients", stringResource(R.string.hubapp_clients), Ui.drawable.ic_groups, Ui.drawable.ic_groups_fill),
         Tab("home", stringResource(R.string.hubapp_print), Ui.drawable.ic_print, Ui.drawable.ic_print_fill), Tab("books", stringResource(R.string.hubapp_books), Ui.drawable.ic_menu_book, Ui.drawable.ic_menu_book_fill),
         Tab("portals", stringResource(R.string.hubapp_portals), Ui.drawable.ic_language, Ui.drawable.ic_language_fill),
     )
 
-    fun NavGraphBuilder.pages(ways: Ways) {
+    override fun pages(graph: NavGraphBuilder, ways: Ways) = with(graph) {
         val links = HubLinks(ways.back, ways.go, ways.preview, ways.design)
         val id = listOf(navArgument("id") { type = NavType.StringType })
         fun flag(name: String) = navArgument(name) { type = NavType.BoolType; defaultValue = false }
@@ -63,8 +62,7 @@ internal object Edition {
         composable("hubsettings") { HubSettingsScreen(links) }
     }
 
-    /** The route of a page that only this edition has. */
-    fun route(what: String, which: String): String? = if (which.isEmpty()) what.takeIf { it in PAGES } else when (what) {
+    override fun route(what: String, which: String): String? = if (which.isEmpty()) what.takeIf { it in PAGES } else when (what) {
         "client", "policy", "book" -> "$what/$which"
         "remind" -> "policy/$which?remind=true"
         "line" -> "book/$which?add=true"
@@ -78,14 +76,14 @@ internal object Edition {
 
     /** The tabs of PrintNest that had to make room for those of the hub. */
     @Composable
-    fun others(ways: Ways): List<TileSpec> = listOf(
+    override fun others(ways: Ways): List<TileSpec> = listOf(
         TileSpec(Ui.drawable.ic_dashboard, stringResource(R.string.hubapp_create), "") { ways.go("create") }, TileSpec(Ui.drawable.ic_print, stringResource(R.string.hubapp_printers), "") { ways.go("printers") }, TileSpec(Ui.drawable.ic_history, stringResource(R.string.hubapp_queue), "") { ways.go("queue") },
     )
 
     @Composable
-    fun Welcome(onDone: () -> Unit) = HubWelcome(onDone)
+    override fun Welcome(onDone: () -> Unit) = HubWelcome(onDone)
 
-    /** Stands around everything that the app shows: the lock, when the user wants one. */
+    /** The lock, when the user wants one. */
     @Composable
-    fun Frame(content: @Composable () -> Unit) = Locked(content = content)
+    override fun Frame(content: @Composable () -> Unit) = Locked(content = content)
 }

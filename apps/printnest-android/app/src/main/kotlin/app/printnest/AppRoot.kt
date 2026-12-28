@@ -132,12 +132,6 @@ private fun SystemIcons(onDark: Boolean) {
     }
 }
 
-/** A page that has its place in the bar at the bottom. */
-internal class Tab(val route: String, val label: String, val icon: Int, val filled: Int)
-
-/** What the frame gives to the pages of an edition: the room that they have, and the ways to all other pages. */
-internal class Ways(val padding: PaddingValues, val back: () -> Unit, val preview: (String) -> Unit, val design: (String) -> Unit, val go: (String) -> Unit)
-
 @Composable
 fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: MutableStateFlow<String?>, door: MutableStateFlow<String?>, onWelcomed: () -> Unit) {
     val uris by shared.collectAsStateWithLifecycle()
@@ -165,7 +159,7 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
         val wanted = page
         if (wanted != null && route != null) {
             door.value = null
-            routeOf(wanted)?.let { to -> nav.popBackStack(Edition.START, false); nav.go(to, tabs) }
+            routeOf(wanted)?.let { to -> nav.popBackStack(Edition.start, false); nav.go(to, tabs) }
         }
     }
     val edge = remember { mutableStateOf<Color?>(null) }
@@ -208,7 +202,7 @@ private fun Mishap(error: PrintError, onSeen: () -> Unit) = AlertDialog(
 )
 
 private fun NavHostController.tab(route: String) = navigate(route) {
-    popUpTo(Edition.START) { saveState = true }
+    popUpTo(Edition.start) { saveState = true }
     launchSingleTop = true
     restoreState = true
 }
@@ -256,7 +250,7 @@ private fun Screens(nav: NavHostController, tabs: List<Tab>, padding: PaddingVal
     val design: (String) -> Unit = { nav.open("design/$it") }
     val usb: () -> Unit = { nav.open("usb") }
     val queue: () -> Unit = {
-        nav.popBackStack(Edition.START, false)
+        nav.popBackStack(Edition.start, false)
         nav.go("queue", tabs)
     }
     val home: () -> Unit = { if (!nav.popBackStack("home", false)) nav.tab("home") }
@@ -265,7 +259,7 @@ private fun Screens(nav: NavHostController, tabs: List<Tab>, padding: PaddingVal
     val page: @Composable (String, @Composable () -> Unit) -> Unit = { route, content -> CompositionLocalProvider(LocalTabBack provides if (tabs.any { it.route == route }) null else back, content = content) }
     val id = listOf(navArgument("id") { type = NavType.StringType })
     NavHost(
-        nav, Edition.START, Modifier.fillMaxSize(),
+        nav, Edition.start, Modifier.fillMaxSize(),
         enterTransition = { slideInHorizontally { it / 8 } + fadeIn() }, exitTransition = { fadeOut() }, popEnterTransition = { fadeIn() }, popExitTransition = { slideOutHorizontally { it / 8 } + fadeOut() },
     ) {
         composable("home") {
@@ -288,7 +282,7 @@ private fun Screens(nav: NavHostController, tabs: List<Tab>, padding: PaddingVal
             )
             HomeScreen(links, padding, model)
         }
-        with(Edition) { pages(ways) }
+        Edition.pages(this, ways)
         composable("create") { page("create") { CreateScreen(padding, photos, create) } }
         composable("photos") { PhotosScreen(back, preview, design) }
         composable("magnifier") { MagnifierScreen(back) }
@@ -299,7 +293,7 @@ private fun Screens(nav: NavHostController, tabs: List<Tab>, padding: PaddingVal
         composable("printers") { page("printers") { PrintersScreen(padding, { nav.open("add") }, { nav.open("printer/$it") }) } }
         composable("queue") { page("queue") { HistoryScreen(padding, home) } }
         composable("preview/{id}?then={then}", id + navArgument("then") { type = NavType.StringType; defaultValue = "" }) {
-            PreviewScreen(PreviewLinks(back, { nav.open("add") }, { nav.popBackStack(Edition.START, false); nav.open("run") }, photos, cover, view))
+            PreviewScreen(PreviewLinks(back, { nav.open("add") }, { nav.popBackStack(Edition.start, false); nav.open("run") }, photos, cover, view))
         }
         composable("run") { RunScreen(home, queue, cover) }
         composable("cover?document={document}", listOf(navArgument("document") { type = NavType.StringType; defaultValue = "" })) { CoverScreen(back, preview, { nav.open("add") }) }

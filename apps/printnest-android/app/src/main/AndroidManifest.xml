@@ -111,11 +111,6 @@
         </activity>
 
         <service
-            android:name="app.printnest.print.service.PrintJobService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
-
-        <service
             android:name="app.printnest.print.service.SystemPrintService"
             android:exported="true"
             android:label="@string/print_service_name"

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_number"
     android:layout_width="0dp"
     android:layout_height="wrap_content"
@@ -12,7 +13,8 @@
     android:paddingStart="6dp"
     android:paddingTop="7dp"
     android:paddingEnd="6dp"
-    android:paddingBottom="7dp">
+    android:paddingBottom="7dp"
+    tools:ignore="UseAppTint">
 
     <TextView
         android:id="@+id/widget_number_value"

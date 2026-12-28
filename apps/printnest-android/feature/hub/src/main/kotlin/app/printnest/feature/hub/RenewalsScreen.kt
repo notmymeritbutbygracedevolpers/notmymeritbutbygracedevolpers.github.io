@@ -270,7 +270,11 @@ private fun RemindSheet(contract: Contract, state: HubState, viewModel: HubViewM
             }
             val chosen = app
             if (chosen == null) Note(stringResource(R.string.hub_whatsapp_not_phone), warning = true)
-            BigButton(stringResource(R.string.hub_open_chat), { if (chosen != null) viewModel.remind(contract, chosen, number, text); onDismiss() }, Modifier.fillMaxWidth(), enabled = chosen != null, icon = Ui.drawable.ic_chat)
+            val open = {
+                chosen?.let { viewModel.remind(contract, it, number, text) }
+                onDismiss()
+            }
+            BigButton(stringResource(R.string.hub_open_chat), open, Modifier.fillMaxWidth(), enabled = chosen != null, icon = Ui.drawable.ic_chat)
         }
     }
 }

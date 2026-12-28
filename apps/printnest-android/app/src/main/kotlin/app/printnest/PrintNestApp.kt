@@ -22,6 +22,6 @@ class PrintNestApp : Application() {
         jobs.recover()
         cable.follow()
         morning.call()
-        Shortcuts.set(this, Edition.SHORTCUTS)
+        Shortcuts.set(this, Edition.shortcuts)
     }
 }

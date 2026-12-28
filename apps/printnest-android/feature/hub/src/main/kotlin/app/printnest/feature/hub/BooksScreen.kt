@@ -284,7 +284,7 @@ private fun LineSheet(book: Book, start: Line, state: HubState, viewModel: HubVi
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (start.remark) stringResource(R.string.hub_remark) else if (known) stringResource(R.string.hub_line) else stringResource(R.string.hub_new_line), style = MaterialTheme.typography.headlineSmall)
-            if (start.remark) WordField(stringResource(R.string.hub_words), l.note, { l = l.copy(note = it) }, Modifier.fillMaxWidth(), lines = 3) else Fields(book, l, state, viewModel) { l = it }
+            if (start.remark) WordField(stringResource(R.string.hub_words), l.note, { l = l.copy(note = it) }, Modifier.fillMaxWidth(), lines = 3) else Fields(book, l, state) { l = it }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (known) BigButton(stringResource(R.string.hub_delete_2), { viewModel.remove(start); onDismiss() }, Modifier.weight(1f), icon = Ui.drawable.ic_delete, tonal = true)
                 BigButton(stringResource(R.string.hub_save), { viewModel.saveLine(l); onDismiss() }, Modifier.weight(1f), enabled = l.name.isNotBlank() || l.note.isNotBlank() || l.income != 0L || l.spent != 0L, icon = Ui.drawable.ic_check)
@@ -298,7 +298,7 @@ private fun LineSheet(book: Book, start: Line, state: HubState, viewModel: HubVi
 }
 
 @Composable
-private fun Fields(book: Book, l: Line, state: HubState, viewModel: HubViewModel, set: (Line) -> Unit) {
+private fun Fields(book: Book, l: Line, state: HubState, set: (Line) -> Unit) {
     val insurance = book.kind == BookKind.REGISTER || book.kind == BookKind.LIFE
     WordField(if (insurance) stringResource(R.string.hub_name) else stringResource(R.string.hub_item), l.name, { set(l.copy(name = it, client = "")) }, Modifier.fillMaxWidth())
     val hits = if (insurance && l.client.isEmpty() && l.name.length > 1) Clients.search(l.name, state.clients, state.contracts).take(4) else emptyList()

@@ -3,7 +3,6 @@
     <color name="widget_ground">#FFFFFFFF</color>
     <color name="widget_ink">#FF121A24</color>
     <color name="widget_soft">#FF465362</color>
-    <color name="widget_line">#FFE1E8EE</color>
     <color name="widget_accent">#FF00709E</color>
     <color name="widget_on_accent">#FFFFFFFF</color>
     <color name="widget_tool_ink">#FF14213D</color>
