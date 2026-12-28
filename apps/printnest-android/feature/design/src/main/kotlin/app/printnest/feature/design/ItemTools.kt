@@ -90,9 +90,9 @@ private fun knobs(item: Item): List<Knob> = when (item) {
 }
 
 @Composable
-internal fun ItemTools(item: Item, design: Design, viewModel: EditorViewModel, fitting: Boolean, onFit: (Boolean) -> Unit) {
+internal fun ItemTools(item: Item, looks: Boolean, design: Design, viewModel: EditorViewModel, fitting: Boolean, onFit: (Boolean) -> Unit) {
     val all = knobs(item)
-    var knob by remember(item.id) { mutableStateOf(all.first()) }
+    var knob by remember(item.id, looks) { mutableStateOf(if (looks && Knob.STYLE in all) Knob.STYLE else all.first()) }
     ToolRow(side = 8.dp, gap = 2.dp) {
         ToolButton(Ui.drawable.ic_check, stringResource(R.string.design_done), { viewModel.pick(0) })
         all.forEach { k ->
@@ -150,9 +150,8 @@ private fun EditorViewModel.look(change: (TextLook) -> TextLook) = change { val 
 
 /** Letters as they will look, on a paper on which light and dark ones can be read. */
 @Composable
-private fun Sample(text: String, look: TextLook, on: Boolean, onClick: () -> Unit) {
+private fun Sample(text: String, look: TextLook, label: String, on: Boolean, onClick: () -> Unit) {
     val light = look.paint.colors.all { Tint.light(it) > 0.72f } && look.outlineWidth == 0f
-    val label = look.face.label
     Box(
         Modifier.size(132.dp, 56.dp).clip(MaterialTheme.shapes.small).background(if (light) Color(0xFF3A3F4B) else Color(0xFFF3F4F6)).border(if (on) 4.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
             .semantics { contentDescription = label; selected = on }.clickable(role = Role.Button, onClick = onClick),
@@ -162,7 +161,7 @@ private fun Sample(text: String, look: TextLook, on: Boolean, onClick: () -> Uni
 @Composable
 private fun Styles(item: TextItem, viewModel: EditorViewModel) {
     val word = item.text.trim().lineSequence().firstOrNull().orEmpty().split(' ').firstOrNull { it.isNotEmpty() }?.take(9) ?: "Text"
-    ToolRow { TextStyles.ALL.forEach { style -> Sample(word, style.on(item.look), style.isOn(item.look)) { viewModel.style(style) } } }
+    ToolRow { TextStyles.ALL.forEach { style -> Sample(word, style.on(item.look), style.label, style.isOn(item.look)) { viewModel.style(style) } } }
 }
 
 @Composable
@@ -170,7 +169,7 @@ private fun Faces(item: TextItem, viewModel: EditorViewModel) {
     val word = item.text.trim().lineSequence().firstOrNull().orEmpty().split(' ').firstOrNull { it.isNotEmpty() }?.take(9) ?: "Text"
     // Those that have the letters of this text by themselves come first.
     val malayalam = item.text.any { it in '\u0D00'..'\u0D7F' }
-    ToolRow { Face.entries.sortedBy { it.malayalam != malayalam }.forEach { f -> Sample(word, TextLook(f), item.look.face == f) { viewModel.remember(); viewModel.look { it.copy(face = f) } } } }
+    ToolRow { Face.entries.sortedBy { it.malayalam != malayalam }.forEach { f -> Sample(word, TextLook(f), f.label, item.look.face == f) { viewModel.remember(); viewModel.look { it.copy(face = f) } } } }
     Text(item.look.face.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 

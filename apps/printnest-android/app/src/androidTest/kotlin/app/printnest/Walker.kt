@@ -110,7 +110,8 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
     fun bring(text: String) {
         find(text)
         val (x, height) = device.displayWidth / 2 to device.displayHeight
-        repeat(10) {
+        // A finger has less way on a phone that lies on its side.
+        repeat(if (onItsSide) 30 else 10) {
             if (app.onAllNodesWithText(text).onFirst().isDisplayed()) return
             device.swipe(x, height * 3 / 5, x, height * 2 / 5, 30)
             app.waitForIdle()

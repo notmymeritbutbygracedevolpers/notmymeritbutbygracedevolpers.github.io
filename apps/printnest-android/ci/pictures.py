@@ -4,8 +4,8 @@ from PIL import Image
 
 names = sorted(f for f in glob.glob(f"{sys.argv[1]}/**/*.png", recursive=True) if len(sys.argv) < 3 or any(p in os.path.basename(f) for p in sys.argv[2:]))
 COLUMNS, HEIGHT, LARGE = 6, 620, 1900
-# A sheet with many small widgets is only of use when it is large.
-many = [f for f in names if "-widgets-" in f]
+# A sheet with many small widgets or cards is only of use when it is large.
+many = [f for f in names if "-widgets-" in f or "-board-real" in f]
 names = [f for f in names if f not in many]
 for group in [names[start:start + COLUMNS] for start in range(0, len(names), COLUMNS)] + [[f] for f in many]:
     high = LARGE if group[0] in many else HEIGHT

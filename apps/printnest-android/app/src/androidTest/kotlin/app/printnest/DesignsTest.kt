@@ -47,6 +47,7 @@ import app.printnest.core.design.Sheets
 import app.printnest.core.design.Side
 import app.printnest.core.design.TextItem
 import app.printnest.core.design.TextStyles
+import app.printnest.core.design.Tributes
 import app.printnest.core.model.PageLook
 import app.printnest.render.ImageTools
 import app.printnest.render.PdfPages
@@ -77,9 +78,9 @@ class DesignsTest {
     private fun filled(id: String, design: Design, photo: String): Design = design.copy(pages = design.pages.map { p -> p.copy(items = p.items.map { if (it is PhotoItem) it.copy(photo = photo) else it }) }).also { check(id.isNotEmpty()) }
 
     /** Draws all [designs] and puts them into one picture. Every one has to have something on it. */
-    private fun board(name: String, designs: List<Pair<String, Design>>, width: Int = 300, columns: Int = 5) = runBlocking {
+    private fun board(name: String, designs: List<Pair<String, Design>>, width: Int = 300, columns: Int = 5, picture: String = "photo-1.jpg") = runBlocking {
         val id = store.newId()
-        val photo = store.addPhoto(id, ImageTools.decode(Support.file("photo-1.jpg"), 400_000))
+        val photo = store.addPhoto(id, ImageTools.decode(Support.file(picture), 400_000))
         val pictures = designs.map { (label, d) ->
             val b = store.picture(id, filled(id, d, photo), 0, width, empties = true)
             val first = b.getPixel(3, 3)
@@ -105,6 +106,13 @@ class DesignsTest {
         board("cards", CardSheets.ALL.map { it.label to it.on(Sheets.A4) })
         val from = "ASHA THOMAS\nVellarapallil House\nParathode P.O, Kottayam 686512\nPh: 99999 00010"
         board("post", PostStyle.entries.flatMap { s -> listOf(Sheets.NO10, Sheets.A4).map { "${s.label} ${it.label}" to Post.make(from, listOf("SUNIL JOSE\nKallarackal House\nMundakayam\nKerala 686513\nPh: 99999 00020"), s, it) } }, columns = 4)
+    }
+
+    /** The cards with real frames, flowers and fabrics. The person in the frame is drawn too. */
+    @Test
+    fun everyRealCardIsDrawn() {
+        board("real", Tributes.ALL.map { it.label to it.on(Sheets.CARD_4X6) }, columns = 7, picture = "portrait.jpg")
+        board("real-wide", Tributes.ALL.map { it.label to it.on(Sheet("A4", 297f, 210f)) }, columns = 7, picture = "portrait.jpg")
     }
 
     /** One page for each month, as PDF, SVG and picture. */

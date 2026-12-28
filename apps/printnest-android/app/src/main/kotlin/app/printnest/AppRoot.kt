@@ -58,7 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -117,6 +119,7 @@ import app.printnest.feature.tools.ToolsScreen
 import app.printnest.feature.viewer.ViewerScreen
 import app.printnest.feature.web.WebScreen
 import app.printnest.feature.widgets.WidgetsScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import app.printnest.core.ui.R as Ui
 
@@ -142,12 +145,24 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
     // A shared file goes straight to its preview. The welcome can wait until the app is opened by itself.
     var openedWithFile by rememberSaveable { mutableStateOf(false) }
     if ((arrived || page != null) && !openedWithFile) openedWithFile = true
+    val greeted = remember { mutableStateOf(false) }
     if (!welcomed && !openedWithFile) {
+        SideEffect { greeted.value = true }
         SystemIcons(onDark = true)
         Edition.Welcome(onWelcomed)
         return
     }
-    SystemIcons(onDark = LocalExtras.current.dark)
+    // Whoever types a name there and goes on quickly would find the keyboard over the next page, because Android opens it with a delay.
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(greeted.value) {
+        if (greeted.value) repeat(4) {
+            keyboard?.hide()
+            delay(LATE_MS)
+        }
+    }
+    // Some pages, such as the camera, are dark in every look. The clock has to be read there too.
+    val edge = remember { mutableStateOf<Color?>(null) }
+    SystemIcons(onDark = edge.value?.let { it.luminance() < 0.4f } ?: LocalExtras.current.dark)
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route
@@ -163,7 +178,6 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
             routeOf(wanted)?.let { to -> nav.popBackStack(Edition.start, false); nav.go(to, tabs) }
         }
     }
-    val edge = remember { mutableStateOf<Color?>(null) }
     Surface(Modifier.fillMaxSize(), color = edge.value ?: MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
         // The window says how the phone is held. It is measured before the keyboard takes its part.
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -202,6 +216,8 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
     val mishap by Mishaps.last.collectAsStateWithLifecycle()
     mishap?.let { Mishap(it, Mishaps::seen) }
 }
+
+private const val LATE_MS = 400L
 
 /** The large pages, in both editions. All others have a bar with a title that stays. */
 private val OPEN_ON_TOP = setOf("home", "create", "printers", "queue", "hub", "clients", "books", "portals")

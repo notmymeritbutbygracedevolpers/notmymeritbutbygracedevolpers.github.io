@@ -76,10 +76,16 @@ class WorldTest {
         val find = "var e = [].filter.call(document.querySelectorAll('a,button'), function (x) { return x.textContent.trim() === '$text'; })[0];"
         waitOnPage("'$text'", "(function () { $find if (!e) return ''; e.scrollIntoView(false); return 'there'; })()")
         Thread.sleep(700)
-        val (x, y, wide) = waitOnPage("'$text'", "(function () { $find var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, window.innerWidth].join(' '); })()").split(' ').map { it.toFloat() }
-        val corner = IntArray(2)
-        val scale = app.runOnUiThread { checkNotNull(page()).run { getLocationOnScreen(corner); width / wide } }
-        walk.device.click(corner[0] + (x * scale).toInt(), corner[1] + (y * scale).toInt())
+        val (x, y) = waitOnPage("'$text'", "(function () { $find var r = e.getBoundingClientRect(); return [r.left + r.width / 2 + window.pageXOffset, r.top + r.height / 2 + window.pageYOffset].join(' '); })()").split(' ').map { it.toFloat() }
+        val (left, top) = app.runOnUiThread {
+            checkNotNull(page()).run {
+                val corner = IntArray(2).also(::getLocationOnScreen)
+                // Pages ask for other widths than that of the phone, and engines count them in different ways. The view knows how large it draws the page.
+                @Suppress("DEPRECATION") val large = scale
+                corner[0] + x * large - scrollX to corner[1] + y * large - scrollY
+            }
+        }
+        walk.device.click(left.toInt(), top.toInt())
     }
 
     /** Signing in once, taking over the list of renewals, fetching a policy, and coming back without typing anything. */

@@ -70,7 +70,7 @@ internal enum class Shelf { FORM, ELEMENTS, TEXT, PHOTOS, PAPER, LAYERS, PAGES, 
 internal fun ColumnScope.Tools(state: EditorState, design: Design, viewModel: EditorViewModel, fitting: Boolean, onFit: (Boolean) -> Unit) {
     var shelf by rememberSaveable { mutableStateOf(Shelf.FORM) }
     val item = state.item
-    if (item == null) Shelves(shelf, { shelf = it }, state, design, viewModel) else ItemTools(item, design, viewModel, fitting, onFit)
+    if (item == null) Shelves(shelf, { shelf = it }, state, design, viewModel) else ItemTools(item, state.looks, design, viewModel, fitting, onFit)
 }
 
 @Composable
@@ -115,7 +115,7 @@ private fun Form(state: EditorState, design: Design, viewModel: EditorViewModel)
         if (item is TextItem) {
             OutlinedTextField(
                 item.text, { v -> viewModel.edit(item.copy(text = v)) }, Modifier.fillMaxWidth().onFocusChanged { if (it.isFocused) viewModel.remember() }, label = { Text(item.role) }, shape = MaterialTheme.shapes.large,
-                trailingIcon = { IconButton({ viewModel.pick(item.id) }) { Glyph(Ui.drawable.ic_tune, label = stringResource(R.string.design_letters_colour)) } },
+                trailingIcon = { IconButton({ viewModel.pick(item.id, looks = true) }) { Glyph(Ui.drawable.ic_tune, label = stringResource(R.string.design_letters_colour)) } },
             )
         } else if (item is PhotoItem) {
             Line(

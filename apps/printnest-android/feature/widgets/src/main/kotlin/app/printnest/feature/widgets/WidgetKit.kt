@@ -114,11 +114,13 @@ class WidgetKit(val context: Context) {
     /** The whole widget with its head: a sign or a small picture, two lines of text, and perhaps a button at the right. A tap on the head opens [page]. */
     fun sheet(size: SizeF, @DrawableRes icon: Int, title: String, about: String, page: String, action: WidgetButton? = null, guide: Guide? = null): Sheet {
         val low = size.low
+        // In one row of the home screen there is only room for a second line when the letters are not large.
+        val more = if (low && letters > USUAL) "" else about
         val views = views(if (low) R.layout.widget_frame_low else R.layout.widget_frame).apply {
             setImageViewResource(R.id.widget_icon, icon)
             setTextViewText(R.id.widget_title, title)
-            setTextViewText(R.id.widget_about, about)
-            setViewVisibility(R.id.widget_about, if (about.isEmpty()) View.GONE else View.VISIBLE)
+            setTextViewText(R.id.widget_about, more)
+            setViewVisibility(R.id.widget_about, if (more.isEmpty()) View.GONE else View.VISIBLE)
             setOnClickPendingIntent(R.id.widget_head, door(page))
             if (guide != null && !low && size.width >= PICTURE_FROM) {
                 setViewVisibility(R.id.widget_icon, View.GONE)
@@ -128,7 +130,7 @@ class WidgetKit(val context: Context) {
             if (action != null) button(R.id.widget_action, action)
             removeAllViews(R.id.widget_body)
         }
-        val head = if (low) max(34f, (LINE_14 + if (about.isEmpty()) 0f else LINE_11) * letters) else max(40f, (LINE_16 + if (about.isEmpty()) 0f else LINE_12) * letters)
+        val head = if (low) max(34f, (LINE_14 + if (more.isEmpty()) 0f else LINE_11) * letters) else max(40f, (LINE_16 + if (more.isEmpty()) 0f else LINE_12) * letters)
         return Sheet(this, views, low, size.width - if (low) 16 else 20, size.height - head - if (low) 18 else 24)
     }
 
@@ -241,6 +243,7 @@ class WidgetKit(val context: Context) {
     private companion object {
         const val PICTURE = 320
         const val PICTURE_FROM = 220f
+        const val USUAL = 1.05f
         const val FINE = 2f
         const val LINE_16 = 21.5f
         const val LINE_14 = 19f

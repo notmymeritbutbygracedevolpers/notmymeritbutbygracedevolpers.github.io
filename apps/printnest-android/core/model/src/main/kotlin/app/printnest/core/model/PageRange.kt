@@ -84,6 +84,13 @@ object PageTicks {
     /** Zero-based [pages] as text, and nothing for none of them. All pages are written out. */
     fun exactly(pages: Collection<Int>): String = PageRange.toRanges(pages.toList()).joinToString(",") { if (it.first == it.last) "${it.first}" else "${it.first}-${it.last}" }
 
+    /** Zero-based [pages] as text, in the order in which they stand: `5,1-3`. */
+    fun inOrder(pages: List<Int>): String {
+        val runs = ArrayList<IntRange>()
+        for (page in pages) if (runs.lastOrNull()?.last == page - 1) runs[runs.lastIndex] = runs.last().first..page else runs += page..page
+        return runs.joinToString(",") { if (it.first == it.last) "${it.first + 1}" else "${it.first + 1}-${it.last + 1}" }
+    }
+
     fun pages(text: String, pageCount: Int): Set<Int> = when (val range = PageRange.parse(text, pageCount)) {
         is PageRangeResult.Valid -> range.pages.toSet()
         is PageRangeResult.Invalid -> (0 until pageCount).toSet()

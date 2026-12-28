@@ -27,7 +27,7 @@ data class PrintPart(val copies: Int, val color: ColorMode, val pages: String = 
             if (runs.lastOrNull()?.first == mode) runs.last().second += part else runs += mode to part.toMutableList()
         }
         // The text of a range only goes upwards. The setting for the last page first turns each job around again.
-        val once = runs.map { (mode, list) -> PrintPart(1, mode, (if (settings.reverseOrder) list.reversed() else list).joinToString(",") { "${it + 1}" }) }
+        val once = runs.map { (mode, list) -> PrintPart(1, mode, PageTicks.inOrder(if (settings.reverseOrder) list.reversed() else list)) }
         return if (settings.collate) List(copies) { once }.flatten() else once.map { it.copy(copies = copies) }
     }
 }

@@ -273,7 +273,7 @@ class PortalsBoard @Inject constructor() : Board {
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
         val tools = Portals.ALL.mapIndexed { i, p -> WidgetTool(sign(p), short(p), "portal/${p.id}", Tile.entries[i % 6]) }
-        return { size -> kit.rows(size, tools) }
+        return { size -> kit.rows(size, tools, guide) }
     }
 
     /** A name that fits below a button. */

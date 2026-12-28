@@ -12,9 +12,24 @@ import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as Paper
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.printnest.core.design.Guide
+import app.printnest.core.parts.GuideArt
 import app.printnest.feature.widgets.Board
 import app.printnest.feature.widgets.WidgetKit
 import kotlin.math.ceil
@@ -45,7 +60,7 @@ class BoardsTest {
                 assertEquals("$called: the home screen would cut something off", emptyList<String>(), cut(view))
                 called to picture
             } }
-            Support.save(board(pictures, if (night) 0xFF1B2838.toInt() else 0xFF8FB3CC.toInt()), "$name-widgets-${if (night) "dark" else "light"}")
+            pictures.chunked(EACH).forEachIndexed { i, some -> Support.save(board(some, if (night) 0xFF1B2838.toInt() else 0xFF8FB3CC.toInt()), "$name-widgets-${if (night) "dark" else "light"}-${i + 1}") }
         }
     }
 
@@ -110,6 +125,18 @@ class BoardsTest {
         return if (scale == 1f) out else Bitmap.createScaledBitmap(out, ceil(out.width * scale).toInt(), ceil(out.height * scale).toInt(), true)
     }
 
+    /** The pictures of the widgets are shown in the app too. In a low and wide box such a picture was once drawn over the text around it. */
+    @Test
+    fun aGuideKeepsItsShapeInAnyBox() {
+        app.runOnUiThread { app.activity.setContent { Box(Modifier.fillMaxSize().background(Paper.White)) { GuideArt(Guide.LINK, Modifier.testTag("box").width(320.dp).height(60.dp), moving = false) } } }
+        val box = app.onNodeWithTag("box").captureToImage().asAndroidBitmap()
+        assertEquals("the box is as large as it was asked for", 320f / 60f, box.width / box.height.toFloat(), 0.05f)
+        // The picture is 96 wide when it is 60 high. It stands in the middle, and nothing is drawn beside it.
+        val drawn = (0 until box.width).filter { x -> (0 until box.height).any { y -> box.getPixel(x, y) != Color.WHITE } }
+        assertTrue("something is drawn", drawn.isNotEmpty())
+        assertTrue("from ${drawn.first()} to ${drawn.last()} of ${box.width}", drawn.first() >= box.width * 0.34f && drawn.last() <= box.width * 0.66f)
+    }
+
     /** One of them really goes to the home screen of the phone, through the button of the app. */
     @Test
     fun aWidgetStandsOnTheHomeScreen() {
@@ -136,6 +163,7 @@ class BoardsTest {
 
     private companion object {
         const val GAP = 60
+        const val EACH = 28
         const val BIGGEST = 2600
     }
 }

@@ -61,9 +61,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** [picked] is the part that is being changed, 0 for none. */
+/** [picked] is the part that is being changed, 0 for none. With [looks] its tools begin with the styles instead of the words. */
 data class EditorState(
-    val design: Design? = null, val page: Int = 0, val picked: Int = 0, val undos: Int = 0, val redos: Int = 0, val busy: Boolean = false, val error: PrintError? = null, val ready: String? = null, val gone: Boolean = false,
+    val design: Design? = null, val page: Int = 0, val picked: Int = 0, val looks: Boolean = false, val undos: Int = 0, val redos: Int = 0, val busy: Boolean = false, val error: PrintError? = null, val ready: String? = null, val gone: Boolean = false,
 ) {
     val item: Item? get() = design?.pages?.getOrNull(page)?.item(picked)
 }
@@ -132,7 +132,8 @@ class EditorViewModel @Inject constructor(saved: SavedStateHandle, private val s
     // ---- Changing ----
 
     fun show(page: Int) = _state.update { it.copy(page = page.coerceIn(0, (it.design?.pages?.size ?: 1) - 1), picked = 0) }
-    fun pick(id: Int) = _state.update { it.copy(picked = id) }
+    /** With [looks] the tools begin with the styles. Whoever has just typed the words does not need them once more, and no keyboard over the page. */
+    fun pick(id: Int, looks: Boolean = false) = _state.update { it.copy(picked = id, looks = looks) }
     fun rename(name: String) = design { it.copy(name = name) }
     private fun design(change: (Design) -> Design) = _state.update { s -> s.copy(design = s.design?.let(change)) }
 

@@ -69,21 +69,22 @@ class ToolsBoard @Inject constructor() : Board {
 
     override suspend fun look(kit: WidgetKit): (SizeF) -> RemoteViews {
         val tools = QuickTools(kit).all
-        return { size -> kit.rows(size, tools) }
+        return { size -> kit.rows(size, tools, guide) }
     }
 }
 
 /** The sizes of widgets that hold nothing but buttons. */
 val ROWS: List<SizeF> = listOf(60f, 90f, 160f, 235f).flatMap { high -> listOf(110f, 180f, 250f, 320f).map { wide -> SizeF(wide, high) } }.filter { it.height < 200 || it.width > 200 }
 
-/** As many full rows of [tools] as there is room for. In the lowest size they have no names. */
-fun WidgetKit.rows(size: SizeF, tools: List<WidgetTool>): RemoteViews {
+/** As many full rows of [tools] as there is room for. In the lowest size they have no names, and in a large one a picture fills what is left. */
+fun WidgetKit.rows(size: SizeF, tools: List<WidgetTool>, guide: Guide): RemoteViews {
     val sheet = bare(size)
     val across = (size.width / 62).toInt().coerceIn(2, 5)
     for (row in tools.chunked(across).filter { it.size == across }) {
         sheet.add(line(row.map { tool(it) }), line(row.map { tool(it, short = true) }))
         if (sheet.full) break
     }
+    if (!sheet.full) sheet.rest(guide)
     return sheet.views
 }
 

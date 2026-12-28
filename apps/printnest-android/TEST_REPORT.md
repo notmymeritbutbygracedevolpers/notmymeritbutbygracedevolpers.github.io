@@ -1,9 +1,10 @@
-# PrintNest test report
+# PrintNest and PrintNest Hub: test report
 
 Labels: `RAN: PASS`, `RAN: FAIL`, `NOT RUN (reason)`. **Nothing here was tested with a real printer or scanner by the developer.** The owner of an Epson L3150 tried two earlier versions on the real device. This is what was wrong with them:
 
 | What the owner saw | Cause | Fix | Test that would have caught it |
 |---|---|---|---|
+| 1.0.88: the name of the customer is missing on covers of New India | The reader expected the name on the line of its label. The paper itself was not at hand, only a picture of the cover without a name. So every way was built in which such a cell can be printed: a little lower, on two lines, below the label, with a number glued to it, beside a label with other words | The name is looked for in all these places. Numbers, "S/O" and the like are left out. If a paper is quite new, the user taps once on the right words, and the app remembers the place for this kind of paper | `theNameIsFoundHoweverItIsPrinted`, `whatWasShownOnceIsFoundOnTheNextPaper` |
 | 1.0.51: "The scanner does not work, and the whole app closes" | The finished app is stripped of code that seems unused. Since version 9, Android's build tool also throws away constructors that are only called by their names. Google's scanner is started that way, so in the finished APK a part of it was missing, and a tap on it closed the app. The version for the tests is not stripped, so every test passed. Besides, PrintNest did not know the language in which Epson's all-in-ones scan | A scanner of its own with the camera, and a driver for Epson's scan language, over the cable and over Wi-Fi. Parts that are only found by name are kept | `ci/parts_check.py` looks into every finished APK. It refuses 1.0.51. `ci/release_check.py` uses the camera, the letter reader and a locked PDF in the finished APK, `ci/release_usb.py` scans with it |
 | 1.0.51: "Compression is not working" | Every page became a picture of high quality. A normal PDF grew by that, and its letters were no longer sharp | The size can be chosen in KB or MB. First everything unneeded is thrown out without any loss, then only photos are packed tighter, as far as the size asks for. What cannot be reached is said | `aFileBecomesAsSmallAsWanted` |
 | 1.0.21: "This printer needs its own driver. It only accepts a private language (ESCPL2)" | Epson's inkjet language ESC/P-R was missing, and the printer was on the list of printers that cannot work | A driver for ESC/P-R and a list of 586 Epson models. Printers saved by the old version are repaired by themselves | `printsOnAnEpsonL3150ByItsAddress` |
@@ -18,14 +19,14 @@ All test files are made up. The policies in them have the layout of real ones, w
 
 | Check | Result |
 |---|---|
-| `assembleDebug`, `assembleDebugAndroidTest`, `assembleRelease` with R8 | RAN: PASS |
-| `test testDebugUnitTest`: 215 tests | RAN: PASS |
-| `lintDebug` | RAN: PASS. 0 errors, 119 warnings. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
+| Both apps: `assembleDebug`, the test APKs, `assembleRelease` with R8 | RAN: PASS |
+| `test`: 307 tests | RAN: PASS |
+| `lint` for both apps | RAN: PASS. 0 errors, about 170 warnings each. What is left are matters of style, texts with numbers that have a text of their own for "1", hyphens in examples such as "1-3,5", and one class of a library that is not in the finished APK |
 | `detekt` | RAN: PASS |
 | `apksigner verify`: APK Signature Scheme v2 | RAN: PASS. Signed with the shared test key, see README |
 | `zipalign -c -P 16`: aligned for 16 KB memory pages | RAN: PASS |
-| Only one class in the finished APK decides about certificates: the app's own check, which knows each printer by its fingerprint. `ci/trust_check.py` | RAN: PASS |
-| Every part of the finished APK that is only made by its name still has its constructor. `ci/parts_check.py` | RAN: PASS. The same check refuses the APK of version 1.0.51 |
+| Only one class in each finished APK decides about certificates: the app's own check, which knows each printer by its fingerprint. `ci/trust_check.py` | RAN: PASS |
+| Every part of the finished APKs that is only made by its name still has its constructor. `ci/parts_check.py` | RAN: PASS. The same check refuses the APK of version 1.0.51 |
 | Nothing is worked out and then dropped: the compiler lists every unused result, and `ci/lost_check.py` refuses those that must arrive somewhere | RAN: PASS |
 | Known advertising, analytics or tracking libraries among all 384 dependencies | RAN: PASS, none found |
 | Google's usage logging, which ML Kit brings along, has nowhere to send to | RAN: PASS. The code is in the APK, but its sender is removed from the manifest |
@@ -34,9 +35,9 @@ All test files are made up. The policies in them have the layout of real ones, w
 
 | Check | Result |
 |---|---|
-| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, names of files, unexpected errors, TIFF and Photoshop pictures: 70 tests | RAN: PASS |
-| Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand, papers that are no policies are put aside after three pages: 21 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
-| Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, and their SVG files: 16 tests | RAN: PASS |
+| Paper, page ranges, layout, scaling, booklet, poster, duplex order, job states, printer languages, Epson models, photo pages, names of files, unexpected errors, TIFF and Photoshop pictures, pages in colour and in black and white, cutting out persons: 85 tests | RAN: PASS |
+| Policies of four insurers in six layouts are read completely, amounts are checked against their words, contacts are suggested by name, place and number, a number that was picked once is remembered, words are found where they stand, papers that are no policies are put aside after three pages, places that a user has shown are found on the next paper, messages for WhatsApp: 38 tests. The layouts were also tried with the owner's own files, which are not part of the project | RAN: PASS |
+| Funeral cards, calendars, addresses, card copies, passport sheets in 7 sizes on 4 papers, their SVG files, real frames and their openings, candles that stand on their feet, layouts for papers: 28 tests | RAN: PASS |
 | Epson's scan language against `ci/epson_scanner.py`: areas, sharpness, long pages, cancelling, busy scanner, damaged answers: 10 tests. The pretend scanner itself was tried with the free scanner software SANE, which scans with it | RAN: PASS |
 | Epson ESC/P-R against the output of Epson's own Linux driver 1.7.17 for the L3150: 18 paper sizes, 4 borderless sizes, 7 paper types, two qualities, colour and grey, up to 3 pages. Run by hand, not part of CI | RAN: PASS. 48 of 48 cases have the same bytes, apart from the clock time |
 | What the page of a print run says while papers come out, fail, are stopped, or are deleted from the queue: 4 tests | RAN: PASS |
@@ -86,7 +87,13 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | A tap on **Print** at the first possible moment prints all copies of a policy and asks for its cover | PASS | PASS | PASS | PASS | PASS |
 | An amount that was corrected in the cover studio is on the printed cover | PASS | PASS | PASS | PASS | PASS |
 | The phone number is hidden in the policy: the contact that fits is offered, and one tap puts it on the cover | PASS | PASS | PASS | PASS | PASS |
-| 21 funeral cards upright and sideways, 16 calendars for a month and for a whole year, 10 sheets for card copies and 5 kinds of address are drawn and not empty | PASS | PASS | PASS | PASS | PASS |
+| 28 funeral cards with real frames and flowers and 21 drawn ones, upright and sideways, 16 calendars for a month and for a whole year, 16 sheets for card copies and 5 kinds of address are drawn and not empty | PASS | PASS | PASS | PASS | PASS |
+| **A person is cut out** of a portrait for which every dot is known: more than 95% agreement, a wall in plain blue, and the face keeps its colour | PASS | PASS | PASS | PASS | PASS |
+| Photos of the photo page and pages of a scan go straight into a layout of cards. An empty layout can be opened from the scanner too | PASS | PASS | PASS | PASS | PASS |
+| **Colour page by page:** the first of ten pages is printed in colour, the rest in black and white, as two jobs | PASS | PASS | PASS | PASS | PASS |
+| **Magnifying glass:** held picture, white letters on black, and the text is read | says that no camera answers | PASS | says that no camera answers | PASS | says that no camera answers |
+| **Campus Print:** sign in, orders arrive, one is printed with the wanted copies in black and white, paid, ready, sign out | PASS | PASS | PASS | PASS | PASS |
+| A policy that is new on the phone is announced with a notice, and its button opens it | PASS | PASS | PASS | PASS | PASS |
 | A calendar of 12 pages as PDF in true size, SVG, PNG, JPG and WebP | PASS | PASS | PASS | PASS | PASS |
 | Galleries, card editor and "My days" of the calendar, used through the screen | PASS | PASS | PASS | PASS | PASS |
 | **Every tool of the design editor** changes the saved design: text, font, size, colour, side, spaces, copy, delete, undo, moving, resizing and turning with a finger, layers, drawing, QR code, barcode, background, pages. A change that is a moment old survives leaving the page | PASS | PASS | PASS | PASS | PASS |
@@ -147,7 +154,39 @@ All rows marked PASS were run (`RAN`). The emulator images do not declare a USB 
 | Release APK: start, make a calendar, open the photo page, add a printer by address, print a test page, and print a download (from Android 10) | PASS | PASS | PASS | PASS | PASS |
 | Release APK: read a policy and fill in its cover, open a PDF with a password, set a password, read the letters of a scan, open the camera | NOT RUN | NOT RUN | PASS | PASS | PASS |
 
+| All widgets of PrintNest in all sizes, light and dark, and with letters 15% and 30% larger: not one part is cut off | PASS | PASS | PASS | PASS | PASS |
+
 All rows marked PASS or FAIL were run (`RAN`).
+
+## PrintNest Hub, on Android 8.0, 11, 13, 14 and 16
+
+The world around the hub is made up: `ci/world.js` is the portal of an invented insurer, the user's Google Sheet and a print desk, all in one. All people, numbers and policies in it are invented.
+
+| Check | 8.0 | 11 | 13 | 14 | 16 |
+|---|---|---|---|---|---|
+| Every page opens: hub, clients and search, a folder with its papers, renewals, a policy, the message for WhatsApp, jobs, books, one month, the year with its chart, portals, premium, age, Google Sheet, settings, widgets, magnifying glass, and Create, Printers and Queue with a way back | PASS | PASS | PASS | PASS | PASS |
+| The same in dark and on a tablet | NOT RUN | NOT RUN | NOT RUN | PASS | NOT RUN |
+| The same on a phone that lies on its side. All five places are in sight | PASS | NOT RUN | NOT RUN | PASS | NOT RUN |
+| RC book, front and back, and Aadhaar are ticked in a folder, go onto one A4 page, are changed in the editor and become a preview. The page is kept in the folder | PASS | PASS | PASS | PASS | PASS |
+| A printed policy makes the folder, the renewal and the line in the register by itself. The same person gets one folder, not two | PASS | PASS | PASS | PASS | PASS |
+| **Portal:** the login is typed once and only kept after the question. It is filled in by itself at the next sign-in, and also after going back. It can be forgotten | PASS | PASS | PASS | PASS | PASS |
+| **Portal:** a list of three renewals is read from the page and taken over. A policy that is downloaded is recognised and announced, also when a script in the page has made the file | PASS | PASS | PASS | PASS | PASS |
+| **Google Sheet:** a wrong key is explained. All lines arrive there, papers go to the Drive and come back. A job that was written at the computer arrives on the phone. A change goes out by itself | PASS | PASS | PASS | PASS | PASS |
+| **Notices** for a renewal, a job and the morning are in Android's list, with their pictures and buttons, and lead to the right page | PASS | PASS | PASS | PASS | PASS |
+| **All nine widgets in all sizes**, light and dark, and with letters 15% and 30% larger: not one part is cut off | PASS | PASS | PASS | PASS | PASS |
+| A widget is put on the home screen through Android's own question | NOT RUN | NOT RUN | PASS | PASS | PASS |
+| Seal, covers, designs, signatures and printers come over from PrintNest. A parcel with a name that leads elsewhere does no harm | PASS | PASS | PASS | PASS | PASS |
+| **Finished APK, by finger only:** the hub asks PrintNest for its things and gets them, a folder, a job, a page of the register up to the preview, and PrintNest inside | PASS | PASS | PASS | PASS | PASS |
+
+On the computer:
+
+| Check | Result |
+|---|---|
+| Renewals, groups by days, books, money, premium, age, sync, lists of insurers in Excel and CSV, reading tables and cards of a page, Campus Print: 48 tests | RAN: PASS |
+| The script for the Google Sheet, run with stand-ins for Google's services. `ci/desk/script_check.js` | RAN: PASS |
+| The page for the computer as a file, served by the script, and inside Claude: phone, sheet and page change the same data, and all three agree afterwards. The icon beside the clock tells what is due, once. `ci/desk/check.js` | RAN: PASS |
+| The scripts for portals in Chrome: a login is found, filled in once, and only on its own computer. Files are caught from links, from scripts that throw them away at once, from frames, out of the link itself, and as the answer to a form. `ci/desk/pages_check.js` | RAN: PASS |
+| The real portals of NIC, Star Health, HITPA and mParivahan, a real Google account, WhatsApp | NOT RUN (the developer does not use the logins of others, and WhatsApp is not on the emulators) |
 
 ## Faults
 
@@ -166,6 +205,18 @@ All rows marked PASS or FAIL were run (`RAN`).
 
 | Root cause | Fix | Test that catches it |
 |---|---|---|
+| In low widgets numbers and words were cut in two at the lower edge. The test had only looked whether anything was drawn | Every piece of a widget says how high it is. What does not fit stays out | `everyWidgetIsDrawnInAllSizes`, `largeLettersFitToo` |
+| A login could have been kept without its last letters. The app looked at the form every 0.7 seconds, and somebody who types quickly and taps at once is faster | The form is also read in the moment when the finger touches the page | `aPortalKeepsItsLogin` |
+| After going back to the login page of a portal the name was there, put in by the page itself, and the password stayed empty | The password is filled in when the name is the same | `aPortalKeepsItsLogin` |
+| A file that a script in a portal makes and throws away right after the tap could not be fetched any more. Found by reading the code | The page keeps the last ones for the app | `ci/desk/pages_check.js` |
+| In the hub, **Create**, **Printers** and **Print queue** had no way back, because they are tabs in PrintNest | An arrow wherever such a page is no tab | `everyPageOpens` |
+| Forms opened only halfway, and their button was out of sight. On a low screen the end of some lists could not be reached | They open in full height, can be scrolled, and the button stays in sight | `ci/hub_check.py`, `everyPageOpens` on its side |
+| With five places at the side, the last one lay below the edge of a phone on its side | The places share the height | `everyPageOpens` on its side |
+| On a tablet, the picture of a guide was drawn over the text below it | The picture keeps its shape in any box | `aGuideKeepsItsShapeInAnyBox` |
+| The samples of styles in the design editor all had the name of the typeface for people who have the screen read to them | Each says the name of its style | `everyToolOfTheEditorWorks` |
+| **Letters and colour** opened the field for the words, and with it the keyboard over the page. On a phone on its side, **Print** could not be seen then | It opens the styles | `galleriesAndTheEditor` on its side |
+| The keyboard came up over the first page of the hub when somebody typed a name there and went on quickly | It is closed until the page is calm | `everyPageOpens` |
+| On its side, title and search field left no room for the clients that were found while the keyboard was open | The title steps aside | pictures of the test on its side |
 | In the finished APK, reading the letters of a scan said that the file is damaged. The build had thrown away a constructor that only a name leads to. The same fault closed version 1.0.51 when its scanner was opened | Such parts are kept, and every finished APK is searched for them | `ci/parts_check.py`, "Read a scan" in `ci/release_check.py` |
 | A scanner that did not answer could not be asked again: **Try again** stayed grey. When the page had been left once before, the second error was not even said, and the page waited forever. Found by reading the code | The page always comes to rest, and every try has a stop sign of its own | `aScannerThatDoesNotAnswer` |
 | Leaving the camera while the app was taking a page by itself brought up "Something went wrong" on the next page. Found on a picture of a test that had passed | A picture that nobody waits for is left out without a word. Every test now ends when an unforeseen error is on the screen | `theCameraTakesPages`, `Walker.calm` |
@@ -230,11 +281,13 @@ All rows marked PASS or FAIL were run (`RAN`).
 
 ## Not verified
 
+- The hub with real portals, a real Google account and WhatsApp. The developer does not sign in with the logins of others. What stands in for them is described above
 - Printing and scanning over USB, Wi-Fi, Bluetooth, Bluetooth LE and Wi-Fi Direct on real devices: **not verified on hardware by the developer**. The print data is the same as that of Epson's own Linux driver for the L3150. The scan driver was tested against a scanner made of software, and the free scanner software SANE understands that scanner as well. A real one can still behave differently
 - The OTG switches of different phone brands. The help page names them from the makers' own descriptions
 - Automatic discovery on a real network, because the emulator has no access to one
-- Handing a file to a chosen person in WhatsApp, because WhatsApp is not on the emulators
+- Handing a file or a message to a chosen person in WhatsApp, because WhatsApp is not on the emulators
 - Android's own switch for all files. In the test a command moves it, not a finger
+- How well the background is taken out of real photos. It was measured with a drawn portrait only
 - How well the camera finds real papers. The emulator's camera shows a drawn room. The search for the edges was tested with drawn photos of pages
 - TalkBack and 200% font size with a person
 
@@ -254,6 +307,8 @@ Two more things that looked like faults of the app came from the test tools:
 3. Tap **Scan**, then your printer. **Look first** should show what lies on the glass.
 4. Open a policy, compare the name, the amount and the dates in the panel with the paper, and print it with its cover.
 5. If something fails, open the printer's page, tap **Run check** and then **Share technical details**.
+6. In the hub, open a portal under **Portals**, sign in, and let it keep the login. Close the portal, open it again: the login should be filled in.
+7. Open the list of renewals there and tap **Read this page**. If nothing is found, download the list as Excel and take it over with **Renewals, +, From a list**.
 
 ## Hardware table
 

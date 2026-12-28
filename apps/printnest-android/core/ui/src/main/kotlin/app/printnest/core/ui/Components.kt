@@ -124,6 +124,8 @@ fun TabArrow() {
 /** The large title of a main screen, with room for a button, so that titles never jump between screens. */
 @Composable
 fun TabHeader(title: String, action: @Composable () -> Unit = {}) {
+    // On a phone that lies on its side the keyboard leaves room for one line. That belongs to the field and to what is found.
+    if (isCramped()) return
     Row(Modifier.fillMaxWidth().heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
         TabArrow()
         Text(title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
