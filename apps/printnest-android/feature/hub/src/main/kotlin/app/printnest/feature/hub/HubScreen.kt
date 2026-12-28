@@ -217,7 +217,7 @@ internal fun JobRow(task: Task, state: HubState, viewModel: HubViewModel, onClic
         Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
             Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val time = if (task.minute < 0) "" else "%02d:%02d".format(task.minute / 60, task.minute % 60)
-            val words = listOf(task.day?.let { if (it == today()) stringResource(R.string.hub_today) else it.words() }.orEmpty(), time, state.client(task.client)?.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
+            val words = listOf(task.day?.let { if (it == today()) stringResource(R.string.hub_today_2) else it.words() }.orEmpty(), time, state.client(task.client)?.name.orEmpty()).filter { it.isNotBlank() }.joinToString(" \u00b7 ")
             if (words.isNotEmpty()) Text(words, style = MaterialTheme.typography.bodyMedium, color = if (late) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
     }

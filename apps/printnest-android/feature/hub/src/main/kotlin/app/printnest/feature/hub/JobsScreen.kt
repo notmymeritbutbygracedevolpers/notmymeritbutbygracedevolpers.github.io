@@ -9,22 +9,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +63,7 @@ fun JobsScreen(links: HubLinks, adding: Boolean, viewModel: HubViewModel = hiltV
         if (state == null) return@Scaffold Box(Modifier.fillMaxSize().padding(inside), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         val open = Reminders.open(state.tasks)
         val groups = listOf(
-            stringResource(R.string.hub_late) to open.filter { t -> t.day?.let { it < now } == true }, stringResource(R.string.hub_today) to open.filter { it.day == now }, stringResource(R.string.hub_later) to open.filter { t -> t.day?.let { it > now } == true },
+            stringResource(R.string.hub_late) to open.filter { t -> t.day?.let { it < now } == true }, stringResource(R.string.hub_today_2) to open.filter { it.day == now }, stringResource(R.string.hub_later) to open.filter { t -> t.day?.let { it > now } == true },
             stringResource(R.string.hub_without_day) to open.filter { it.day == null }, stringResource(R.string.hub_done) to state.tasks.filter { it.done }.sortedByDescending { it.changed }.take(30),
         ).filter { it.second.isNotEmpty() }
         LazyVerticalGrid(GridCells.Adaptive(320.dp), Modifier.fillMaxSize().padding(inside), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,33 +83,28 @@ fun JobsScreen(links: HubLinks, adding: Boolean, viewModel: HubViewModel = hiltV
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun JobSheet(start: Task, state: HubState, viewModel: HubViewModel, onDismiss: () -> Unit) {
     var t by remember { mutableStateOf(start) }
     val now = today()
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (start.title.isEmpty()) stringResource(R.string.hub_new_job) else stringResource(R.string.hub_job), style = MaterialTheme.typography.headlineSmall)
-            WordField(stringResource(R.string.hub_what_done), t.title, { t = t.copy(title = it) }, Modifier.fillMaxWidth())
-            if (start.title.isEmpty()) ToolRow { IDEAS.forEach { i -> Pill(i, t.title == i) { t = t.copy(title = i) } } }
-            ToolRow {
-                Pill(stringResource(R.string.hub_today), t.day == now) { t = t.copy(day = now) }
-                Pill(stringResource(R.string.hub_tomorrow), t.day == now.plusDays(1)) { t = t.copy(day = now.plusDays(1)) }
-                Pill(stringResource(R.string.hub_week), t.day == now.plusDays(7)) { t = t.copy(day = now.plusDays(7)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DayField(stringResource(R.string.hub_day_2), t.day, { t = t.copy(day = it, minute = if (it == null) -1 else t.minute) }, Modifier.weight(1.2f))
-                TimeField(stringResource(R.string.hub_time), t.minute, { t = t.copy(minute = it, day = t.day ?: if (it >= 0) now else null) }, Modifier.weight(1f))
-            }
-            Pills(Every.entries, t.every, { e -> t = t.copy(every = e, day = t.day ?: if (e != Every.ONCE) now else null) }, { it.label })
-            state.client(t.client)?.let { c -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Face(c, c.name, viewModel.files, 36.dp); Text(c.name, Modifier.weight(1f)); IconButton({ t = t.copy(client = "") }) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.hub_without_client)) } } }
-            WordField(stringResource(R.string.hub_note), t.note, { t = t.copy(note = it) }, Modifier.fillMaxWidth(), lines = 2)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (state.tasks.any { it.id == start.id }) BigButton(stringResource(R.string.hub_delete_2), { viewModel.remove(start); onDismiss() }, Modifier.weight(1f), icon = Ui.drawable.ic_delete, tonal = true)
-                BigButton(stringResource(R.string.hub_save), { viewModel.save(t.copy(title = t.title.trim())); onDismiss() }, Modifier.weight(1f), enabled = t.title.isNotBlank(), icon = Ui.drawable.ic_check)
-            }
+    FormSheet(
+        if (start.title.isEmpty()) stringResource(R.string.hub_new_job) else stringResource(R.string.hub_job), onDismiss, t.title.isNotBlank(), { viewModel.save(t.copy(title = t.title.trim())); onDismiss() },
+        onDelete = if (state.tasks.any { it.id == start.id }) ({ viewModel.remove(start); onDismiss() }) else null,
+    ) {
+        WordField(stringResource(R.string.hub_what_done), t.title, { t = t.copy(title = it) }, Modifier.fillMaxWidth())
+        if (start.title.isEmpty()) ToolRow { IDEAS.forEach { i -> Pill(i, t.title == i) { t = t.copy(title = i) } } }
+        ToolRow {
+            Pill(stringResource(R.string.hub_today_2), t.day == now) { t = t.copy(day = now) }
+            Pill(stringResource(R.string.hub_tomorrow), t.day == now.plusDays(1)) { t = t.copy(day = now.plusDays(1)) }
+            Pill(stringResource(R.string.hub_week), t.day == now.plusDays(7)) { t = t.copy(day = now.plusDays(7)) }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DayField(stringResource(R.string.hub_day_2), t.day, { t = t.copy(day = it, minute = if (it == null) -1 else t.minute) }, Modifier.weight(1.2f))
+            TimeField(stringResource(R.string.hub_time), t.minute, { t = t.copy(minute = it, day = t.day ?: if (it >= 0) now else null) }, Modifier.weight(1f))
+        }
+        Pills(Every.entries, t.every, { e -> t = t.copy(every = e, day = t.day ?: if (e != Every.ONCE) now else null) }, { it.label })
+        state.client(t.client)?.let { c -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Face(c, c.name, viewModel.files, 36.dp); Text(c.name, Modifier.weight(1f)); IconButton({ t = t.copy(client = "") }) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.hub_without_client)) } } }
+        WordField(stringResource(R.string.hub_note), t.note, { t = t.copy(note = it) }, Modifier.fillMaxWidth(), lines = 2)
     }
 }
 

@@ -4,6 +4,12 @@
     <!-- Android forgets what an app waits for when the phone is switched off. This lets it ask again. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- The two apps know of each other: only one of them speaks up about a new policy, and the hub can take over what was set up in PrintNest. -->
+    <queries>
+        <package android:name="io.github.notmymeritbutbygrace.printnest" />
+        <package android:name="io.github.notmymeritbutbygrace.printnest.hub" />
+    </queries>
+
     <application>
         <!-- Keeps a running print job alive, also when the screen goes dark. -->
         <service

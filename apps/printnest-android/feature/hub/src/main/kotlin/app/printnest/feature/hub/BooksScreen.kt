@@ -21,22 +21,17 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,12 +95,12 @@ fun BooksScreen(links: HubLinks, padding: PaddingValues, viewModel: HubViewModel
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) { TabHeader(stringResource(R.string.hub_books)) { IconButton({ making = Book(newId(), "", place = state.books.size) }) { Glyph(Ui.drawable.ic_add, label = stringResource(R.string.hub_new_book)) } } }
         items(state.books, key = { it.id }) { b -> Cover(b, Ledgers.totals(Ledgers.page(state.lines, b.id, month)), month) { links.go("book/${b.id}") } }
         item(key = "help", span = { GridItemSpan(maxLineSpan) }) {
-            Panel(padding = 14.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    GuideArt(Guide.LEDGER, Modifier.size(120.dp, 75.dp))
-                    Text(stringResource(R.string.hub_one_page_each_month_as), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                }
+        Panel(padding = 14.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                GuideArt(Guide.LEDGER, Modifier.size(120.dp, 75.dp))
+                Text(stringResource(R.string.hub_one_page_each_month_as), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             }
+        }
         }
     }
     making?.let { BookSheet(it, true, viewModel) { making = null } }
@@ -129,26 +124,21 @@ private fun Cover(book: Book, totals: Totals, month: Months, onClick: () -> Unit
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BookSheet(start: Book, fresh: Boolean, viewModel: HubViewModel, onDismiss: () -> Unit) {
     var b by remember { mutableStateOf(start) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (fresh) stringResource(R.string.hub_new_book) else stringResource(R.string.hub_book), style = MaterialTheme.typography.headlineSmall)
-            WordField(stringResource(R.string.hub_what_called), b.title, { b = b.copy(title = it) }, Modifier.fillMaxWidth())
-            if (fresh) {
-                Text(stringResource(R.string.hub_columns), style = MaterialTheme.typography.titleMedium)
-                BookKind.entries.forEach { k ->
-                    Panel(onClick = { b = b.copy(kind = k) }, padding = 10.dp, container = if (b.kind == k) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Text(k.label, style = MaterialTheme.typography.titleMedium)
-                        Text(k.about, style = MaterialTheme.typography.bodySmall)
-                    }
+    FormSheet(if (fresh) stringResource(R.string.hub_new_book) else stringResource(R.string.hub_book), onDismiss, b.title.isNotBlank(), { viewModel.save(b); onDismiss() }) {
+        WordField(stringResource(R.string.hub_what_called), b.title, { b = b.copy(title = it) }, Modifier.fillMaxWidth())
+        if (fresh) {
+            Text(stringResource(R.string.hub_columns), style = MaterialTheme.typography.titleMedium)
+            BookKind.entries.forEach { k ->
+                Panel(onClick = { b = b.copy(kind = k) }, padding = 10.dp, container = if (b.kind == k) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    Text(k.label, style = MaterialTheme.typography.titleMedium)
+                    Text(k.about, style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (b.kind == BookKind.REGISTER || b.kind == BookKind.LIFE) WordField(stringResource(R.string.hub_company_as_stands_above_column), b.company, { b = b.copy(company = it) }, Modifier.fillMaxWidth())
-            BigButton(stringResource(R.string.hub_save), { viewModel.save(b); onDismiss() }, Modifier.fillMaxWidth(), enabled = b.title.isNotBlank(), icon = Ui.drawable.ic_check)
         }
+        if (b.kind == BookKind.REGISTER || b.kind == BookKind.LIFE) WordField(stringResource(R.string.hub_company_as_stands_above_column), b.company, { b = b.copy(company = it) }, Modifier.fillMaxWidth())
     }
 }
 
@@ -214,7 +204,7 @@ fun BookScreen(links: HubLinks, adding: Boolean, viewModel: HubViewModel = hiltV
         }
         editing?.let { LineSheet(book, it, state, viewModel, { editing = null }) }
         if (naming) BookSheet(book, false, viewModel) { naming = false }
-        if (leaving) AskFirst(stringResource(R.string.hub_delete, book.title), stringResource(R.string.hub_all_pages_book_deleted_phone), stringResource(R.string.hub_delete_2), { leaving = false }) { viewModel.remove(book, *state.lines.filter { it.book == book.id }.toTypedArray()); links.back() }
+        if (leaving) AskFirst(stringResource(R.string.hub_delete_2, book.title), stringResource(R.string.hub_all_pages_book_deleted_phone), stringResource(R.string.hub_delete), { leaving = false }) { viewModel.remove(book, *state.lines.filter { it.book == book.id }.toTypedArray()); links.back() }
         if (printing) PrintSheet(book, month, state, { printing = false }) { months, year, empty -> printing = false; viewModel.printBook(book, months, year, empty) }
     }
 }
@@ -276,23 +266,19 @@ private fun Mark(name: String, on: Boolean, modifier: Modifier, onClick: () -> U
 }
 
 /** All fields of a line. Which ones there are depends on the book. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LineSheet(book: Book, start: Line, state: HubState, viewModel: HubViewModel, onDismiss: () -> Unit) {
     var l by remember { mutableStateOf(start) }
     val known = state.lines.any { it.id == start.id }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (start.remark) stringResource(R.string.hub_remark) else if (known) stringResource(R.string.hub_line) else stringResource(R.string.hub_new_line), style = MaterialTheme.typography.headlineSmall)
-            if (start.remark) WordField(stringResource(R.string.hub_words), l.note, { l = l.copy(note = it) }, Modifier.fillMaxWidth(), lines = 3) else Fields(book, l, state) { l = it }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (known) BigButton(stringResource(R.string.hub_delete_2), { viewModel.remove(start); onDismiss() }, Modifier.weight(1f), icon = Ui.drawable.ic_delete, tonal = true)
-                BigButton(stringResource(R.string.hub_save), { viewModel.saveLine(l); onDismiss() }, Modifier.weight(1f), enabled = l.name.isNotBlank() || l.note.isNotBlank() || l.income != 0L || l.spent != 0L, icon = Ui.drawable.ic_check)
-            }
-            if (known && !start.remark) ToolRow {
-                Pill(stringResource(R.string.hub_one_place_up), false, icon = Ui.drawable.ic_arrow_upward) { viewModel.moveLine(start, -1); onDismiss() }
-                Pill(stringResource(R.string.hub_one_place_down), false, icon = Ui.drawable.ic_arrow_downward) { viewModel.moveLine(start, 1); onDismiss() }
-            }
+    val filled = l.name.isNotBlank() || l.note.isNotBlank() || l.income != 0L || l.spent != 0L
+    FormSheet(
+        if (start.remark) stringResource(R.string.hub_remark) else if (known) stringResource(R.string.hub_line) else stringResource(R.string.hub_new_line), onDismiss, filled, { viewModel.saveLine(l); onDismiss() },
+        onDelete = if (known) ({ viewModel.remove(start); onDismiss() }) else null,
+    ) {
+        if (start.remark) WordField(stringResource(R.string.hub_words), l.note, { l = l.copy(note = it) }, Modifier.fillMaxWidth(), lines = 3) else Fields(book, l, state) { l = it }
+        if (known && !start.remark) ToolRow {
+            Pill(stringResource(R.string.hub_one_place_up), false, icon = Ui.drawable.ic_arrow_upward) { viewModel.moveLine(start, -1); onDismiss() }
+            Pill(stringResource(R.string.hub_one_place_down), false, icon = Ui.drawable.ic_arrow_downward) { viewModel.moveLine(start, 1); onDismiss() }
         }
     }
 }
@@ -338,11 +324,10 @@ private fun Fields(book: Book, l: Line, state: HubState, set: (Line) -> Unit) {
 private fun Two(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { first(Modifier.weight(1f)); second(Modifier.weight(1f)) }
 
 /** Which pages come out of the printer. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PrintSheet(book: Book, month: Months, state: HubState, onDismiss: () -> Unit, onPrint: (List<Months>, Boolean, Boolean) -> Unit) = ModalBottomSheet(onDismiss) {
+private fun PrintSheet(book: Book, month: Months, state: HubState, onDismiss: () -> Unit, onPrint: (List<Months>, Boolean, Boolean) -> Unit) {
     val filled = Ledgers.months(state.lines, book.id, today()).filter { m -> Ledgers.page(state.lines, book.id, m).isNotEmpty() }
-    Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    PlainSheet(onDismiss, 6.dp) {
         Text(stringResource(R.string.hub_print_2, book.title), style = MaterialTheme.typography.headlineSmall)
         app.printnest.core.ui.Line(month.title, subtitle = stringResource(R.string.hub_page_a4), leading = { Glyph(Ui.drawable.ic_article) }, onClick = { onPrint(listOf(month), false, false) })
         val year = filled.filter { it.year == month.year }

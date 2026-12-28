@@ -54,10 +54,9 @@ object LoginPage {
         })()"""
     }
 
-    /** The answer of [LOOK]. Android wraps it into quotes once more. */
+    /** The answer of [LOOK]. */
     fun read(answer: String?): LoginForm? {
-        val text = answer?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
-        val bag = Bag.of(if (text.startsWith("\"")) Bag.of("{\"t\":$text}")?.text("t").orEmpty() else text) ?: return null
+        val bag = Bag.of(plain(answer)) ?: return null
         return LoginForm(bag.flag("there"), bag.text("user"), bag.text("password"), bag.text("address"))
     }
 

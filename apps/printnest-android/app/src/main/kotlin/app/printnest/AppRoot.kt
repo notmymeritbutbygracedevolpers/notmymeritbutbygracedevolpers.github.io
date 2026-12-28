@@ -179,10 +179,18 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
                 CompositionLocalProvider(LocalSideways provides low, LocalCramped provides (low && typing), LocalEdge provides edge) {
                     Row(Modifier.fillMaxSize()) {
                         if (wide && onTab) SideRail(tabs, route) { nav.tab(it) }
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { Screens(nav, tabs, padding, shared, uris, words, said) }
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                            Screens(nav, tabs, padding, shared, uris, words, said)
+                            // Pages without a bar of their own scroll away under the clock, and both can be read.
+                            if (route in OPEN_ON_TOP) {
+                                val paper = MaterialTheme.colorScheme.background
+                                Box(Modifier.fillMaxWidth().height(bars.calculateTopPadding() + 6.dp).background(Brush.verticalGradient(0f to paper.copy(alpha = 0.94f), 0.75f to paper.copy(alpha = 0.9f), 1f to paper.copy(alpha = 0f))))
+                            }
+                        }
                     }
                 }
-                if (!wide && onTab) {
+                // While somebody types, the room above the keyboard belongs to what is found.
+                if (!wide && onTab && !typing) {
                     val paper = MaterialTheme.colorScheme.background
                     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(padding.calculateBottomPadding() + 26.dp).background(Brush.verticalGradient(0f to paper.copy(alpha = 0f), 0.55f to paper.copy(alpha = 0.92f), 1f to paper)))
                     FloatingBar(tabs, route, Modifier.align(Alignment.BottomCenter)) { nav.tab(it) }
@@ -193,6 +201,9 @@ fun AppRoot(welcomed: Boolean, shared: MutableStateFlow<List<Uri>>, words: Mutab
     val mishap by Mishaps.last.collectAsStateWithLifecycle()
     mishap?.let { Mishap(it, Mishaps::seen) }
 }
+
+/** The large pages, in both editions. All others have a bar with a title that stays. */
+private val OPEN_ON_TOP = setOf("home", "create", "printers", "queue", "hub", "clients", "books", "portals")
 
 /** Something that no page has foreseen. The page below is still there. */
 @Composable

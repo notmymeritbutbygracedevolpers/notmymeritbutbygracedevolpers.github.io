@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The cloud gets only the settings. From phone to phone also covers, seals, signatures and designs move, so that nothing has to be typed again.
-     Printers belong to a place, and jobs point to files that do not move. -->
+<!-- The cloud gets only the settings, and of the hub nothing. From phone to phone also covers, seals, signatures, designs and the things of the hub
+     move, so that nothing has to be typed again. Printers belong to a place, jobs point to files that do not move, and logins never leave a phone. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="file" path="datastore/" />
+        <exclude domain="file" path="datastore/hub.preferences_pb" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="datastore/" />
         <include domain="file" path="covers.json" />
         <include domain="file" path="signs/" />
         <include domain="file" path="designs/" />
+        <include domain="file" path="lessons.txt" />
+        <include domain="file" path="hub/" />
+        <include domain="database" path="hub.db" />
+        <include domain="database" path="hub.db-wal" />
     </device-transfer>
 </data-extraction-rules>

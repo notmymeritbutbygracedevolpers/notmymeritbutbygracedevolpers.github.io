@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import app.printnest.core.design.Json
+import java.io.File
 
 /** The two answers below are what a real browser gave for pages that were made up for this test. */
 class PagesTest {
@@ -82,10 +84,27 @@ class PagesTest {
 
     @Test
     fun aFileOutOfAPageIsTakenApart() {
-        assertEquals(PageFile("application/pdf", "JVBERi0="), PageFiles.read("data:application/pdf;base64,JVBERi0="))
-        assertEquals(PageFile("text/csv", "YQ=="), PageFiles.read("data:text/csv;charset=utf-8;base64,YQ=="))
+        fun read(held: String) = PageFiles.read(held)?.let { it.mime to it.bytes.decodeToString() }
+        assertEquals("application/pdf" to "%PDF-", read("data:application/pdf;base64,JVBERi0="))
+        assertEquals("text/csv" to "a", read("data:text/csv;charset=utf-8;base64,YQ=="))
+        assertEquals("written as text, as many lists are", "text/csv" to "Name,Policy\nAsha + 1,ज", read("data:text/csv;charset=utf-8,Name%2CPolicy%0AAsha%20+%201,%E0%A4%9C"))
+        assertEquals("a percent sign at the end is only a percent sign", "text/plain" to "5%", read("data:,5%"))
+        assertEquals("the sign for sixty-two in an address", "application/pdf" to "\u00fb\u00ff".toByteArray(Charsets.ISO_8859_1).decodeToString(), read("data:application/pdf;base64,%2B/8%3D"))
         assertNull(PageFiles.read("error"))
+        assertEquals(GivenFile("blob:https://a.example/1", "My \"policy\".pdf"), PageFiles.given("\"{\\\"address\\\":\\\"blob:https://a.example/1\\\",\\\"name\\\":\\\"My \\\\\\\"policy\\\\\\\".pdf\\\"}\""))
+        for (nothing in listOf(null, "", "null", "\"\"")) assertNull(PageFiles.given(nothing))
         assertTrue("\\\"" in PageFiles.hold("https://a.example/?x=\"));alert(1);((\""))
+    }
+
+    /** The scripts themselves are tried out in a browser, by ci/desk/pages_check.js. */
+    @Test
+    fun theScriptsAreHandedToTheBrowser() {
+        val scripts = mapOf(
+            "watch" to PageFiles.WATCH, "hold" to PageFiles.hold("ADDRESS"), "length" to PageFiles.LENGTH, "piece" to PageFiles.piece(0), "drop" to PageFiles.DROP,
+            "look" to LoginPage.LOOK, "fill" to LoginPage.fill("localhost", "agent \"7\" <b>", "p\\a's\"s</script>\u20b9"), "elsewhere" to LoginPage.fill("other.example", "a", "b"), "read" to Pages.SCRIPT,
+        )
+        File("build/desk").apply { mkdirs() }.resolve("pages.json").writeText(Json.write(scripts))
+        assertTrue("the place for an address is there once", scripts.getValue("hold").split("ADDRESS").size == 2)
     }
 
     @Test

@@ -6,6 +6,7 @@ import app.printnest.hub.data.HubReminders
 import app.printnest.hub.data.HubStore
 import app.printnest.hub.data.HubSync
 import app.printnest.hub.data.Logins
+import app.printnest.print.service.Handover
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
@@ -20,4 +21,5 @@ interface HubHooks {
     fun sync(): HubSync
     fun logins(): Logins
     fun reminders(): HubReminders
+    fun handover(): Handover
 }

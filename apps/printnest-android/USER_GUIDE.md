@@ -1,6 +1,6 @@
 # PrintNest user guide
 
-The app itself has moving pictures for most of this: **Settings, User guide**.
+The app itself has moving pictures for most of this: **Settings, User guide**. PrintNest Hub, the second app for insurance agents, has [its own guide](HUB_GUIDE.md).
 
 ## Print over a USB cable
 
@@ -30,7 +30,7 @@ From then on the printer connects by itself.
 
 1. Your newest files stand right below the lamp. Tap one, or tap **PDF** for all downloads, **Photos**, or **Files**. You can also share files to PrintNest from WhatsApp and other apps.
 2. Look at the preview. Every page has a **tick**. Tap a tick to leave the page out. **Only this one**, **First two**, **1, 3, 5** and **The others** do it with one tap. Tap a page to see it large, and tick there as well.
-3. Choose colour or black and white, and how many. **Also in black & white** adds a second way: for example 1 in colour and 2 in black and white. Everything comes out in one go.
+3. Choose colour or black and white, and how many. **Also in black & white** adds a second way: for example 1 in colour and 2 in black and white. Everything comes out in one go. **Colour or B&W** decides it page by page: tap the pages, or take **Only the first in colour** or **Colour only where there is some**.
 4. **Add a document** puts more papers into the same job. Each has its own pages and copies.
 5. Tap **Print**. In the first moment a small circle stands in its place, while PrintNest looks whether the paper is a policy. Then a small picture shows what the printer is doing. Go back and do something else: nothing stops. **Stop** ends a job, and if one of them does not work, **Go on without it** leaves it out.
 
@@ -45,7 +45,11 @@ Paper, paper type, quality, borderless, two-sided, booklets, posters and more ar
 3. When the insurer hides the phone number, the panel asks **Whose policy is it?** and shows the likely people from your contacts. One tap puts the number on the cover. PrintNest remembers it for the next time.
 4. Tap **Print all**.
 5. When the papers are with the printer, PrintNest asks **Ready to print the cover?** and shows how to put the empty cover in. Tap **It is in, print now**.
-6. **Send the PDF to the customer** opens WhatsApp with the right person first.
+6. **Send the PDF to the customer** opens WhatsApp with the right person first. The message has the amount and the next renewal in it, line below line. When somebody has two numbers, you choose one.
+
+**A new form of the insurer?** When something is missing or wrong, tap **Something is wrong or missing?** and touch the place on the policy where it stands. PrintNest finds it there on the next policies of this insurer as well.
+
+**The phone tells you.** Switch on **Tell me when a policy arrives** in **Settings**. When a policy has been downloaded or has come in by WhatsApp, a notice says that it is ready. Its buttons print it, send it, or open the cover.
 
 **Check the cover** opens the studio. The page there is the page that is printed, in its true size. **Done** takes you back, and what you have corrected is printed after the papers.
 
@@ -65,21 +69,23 @@ Always compare the cover with the policy before you print it. Reading a PDF can 
 
 Then crop, turn, clean, sort and write on the pages. **Filters** make plain white paper with dark letters, which saves ink. **Front and back on one page** puts both sides of a card on one sheet. Save as PDF, JPG, PNG or text, send, or print.
 
+**Into a layout** puts the scanned pages on one sheet: RC book and Aadhaar, front and back, two in a row. With **Scan into a layout** you choose the sheet first and then scan into each place.
+
 Your pages wait for you, even when the phone closes the app in between.
 
 ## Make something
 
 | | |
 |---|---|
-| **Photo page** | Many photos next to each other, none cropped. **Another arrangement**, **Spaces** for gaps and margins, and **By hand** to drag, size and turn. Tap a photo twice to edit it |
-| **Passport photos** | Choose the size, crop the head, print with cut lines. Eight fit on a photo card of 4 × 6 inches. Two people on one sheet: tap a photo and switch off **Change all copies together** |
-| **Card copies** | Front and back of cards, vehicle papers and bank books in ten layouts |
-| **Funeral cards** | 21 designs in Malayalam and English, for every paper from a photo card to a flex banner |
+| **Photo page** | Many photos next to each other, none cropped. **Another arrangement**, **Spaces** for gaps and margins, and **By hand** to drag, size and turn. **Cards, papers** puts the photos into a card layout. Tap a photo twice to edit it |
+| **Passport photos** | Choose the size and crop the head. The wall behind the person is found and becomes white, blue or any other colour. **Wipe away** and **Bring back** correct the edge by hand. Eight fit on a photo card of 4 × 6 inches. Two people on one sheet: tap a photo and switch off **Change all copies together** |
+| **Card copies** | Front and back of cards, vehicle papers and bank books in many layouts |
+| **Funeral cards** | Designs in Malayalam and English with real-looking frames, flowers, garlands and candles in print quality, for every paper from a photo card to a flex banner. Your photo moves freely inside the frame |
 | **Calendar** | A whole year or any months, 16 designs, a photo for each month, Malayalam names, and **My days** for your own days: tap the day, type a word, pick a colour and a sign |
 | **Addresses** | From and To on envelopes, cards and A4, or many labels on one sheet. Your own address is typed once |
 | **More** | Business cards (your own is remembered), labels with QR codes and barcodes, postcards, lined paper, banners, contact lists |
 
-In a design everything can be tapped: change the words, the letters, the colours, the photo, the place and the size. The app tells how many millimetres and dots a photo needs, so that you can prepare it in that size. Save as PDF, PNG, JPG, SVG or WebP, or print.
+In a design everything can be tapped: change the words, the letters, the colours, the photo, the place and the size. The tools stand side by side below the page: **Elements** with frames, flowers, candles and shapes, **Text**, **Photos**, **Background**, **Layers** and **Pages**. Under **Elements** you can also bring your own frame as a PNG, for example one that you have made in Canva. The app tells how many millimetres and dots a photo needs, so that you can prepare it in that size. Save as PDF, PNG, JPG, SVG or WebP, or print.
 
 ## PDF tools
 
@@ -98,6 +104,18 @@ In a design everything can be tapped: change the words, the letters, the colours
 **About shrinking.** Everything unneeded is thrown out first, without losing a single dot. Many policies hold the same logo five or six times. PrintNest keeps it once, and such a file often shrinks to a third. **No loss at all** does only this. If your size asks for more, photos are packed tighter, as little as possible. Letters stay sharp. No program can make every file as small as you like without losing something, so PrintNest tells you when a size cannot be reached.
 
 **Read, copy text, edit** above the preview shows a document like a book: search, mark letters and copy them, fill in forms.
+
+## Magnifying glass
+
+**Magnifier** makes small print large with the camera. **Hold** freezes the picture, the colours can be turned round, and **Read the text** turns it into letters that you can copy.
+
+## Campus Print
+
+**Campus Print** is the desk of your Campus Print page on the phone. Type the desk's password once. The orders of the students stand in a list. **Print** opens each file with the copies, the colour and the sides that were ordered. Then mark it as ready, paid and handed over. With **Tell me about new orders** the phone looks about every quarter of an hour, also when the app is closed.
+
+## Widgets
+
+Hold an empty place on the home screen, choose **Widgets**, then PrintNest. There is the lamp of your printer, a row of tools, and the newest PDFs.
 
 ## Save and send
 

@@ -49,6 +49,7 @@ import app.printnest.hub.data.HubSync
 import app.printnest.hub.data.PolicyBook
 import app.printnest.hub.data.newId
 import app.printnest.hub.data.today
+import app.printnest.print.service.Handover
 import app.printnest.render.CanvasPage
 import app.printnest.render.CanvasPdf
 import app.printnest.render.DocumentImporter
@@ -68,6 +69,7 @@ import app.printnest.render.share.WhatsApp
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -95,7 +97,7 @@ data class HubWork(
 class HubViewModel @Inject constructor(
     saved: SavedStateHandle, @ApplicationContext private val context: Context, val store: HubStore, val files: HubFiles, private val prefs: HubPrefs, private val sync: HubSync, private val policies: PolicyBook, private val desk: PolicyDesk,
     private val importer: DocumentImporter, private val documents: DocumentStore, private val recents: RecentDao, private val outbox: Outbox, private val book: PhoneBook, private val designs: DesignStore, private val covers: CoverStore, private val app: SettingsRepository,
-    supplies: Set<@JvmSuppressWildcards PictureSupply>,
+    private val handover: Handover, supplies: Set<@JvmSuppressWildcards PictureSupply>,
 ) : ViewModel(Mishaps.scope()) {
     /** The number behind the address of the page, for example of a client. */
     val id: String = saved.get<String>("id").orEmpty()
@@ -125,6 +127,18 @@ class HubViewModel @Inject constructor(
             val error = troubleOf(block)
             _work.update { it.copy(busy = false, error = error) }
         }
+    }
+
+    /** Whether PrintNest is on this phone as well, with things that can be taken over. */
+    val printNest: Boolean = handover.giver != null
+
+    fun askPrintNest(): Intent = handover.question()
+
+    /** Brings over what was set up in PrintNest. The hub starts anew afterwards. */
+    fun takeOver(file: Uri, name: String) = doing {
+        prefs.change { it.copy(name = name.trim().ifEmpty { it.name }, welcomed = true) }
+        handover.unpack(context.contentResolver.openInputStream(file) ?: throw IOException("The other app has given nothing"))
+        handover.restart()
     }
 
     fun save(vararg records: Kept) = save(records.toList())
@@ -280,11 +294,6 @@ class HubViewModel @Inject constructor(
 
     /** Reads the page of a portal, and gives back what stands there. */
     fun readPage(read: suspend () -> List<Found>, onRead: (List<Found>) -> Unit) = doing { onRead(read()) }
-
-    /** Something small on the side. If it does not work, nothing is missing. */
-    fun quietly(block: suspend () -> Unit) {
-        viewModelScope.launch { Mishaps.guard(block) }
-    }
 
     fun mark(contract: Contract, stage: Stage) = save(contract.copy(stage = stage, told = if (stage == Stage.TOLD) today() else contract.told))
 

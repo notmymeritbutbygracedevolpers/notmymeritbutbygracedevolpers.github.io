@@ -8,10 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -26,11 +29,13 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,9 +71,11 @@ import app.printnest.core.hub.Money
 import app.printnest.core.hub.Renewals
 import app.printnest.core.parts.start
 import app.printnest.core.policy.Day
+import app.printnest.core.ui.BigButton
 import app.printnest.core.ui.Glyph
 import app.printnest.core.ui.Inks
 import app.printnest.core.ui.LocalExtras
+import app.printnest.core.ui.isSideways
 import app.printnest.hub.data.HubFiles
 import app.printnest.hub.data.today
 import java.util.Calendar
@@ -102,7 +109,7 @@ internal fun DaysLeft(contract: Contract, modifier: Modifier = Modifier) {
     }
     Column(modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(ground), Arrangement.Center, Alignment.CenterHorizontally) {
         Text(if (left == null) "?" else "${kotlin.math.abs(left)}", color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-        Text(if (left == null) stringResource(R.string.hub_no_date) else if (left < 0) stringResource(R.string.hub_days_ago) else if (left == 1) stringResource(R.string.hub_day) else stringResource(R.string.hub_days), color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(when { left == null -> stringResource(R.string.hub_no_date); left == 0 -> stringResource(R.string.hub_today); left < 0 -> stringResource(R.string.hub_days_ago); left == 1 -> stringResource(R.string.hub_day); else -> stringResource(R.string.hub_days) }, color = ink, style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 
@@ -164,6 +171,38 @@ internal fun MoneyField(label: String, paise: Long, onChange: (Long) -> Unit, mo
 internal fun WordField(label: String, text: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, lines: Int = 1, type: KeyboardType = KeyboardType.Text) =
     OutlinedTextField(text, onChange, modifier, label = { Text(label) }, singleLine = lines == 1, minLines = lines, shape = MaterialTheme.shapes.large, keyboardOptions = KeyboardOptions(keyboardType = type))
 
+/** A sheet that opens in its full height and can be scrolled, so that nothing in it is cut off on a small phone or on one that lies on its side. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun PlainSheet(onDismiss: () -> Unit, gap: Dp = 10.dp, content: @Composable ColumnScope.() -> Unit) =
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+    }
+
+/** A sheet with fields. The button that saves stays in sight, however many fields there are, and also above the keyboard. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FormSheet(title: String, onDismiss: () -> Unit, ready: Boolean, onSave: () -> Unit, onDelete: (() -> Unit)? = null, fields: @Composable ColumnScope.() -> Unit) =
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        val buttons: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                onDelete?.let { BigButton(stringResource(R.string.hub_delete), it, Modifier.weight(1f), icon = Ui.drawable.ic_delete, tonal = true) }
+                BigButton(stringResource(R.string.hub_save), onSave, Modifier.weight(1f), enabled = ready, icon = Ui.drawable.ic_check)
+            }
+        }
+        // On a phone that lies on its side there is no room for a row that always stays.
+        val low = isSideways()
+        Column(Modifier.navigationBarsPadding()) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                fields()
+                if (low) buttons()
+                Spacer(Modifier.height(2.dp))
+            }
+            if (!low) Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { buttons() }
+        }
+    }
+
 /** Bars for a few months. The last one stands out. */
 @Composable
 internal fun Bars(values: List<Pair<String, Long>>, modifier: Modifier = Modifier) {
@@ -173,7 +212,7 @@ internal fun Bars(values: List<Pair<String, Long>>, modifier: Modifier = Modifie
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
         values.forEachIndexed { i, (name, value) ->
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.fillMaxWidth().heightIn(min = 74.dp)) {
+                Canvas(Modifier.fillMaxWidth().height(74.dp)) {
                     val high = (size.height * value / most).coerceAtLeast(4f)
                     val wide = (size.width * 0.62f).coerceAtMost(44.dp.toPx())
                     drawRoundRect(if (i == values.lastIndex) loud else quiet, Offset((size.width - wide) / 2, size.height - high), Size(wide, high), CornerRadius(6.dp.toPx()))

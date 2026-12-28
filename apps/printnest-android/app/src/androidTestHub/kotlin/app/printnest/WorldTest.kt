@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import app.printnest.core.data.Wire
 import app.printnest.core.design.Bag
@@ -45,14 +46,24 @@ class WorldTest {
         Thread.sleep(600)
     }
 
-    private fun onPage(text: String, seconds: Long = 40) = checkNotNull(walk.device.wait(Until.findObject(By.text(text)), seconds * 1000)) { "'$text' is not on the page of the portal" }
+    /** Newer versions of Android's web engine give the words of a link in another place than older ones. */
+    private fun onPage(text: String, seconds: Long = 40): UiObject2 {
+        val end = System.currentTimeMillis() + seconds * 1000
+        while (System.currentTimeMillis() < end) {
+            walk.device.findObject(By.text(text))?.let { return it }
+            walk.device.findObject(By.desc(text))?.let { return it }
+            Thread.sleep(500)
+        }
+        val names = walk.device.findObjects(By.pkg(Support.context.packageName)).mapNotNull { it.text ?: it.contentDescription }
+        error("'$text' is not on the page of the portal. There is: $names")
+    }
 
     /** Signing in once, taking over the list of renewals, fetching a policy, and coming back without typing anything. */
     @Test
     fun aPortalKeepsItsLogin() = walk.follow("portal") {
         hub.start()
         Agency.fill()
-        runBlocking { Agency.hooks.logins().forget(HOST) }
+        val before = runBlocking { Agency.hooks.logins().forget(HOST); world() }.int("logins")
         hub.tab("Portals")
         walk.press("Add a page")
         walk.wait("Address")
@@ -107,7 +118,7 @@ class WorldTest {
         walk.press("The login is kept. Tap to forget it")
         walk.tap("Forget it")
         app.waitUntil(20_000) { runBlocking { Agency.hooks.logins().of("$WORLD/login") } == null }
-        assertEquals("signed in twice, once typed and once filled in", 2, runBlocking { world() }.int("logins"))
+        assertEquals("signed in twice, once typed and once filled in", before + 2, runBlocking { world() }.int("logins"))
     }
 
     private fun download(button: String, picture: String) {

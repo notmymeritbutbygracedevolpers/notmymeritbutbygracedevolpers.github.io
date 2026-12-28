@@ -103,6 +103,9 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
         }
     }
 
+    /** The same for a picture or a button without words. */
+    fun findName(description: String) = seek(hasContentDescription(description, substring = true), description, 30) { names(description) }
+
     /** Moves the page with a finger until [text] can really be seen. A page can know a text that is still below the edge. */
     fun bring(text: String) {
         find(text)
@@ -154,13 +157,17 @@ class Walker(private val app: ComposeTestRule, name: String, private val expects
         app.waitForIdle()
     }
 
-    fun start() {
-        // An earlier test may have left the phone on its side.
+    /** Holds the phone the way this run wants it. An earlier test may have left it on its side. */
+    fun place() {
         if (onItsSide) turned {} else if (!device.isNaturalOrientation) {
             device.setOrientationNatural()
             settle(wide = false)
         }
         app.waitForIdle()
+    }
+
+    fun start() {
+        place()
         if (shows("Start")) {
             shot("00-welcome")
             tap("Start")

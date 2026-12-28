@@ -12,6 +12,9 @@ import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.printnest.core.design.PhotoItem
 import app.printnest.core.hub.BookKind
+import app.printnest.core.model.ConnectionType
+import app.printnest.core.model.Printer
+import app.printnest.core.model.PrinterEndpoint
 import app.printnest.core.hub.Stage
 import app.printnest.render.cover.PolicyStep
 import kotlinx.coroutines.runBlocking
@@ -20,6 +23,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 /** Uses PrintNest Hub the way an insurance agent would, and keeps a picture of every page. */
 @RunWith(AndroidJUnit4::class)
@@ -213,10 +221,10 @@ class HubTest {
         walk.wait("Papers")
         fun paper(name: String) = app.onAllNodes(hasContentDescription(name) and hasClickAction()).onFirst()
         // The first one is held, the others are only tapped.
-        walk.waitForName("RC book, front")
+        walk.findName("RC book, front")
         paper("RC book, front").performTouchInput { longClick() }
         walk.wait("1 ticked")
-        for (name in listOf("RC book, back", "Aadhaar, front")) paper(name).performSemanticsAction(SemanticsActions.OnClick).also { app.waitForIdle() }
+        for (name in listOf("RC book, back", "Aadhaar, front")) paper(name.also(walk::findName)).performSemanticsAction(SemanticsActions.OnClick).also { app.waitForIdle() }
         walk.wait("3 ticked")
         walk.shot("31-papers-ticked")
         walk.tap("Put on one page")
@@ -238,6 +246,35 @@ class HubTest {
         hub.back()
         walk.find("Pages made from them")
         walk.shot("35-papers-kept")
+    }
+
+    /** What PrintNest hands over arrives complete, and a file with bad names in it cannot get out of its places. */
+    @Test
+    fun thingsOfPrintNestAreTakenOver() = runBlocking {
+        val handover = Agency.hooks.handover()
+        val home = Support.context.filesDir
+        val printer = Support.hooks.printers().add(Printer("moved", "Desk printer", endpoint = PrinterEndpoint(ConnectionType.IPP, "192.168.1.77", 631, "ipp/print")))
+        val things = mapOf("lessons.txt" to "a lesson", "designs/moved-design/design.json" to "a design", "signs/sign-1.png" to "a sign").mapKeys { File(home, it.key) }
+        things.forEach { (file, text) -> file.parentFile?.mkdirs(); file.writeText(text) }
+        val parcel = ByteArrayOutputStream().also { handover.pack(it) }.toByteArray()
+        things.keys.forEach { it.delete() }
+        Support.hooks.printers().remove(printer.id)
+        // The same parcel, with a name that wants to lead out of the app's folder, and one that nobody has asked for.
+        val bad = ByteArrayOutputStream().also { out ->
+            ZipOutputStream(out).use { zip ->
+                ZipInputStream(parcel.inputStream()).use { old -> generateSequence { old.nextEntry }.forEach { zip.putNextEntry(ZipEntry(it.name)); old.copyTo(zip); zip.closeEntry() } }
+                for (name in listOf("designs/../../escaped.txt", "hub/other.txt")) { zip.putNextEntry(ZipEntry(name)); zip.write(1); zip.closeEntry() }
+            }
+        }.toByteArray()
+        handover.unpack(bad.inputStream())
+        things.forEach { (file, text) -> assertEquals(file.name, text, file.readText()) }
+        assertTrue("nothing gets out of its place", !File(home, "../escaped.txt").exists() && !File(home, "escaped.txt").exists() && !File(home, "hub/other.txt").exists())
+        val back = Support.hooks.printers().list().filter { it.endpoint.host == "192.168.1.77" }
+        assertEquals("the printer is there once, with everything", listOf(printer), back)
+        handover.unpack(parcel.inputStream())
+        assertEquals("a second time changes nothing", 1, Support.hooks.printers().list().count { it.endpoint.host == "192.168.1.77" })
+        Support.hooks.printers().remove(printer.id)
+        things.keys.forEach { it.delete() }
     }
 
     /** Whoever prints a policy has done all the writing with it: a folder, a renewal and a line in the register. */

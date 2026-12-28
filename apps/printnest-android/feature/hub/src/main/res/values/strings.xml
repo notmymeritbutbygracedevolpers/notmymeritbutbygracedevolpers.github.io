@@ -68,11 +68,14 @@
     <string name="board_sample_eleven">11:00</string>
     <string name="board_sample_one_day">1 d</string>
     <string name="hub_no_date">no date</string>
+    <string name="hub_today">today</string>
     <string name="hub_days_ago">days ago</string>
     <string name="hub_day">day</string>
     <string name="hub_days">days</string>
     <string name="hub_empty_field">Empty this field</string>
     <string name="hub_done">Done</string>
+    <string name="hub_delete">Delete</string>
+    <string name="hub_save">Save</string>
     <string name="hub_ok">OK</string>
     <string name="hub_books">Books</string>
     <string name="hub_new_book">New book</string>
@@ -83,7 +86,6 @@
     <string name="hub_what_called">What is it called?</string>
     <string name="hub_columns">Columns</string>
     <string name="hub_company_as_stands_above_column">Company, as it stands above the column</string>
-    <string name="hub_save">Save</string>
     <string name="hub_print">Print</string>
     <string name="hub_more">More</string>
     <string name="hub_add_remark">Add a remark</string>
@@ -94,9 +96,8 @@
     <string name="hub_month_before">Month before</string>
     <string name="hub_next_month">Next month</string>
     <string name="hub_nothing_written_page_yet">Nothing is written on this page yet.</string>
-    <string name="hub_delete">Delete %1$s?</string>
+    <string name="hub_delete_2">Delete %1$s?</string>
     <string name="hub_all_pages_book_deleted_phone">All pages of this book are deleted, on the phone and in the Google Sheet.</string>
-    <string name="hub_delete_2">Delete</string>
     <string name="hub_income">Income</string>
     <string name="hub_text">To %1$s</string>
     <string name="hub_cash">Cash</string>
@@ -281,7 +282,7 @@
     <string name="hub_nothing_open_note_call_visit">Nothing is open. Note a call, a visit or a letter, and the phone reminds you.</string>
     <string name="hub_open_again">Open it again</string>
     <string name="hub_done_2">It is done</string>
-    <string name="hub_today">Today</string>
+    <string name="hub_today_2">Today</string>
     <string name="hub_lines_not_paid">%1$d lines, %2$d not paid</string>
     <string name="hub_settings_hub">Settings of the hub</string>
     <string name="hub_name_2">Your name</string>
@@ -306,6 +307,8 @@
     <string name="hub_renewals_jobs_books_home_screen">Renewals, jobs and books on the home screen</string>
     <string name="hub_printing_look_notices">Printing, look and notices</string>
     <string name="hub_paper_colours_dark_mode_cable">Paper, colours, dark mode, cable, privacy</string>
+    <string name="hub_take_over_from_printnest">Take over from PrintNest</string>
+    <string name="hub_seal_covers_designs_printers_one">Your seal, covers, designs and printers, with one tap</string>
     <string name="hub_insurance_desk_one_app">Your insurance desk in one app</string>
     <string name="hub_clients_photos_papers_renewals_remind">Clients with photos and papers, renewals that remind you, the register, all portals, and everything from PrintNest. It stays on this phone, and goes to your own Google Sheet only when you link one.</string>
     <string name="hub_what_name">What is your name?</string>

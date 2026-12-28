@@ -20,7 +20,9 @@ button,.link{display:inline-block;margin:14px 8px 0 0;font-size:17px;padding:12p
 const form = (wrong) => page('Agent login', `<form method="post" action="/login"><h3>Agent login</h3>${wrong ? '<p>User name or password is wrong</p>' : ''}<label>User ID</label><input name="user" id="user" type="text" autocomplete="username"><label>Password</label><input name="pass" id="pass" type="password"><button type="submit">Sign in</button></form>`);
 const PEOPLE = [['Mathew Varghese', 'KL-35-K-5512', '57040031260100000111', 12, '7,845.00'], ['Leela Nair', 'KL-05-AB-2207', '57040031260100000222', 19, '1,632.00'], ['Thomas Kurian', 'KL-07-CD-9034', '57040031260100000333', 27, '14,210.00']];
 const list = () => page('Renewals', `<h3>Renewals, next 30 days</h3><table><tr><th>Insured name</th><th>Vehicle no.</th><th>Policy no.</th><th>Expiry date</th><th>Premium</th></tr>${PEOPLE.map(([n, v, p, d, a]) => `<tr><td>${n}</td><td>${v}</td><td>${p}</td><td>${day(d)}</td><td>${a}</td></tr>`).join('')}</table>
-<a class="link" href="/policy.pdf">Download policy</a><button onclick="fetch('/policy.pdf').then(r=>r.blob()).then(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='policy.pdf';document.body.append(a);a.click()})">Download again</button><a class="link" href="/logout">Sign out</a>`);
+<a class="link" href="/policy.pdf">Download policy</a><button onclick="again()">Download again</button><a class="link" href="/logout">Sign out</a><script>
+// Made in the page, given out by a link that is not in the page, and thrown away at once. Android 8 sends no session with fetch by itself.
+const again = () => fetch('/policy.pdf', { credentials: 'include' }).then((r) => r.blob()).then((b) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'policy.pdf'; a.click(); URL.revokeObjectURL(a.href); });</script>`);
 
 /** The print desk, as its own page talks to it. */
 const orders = [

@@ -65,11 +65,12 @@ jobs:
           python3 ci/lost_check.py "$RUNNER_TEMP/build.log"
 
       # The page for the computer, the script in the Google Sheet and a phone, with stand-ins for Google and Claude.
-      - name: Check the page for the computer
+      - name: Check the page for the computer, and the scripts for the portals
         run: |
           node ci/desk/script_check.js
           npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP/tools" playwright-core@1.56.1
           PLAYWRIGHT="$RUNNER_TEMP/tools/node_modules/playwright-core" node ci/desk/check.js core/hub/build/desk
+          PLAYWRIGHT="$RUNNER_TEMP/tools/node_modules/playwright-core" node ci/desk/pages_check.js core/hub/build/desk
 
       # Two apps come out of this: PrintNest (app-*.apk) and PrintNest Hub (hub-*.apk).
       - name: Collect the APKs
@@ -164,7 +165,8 @@ jobs:
           sudo nohup python3 ci/capture.py captures > capture.log 2>&1 &
           nohup python3 ci/epson_scanner.py 1865 scanner.log > scanner-errors.log 2>&1 &
           nohup node ci/world.js 9443 apks > world.log 2>&1 &
-          sleep 3; cat ipp-*.log capture.log world.log; ss -ltn | grep -E "863|910|9515|1865|9443"
+          for i in $(seq 40); do [ "$(ss -ltn | grep -cE ':(1865|9443) ')" -ge 2 ] && break; sleep 0.5; done
+          sleep 1; cat ipp-*.log capture.log world.log; ss -ltn | grep -E "863|910|9515|1865|9443"
       - name: Hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -218,7 +220,8 @@ jobs:
           pip install --quiet pymupdf pillow numpy
           python3 ci/fixtures.py > /dev/null
           nohup node ci/world.js 9443 apks > world.log 2>&1 &
-          sleep 2; cat world.log; ss -ltn | grep 9443
+          for i in $(seq 40); do ss -ltn | grep -q 9443 && break; sleep 0.5; done
+          cat world.log; ss -ltn | grep 9443
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Tests of the hub on Android API ${{ matrix.api }}

@@ -24,6 +24,7 @@ class HubWalker(private val app: AndroidComposeTestRule<ActivityScenarioRule<Mai
     /** Gets past the first page, which is shown once, and waits for the hub. */
     fun start() {
         walk.waitForOne("Start", "Portals")
+        walk.place()
         if (walk.shows("Start")) {
             walk.shot("00-welcome")
             type("What is your name?", "Suresh")

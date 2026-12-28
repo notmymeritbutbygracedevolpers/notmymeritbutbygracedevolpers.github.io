@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Only shows a question. It answers no app but PrintNest Hub, and only after the user has said yes. -->
+        <activity
+            android:name=".HandoverActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.PrintNest.Question">
+            <intent-filter>
+                <action android:name="app.printnest.action.HAND_OVER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

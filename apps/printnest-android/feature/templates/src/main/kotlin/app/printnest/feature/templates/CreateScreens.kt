@@ -71,6 +71,7 @@ import app.printnest.core.ui.PermissionGate
 import app.printnest.core.ui.Pills
 import app.printnest.core.ui.Stepper
 import app.printnest.core.ui.SwitchLine
+import app.printnest.core.ui.TabArrow
 import app.printnest.core.ui.TileGrid
 import app.printnest.core.ui.TileSpec
 import app.printnest.core.ui.TopBar
@@ -123,6 +124,7 @@ fun CreateScreen(padding: PaddingValues, onPhotos: () -> Unit, onOpen: (String) 
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                TabArrow()
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     Text(stringResource(R.string.templates_create), style = MaterialTheme.typography.headlineMedium)
                     Text(stringResource(R.string.templates_ready_made_pages_printed_at), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

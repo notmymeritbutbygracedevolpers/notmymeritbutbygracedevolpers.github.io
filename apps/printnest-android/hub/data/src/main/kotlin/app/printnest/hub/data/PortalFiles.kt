@@ -3,6 +3,7 @@ package app.printnest.hub.data
 import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.URLUtil
+import app.printnest.core.hub.PageFile
 import app.printnest.core.model.asFileName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -52,8 +53,10 @@ class PortalFiles @Inject constructor(@ApplicationContext private val context: C
         throw IOException("The portal leads in a circle")
     }
 
-    /** Keeps bytes that were fetched from inside the page. */
-    suspend fun keep(bytes: ByteArray, address: String, disposition: String, mime: String): File? = runInterruptible(Dispatchers.IO) { place(URLUtil.guessFileName(address.removePrefix("blob:"), disposition, mime)).also { it.writeBytes(bytes) }.takeUnless { isPage(it) } }
+    /** Keeps a file that was fetched from inside the page. */
+    suspend fun keep(file: PageFile, address: String, disposition: String): File? = runInterruptible(Dispatchers.IO) {
+        place(URLUtil.guessFileName(address.removePrefix("blob:"), disposition, file.mime)).also { it.writeBytes(file.bytes) }.takeUnless { isPage(it) }
+    }
 
     private fun place(name: String): File = File(context.cacheDir, "portal/${UUID.randomUUID()}").apply { mkdirs() }.resolve(name.asFileName().ifBlank { "file" })
 

@@ -16,14 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -207,27 +204,20 @@ private fun words(ask: MotorAsk, result: MotorResult): String = buildString {
 internal fun Context.copy(text: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PrintNest", text))
 
 /** The notified prices change from time to time. Everything that was typed here counts from now on. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RatesSheet(start: MotorRates, onDismiss: () -> Unit, onSave: (MotorRates) -> Unit) {
     var r by remember { mutableStateOf(start) }
     var tax by rememberSaveable { mutableStateOf(plain(start.tax)) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.hub_prices_tax), style = MaterialTheme.typography.headlineSmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WordField(stringResource(R.string.hub_tax_gst_percent), tax, { t -> tax = t; t.toDoubleOrNull()?.takeIf { it in 0.0..100.0 }?.let { r = r.copy(tax = it) } }, Modifier.weight(1f), type = KeyboardType.Decimal)
-                MoneyField(stringResource(R.string.hub_owner_accident), r.ownerAccident * 100, { r = r.copy(ownerAccident = it / 100) }, Modifier.weight(1f))
-            }
-            Prices(stringResource(R.string.hub_cars_third_party), "cc", r.car) { r = r.copy(car = it) }
-            Prices(stringResource(R.string.hub_two_wheelers_third_party), "cc", r.bike) { r = r.copy(bike = it) }
-            Prices(stringResource(R.string.hub_electric_cars_third_party), "kW", r.electricCar) { r = r.copy(electricCar = it) }
-            Prices(stringResource(R.string.hub_electric_two_wheelers_third_party), "kW", r.electricBike) { r = r.copy(electricBike = it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigButton(stringResource(R.string.hub_as_was), { r = MotorRates(); tax = plain(r.tax) }, Modifier.weight(1f), tonal = true)
-                BigButton(stringResource(R.string.hub_save), { onSave(r); onDismiss() }, Modifier.weight(1f), icon = Ui.drawable.ic_check)
-            }
+    FormSheet(stringResource(R.string.hub_prices_tax), onDismiss, true, { onSave(r); onDismiss() }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WordField(stringResource(R.string.hub_tax_gst_percent), tax, { t -> tax = t; t.toDoubleOrNull()?.takeIf { it in 0.0..100.0 }?.let { r = r.copy(tax = it) } }, Modifier.weight(1f), type = KeyboardType.Decimal)
+            MoneyField(stringResource(R.string.hub_owner_accident), r.ownerAccident * 100, { r = r.copy(ownerAccident = it / 100) }, Modifier.weight(1f))
         }
+        Prices(stringResource(R.string.hub_cars_third_party), "cc", r.car) { r = r.copy(car = it) }
+        Prices(stringResource(R.string.hub_two_wheelers_third_party), "cc", r.bike) { r = r.copy(bike = it) }
+        Prices(stringResource(R.string.hub_electric_cars_third_party), "kW", r.electricCar) { r = r.copy(electricCar = it) }
+        Prices(stringResource(R.string.hub_electric_two_wheelers_third_party), "kW", r.electricBike) { r = r.copy(electricBike = it) }
+        BigButton(stringResource(R.string.hub_as_was), { r = MotorRates(); tax = plain(r.tax) }, Modifier.fillMaxWidth(), tonal = true)
     }
 }
 

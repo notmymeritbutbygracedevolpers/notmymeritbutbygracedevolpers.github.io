@@ -116,7 +116,8 @@ def reach(text, seconds=150, exact=True):
         if free:
             return free[0]
         if found:
-            scroll(found[0][1] - (top + bottom) // 2)
+            # Android 11 gives no place for what is half hidden by the bar with Back. It stands at the lower end.
+            scroll((found[0][1] or bottom) - (top + bottom) // 2)
             continue
         if time.time() < start + 6:
             time.sleep(1)

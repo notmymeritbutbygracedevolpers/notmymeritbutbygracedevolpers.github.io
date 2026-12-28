@@ -28,6 +28,8 @@ import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -76,6 +78,33 @@ class PrinterRepository @Inject constructor(private val dao: PrinterDao) {
     suspend fun rememberSettings(id: String, settings: PrintSettings) = dao.setSettings(id, JsonCodec.settings(settings.copy(pageRange = "", copies = 1)))
     suspend fun setCertificate(id: String, fingerprint: String?) = dao.setCertificate(id, fingerprint)
     suspend fun setCapabilities(id: String, capabilities: PrinterCapabilities) = dao.setCapabilities(id, JsonCodec.capabilities(capabilities))
+
+    /** All printers as text, for moving to the second app on the same phone. */
+    suspend fun pack(): String = JSONArray().apply {
+        for (e in dao.list()) {
+            put(
+                JSONObject().put("id", e.id).put("name", e.name).put("nickname", e.nickname).put("endpoint", e.endpoint).put("capabilities", e.capabilities).put("isDefault", e.isDefault)
+                    .put("lastSettings", e.lastSettings).put("certificate", e.certificate).put("location", e.location).put("scannerUrl", e.scannerUrl).put("addedAt", e.addedAt)
+            )
+        }
+    }.toString()
+
+    /** Adds the printers that [pack] has written down. One that is known here already stays as it is. */
+    suspend fun unpack(text: String) {
+        val all = JSONArray(text)
+        for (i in 0 until all.length()) {
+            val p = all.getJSONObject(i)
+            fun words(key: String): String? = if (p.isNull(key)) null else p.getString(key)
+            val key = JsonCodec.endpoint(p.getString("endpoint")).key
+            if (list().any { it.endpoint.key == key }) continue
+            dao.save(
+                PrinterEntity(
+                    p.getString("id"), p.getString("name"), p.getString("nickname"), p.getString("endpoint"), p.getString("capabilities"), p.getBoolean("isDefault") && dao.defaultCount() == 0,
+                    words("lastSettings"), words("certificate"), p.getString("location"), words("scannerUrl"), p.getLong("addedAt"),
+                )
+            )
+        }
+    }
 
     fun fromDiscovery(found: DiscoveredPrinter, capabilities: PrinterCapabilities, certificate: String?): Printer = Printer(
         id = "", name = found.name, endpoint = found.best, capabilities = capabilities, pinnedCertificate = certificate, location = found.location, scannerUrl = found.scannerUrl,

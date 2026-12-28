@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
-import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
@@ -23,6 +22,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,11 +38,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,6 +55,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +65,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import app.printnest.core.data.RecentDao
@@ -118,6 +119,7 @@ import java.net.URISyntaxException
 import javax.inject.Inject
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -161,23 +163,45 @@ class PortalViewModel @Inject constructor(
         viewModelScope.launch { _state.update { it.copy(portal = Portals.find(id) ?: Portals.own(prefs.pages.first()).firstOrNull { p -> p.id == id } ?: Portal(id, id, "")) } }
     }
 
+    private var watching: Job? = null
+
+    /** Looks at the page for as long as it is shown. Null ends it. */
+    fun attend(web: WebView?) {
+        watching?.cancel()
+        watching = web?.let { viewModelScope.launch { while (true) { delay(if (form == null) LOOK_MS else TYPING_MS); look(it) } } }
+    }
+
+    /** The finger is on the page, perhaps on the button for signing in. What was typed until now is read before the page gets the tap. */
+    fun touched(web: WebView) {
+        if (form != null) viewModelScope.launch { look(web) }
+    }
+
     private suspend fun WebView.ask(script: String): String? = withTimeoutOrNull(ANSWER_MS) { suspendCancellableCoroutine { wait -> evaluateJavascript(script) { if (wait.isActive) wait.resume(it) } } }
 
-    /** Asked every moment while the page is open. It knows only the form for signing in, and what the page shows as a list. */
-    suspend fun look(web: WebView) {
+    /** Asked every moment while the page is open: the form for signing in first, because a tap may send it away at once, and then files that the page gives out. */
+    private suspend fun look(web: WebView) {
         val portal = _state.value.portal ?: return
         val address = web.url.orEmpty()
         val host = Hosts.of(address)
         // The page of a bank on the way to a payment, for example, is none of our business.
-        if (!Hosts.mayFill(address, host) || Hosts.site(host) != Hosts.site(portal.host)) return
+        if (Hosts.mayFill(address, host) && Hosts.site(host) == Hosts.site(portal.host)) read(web, portal, address, host)
+        // One file after the other. The next one waits in the page until the sheet of the last one is closed.
+        if (_state.value.busy || _state.value.file != null) return
+        PageFiles.given(web.ask(PageFiles.WATCH))?.let { file -> fetch(web, file.address, "", "attachment; filename=\"${file.name.replace('"', ' ')}\"", "") }
+    }
+
+    /** It knows only the form for signing in, and what the page shows as a list. */
+    private suspend fun read(web: WebView, portal: Portal, address: String, host: String) {
         val now = LoginPage.read(web.ask(LoginPage.LOOK)) ?: return
         if (Hosts.of(now.address) != host) return
         if (now.there) {
             _state.update { it.copy(found = emptyList()) }
-            if (now.isEmpty && filledAt != address) logins.of(address)?.let { login ->
-                val answer = web.ask(LoginPage.fill(host, login.user, login.password)).orEmpty()
-                filledAt = address
-                _state.update { it.copy(filled = "filled" in answer) }
+            if (now.isEmpty && filledAt != address) {
+                val login = logins.of(address)
+                // A form that is still being built takes nothing. It is asked again a moment later.
+                val answer = login?.let { web.ask(LoginPage.fill(host, it.user, it.password)).orEmpty() }
+                if (login == null || answer != null && "filled" in answer) filledAt = address
+                _state.update { it.copy(filled = answer != null && "filled" in answer) }
             }
             form = LoginPage.typed(form, now.copy(address = address))
             return
@@ -215,8 +239,8 @@ class PortalViewModel @Inject constructor(
     /** The policies on the page. Everything is read on the phone, and nothing is sent anywhere. */
     suspend fun read(web: WebView): List<Found> = Pages.read(web.ask(Pages.SCRIPT))?.let { page -> withContext(Dispatchers.Default) { Pages.policies(page) } }.orEmpty()
 
-    suspend fun watch(web: WebView) {
-        web.ask(PageFiles.WATCH)
+    fun watch(web: WebView) {
+        viewModelScope.launch { web.ask(PageFiles.WATCH) }
     }
 
     private fun doing(block: suspend () -> Unit) {
@@ -247,6 +271,7 @@ class PortalViewModel @Inject constructor(
 
     /** Lets the page fetch the file by itself, and reads it out of the page in parts. */
     private suspend fun inside(web: WebView, address: String, disposition: String): File? {
+        if (PageFiles.isWhole(address)) return PageFiles.read(address)?.let { portalFiles.keep(it, "file", disposition) }
         web.ask(PageFiles.hold(address))
         var size = 0
         val done = withTimeoutOrNull(FILE_MS) { while (size == 0) { delay(STEP_MS); size = web.ask(PageFiles.LENGTH)?.toIntOrNull() ?: -1 }; true }
@@ -259,12 +284,7 @@ class PortalViewModel @Inject constructor(
         }
         web.ask(PageFiles.DROP)
         val file = PageFiles.read(text.toString()) ?: return null
-        val bytes = try {
-            Base64.decode(file.data, Base64.DEFAULT)
-        } catch (_: IllegalArgumentException) {
-            return null
-        }
-        return portalFiles.keep(bytes, address, disposition, file.mime)
+        return portalFiles.keep(file, address, disposition)
     }
 
     private suspend fun take(file: File) {
@@ -300,6 +320,8 @@ class PortalViewModel @Inject constructor(
     fun closed() = _state.update { it.copy(file = null) }
 
     private companion object {
+        const val LOOK_MS = 700L
+        const val TYPING_MS = 250L
         const val ANSWER_MS = 6_000L
         const val FILE_MS = 90_000L
         const val STEP_MS = 250L
@@ -326,7 +348,10 @@ fun PortalScreen(links: HubLinks, at: Int, viewModel: PortalViewModel = hiltView
     var taking by remember { mutableStateOf<List<Found>?>(null) }
     var picking by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { picked -> picking?.onReceiveValue(picked.toTypedArray()); picking = null }
-    LaunchedEffect(web) { web?.let { w -> while (true) { delay(LOOK_MS); viewModel.look(w) } } }
+    LifecycleStartEffect(web) {
+        viewModel.attend(web)
+        onStopOrDispose { viewModel.attend(null) }
+    }
     LaunchedEffect(state.ready) { state.ready?.let { viewModel.seen(); links.document(it) } }
     BackHandler(canGoBack) { web?.goBack() }
     if (portal.isApp) {
@@ -380,9 +405,13 @@ fun PortalScreen(links: HubLinks, at: Int, viewModel: PortalViewModel = hiltView
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { inside ->
-        Box(Modifier.fillMaxSize().padding(inside)) {
+        Box(
+            Modifier.fillMaxSize().padding(inside).pointerInput(web) {
+                awaitPointerEventScope { while (true) { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); web?.let(viewModel::touched) } }
+            },
+        ) {
             if (failure == null || web != null) Page(
-                url, wide, onCreated = { web = it }, onProgress = { progress = it }, onPage = { address, back -> url = address; canGoBack = back }, onLoaded = { hub.quietly { viewModel.watch(it) } }, onFailure = { failure = it },
+                url, wide, onCreated = { web = it }, onProgress = { progress = it }, onPage = { address, back -> url = address; canGoBack = back }, onLoaded = viewModel::watch, onFailure = { failure = it },
                 onGone = { web = null; canGoBack = false; failure = it }, onFile = viewModel::fetch, onPick = { back, kinds -> picking?.onReceiveValue(null); picking = back; try { files.launch(kinds) } catch (_: ActivityNotFoundException) { back.onReceiveValue(null); picking = null } },
             )
             failure?.let { reason -> Surface(Modifier.fillMaxSize()) { StateView(Art.PROBLEM, stringResource(R.string.hub_page_did_not_load), reason, action = stringResource(R.string.hub_try_again), onAction = { failure = null; web?.loadUrl(url) }) } }
@@ -397,17 +426,14 @@ fun PortalScreen(links: HubLinks, at: Int, viewModel: PortalViewModel = hiltView
 }
 
 /** What to do with a file that has just come out of a portal. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FileSheet(file: Fetched, links: HubLinks, onDismiss: () -> Unit) = ModalBottomSheet(onDismiss) {
-    Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        GuideArt(Guide.ARRIVE, Modifier.fillMaxWidth().heightIn(max = 170.dp))
-        val c = file.contract
-        Text(if (c != null) stringResource(R.string.hub_policy_ready_print) else stringResource(R.string.hub_file_here), style = MaterialTheme.typography.headlineSmall)
-        Text(if (c != null) listOf(c.name, c.about, Renewals.words(c, today())).filter { it.isNotBlank() }.joinToString(" \u00b7 ") else file.title, style = MaterialTheme.typography.bodyLarge)
-        BigButton(stringResource(R.string.hub_print_or_send_2), { onDismiss(); links.document(file.document) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print)
-        if (c != null) BigButton(stringResource(R.string.hub_open_its_page_hub), { onDismiss(); links.go("policy/${c.id}") }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_policy, tonal = true)
-    }
+private fun FileSheet(file: Fetched, links: HubLinks, onDismiss: () -> Unit) = PlainSheet(onDismiss, 12.dp) {
+    GuideArt(Guide.ARRIVE, Modifier.fillMaxWidth().heightIn(max = 170.dp))
+    val c = file.contract
+    Text(if (c != null) stringResource(R.string.hub_policy_ready_print) else stringResource(R.string.hub_file_here), style = MaterialTheme.typography.headlineSmall)
+    Text(if (c != null) listOf(c.name, c.about, Renewals.words(c, today())).filter { it.isNotBlank() }.joinToString(" \u00b7 ") else file.title, style = MaterialTheme.typography.bodyLarge)
+    BigButton(stringResource(R.string.hub_print_or_send_2), { onDismiss(); links.document(file.document) }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_print)
+    if (c != null) BigButton(stringResource(R.string.hub_open_its_page_hub), { onDismiss(); links.go("policy/${c.id}") }, Modifier.fillMaxWidth(), icon = Ui.drawable.ic_policy, tonal = true)
 }
 
 /** A phone tells a page how wide it is. Some portals only work well when they believe that they are on a computer. */
@@ -493,4 +519,3 @@ private fun Page(
     )
 }
 
-private const val LOOK_MS = 700L

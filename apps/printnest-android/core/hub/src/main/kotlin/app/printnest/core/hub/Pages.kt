@@ -51,11 +51,9 @@ object Pages {
         })()
     """.trimIndent()
 
-    /** The answer of [SCRIPT]. Android wraps it into quotes once more. */
+    /** The answer of [SCRIPT]. */
     fun read(answer: String?): PageContent? {
-        val text = answer?.trim()?.takeIf { it.isNotEmpty() && it != "null" } ?: return null
-        val plain = if (text.startsWith("\"")) Bag.of("{\"t\":$text}")?.text("t").orEmpty() else text
-        val bag = Bag.of(plain) ?: return null
+        val bag = Bag.of(plain(answer)) ?: return null
         fun lines(v: Any?): List<String> = (v as? List<*>).orEmpty().map { it as? String ?: "" }
         return PageContent(bag.text("title"), bag.text("address"), bag.list("tables").map { t -> (t as? List<*>).orEmpty().map { lines(it) } }, bag.list("cards").map { lines(it) })
     }

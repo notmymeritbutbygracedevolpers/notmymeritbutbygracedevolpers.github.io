@@ -8,4 +8,8 @@
     <string name="nestapp_create">Create</string>
     <string name="nestapp_printers">Printers</string>
     <string name="nestapp_queue">Queue</string>
+    <string name="nestapp_copy_everything_into_printnest_hub">Copy everything into PrintNest Hub?</string>
+    <string name="nestapp_seals_covers_designs_signatures_settings">Your seals, covers, designs, signatures, settings and printers are copied. They stay in PrintNest as well. Logins are not copied.</string>
+    <string name="nestapp_copy">Copy</string>
+    <string name="nestapp_no">No</string>
 </resources>

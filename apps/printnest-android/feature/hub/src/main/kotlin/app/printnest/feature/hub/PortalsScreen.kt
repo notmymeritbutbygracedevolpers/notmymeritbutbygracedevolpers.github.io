@@ -9,17 +9,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -167,13 +164,12 @@ fun PortalsScreen(links: HubLinks, padding: PaddingValues, viewModel: PortalsVie
 }
 
 /** Any page that is needed often: a bank, an insurer, the RTO. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddPage(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) = ModalBottomSheet(onDismiss) {
+private fun AddPage(onDismiss: () -> Unit, onAdd: (String, String) -> Unit) {
     var title by rememberSaveable { mutableStateOf("") }
     var address by rememberSaveable { mutableStateOf("") }
     val full = address.trim().let { if (it.isEmpty() || "://" in it) it else "https://$it" }
-    Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    PlainSheet(onDismiss) {
         Text(stringResource(R.string.hub_add_page), style = MaterialTheme.typography.headlineSmall)
         WordField(stringResource(R.string.hub_name), title, { title = it }, Modifier.fillMaxWidth())
         WordField(stringResource(R.string.hub_address), address, { address = it }, Modifier.fillMaxWidth(), type = KeyboardType.Uri)

@@ -3,6 +3,8 @@ package app.printnest.feature.hub
 import android.Manifest
 import android.app.KeyguardManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,11 +14,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -85,12 +89,27 @@ fun HubSettingsScreen(links: HubLinks, viewModel: HubViewModel = hiltViewModel()
                 hosts.sorted().forEach { h -> Entry(h, subtitle = stringResource(R.string.hub_tap_forget), leading = { Glyph(Ui.drawable.ic_key) }, trailing = { Glyph(Ui.drawable.ic_delete) }, onClick = { portals.forget(h) }) }
             }
             SectionTitle(stringResource(R.string.hub_more))
+            TakeOver(viewModel, "")
             Panel(padding = 8.dp) {
                 Entry(stringResource(R.string.hub_google_sheet_computer), subtitle = if (s.sheet.isEmpty()) stringResource(R.string.hub_not_linked_yet) else s.sheetName, leading = { Glyph(Ui.drawable.ic_cloud_sync) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) }, onClick = { links.go("sheet") })
                 Entry(stringResource(R.string.hub_widgets), subtitle = stringResource(R.string.hub_renewals_jobs_books_home_screen), leading = { Glyph(Ui.drawable.ic_widgets) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) }, onClick = { links.go("widgets") })
                 Entry(stringResource(R.string.hub_printing_look_notices), subtitle = stringResource(R.string.hub_paper_colours_dark_mode_cable), leading = { Glyph(Ui.drawable.ic_settings) }, trailing = { Glyph(Ui.drawable.ic_chevron_right) }, onClick = { links.go("settings") })
             }
         }
+    }
+}
+
+/** Only there when PrintNest is on the phone as well. It shows its own question, and nothing is copied before the user has said yes. */
+@Composable
+private fun TakeOver(viewModel: HubViewModel, name: String, modifier: Modifier = Modifier) {
+    if (!viewModel.printNest) return
+    val work by viewModel.work.collectAsStateWithLifecycle()
+    val answer = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.data?.let { viewModel.takeOver(it, name) } }
+    Panel(modifier, padding = 8.dp) {
+        Entry(
+            stringResource(R.string.hub_take_over_from_printnest), subtitle = work.error?.message ?: stringResource(R.string.hub_seal_covers_designs_printers_one), leading = { Glyph(Ui.drawable.ic_drive_file_move) },
+            trailing = { if (work.busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Glyph(Ui.drawable.ic_chevron_right) }, onClick = { answer.launch(viewModel.askPrintNest()) },
+        )
     }
 }
 
@@ -116,6 +135,7 @@ fun HubWelcome(onDone: () -> Unit, viewModel: HubViewModel = hiltViewModel()) {
                 OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.hub_what_name)) }, singleLine = true, shape = MaterialTheme.shapes.large)
                 if (!news.granted) Text(stringResource(R.string.hub_permission_phone_reminds_renewals_jobs), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            TakeOver(viewModel, name, Modifier.widthIn(max = 420.dp))
             Button({ if (news.granted) done() else news.ask() }, Modifier.widthIn(min = 220.dp), colors = ButtonDefaults.buttonColors(containerColor = Inks.Yellow, contentColor = Inks.Key), contentPadding = PaddingValues(horizontal = 36.dp, vertical = 18.dp)) { Text(stringResource(R.string.hub_start), style = MaterialTheme.typography.titleLarge) }
         }
     }

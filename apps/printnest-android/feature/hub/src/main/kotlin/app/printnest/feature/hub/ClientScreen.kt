@@ -23,21 +23,16 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -132,7 +127,7 @@ fun ClientScreen(links: HubLinks, viewModel: HubViewModel = hiltViewModel()) {
             if (client.note.isNotBlank()) wide("note") { Panel(padding = 14.dp) { Text(client.note) } }
         }
         if (editing) ClientSheet(client, viewModel, { editing = false })
-        if (leaving) AskFirst(stringResource(R.string.hub_delete, client.name), stringResource(R.string.hub_photo_all_papers_folder_deleted), stringResource(R.string.hub_delete_2), { leaving = false }) { viewModel.removeClient(client); links.back() }
+        if (leaving) AskFirst(stringResource(R.string.hub_delete_2, client.name), stringResource(R.string.hub_photo_all_papers_folder_deleted), stringResource(R.string.hub_delete), { leaving = false }) { viewModel.removeClient(client); links.back() }
         if (face) FaceSheet(client, viewModel) { face = false }
         if (choosing) KindSheet({ choosing = false }) { choosing = false; kind = it }
         kind?.let { k -> PictureSheet(k.label, viewModel.supplies.filter { !it.searchable }, { kind = null }) { kind = null; viewModel.addPapers(client, k, it) } }
@@ -217,14 +212,15 @@ private fun PaperTile(paper: Paper, ticked: Boolean, ticking: Boolean, viewModel
             contentAlignment = Alignment.Center,
         ) {
             val shown = picture
-            if (shown != null) Image(shown.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Glyph(if (paper.file.endsWith(".pdf")) Ui.drawable.ic_picture_as_pdf else if (paper.drive.isNotEmpty()) Ui.drawable.ic_cloud_done else Ui.drawable.ic_description, size = 40.dp)
+            // The whole card can be seen, as it would lie in a folder.
+            if (shown != null) Image(shown.asImageBitmap(), null, Modifier.fillMaxSize().padding(6.dp).clip(MaterialTheme.shapes.small), contentScale = ContentScale.Fit) else Glyph(if (paper.file.endsWith(".pdf")) Ui.drawable.ic_picture_as_pdf else if (paper.drive.isNotEmpty()) Ui.drawable.ic_cloud_done else Ui.drawable.ic_description, size = 40.dp)
             Box(Modifier.align(Alignment.TopEnd)) {
                 IconButton({ menu = true }) { Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f)), contentAlignment = Alignment.Center) { Glyph(Ui.drawable.ic_more_vert, size = 18.dp, label = stringResource(R.string.hub_what_do, label)) } }
                 DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium) {
                     DropdownMenuItem({ Text(stringResource(R.string.hub_print_or_send)) }, { menu = false; onOpen() }, leadingIcon = { Glyph(Ui.drawable.ic_print) })
                     DropdownMenuItem({ Text(if (ticked) stringResource(R.string.hub_take_tick_away) else stringResource(R.string.hub_tick)) }, { menu = false; onTick() }, leadingIcon = { Glyph(Ui.drawable.ic_check_circle) })
                     PaperKind.entries.filter { it.card && it != paper.kind }.take(if (paper.file.endsWith(".pdf")) 0 else 8).forEach { k -> DropdownMenuItem({ Text(stringResource(R.string.hub_text_2, k.label)) }, { menu = false; viewModel.save(paper.copy(kind = k)) }) }
-                    DropdownMenuItem({ Text(stringResource(R.string.hub_delete_2)) }, { menu = false; viewModel.remove(paper) }, leadingIcon = { Glyph(Ui.drawable.ic_delete) })
+                    DropdownMenuItem({ Text(stringResource(R.string.hub_delete)) }, { menu = false; viewModel.remove(paper) }, leadingIcon = { Glyph(Ui.drawable.ic_delete) })
                 }
             }
         }
@@ -248,29 +244,23 @@ private fun Ticked(state: HubState, client: Client, ticked: MutableList<String>,
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KindSheet(onDismiss: () -> Unit, onPick: (PaperKind) -> Unit) = ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-    Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.hub_what_do_add), style = MaterialTheme.typography.headlineSmall)
-        Text(stringResource(R.string.hub_two_pictures_at_once_second), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        PaperKind.entries.filter { it != PaperKind.POLICY }.forEach { k -> Entry(k.label, leading = { Glyph(if (k.card) Ui.drawable.ic_badge else if (k == PaperKind.PHOTO) Ui.drawable.ic_id_card else if (k == PaperKind.VEHICLE) Ui.drawable.ic_directions_car else Ui.drawable.ic_description) }, onClick = { onPick(k) }) }
-    }
+private fun KindSheet(onDismiss: () -> Unit, onPick: (PaperKind) -> Unit) = PlainSheet(onDismiss, 6.dp) {
+    Text(stringResource(R.string.hub_what_do_add), style = MaterialTheme.typography.headlineSmall)
+    Text(stringResource(R.string.hub_two_pictures_at_once_second), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PaperKind.entries.filter { it != PaperKind.POLICY }.forEach { k -> Entry(k.label, leading = { Glyph(if (k.card) Ui.drawable.ic_badge else if (k == PaperKind.PHOTO) Ui.drawable.ic_id_card else if (k == PaperKind.VEHICLE) Ui.drawable.ic_directions_car else Ui.drawable.ic_description) }, onClick = { onPick(k) }) }
 }
 
 /** Where the photo of a client comes from: the contacts of the phone, the camera, or any other picture. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FaceSheet(client: Client, viewModel: HubViewModel, onDismiss: () -> Unit) {
     var picking by remember { mutableStateOf(false) }
     val contacts = rememberPermit(listOf(android.Manifest.permission.READ_CONTACTS)) { if (it) { viewModel.photoFromContacts(client); onDismiss() } }
     if (picking) return PictureSheet(client.name, viewModel.supplies.filter { !it.searchable }, onDismiss, many = false, face = true) { viewModel.setPhoto(client, it); onDismiss() }
-    ModalBottomSheet(onDismiss) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.hub_photo, client.name), style = MaterialTheme.typography.headlineSmall)
-            Entry(stringResource(R.string.hub_from_contacts), subtitle = stringResource(R.string.hub_photo_google_or_whatsapp_has), leading = { Glyph(Ui.drawable.ic_contacts) }, onClick = { if (contacts.granted) { viewModel.photoFromContacts(client); onDismiss() } else contacts.ask() })
-            Entry(stringResource(R.string.hub_camera_photos_or_passport_photo), leading = { Glyph(Ui.drawable.ic_photo_camera) }, onClick = { picking = true })
-            if (client.photo.isNotEmpty()) Entry(stringResource(R.string.hub_without_photo), leading = { Glyph(Ui.drawable.ic_delete) }, onClick = { viewModel.save(client.copy(photo = "")); onDismiss() })
-        }
+    PlainSheet(onDismiss, 4.dp) {
+        Text(stringResource(R.string.hub_photo, client.name), style = MaterialTheme.typography.headlineSmall)
+        Entry(stringResource(R.string.hub_from_contacts), subtitle = stringResource(R.string.hub_photo_google_or_whatsapp_has), leading = { Glyph(Ui.drawable.ic_contacts) }, onClick = { if (contacts.granted) { viewModel.photoFromContacts(client); onDismiss() } else contacts.ask() })
+        Entry(stringResource(R.string.hub_camera_photos_or_passport_photo), leading = { Glyph(Ui.drawable.ic_photo_camera) }, onClick = { picking = true })
+        if (client.photo.isNotEmpty()) Entry(stringResource(R.string.hub_without_photo), leading = { Glyph(Ui.drawable.ic_delete) }, onClick = { viewModel.save(client.copy(photo = "")); onDismiss() })
     }
 }

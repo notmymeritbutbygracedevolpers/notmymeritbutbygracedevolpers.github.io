@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,14 +23,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -133,53 +129,47 @@ fun RenewalsScreen(links: HubLinks, viewModel: HubViewModel = hiltViewModel()) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onList: () -> Unit, onHand: () -> Unit, onPortal: () -> Unit) = ModalBottomSheet(onDismiss) {
-    Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.hub_add_policies), style = MaterialTheme.typography.headlineSmall)
-        Entry(stringResource(R.string.hub_from_policy_pdfs), subtitle = stringResource(R.string.hub_one_or_many_at_once), leading = { Glyph(Ui.drawable.ic_picture_as_pdf) }, onClick = onPdf)
-        Entry(stringResource(R.string.hub_from_portal), subtitle = stringResource(R.string.hub_open_list_renewals_there_tap), leading = { Glyph(Ui.drawable.ic_language) }, onClick = onPortal)
-        Entry(stringResource(R.string.hub_from_list), subtitle = stringResource(R.string.hub_excel_or_csv_such_as), leading = { Glyph(Ui.drawable.ic_table_chart) }, onClick = onList)
-        Entry(stringResource(R.string.hub_by_hand), leading = { Glyph(Ui.drawable.ic_edit) }, onClick = onHand)
-    }
+private fun AddSheet(onDismiss: () -> Unit, onPdf: () -> Unit, onList: () -> Unit, onHand: () -> Unit, onPortal: () -> Unit) = PlainSheet(onDismiss, 4.dp) {
+    Text(stringResource(R.string.hub_add_policies), style = MaterialTheme.typography.headlineSmall)
+    Entry(stringResource(R.string.hub_from_policy_pdfs), subtitle = stringResource(R.string.hub_one_or_many_at_once), leading = { Glyph(Ui.drawable.ic_picture_as_pdf) }, onClick = onPdf)
+    Entry(stringResource(R.string.hub_from_portal), subtitle = stringResource(R.string.hub_open_list_renewals_there_tap), leading = { Glyph(Ui.drawable.ic_language) }, onClick = onPortal)
+    Entry(stringResource(R.string.hub_from_list), subtitle = stringResource(R.string.hub_excel_or_csv_such_as), leading = { Glyph(Ui.drawable.ic_table_chart) }, onClick = onList)
+    Entry(stringResource(R.string.hub_by_hand), leading = { Glyph(Ui.drawable.ic_edit) }, onClick = onHand)
 }
 
 /** What was found in a list or on a page. The user looks at it before it is taken over. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun FoundSheet(found: List<Found>, source: Source, viewModel: HubViewModel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var out by remember { mutableStateOf(emptySet<Int>()) }
     var said by remember { mutableStateOf("") }
     val done = stringResource(R.string.hub_new_known_already)
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (found.isEmpty()) stringResource(R.string.hub_no_policies_found) else if (found.size == 1) stringResource(R.string.hub_1_policy_found) else stringResource(R.string.hub_policies_found, found.size), style = MaterialTheme.typography.headlineSmall)
-            if (said.isNotEmpty()) {
-                Note(said, icon = Ui.drawable.ic_check_circle)
-                BigButton(stringResource(R.string.hub_done), onDismiss, Modifier.fillMaxWidth())
-                return@Column
-            }
-            if (found.isEmpty()) {
-                Text(stringResource(R.string.hub_policy_recognised_by_its_last))
-                BigButton(stringResource(R.string.hub_ok), onDismiss, Modifier.fillMaxWidth())
-                return@Column
-            }
-            Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                found.take(MOST_SHOWN).forEachIndexed { i, f ->
-                    Panel(onClick = { out = if (i in out) out - i else out + i }, padding = 8.dp) {
-                        Entry(
-                            f.name.ifBlank { f.vehicle.ifBlank { f.number } }, subtitle = listOf(f.vehicle.takeIf { f.name.isNotBlank() }.orEmpty(), f.end?.let { stringResource(R.string.hub_until, it.words()) }.orEmpty(), if (f.amount > 0) Money.rupees(f.amount) else "").filter { it.isNotBlank() }.joinToString(" \u00b7 "),
-                            leading = { Glyph(if (i in out) Ui.drawable.ic_circle else Ui.drawable.ic_check_circle_fill, tint = if (i in out) MaterialTheme.colorScheme.outline else app.printnest.core.ui.Inks.Green) },
-                        )
-                    }
-                }
-                if (found.size > MOST_SHOWN) Text(stringResource(R.string.hub_more_2, found.size - MOST_SHOWN), Modifier.padding(8.dp))
-            }
-            val count = found.size - out.size
-            BigButton(if (count == 1) stringResource(R.string.hub_take_over_1_policy) else stringResource(R.string.hub_take_over_policies, count), { scope.launch { app.printnest.core.ui.Mishaps.guard { viewModel.takeOver(found.filterIndexed { i, _ -> i !in out }, source) }?.let { said = done.format(it.fresh, it.known) } } }, Modifier.fillMaxWidth(), enabled = count > 0, icon = Ui.drawable.ic_check)
+    PlainSheet(onDismiss) {
+        Text(if (found.isEmpty()) stringResource(R.string.hub_no_policies_found) else if (found.size == 1) stringResource(R.string.hub_1_policy_found) else stringResource(R.string.hub_policies_found, found.size), style = MaterialTheme.typography.headlineSmall)
+        if (said.isNotEmpty()) {
+            Note(said, icon = Ui.drawable.ic_check_circle)
+            BigButton(stringResource(R.string.hub_done), onDismiss, Modifier.fillMaxWidth())
+            return@PlainSheet
         }
+        if (found.isEmpty()) {
+            Text(stringResource(R.string.hub_policy_recognised_by_its_last))
+            BigButton(stringResource(R.string.hub_ok), onDismiss, Modifier.fillMaxWidth())
+            return@PlainSheet
+        }
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            found.take(MOST_SHOWN).forEachIndexed { i, f ->
+                Panel(onClick = { out = if (i in out) out - i else out + i }, padding = 8.dp) {
+                    Entry(
+                        f.name.ifBlank { f.vehicle.ifBlank { f.number } }, subtitle = listOf(f.vehicle.takeIf { f.name.isNotBlank() }.orEmpty(), f.end?.let { stringResource(R.string.hub_until, it.words()) }.orEmpty(), if (f.amount > 0) Money.rupees(f.amount) else "").filter { it.isNotBlank() }.joinToString(" \u00b7 "),
+                        leading = { Glyph(if (i in out) Ui.drawable.ic_circle else Ui.drawable.ic_check_circle_fill, tint = if (i in out) MaterialTheme.colorScheme.outline else app.printnest.core.ui.Inks.Green) },
+                    )
+                }
+            }
+            if (found.size > MOST_SHOWN) Text(stringResource(R.string.hub_more_2, found.size - MOST_SHOWN), Modifier.padding(8.dp))
+        }
+        val count = found.size - out.size
+        BigButton(if (count == 1) stringResource(R.string.hub_take_over_1_policy) else stringResource(R.string.hub_take_over_policies, count), { scope.launch { app.printnest.core.ui.Mishaps.guard { viewModel.takeOver(found.filterIndexed { i, _ -> i !in out }, source) }?.let { said = done.format(it.fresh, it.known) } } }, Modifier.fillMaxWidth(), enabled = count > 0, icon = Ui.drawable.ic_check)
     }
 }
 
@@ -200,7 +190,7 @@ fun PolicyScreen(links: HubLinks, reminding: Boolean, viewModel: HubViewModel = 
             TopBar(contract?.name?.ifBlank { contract.about }.orEmpty(), links.back) {
                 IconButton({ editing = true }) { Glyph(Ui.drawable.ic_edit, label = stringResource(R.string.hub_change_details)) }
                 IconButton({ menu = true }) { Glyph(Ui.drawable.ic_more_vert, label = stringResource(R.string.hub_more)) }
-                DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium) { DropdownMenuItem({ Text(stringResource(R.string.hub_delete_2)) }, { menu = false; leaving = true }, leadingIcon = { Glyph(Ui.drawable.ic_delete) }) }
+                DropdownMenu(menu, { menu = false }, shape = MaterialTheme.shapes.medium) { DropdownMenuItem({ Text(stringResource(R.string.hub_delete)) }, { menu = false; leaving = true }, leadingIcon = { Glyph(Ui.drawable.ic_delete) }) }
             }
         },
         containerColor = MaterialTheme.colorScheme.background,
@@ -239,13 +229,12 @@ fun PolicyScreen(links: HubLinks, reminding: Boolean, viewModel: HubViewModel = 
             }
         }
         if (editing) ContractSheet(contract, viewModel, { editing = false })
-        if (leaving) AskFirst(stringResource(R.string.hub_delete_policy), stringResource(R.string.hub_taken_off_list_renewals_pdf), stringResource(R.string.hub_delete_2), { leaving = false }) { viewModel.remove(contract); links.back() }
+        if (leaving) AskFirst(stringResource(R.string.hub_delete_policy), stringResource(R.string.hub_taken_off_list_renewals_pdf), stringResource(R.string.hub_delete), { leaving = false }) { viewModel.remove(contract); links.back() }
         if (writing) RemindSheet(contract, state, viewModel) { writing = false }
     }
 }
 
 /** The words that ask a customer to renew. They can be changed before the chat opens. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RemindSheet(contract: Contract, state: HubState, viewModel: HubViewModel, onDismiss: () -> Unit) {
     val known by viewModel.style.collectAsStateWithLifecycle()
@@ -255,53 +244,46 @@ private fun RemindSheet(contract: Contract, state: HubState, viewModel: HubViewM
     var own by rememberSaveable { mutableStateOf<String?>(null) }
     var app by remember { mutableStateOf(viewModel.whatsApps.firstOrNull()) }
     val text = own ?: viewModel.words(contract, style)
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.hub_remind_whatsapp_2), style = MaterialTheme.typography.headlineSmall)
-            if (viewModel.whatsApps.size > 1) Pills(viewModel.whatsApps, app ?: viewModel.whatsApps.first(), { app = it }, { it.label })
-            if (numbers.size > 1) {
-                Text(stringResource(R.string.hub_which_number), style = MaterialTheme.typography.labelLarge)
-                Pills(numbers, number, { number = it }, { it })
-            } else WordField(stringResource(R.string.hub_phone_number), number, { number = it }, Modifier.fillMaxWidth(), type = KeyboardType.Phone)
-            OutlinedTextField(text, { own = it }, Modifier.fillMaxWidth().heightIn(max = 280.dp), label = { Text(stringResource(R.string.hub_words_customer)) }, shape = MaterialTheme.shapes.large)
-            ToolRow {
-                Pill(Tongue.ENGLISH.label, !style.malayalam) { own = null; viewModel.setStyle(style.copy(malayalam = false)) }
-                Pill(Tongue.MALAYALAM.label, style.malayalam) { own = null; viewModel.setStyle(style.copy(malayalam = true)) }
-            }
-            val chosen = app
-            if (chosen == null) Note(stringResource(R.string.hub_whatsapp_not_phone), warning = true)
-            val open = {
-                chosen?.let { viewModel.remind(contract, it, number, text) }
-                onDismiss()
-            }
-            BigButton(stringResource(R.string.hub_open_chat), open, Modifier.fillMaxWidth(), enabled = chosen != null, icon = Ui.drawable.ic_chat)
+    PlainSheet(onDismiss) {
+        Text(stringResource(R.string.hub_remind_whatsapp_2), style = MaterialTheme.typography.headlineSmall)
+        if (viewModel.whatsApps.size > 1) Pills(viewModel.whatsApps, app ?: viewModel.whatsApps.first(), { app = it }, { it.label })
+        if (numbers.size > 1) {
+            Text(stringResource(R.string.hub_which_number), style = MaterialTheme.typography.labelLarge)
+            Pills(numbers, number, { number = it }, { it })
+        } else WordField(stringResource(R.string.hub_phone_number), number, { number = it }, Modifier.fillMaxWidth(), type = KeyboardType.Phone)
+        OutlinedTextField(text, { own = it }, Modifier.fillMaxWidth().heightIn(max = 280.dp), label = { Text(stringResource(R.string.hub_words_customer)) }, shape = MaterialTheme.shapes.large)
+        ToolRow {
+            Pill(Tongue.ENGLISH.label, !style.malayalam) { own = null; viewModel.setStyle(style.copy(malayalam = false)) }
+            Pill(Tongue.MALAYALAM.label, style.malayalam) { own = null; viewModel.setStyle(style.copy(malayalam = true)) }
         }
+        val chosen = app
+        if (chosen == null) Note(stringResource(R.string.hub_whatsapp_not_phone), warning = true)
+        val open = {
+            chosen?.let { viewModel.remind(contract, it, number, text) }
+            onDismiss()
+        }
+        BigButton(stringResource(R.string.hub_open_chat), open, Modifier.fillMaxWidth(), enabled = chosen != null, icon = Ui.drawable.ic_chat)
     }
 }
 
 /** Everything that is known about a policy, to be typed or put right. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ContractSheet(start: Contract, viewModel: HubViewModel, onDismiss: () -> Unit, onSaved: (Contract) -> Unit = {}) {
     var c by remember { mutableStateOf(start) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.hub_policy), style = MaterialTheme.typography.headlineSmall)
-            WordField(stringResource(R.string.hub_name), c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth())
-            WordField(stringResource(R.string.hub_phone_number), c.phone, { c = c.copy(phone = it) }, Modifier.fillMaxWidth(), type = KeyboardType.Phone)
-            DayField(stringResource(R.string.hub_last_day_policy), c.end, { c = c.copy(end = it) }, Modifier.fillMaxWidth())
-            WordField(stringResource(R.string.hub_vehicle_number), c.vehicle, { c = c.copy(vehicle = it.uppercase()) }, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WordField(stringResource(R.string.hub_kind), c.type, { c = c.copy(type = it) }, Modifier.weight(1f))
-                MoneyField(stringResource(R.string.hub_amount), c.amount, { c = c.copy(amount = it) }, Modifier.weight(1f))
-            }
-            ToolRow { listOf("Car", "Bike", "Goods vehicle", "Health", "Life", "Fire", "Accident").forEach { t -> Pill(t, c.type == t) { c = c.copy(type = t) } } }
-            WordField(stringResource(R.string.hub_insurer), c.insurer, { c = c.copy(insurer = it) }, Modifier.fillMaxWidth())
-            ToolRow { Portals.ALL.map { it.insurer }.filter { it.isNotEmpty() }.distinct().forEach { t -> Pill(t, c.insurer == t) { c = c.copy(insurer = t) } } }
-            WordField(stringResource(R.string.hub_policy_number), c.number, { c = c.copy(number = it) }, Modifier.fillMaxWidth())
-            WordField(stringResource(R.string.hub_note), c.note, { c = c.copy(note = it) }, Modifier.fillMaxWidth(), lines = 2)
-            BigButton(stringResource(R.string.hub_save), { viewModel.save(c); onDismiss(); onSaved(c) }, Modifier.fillMaxWidth(), enabled = c.name.isNotBlank() || c.vehicle.isNotBlank(), icon = Ui.drawable.ic_check)
+    FormSheet(stringResource(R.string.hub_policy), onDismiss, c.name.isNotBlank() || c.vehicle.isNotBlank(), { viewModel.save(c); onDismiss(); onSaved(c) }) {
+        WordField(stringResource(R.string.hub_name), c.name, { c = c.copy(name = it) }, Modifier.fillMaxWidth())
+        WordField(stringResource(R.string.hub_phone_number), c.phone, { c = c.copy(phone = it) }, Modifier.fillMaxWidth(), type = KeyboardType.Phone)
+        DayField(stringResource(R.string.hub_last_day_policy), c.end, { c = c.copy(end = it) }, Modifier.fillMaxWidth())
+        WordField(stringResource(R.string.hub_vehicle_number), c.vehicle, { c = c.copy(vehicle = it.uppercase()) }, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WordField(stringResource(R.string.hub_kind), c.type, { c = c.copy(type = it) }, Modifier.weight(1f))
+            MoneyField(stringResource(R.string.hub_amount), c.amount, { c = c.copy(amount = it) }, Modifier.weight(1f))
         }
+        ToolRow { listOf("Car", "Bike", "Goods vehicle", "Health", "Life", "Fire", "Accident").forEach { t -> Pill(t, c.type == t) { c = c.copy(type = t) } } }
+        WordField(stringResource(R.string.hub_insurer), c.insurer, { c = c.copy(insurer = it) }, Modifier.fillMaxWidth())
+        ToolRow { Portals.ALL.map { it.insurer }.filter { it.isNotEmpty() }.distinct().forEach { t -> Pill(t, c.insurer == t) { c = c.copy(insurer = t) } } }
+        WordField(stringResource(R.string.hub_policy_number), c.number, { c = c.copy(number = it) }, Modifier.fillMaxWidth())
+        WordField(stringResource(R.string.hub_note), c.note, { c = c.copy(note = it) }, Modifier.fillMaxWidth(), lines = 2)
     }
 }
 

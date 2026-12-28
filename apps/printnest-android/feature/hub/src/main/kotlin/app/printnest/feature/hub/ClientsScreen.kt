@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,17 +19,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,34 +81,34 @@ fun ClientsScreen(links: HubLinks, padding: PaddingValues, viewModel: HubViewMod
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "top", span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TabHeader(stringResource(R.string.hub_clients)) { IconButton({ making = true }) { Glyph(Ui.drawable.ic_person_add, label = stringResource(R.string.hub_new_client)) } }
-                OutlinedTextField(
-                    words, { words = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.hub_name_place_phone_vehicle)) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge, leadingIcon = { Glyph(Ui.drawable.ic_search) },
-                    trailingIcon = { if (words.isNotEmpty()) IconButton({ words = "" }) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.hub_empty_field)) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TabHeader(stringResource(R.string.hub_clients)) { IconButton({ making = true }) { Glyph(Ui.drawable.ic_person_add, label = stringResource(R.string.hub_new_client)) } }
+            OutlinedTextField(
+                words, { words = it }, Modifier.fillMaxWidth(), placeholder = { Text(stringResource(R.string.hub_name_place_phone_vehicle)) }, singleLine = true, shape = MaterialTheme.shapes.extraLarge, leadingIcon = { Glyph(Ui.drawable.ic_search) },
+                trailingIcon = { if (words.isNotEmpty()) IconButton({ words = "" }) { Glyph(Ui.drawable.ic_close, label = stringResource(R.string.hub_empty_field)) } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+            )
+        }
         }
         if (state.clients.isEmpty() && words.isEmpty()) item(key = "none", span = { GridItemSpan(maxLineSpan) }) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                GuideArt(Guide.CABINET, Modifier.fillMaxWidth().heightIn(max = 240.dp))
-                Text(stringResource(R.string.hub_file_cabinet), style = MaterialTheme.typography.headlineSmall)
-                Text(stringResource(R.string.hub_every_policy_print_makes_folder), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                BigButton(stringResource(R.string.hub_new_client), { making = true }, icon = Ui.drawable.ic_person_add)
-            }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GuideArt(Guide.CABINET, Modifier.fillMaxWidth().heightIn(max = 240.dp))
+            Text(stringResource(R.string.hub_file_cabinet), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.hub_every_policy_print_makes_folder), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            BigButton(stringResource(R.string.hub_new_client), { making = true }, icon = Ui.drawable.ic_person_add)
+        }
         }
         items(found, key = { it.id }) { c -> Folder(c, state.contracts.filter { it.client == c.id }.minOfOrNull { Renewals.due(it, today()) }, viewModel) { links.go("client/${c.id}") } }
         if (words.length >= 2) {
-            item(key = "people-title", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.hub_contacts)) }
-            if (!contacts.granted) item(key = "people-ask", span = { GridItemSpan(maxLineSpan) }) {
-                Panel(onClick = contacts::ask, padding = 12.dp) { Entry(stringResource(R.string.hub_search_contacts_too), subtitle = if (contacts.blocked) stringResource(R.string.hub_allow_contacts_settings_phone) else stringResource(R.string.hub_they_stay_phone), leading = { Glyph(Ui.drawable.ic_contacts) }) }
-            } else if (people.isEmpty()) item(key = "people-none", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.hub_nobody_else_name_or_number), Modifier.padding(horizontal = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            items(people.size, key = { "person $it" }, span = { GridItemSpan(maxLineSpan) }) { i ->
-                val p = people[i]
-                Panel(onClick = { viewModel.fromContact(p.name, p.number) { links.go("client/$it") } }, padding = 8.dp) {
-                    Entry(p.name.ifBlank { p.number }, subtitle = p.number, leading = { Face(null, p.name.ifBlank { "?" }, viewModel.files, 42.dp) }, trailing = { Glyph(Ui.drawable.ic_person_add, label = stringResource(R.string.hub_make_folder)) })
-                }
+        item(key = "people-title", span = { GridItemSpan(maxLineSpan) }) { SectionTitle(stringResource(R.string.hub_contacts)) }
+        if (!contacts.granted) item(key = "people-ask", span = { GridItemSpan(maxLineSpan) }) {
+            Panel(onClick = contacts::ask, padding = 12.dp) { Entry(stringResource(R.string.hub_search_contacts_too), subtitle = if (contacts.blocked) stringResource(R.string.hub_allow_contacts_settings_phone) else stringResource(R.string.hub_they_stay_phone), leading = { Glyph(Ui.drawable.ic_contacts) }) }
+        } else if (people.isEmpty()) item(key = "people-none", span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.hub_nobody_else_name_or_number), Modifier.padding(horizontal = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(people.size, key = { "person $it" }, span = { GridItemSpan(maxLineSpan) }) { i ->
+            val p = people[i]
+            Panel(onClick = { viewModel.fromContact(p.name, p.number) { links.go("client/$it") } }, padding = 8.dp) {
+                Entry(p.name.ifBlank { p.number }, subtitle = p.number, leading = { Face(null, p.name.ifBlank { "?" }, viewModel.files, 42.dp) }, trailing = { Glyph(Ui.drawable.ic_person_add, label = stringResource(R.string.hub_make_folder)) })
             }
+        }
         }
     }
     if (making) ClientSheet(Client(newId(), words.takeIf { w -> w.none { it.isDigit() } }.orEmpty()), viewModel, { making = false }) { links.go("client/${it.id}") }
@@ -141,7 +135,6 @@ private fun Folder(client: Client, due: Due?, viewModel: HubViewModel, onClick: 
 }
 
 /** Everything that is written on a folder. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ClientSheet(start: Client, viewModel: HubViewModel, onDismiss: () -> Unit, onSaved: (Client) -> Unit = {}) {
     var name by rememberSaveable { mutableStateOf(start.name) }
@@ -152,25 +145,21 @@ internal fun ClientSheet(start: Client, viewModel: HubViewModel, onDismiss: () -
     var mail by rememberSaveable { mutableStateOf(start.mail) }
     var birth by remember { mutableStateOf(start.birth) }
     var note by rememberSaveable { mutableStateOf(start.note) }
-    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(if (start.name.isEmpty()) stringResource(R.string.hub_new_client) else stringResource(R.string.hub_change_details), style = MaterialTheme.typography.headlineSmall)
-            WordField(stringResource(R.string.hub_name), name, { name = it }, Modifier.fillMaxWidth())
-            WordField(stringResource(R.string.hub_phone_numbers_commas), phones, { phones = it }, Modifier.fillMaxWidth(), type = KeyboardType.Phone)
-            WordField(stringResource(R.string.hub_house), house, { house = it }, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                WordField(stringResource(R.string.hub_place), place, { place = it }, Modifier.weight(1.5f))
-                WordField(stringResource(R.string.hub_pin_code), pin, { pin = it }, Modifier.weight(1f), type = KeyboardType.Number)
-            }
-            DayField(stringResource(R.string.hub_birthday), birth, { birth = it }, Modifier.fillMaxWidth())
-            WordField(stringResource(R.string.hub_mail), mail, { mail = it }, Modifier.fillMaxWidth(), type = KeyboardType.Email)
-            WordField(stringResource(R.string.hub_note), note, { note = it }, Modifier.fillMaxWidth(), lines = 2)
-            BigButton(stringResource(R.string.hub_save), {
-                val client = start.copy(name = name.trim(), house = house.trim(), place = place.trim(), pin = pin.trim(), mail = mail.trim(), birth = birth, note = note.trim(), phones = phones.split(',', '/', ';', '\n').map { p -> p.filter { it.isDigit() || it == '+' } }.filter { it.length >= 5 }.distinct())
-                viewModel.save(client)
-                onDismiss()
-                onSaved(client)
-            }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), icon = Ui.drawable.ic_check)
+    FormSheet(if (start.name.isEmpty()) stringResource(R.string.hub_new_client) else stringResource(R.string.hub_change_details), onDismiss, name.isNotBlank(), {
+        val client = start.copy(name = name.trim(), house = house.trim(), place = place.trim(), pin = pin.trim(), mail = mail.trim(), birth = birth, note = note.trim(), phones = phones.split(',', '/', ';', '\n').map { p -> p.filter { it.isDigit() || it == '+' } }.filter { it.length >= 5 }.distinct())
+        viewModel.save(client)
+        onDismiss()
+        onSaved(client)
+    }) {
+        WordField(stringResource(R.string.hub_name), name, { name = it }, Modifier.fillMaxWidth())
+        WordField(stringResource(R.string.hub_phone_numbers_commas), phones, { phones = it }, Modifier.fillMaxWidth(), type = KeyboardType.Phone)
+        WordField(stringResource(R.string.hub_house), house, { house = it }, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WordField(stringResource(R.string.hub_place), place, { place = it }, Modifier.weight(1.5f))
+            WordField(stringResource(R.string.hub_pin_code), pin, { pin = it }, Modifier.weight(1f), type = KeyboardType.Number)
         }
+        DayField(stringResource(R.string.hub_birthday), birth, { birth = it }, Modifier.fillMaxWidth())
+        WordField(stringResource(R.string.hub_mail), mail, { mail = it }, Modifier.fillMaxWidth(), type = KeyboardType.Email)
+        WordField(stringResource(R.string.hub_note), note, { note = it }, Modifier.fillMaxWidth(), lines = 2)
     }
 }
