@@ -69,7 +69,7 @@
   const ILL = n => (window.ILLUS ? `<div class="ill-wrap" aria-hidden="false">${window.ILLUS.svg(n)}</div>` : '');
   // memory tricks may be stored as {title,x} or as plain text – normalise both
   Object.values(A).forEach(x => { if (x && typeof x.mnemonic === 'string') x.mnemonic = { title: 'Memory trick', x: x.mnemonic }; });
-  const KEY = 'vii-prep-v2';
+  let KEY = 'vii-prep-v2';
   const main = document.getElementById('main');
   let tick = null;
 
@@ -123,6 +123,12 @@
   let memStore = {};
   const sget = k => { try { return localStorage.getItem(k); } catch (e) { return memStore[k] || null; } };
   const sset = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { memStore[k] = v; } };
+  /* ---------- student profiles (v7.5): each student's progress is kept under its own key */
+  const PROF_KEY = 'vii-profiles';
+  const PROF = (() => { try { return JSON.parse(sget(PROF_KEY) || 'null'); } catch (e) { return null; } })() || { cur: '', list: [] };
+  const curProf = () => PROF.list.find(p => p.id === PROF.cur) || null;
+  const saveProf = () => sset(PROF_KEY, JSON.stringify(PROF));
+  (() => { const p = curProf(); if (p && !p.legacy) KEY = 'vii-prep-v2:' + p.id; })();
   function blank() { return { v: 2, theme: 'auto', exam: '', topics: {}, checks: {}, xp: {}, mocks: {}, timers: {}, flash: {}, quiz: {}, pyq: {}, days: [], notes: {} }; }
   let S;
   try { S = Object.assign(blank(), JSON.parse(sget(KEY) || '{}')); } catch (e) { S = blank(); }
@@ -138,7 +144,7 @@
     } catch (e) { /* ignore */ }
     S.migrated = 1;
   }
-  const save = () => { sset(KEY, JSON.stringify(S)); pushWidget(); };
+  const save = () => { S._u = Date.now(); sset(KEY, JSON.stringify(S)); pushWidget(); if (typeof queueSync === 'function') queueSync(); };
   /* Android app (v4+): send a small progress summary to the home-screen widgets */
   function pushWidget() {
     if (!window.VIIApp || typeof window.VIIApp.saveProgress !== 'function') return;
@@ -259,7 +265,7 @@
     const t = T(id); let h = '';
     ['ESSAY', 'SN', 'SA', 'MCQ'].forEach(c => { const qs = (t.q[c] || []).slice(0, c === 'MCQ' ? 3 : 6); if (!qs.length) return;
       h += `<div class="tiny muted" style="margin-top:8px;font-weight:800">${CSH[c].toUpperCase()} · ${MK(c, id)} MARKS · ${t.q[c].length} question${t.q[c].length > 1 ? 's' : ''}</div>` +
-        qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${esc((q.s || []).slice(0, 3).join(' · '))} ${secLink(id, q)} ${A[id] ? `<button class="btn sm pri" style="margin-left:6px;padding:2px 8px;font-size:.72rem" data-act="open-q-ans" data-tid="${id}" data-q="${esc(q.t)}" data-cat="${esc(CATN[c] || c)}" data-src="Daily Study Level">Full Answer</button>` : ''}</div></div>`).join(''); });
+        qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${srcLinks(id, q.s, 3)} ${secLink(id, q)} ${A[id] ? `<button class="btn sm pri" style="margin-left:6px;padding:2px 8px;font-size:.72rem" data-act="open-q-ans" data-tid="${id}" data-q="${esc(q.t)}" data-cat="${esc(CATN[c] || c)}" data-src="Daily Study Level">Full Answer</button>` : ''}</div></div>`).join(''); });
     return h || '<p class="small muted">No past questions on this topic yet.</p>';
   }
   const initials = s => s.replace(/\(.*?\)/g, '').split(/[\s/–&,-]+/).filter(w => /^[A-Za-z]/.test(w) && !/^(of|and|the|in|&)$/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
@@ -766,12 +772,12 @@
       let any = false;
       h += CATS.concat([['UNK', 'Other', '']]).map(([c, l]) => {
         const qs = t.q[c]; if (!qs || !qs.length) return ''; any = true;
-        return `<div class="card"><div class="row between"><h3>${esc(l)}</h3><span class="cnt">${qs.length}</span></div>${qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${esc((q.s || []).join(' · '))}${q.m ? ` +${q.m}` : ''} ${secLink(id, q)}</div>${pyqQuickPreview(id, q)}</div>`).join('')}</div>`;
+        return `<div class="card"><div class="row between"><h3>${esc(l)}</h3><span class="cnt">${qs.length}</span></div>${qs.map(q => `<div class="qitem ${q.d ? 'dr' : ''}">${esc(q.t)}${q.c > 1 ? `<span class="rep">×${q.c}</span>` : ''}<div class="meta">${srcLinks(id, q.s, 8)}${q.m ? ` +${q.m}` : ''} ${secLink(id, q)}</div>${pyqQuickPreview(id, q)}</div>`).join('')}</div>`;
       }).join('');
       if (!any) h += `<div class="card empty">Not asked in the collected papers yet – it is in the syllabus, so study it once.</div>`;
       h += `<p class="tiny muted">Yellow = asked in DRMGR-ERI papers. ×N = number of papers that asked it. → links open the part of the answer that covers it.</p>`;
     }
-    if (tab === 'ans' || tab === 'pyq') h += bookCard7(id) + answerDocsCard(id) + booksCard(id);
+    if (tab === 'ans' || tab === 'pyq') h += answerDocsCard(id) + booksCard(id);
     h += `<div class="card"><h3>${ic('edit')} My notes</h3><textarea data-note="${id}" placeholder="Page numbers, extra points, your own mnemonics…" aria-label="My notes">${esc(S.notes[id] || '')}</textarea><div class="tiny muted">Saved automatically on this device.</div></div></div>`;
     return h;
   }
@@ -1163,8 +1169,8 @@
     put(['OBG-13', 'OBG-18', 'OBG-23'], MY + ' · Ch 22'); put(['OBG-16'], MY + ' · Ch 23'); put(['OBG-22'], MY + ' · Ch 24'); put(['OBG-20', 'OBG-19'], MY + ' · Ch 25'); put(['OBG-57'], MY + ' · Ch 27');
     put(['OBG-56'], MY + ' · Ch 28'); put(['OBG-25', 'OBG-26', 'OBG-27'], MY + ' · Ch 29'); put(['OBG-28'], MY + ' · Ch 30'); put(['OBG-58'], MY + ' · Ch 32'); put(['OBG-30'], MY + ' · Ch 33');
     put(['OBG-29'], MY + ' · Ch 34'); put(['OBG-33', 'OBG-34'], MY + ' · Ch 35'); put(['OBG-34'], MY + ' · Ch 36'); put(['OBG-31', 'OBG-32', 'OBG-33'], MY + ' · Ch 37');
-    [['NR-3', 1], ['NR-2', 1], ['NR-1', 2], ['NR-25', 2], ['NR-15', 3], ['NR-6', 4], ['NR-4', 5], ['NR-5', 5], ['NR-7', 6], ['NR-11', 7], ['NR-8', 8], ['NR-9', 8], ['NR-10', 8], ['NR-11', 8], ['NR-12', 9], ['NR-13', 10], ['NR-16', 10], ['NR-14', 11], ['NR-17', 12], ['NR-23', 13], ['NR-24', 13], ['NR-0', 13], ['NR-22', 14], ['NR-21', 14], ['NR-20', 15], ['NR-18', 16], ['NR-19', 16], ['NR-19', 17]].forEach(([i, c]) => put([i], CB + ' · Ch ' + c));
-    [['NR-3', '01'], ['NR-2', '01'], ['NR-1', '02'], ['NR-25', '02'], ['NR-6', '03'], ['NR-4', '04'], ['NR-5', '04'], ['NR-7', '05'], ['NR-11', '06'], ['NR-8', '07'], ['NR-9', '07'], ['NR-10', '07'], ['NR-12', '08'], ['NR-13', '09'], ['NR-14', '09'], ['NR-16', '09'], ['NR-17', '10'], ['NR-23', '11'], ['NR-24', '11'], ['NR-0', '11'], ['NR-20', '12'], ['NR-21', '12'], ['NR-22', '12'], ['NR-18', '13'], ['NR-19', '14']].forEach(([i, c]) => put([i], SU + ' · Ch ' + c));
+    [['NR-3', 1], ['NR-2', 1], ['NR-1', 2], ['NR-25', 2], ['NR-15', 3], ['NR-6', 4], ['NR-4', 5], ['NR-5', 5], ['NR-7', 6], ['NR-8', 8], ['NR-9', 8], ['NR-10', 8], ['NR-11', 8], ['NR-12', 9], ['NR-13', 10], ['NR-16', 10], ['NR-14', 11], ['NR-17', 12], ['NR-23', 13], ['NR-24', 13], ['NR-0', 13], ['NR-22', 14], ['NR-21', 14], ['NR-20', 15], ['NR-18', 16], ['NR-19', 16], ['NR-19', 17]].forEach(([i, c]) => put([i], CB + ' · Ch ' + c));
+    [['NR-3', '01'], ['NR-2', '01'], ['NR-1', '02'], ['NR-25', '02'], ['NR-6', '03'], ['NR-4', '04'], ['NR-5', '04'], ['NR-7', '05'], ['NR-11', '07'], ['NR-8', '07'], ['NR-9', '07'], ['NR-10', '07'], ['NR-12', '08'], ['NR-13', '09'], ['NR-14', '09'], ['NR-16', '09'], ['NR-17', '10'], ['NR-23', '11'], ['NR-24', '11'], ['NR-0', '11'], ['NR-20', '12'], ['NR-21', '12'], ['NR-22', '12'], ['NR-18', '13'], ['NR-19', '14']].forEach(([i, c]) => put([i], SU + ' · Ch ' + c));
     [[12, [0, 1, 2, 3, 4, 5, 6]], [13, [7, 8, 9, 10, 11, 12, 13]], [14, [14, 15, 16, 17, 18]], [15, [19, 20, 21, 22, 23, 24]], [16, [25, 26]], [17, [27]], [18, [28]], [19, [29, 38]], [20, [30, 31, 32, 33, 34, 35, 37]], [21, [36]], [22, [39]], [23, [40]], [24, [41, 42]]].forEach(([c, ids]) => put(ids.map(i => 'CHN-' + i), CH + ' · Ch ' + c));
     return m;
   })();
@@ -1182,7 +1188,7 @@
       <div class="freq"><span class="stars-l">${r.s}</span><b>${r.l}</b>${tier ? `<span class="chip ${tier === 'vh' ? 'hot' : 'br'}">${tier === 'vh' ? 'Very high priority' : tier === 'h' ? 'High priority' : 'Moderate'}</span>` : ''}</div></div>`;
     MKS.forEach(([c, m, l]) => {
       const qs = (t.q[c] || []).slice().sort((a, b) => (b.c || 1) - (a.c || 1)); if (!qs.length) return;
-      h += `<div class="ph-card"><div class="row between"><div class="ph-k">${ic('file')} ${m} · ${l}</div><span class="cnt">${qs.length}</span></div><ol class="exactq">${qs.map((q, i) => `<li class="${i >= 6 ? 'more' : ''} ${q.d ? 'dr' : ''}"><span class="eq">“${esc(q.t)}”</span><span class="eqm">${(q.c || 1) > 1 ? `<b>×${q.c}</b> · ` : ''}${esc((q.s || []).slice(0, 4).join(' · '))}${(q.s || []).length > 4 ? ' +' + ((q.s || []).length - 4) : ''}</span></li>`).join('')}</ol>${qs.length > 6 ? `<button class="btn sm ghost" data-act="showmore">${ic('chevd')} Show all ${qs.length}</button>` : ''}</div>`;
+      h += `<div class="ph-card"><div class="row between"><div class="ph-k">${ic('file')} ${m} · ${l}</div><span class="cnt">${qs.length}</span></div><ol class="exactq">${qs.map((q, i) => `<li class="${i >= 6 ? 'more' : ''} ${q.d ? 'dr' : ''}"><span class="eq">“${esc(q.t)}”</span><span class="eqm">${(q.c || 1) > 1 ? `<b>×${q.c}</b> ` : ''}${srcLinks(id, q.s, 6)}</span></li>`).join('')}</ol>${qs.length > 6 ? `<button class="btn sm ghost" data-act="showmore">${ic('chevd')} Show all ${qs.length}</button>` : ''}</div>`;
     });
     const tq = (M.tq || []).filter(q => (q.tids || []).includes(id));
     if (tq.length) h += `<div class="ph-card"><div class="ph-k">${ic('list')} Teacher's model-exam questions</div><ol class="exactq">${tq.map(q => `<li><span class="eq">“${esc(q.q)}”</span><span class="eqm">${q.cat === 'LA' ? '15 marks' : q.cat === 'SA' ? '5 marks' : '2 marks'} · teacher's list</span></li>`).join('')}</ol></div>`;
@@ -1228,14 +1234,37 @@
     if (a.tip) h += `<div class="ph-card tipc"><div class="ph-k">${ic('bulb')} Examiner's tip</div><p>${esc(a.tip)}</p></div>`;
     if (f && f.k.length) h += `<div class="ph-card"><div class="ph-k">${ic('edit')} Underline these key words</div><div class="fm-kw">${f.k.map(k => `<em>${esc(k)}</em>`).join('')}</div></div>`;
     if (FMK.xtra[id]) h += `<div class="ph-card">${xtraHtml(id).replace('id="xtra"', '')}</div>`;
-    if (TBREF[id]) h += `<div class="ph-card"><div class="ph-k">${ic('book')} Read more in your textbooks</div><ul class="tbref">${TBREF[id].map(r => `<li>${esc(r)}</li>`).join('')}</ul><p class="tiny muted" style="margin:6px 0 0">Chapter PDFs are in your Drive folder.</p></div>`;
+    h += chapterCard(id);
     return h || '<div class="card empty">No pearls yet.</div>';
   }
   /* Phase 5 – complete exam answer with 15 / 5 / 2-mark versions */
+  /* ---------- textbook chapters & year-paper links (v7.5) */
+  const chapterList = id => { const CH = window.CHAPTERS || {}; const out = []; (TBREF[id] || []).forEach(r => { const c = CH[r]; if (c) { out.push(c); if (/Suresh Sharma NR · Ch 07$/.test(r) && CH['Suresh Sharma NR · Ch 07B']) out.push(CH['Suresh Sharma NR · Ch 07B']); } }); return out; };
+  function chapterCard(id) {
+    const L = chapterList(id); if (!L.length) return '';
+    return `<div class="ph-card"><div class="ph-k">${ic('book')} Textbook chapters for this topic</div>${L.map(c => `<div class="chap"><span class="chap-t"><b>${esc(c[1])}</b><span>${esc(c[2])}</span></span><button class="btn sm pri" data-act="preview" data-id="${esc(c[0])}" data-title="${esc(c[1] + ' – ' + c[2])}">${ic('eye')} Read</button><a class="btn sm" href="https://drive.google.com/file/d/${esc(c[0])}/view" target="_blank" rel="noopener" aria-label="Open in Drive">${ic('ext')}</a></div>`).join('')}<p class="tiny muted" style="margin:6px 0 0">Opens your chapter PDF from Google Drive inside the app.</p></div>`;
+  }
+  const PAPER = (() => { const m = {}; AR.forEach((p, i) => { const base = [p.tag, p.m, p.y].filter(Boolean).join(' '); [base + (p.t && p.t !== 'University' ? ' ' + p.t : ''), base, [p.u, p.m, p.y].filter(Boolean).join(' '), p.tag].forEach(k => { const key = p.s + '|' + k; if (!(key in m)) m[key] = i; }); }); return m; })();
+  const paperHref = (s, label) => { const i = PAPER[s + '|' + label]; return i == null ? '' : `#/archive/${s}/${i}`; };
+  const srcLinks = (tid, arr, n) => { const s = subjOf(tid); const a = (arr || []).slice(0, n || 99); return a.map(x => { const h = paperHref(s, x); return h ? `<a class="srcl" href="${h}" title="Open this year's paper">${esc(x)}</a>` : `<span class="srcl off">${esc(x)}</span>`; }).join(' ') + ((arr || []).length > a.length ? ` <span class="srcl off">+${arr.length - a.length}</span>` : ''); };
   const dgFig = k => window.DIAGRAMS && DIAGRAMS[k] ? `<figure class="dgm"><div style="max-width:720px;margin:0 auto">${DIAGRAMS[k].svg}</div><figcaption class="cap">${esc(DIAGRAMS[k].cap)}</figcaption></figure>` : '';
   const dgKeys = id => (window.DGMAP && DGMAP[id] || []).filter(k => window.DIAGRAMS && DIAGRAMS[k]);
   const dgCard = (id, n) => { const ks = dgKeys(id).slice(0, n || 9); return ks.length ? `<div class="ph-card"><div class="ph-k">${ic('map')} Diagram to draw${ks.length > 1 ? 's' : ''}</div>${ks.map(dgFig).join('')}<p class="tiny muted">Draw it neatly in pencil, label every part and give it a title – examiners give separate marks for it.</p></div>` : ''; };
   const bookCard7 = id => { const b = window.BOOKS && BOOKS.t[id]; return b ? `<a class="card row book7" href="https://docs.google.com/document/d/${b[1]}/edit" target="_blank" rel="noopener"><span class="ti b">${ic('file')}</span><span style="flex:1;min-width:0"><b>Printable answer book · ${esc(b[0])}</b><br><span class="tiny muted">Google Doc in your Drive – same six steps, ready to print</span></span>${ic('ext')}</a>` : ''; };
+  function vFacts(q, g) {
+    const F = window.CHNFACTS; if (!F) return '<div class="card empty">Facts not loaded.</div>';
+    q = (q || '').trim().toLowerCase(); g = g || 'all';
+    let h = `<div class="card"><h1>${ic('bulb')} CHN quick facts</h1><p class="small muted">Years, full forms, committees, acts, agencies and health days that examiners ask as 2-mark and MCQ questions. ${esc(F.src)}</p><input class="inp" id="factq" type="search" placeholder="Search e.g. 1952, Bhore, ICDS, 11 July" value="${esc(q)}" data-fq="1" aria-label="Search facts"><div class="chips" style="margin-top:8px">${[['all', 'All']].concat(F.groups.map(x => [x.k, x.t])).map(([k, l]) => `<button class="chip ${k === g ? 'on' : ''}" data-go="#/facts/${k}${q ? '?q=' + encodeURIComponent(q) : ''}">${esc(l)}</button>`).join('')}</div></div>`;
+    return h + `<div id="factBody" data-g="${esc(g)}">${factsBody(q, g)}</div>`;
+  }
+  function factsBody(q, g) {
+    const F = window.CHNFACTS; q = (q || '').trim().toLowerCase(); let h = '';
+    F.groups.filter(x => g === 'all' || x.k === g).forEach(x => {
+      const rows = x.rows.filter(r => !q || r.join(' ').toLowerCase().includes(q)); if (!rows.length) return;
+      h += `<div class="card"><h3>${esc(x.t)} <span class="cnt">${rows.length}</span></h3><div class="ftbl">${rows.map(r => `<div class="frow"><b>${esc(r[0])}</b><span>${esc(r[1])}</span>${r[2] ? `<em>${esc(r[2])}</em>` : ''}</div>`).join('')}</div></div>`;
+    });
+    return h || '<div class="card empty">No fact matches.</div>';
+  }
   function vDiagrams() {
     const ks = Object.keys(window.DIAGRAMS || {}); const by = {};
     const owner = {}; Object.entries(window.DGMAP || {}).forEach(([t, l]) => l.forEach(k => { if (!owner[k]) owner[k] = t; }));
@@ -1274,7 +1303,7 @@
     if (a && tab === 'pearls') h += phasePearls(id);
     if (tab === 'pyq') h += phaseQuestions(id);
     if (a && tab === 'quiz') h += a.mcq.length ? `<div class="card"><h3>${ic('quiz')} Topic quiz</h3>${mcqHtml(a.mcq.map(m => Object.assign({ tid: id }, m)), 'T' + id)}<button class="btn sm" data-act="quizreset" data-q="T${id}">${ic('reset')} Reset</button></div><a class="card row" href="#/mcq/${s}/${T2Ui(id)}/mix" style="color:var(--ink)">${ic('quiz')} <b>Chapter MCQ bank →</b></a>` : '<div class="card empty">No quiz yet.</div>';
-    if (tab === 'ans' || tab === 'pyq') h += answerDocsCard(id) + booksCard(id);
+    if (tab === 'ans' || tab === 'pyq') h += (tab === 'ans' ? chapterCard(id) : '') + bookCard7(id) + answerDocsCard(id) + booksCard(id);
     h += `<details class="card notes7"><summary>${ic('edit')} My notes${S.notes[id] ? ' ·  saved' : ''}</summary><textarea data-note="${id}" placeholder="Page numbers, extra points, your own mnemonics…" aria-label="My notes">${esc(S.notes[id] || '')}</textarea></details></div>`;
     return h;
   }
@@ -1282,7 +1311,7 @@
 
   /* ---------- page titles & back button (app chrome) */
   const ROOTS = { home: 1, syllabus: 1, practice: 1, pyq: 1, sprint: 1 };
-  const TITLES = { home: 'VII Sem Prep', syllabus: 'Study', topic: 'Answer', inc: 'INC syllabus', glossary: 'Glossary', diagrams: 'Diagrams', practice: 'Practice', mcq: 'MCQ practice', papers: 'Model papers', paper: 'Model paper', mocks: 'Mock papers', mock: 'Mock paper', model: "Teacher's questions", pyq: 'PYQ bank', predict: 'Predicted paper', archive: 'Year-wise papers', sprint: 'Plan', focus: 'Focus timer', level: "Today's level", flash: 'Flashcards', quiz: 'Quiz', revise: 'Revision', search: 'Search', settings: 'Settings', methods: 'How it works' };
+  const TITLES = { home: 'VII Sem Prep', syllabus: 'Study', topic: 'Answer', inc: 'INC syllabus', glossary: 'Glossary', diagrams: 'Diagrams', facts: 'CHN facts', downloads: 'PDF downloads', profile: 'My profile', syncsetup: 'Sync setup', print: 'Print', practice: 'Practice', mcq: 'MCQ practice', papers: 'Model papers', paper: 'Model paper', mocks: 'Mock papers', mock: 'Mock paper', model: "Teacher's questions", pyq: 'PYQ bank', predict: 'Predicted paper', archive: 'Year-wise papers', sprint: 'Plan', focus: 'Focus timer', level: "Today's level", flash: 'Flashcards', quiz: 'Quiz', revise: 'Revision', search: 'Search', settings: 'Settings', methods: 'How it works' };
   function chromeTitle(p0) {
     const tEl = document.querySelector('.logo .txt b'), sEl = document.querySelector('.logo .txt span'), mark = document.querySelector('.logo .mark');
     if (!tEl) return;
@@ -1302,7 +1331,7 @@
   /* ---------- bento HOME */
   const AVOID_SHORT = ['Phone in another room', 'No reels between blocks', 'Recall, don\'t re-read', 'Skip "moderate" topics till ★★★ done', 'No studying in bed', 'Mute group chats', 'Never skip diagram + conclusion', 'No all-nighters', 'Don\'t rewrite notes – test yourself', 'Don\'t compare with friends'];
   function vHome() {
-    const o = overall(), p = pace(), ne = nextExam(), hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const o = overall(), p = pace(), ne = nextExam(), hr = new Date().getHours(), hi = (hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (curProf() ? ', ' + curProf().name.split(' ')[0] : '');
     const f = focusToday(), goalM = p.goal * 60, fp = Math.min(100, Math.round(f / goalM * 100)), ms = mstatToday(), tasks = coachTasks(), first = tasks[0];
     const run = ftRunning(), c = ne ? cd(ne) : null;
     let h = `<div class="bento">`;
@@ -1317,7 +1346,7 @@
       ['#/syllabus/' + ((ne && ne.s) || 'CHN'), 'book', 'Answers', 'b'], ['#/predict/' + ((ne && ne.s) || 'CHN'), 'target', 'Predicted', 'v'], ['#/pyq/' + ((ne && ne.s) || 'CHN') + '/ESSAY', 'file', 'PYQ bank', 'b'], ['#/model/' + ((ne && ne.s) || 'CHN'), 'list', "Teacher's Qs", 't'],
       ['#/flash/due', 'cards', 'Flashcards', 'p'], ['#/revise', 'repeat', 'Revision', 'g'], ['#/mocks', 'clock', 'Mocks', 'o'], ['#/archive/' + ((ne && ne.s) || 'CHN'), 'archive', 'Year papers', 't'],
       ['#/inc/' + ((ne && ne.s) || 'CHN'), 'book', 'INC syllabus', 'g'], ['#/glossary', 'brain', 'Glossary', 'o'], ['#/sprint', 'bolt', 'Plan', 'v'], ['#/search', 'search', 'Search', 'b'],
-      ['#/diagrams', 'eye', 'Diagrams', 'p'], ['https://drive.google.com/drive/folders/' + ((window.BOOKS || {}).folder || ''), 'file', 'Drive books', 't', 1], ['https://docs.google.com/spreadsheets/d/' + ((window.BOOKS || {}).sheet || '') + '/edit', 'checksq', 'Tracker sheet', 'g', 1], ['#/settings', 'gear', 'Settings', 'o']];
+      ['#/profile', 'star', 'My profile', 'v'], ['#/downloads', 'download', 'PDF notes', 'o'], ['#/facts', 'bulb', 'CHN facts', 'g'], ['#/mcq/' + ((ne && ne.s) || 'CHN') + '/all/pyq', 'quiz', 'PYQ MCQs', 'b'], ['#/diagrams', 'eye', 'Diagrams', 'p'], ['https://drive.google.com/drive/folders/' + ((window.BOOKS || {}).folder || ''), 'file', 'Drive books', 't', 1], ['https://docs.google.com/spreadsheets/d/' + ((window.BOOKS || {}).sheet || '') + '/edit', 'checksq', 'Tracker sheet', 'g', 1], ['#/settings', 'gear', 'Settings', 'o']];
     h += `<section class="bt w2 apps7"><div class="bt-k">${ic('grid')} Everything</div><div class="apps">${APPS.map(([g, i, l, c, ext]) => `<a class="app" href="${g}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="ti ${c}">${ic(i)}</span><span>${l}</span></a>`).join('')}</div></section>`;
     h += `<section class="bt w2"><div class="row between"><div class="bt-k">${ic('clock')} Exams</div><a class="tiny" href="#/sprint">Plan →</a></div><div class="ex7">${examList().map(e => `<div class="exc ${e.kind} ${e.date < today() ? 'done' : e.date === today() ? 'today' : ''}"><b>${parse(e.date).getDate()}</b><span>${esc(fmt(e.date, { month: 'short' }))}</span><i>${esc(e.short)}</i><em>${e.kind === 'model' ? 'Model' : 'Univ'}</em></div>`).join('')}</div></section>`;
     h += SUBJ.map(s => { const ids = coreTopics(s), l = ids.filter(learned).length, pc = ids.length ? Math.round(l / ids.length * 100) : 0; return `<a class="bt subj7 s-${s}" href="#/syllabus/${s}"><div class="row between"><b>${esc(SHORT[s])}</b><span class="mono">${pc}%</span></div><div class="bar"><i style="width:${pc}%;background:var(--c)"></i></div><span class="tiny muted">${l}/${ids.length} topics</span></a>`; }).join('');
@@ -1327,6 +1356,221 @@
     h += `<p class="center tiny muted" style="margin:14px 0 4px"><a href="#/settings">${ic('gear')} Settings & backup</a></p>`;
     if (!IN_APP && /Android/i.test(navigator.userAgent)) h += `<a class="card soft row" style="text-decoration:none;color:inherit;align-items:center" href="${APK}" rel="noopener">${ic('download')}<span style="flex:1"><b>Get the Android app</b><br><span class="small muted">Alarms · widgets · offline</span></span>${ic('arrowr')}</a>`;
     return h;
+  }
+
+  /* ------------------------------------------------------------------ PROFILE & CLOUD SYNC (v7.5) */
+  const SYNC_DEFAULT = '';
+  const syncUrl = () => (sget('vii-sync-url') || SYNC_DEFAULT || '').trim();
+  const syncSt = () => { try { return JSON.parse(sget('vii-sync-st:' + PROF.cur) || '{}'); } catch (e) { return {}; } };
+  const setSyncSt = o => sset('vii-sync-st:' + PROF.cur, JSON.stringify(Object.assign(syncSt(), o)));
+  async function sha(t) {
+    try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 32); }
+    catch (e) { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return 'h' + (h >>> 0).toString(16) + t.length; }
+  }
+  const normName = x => String(x || '').trim().replace(/\s+/g, ' ');
+  async function makeSid(name, roll, pin) { return sha('vii|' + normName(name).toLowerCase() + '|' + String(roll || '').trim().toLowerCase() + '|' + String(pin || '').trim()); }
+  function syncSummary() {
+    let o = { learned: 0, total: 0, pct: 0 }; try { o = overall(); } catch (e) { }
+    const xp = Object.values(S.xp || {}).reduce((a, b) => a + (+b || 0), 0);
+    const ms = Object.values(S.mstat || {}).reduce((a, d) => ({ n: a.n + (d.n || 0), ok: a.ok + (d.ok || 0) }), { n: 0, ok: 0 });
+    const fo = Object.values(S.focus || {}).reduce((a, b) => a + (+b || 0), 0);
+    let st = 0; try { st = streak(); } catch (e) { }
+    return { learned: o.learned, total: o.total, pct: o.pct, xp, streak: st, mcq: ms.n, mcqPct: ms.n ? Math.round(ms.ok / ms.n * 100) : 0, focusH: Math.round(fo / 6) / 10, pyq: Object.keys(S.pyq || {}).length, last: today() };
+  }
+  async function syncCall(body) {
+    const u = syncUrl(); if (!u) throw new Error('nourl');
+    const r = await fetch(u, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' });
+    const j = await r.json(); if (!j || !j.ok) throw new Error((j && j.err) || 'server');
+    return j;
+  }
+  let syncT = null, syncing = false;
+  function queueSync(ms) { const p = curProf(); if (!p || !p.sid || !syncUrl()) return; setSyncSt({ pending: 1 }); clearTimeout(syncT); syncT = setTimeout(syncNow, ms == null ? 6000 : ms); }
+  async function syncNow(manual) {
+    const p = curProf(); if (!p || !p.sid) { if (manual) toast('Set up your profile first'); return; }
+    if (!syncUrl()) { if (manual) toast('Cloud sync link not added yet – see Profile → Sync setup'); return; }
+    if (!navigator.onLine) { setSyncSt({ pending: 1 }); if (manual) toast('Offline – will sync when internet is back'); return; }
+    if (syncing) return; syncing = true;
+    try {
+      const j = await syncCall({ a: 'save', sid: p.sid, name: p.name, roll: p.roll || '', u: S._u || Date.now(), sum: syncSummary(), data: JSON.stringify(S) });
+      setSyncSt({ last: Date.now(), pending: 0, err: '' });
+      if (manual) toast('Progress saved to the cloud ✓');
+      if (j.newer && j.data) { setSyncSt({ pending: 1 }); adoptRemote(j); }
+    } catch (e) { setSyncSt({ err: String(e.message || e), pending: 1 }); if (manual) toast('Sync failed – ' + (e.message === 'nourl' ? 'no sync link' : 'will retry')); }
+    syncing = false; if (location.hash.startsWith('#/profile')) rerender();
+  }
+  const NOMERGE = { ft: 1, theme: 1, mk: 1, _u: 1 };
+  function mergeState(a, b, preferB, top) {
+    if (Array.isArray(a) && Array.isArray(b)) { const out = a.slice(), seen = new Set(a.map(x => JSON.stringify(x))); b.forEach(x => { const k = JSON.stringify(x); if (!seen.has(k)) { seen.add(k); out.push(x); } }); return out; }
+    if (a && b && typeof a === 'object' && typeof b === 'object') { const o = Object.assign({}, a); for (const k in b) { if (top && NOMERGE[k]) continue; o[k] = k in a ? mergeState(a[k], b[k], preferB) : b[k]; } return o; }
+    if (typeof a === 'number' && typeof b === 'number') return Math.max(a, b);
+    if (typeof a === 'boolean' && typeof b === 'boolean') return a || b;
+    if (a == null || a === '') return b; if (b == null || b === '') return a;
+    return preferB ? b : a;
+  }
+  function adoptRemote(j) {
+    try {
+      const d = JSON.parse(j.data), before = JSON.stringify(S);
+      S = Object.assign(blank(), mergeState(S, d, (j.u || 0) > (S._u || 0), true)); S._u = Math.max(S._u || 0, j.u || 0, Date.now());
+      sset(KEY, JSON.stringify(S)); setSyncSt({ last: Date.now() });
+      if (JSON.stringify(S) !== before) { toast('Progress from your other devices added'); rerender(); }
+      queueSync(800);
+    } catch (e) { }
+  }
+  async function pullRemote(silent) {
+    const p = curProf(); if (!p || !p.sid || !syncUrl() || !navigator.onLine) return false;
+    try {
+      const j = await syncCall({ a: 'load', sid: p.sid });
+      if (j.found && j.data) { adoptRemote(j); return true; }
+      queueSync(1500);
+      setSyncSt({ last: Date.now(), err: '' });
+    } catch (e) { if (!silent) toast('Could not reach the cloud'); setSyncSt({ err: String(e.message || e) }); }
+    return false;
+  }
+  window.addEventListener('online', () => { if (syncSt().pending) syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && syncSt().pending) syncNow(); });
+  /* first-run sign-in */
+  function welcomeModal(addNew) {
+    if (document.querySelector('.welcome')) return;
+    const m = document.createElement('div'); m.className = 'modal welcome';
+    m.innerHTML = `<form class="box" id="welcomeForm" style="text-align:left;max-width:440px" data-add="${addNew ? 1 : ''}"><div class="eyebrow">${addNew ? 'Add a student' : 'Welcome'}</div><h2 style="margin:.2rem 0 .4rem">${addNew ? 'New student on this phone' : 'Who is studying?'}</h2><p class="small muted" style="margin:0 0 12px">Your name keeps your progress separate from other students. Add a 4-digit PIN to back up to the cloud and open the same progress on another phone.</p>
+      <label class="fl">Your name<input class="inp" name="name" required maxlength="40" autocomplete="name" placeholder="e.g. Romal Roy"></label>
+      <label class="fl">Roll number (optional)<input class="inp" name="roll" maxlength="20" placeholder="e.g. 21BN045"></label>
+      <label class="fl">4-digit PIN (for cloud backup)<input class="inp" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••"></label>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:10px">${addNew ? '<button type="button" class="btn" data-act="closemodal">Cancel</button>' : ''}<button class="btn pri" type="submit">${ic('check')} Start</button></div><p class="tiny muted" style="margin:10px 0 0">Same name + roll + PIN on a new phone brings back your progress. Your PIN is never stored – only a scrambled code.</p></form>`;
+    document.body.appendChild(m); setTimeout(() => { const i = m.querySelector('input'); if (i) i.focus(); }, 50);
+  }
+  async function submitWelcome(f) {
+    const fd = new FormData(f), name = normName(fd.get('name')), roll = String(fd.get('roll') || '').trim(), pin = String(fd.get('pin') || '').trim();
+    if (!name) return; if (pin && !/^\d{4}$/.test(pin)) { toast('PIN must be 4 digits'); return; }
+    const add = !!f.dataset.add, id = 'p' + Date.now().toString(36);
+    const prof = { id, name, roll, sid: pin ? await makeSid(name, roll, pin) : '', created: today() };
+    if (!add && !PROF.list.length) prof.legacy = true;
+    PROF.list.push(prof); PROF.cur = id; saveProf();
+    f.closest('.modal').remove();
+    if (add) { location.hash = '#/home'; location.reload(); return; }
+    toast('Hi ' + name.split(' ')[0] + '! Your progress is saved on this phone' + (prof.sid ? ' and backed up when online' : ''));
+    if (prof.sid) { const got = await pullRemote(true); if (!got) queueSync(2000); }
+    rerender();
+  }
+  function switchProfile(id) { if (!PROF.list.some(p => p.id === id)) return; PROF.cur = id; saveProf(); location.hash = '#/home'; location.reload(); }
+  async function setPin(f) {
+    const p = curProf(); const pin = String(new FormData(f).get('pin') || '').trim();
+    if (!/^\d{4}$/.test(pin)) { toast('PIN must be 4 digits'); return; }
+    p.sid = await makeSid(p.name, p.roll, pin); saveProf(); toast('Cloud backup turned on'); const got = await pullRemote(true); if (!got) queueSync(500); rerender();
+  }
+  const agoTxt = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago'; };
+  function vProfile() {
+    const p = curProf(); if (!p) { setTimeout(() => welcomeModal(), 30); return '<div class="card empty">Add your name to start.</div>'; }
+    const st = syncSt(), url = syncUrl(), sm = syncSummary();
+    const stTxt = !p.sid ? 'Cloud backup off – add a PIN below' : !url ? 'Cloud link not added yet' : !navigator.onLine ? 'Offline – will sync when internet is back' : st.err ? 'Last try failed – retrying' : st.pending ? 'Saving…' : 'Synced ' + agoTxt(st.last);
+    let h = `<section class="card prof"><div class="row" style="gap:14px;flex-wrap:nowrap"><span class="avatar">${esc(p.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><div style="min-width:0;flex:1"><h1 style="margin:0">${esc(p.name)}</h1><div class="small muted">${p.roll ? 'Roll ' + esc(p.roll) + ' · ' : ''}since ${esc(fmt(p.created || today()))}</div></div></div>
+      <div class="sync-st ${p.sid && url && !st.err ? 'ok' : ''}">${ic(p.sid && url ? 'check' : 'info')} ${esc(stTxt)}</div>
+      <div class="pgrid"><div><b>${sm.learned}/${sm.total}</b><span>topics learned</span></div><div><b>${sm.streak}</b><span>day streak</span></div><div><b>${sm.mcq}</b><span>MCQs · ${sm.mcqPct}%</span></div><div><b>${sm.focusH} h</b><span>focus time</span></div></div>
+      <div class="row" style="margin-top:12px">${p.sid && url ? `<button class="btn pri" data-act="sync-now">${ic('repeat')} Sync now</button>` : ''}<button class="btn" data-act="export">${ic('download')} Export backup</button></div></section>`;
+    if (!p.sid) h += `<form class="card" id="pinForm"><h3>${ic('lock')} Turn on cloud backup</h3><p class="small muted">Choose a 4-digit PIN. With your name${p.roll ? ', roll number' : ''} and PIN you can open your progress on any phone.</p><div class="row"><input class="inp" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="4-digit PIN" style="max-width:10rem" required><button class="btn pri" type="submit">Save PIN</button></div></form>`;
+    h += `<div class="card"><h3>${ic('list')} Students on this phone</h3>${PROF.list.map(x => `<div class="tcard"><span class="avatar sm">${esc(x.name[0].toUpperCase())}</span><span class="nm col"><b>${esc(x.name)}</b><span class="tiny muted">${x.roll ? esc(x.roll) + ' · ' : ''}${x.sid ? 'cloud backup on' : 'this phone only'}</span></span>${x.id === PROF.cur ? '<span class="chip ok">Using</span>' : `<button class="btn sm" data-act="prof-switch" data-id="${x.id}">Switch</button>`}</div>`).join('')}<button class="btn" style="margin-top:10px" data-act="prof-add">${ic('upload')} Add another student</button><p class="tiny muted">Each student sees only their own progress. Switching keeps everyone's data safe on this phone.</p></div>`;
+    h += `<div class="card"><h3>${ic('gear')} Cloud sync link</h3><p class="small muted">Your class rep (or you) sets up the Google Sheet once and shares the link. Paste it here.</p><form id="syncUrlForm" class="row"><input class="inp" name="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(sget('vii-sync-url') || '')}" style="flex:1;min-width:12rem"><button class="btn" type="submit">Save link</button></form><p class="tiny muted"><a href="#/syncsetup">How to set up the Google Sheet (one-time, 5 minutes) →</a></p></div>`;
+    return h;
+  }
+  function loadScript() { fetch('sync/Code.gs').then(r => r.text()).then(t => { const el = document.getElementById('gsCode'); if (el) el.textContent = t; }).catch(() => { const el = document.getElementById('gsCode'); if (el) el.textContent = 'Could not load – open sync/Code.gs'; }); }
+  function vSyncSetup() {
+    return `<div class="card"><h1>${ic('gear')} One-time Google Sheet setup</h1><p class="small muted">Do this once (class rep or you). Every student's progress then saves to one Google Sheet you own, and each student can only load their own.</p>
+      <ol class="steps7"><li>Open the <b>VII Sem Prep – Class progress</b> Google Sheet in your Drive (or make a blank sheet).</li><li>Click <b>Extensions → Apps Script</b>. Delete what is there and paste the script below. Click <b>Save</b>.</li><li>Click <b>Deploy → New deployment</b> → type <b>Web app</b>. Set <i>Execute as: Me</i> and <i>Who has access: Anyone</i>. Click <b>Deploy</b> and allow access.</li><li>Copy the <b>Web app URL</b> (ends with <code>/exec</code>).</li><li>Paste it in <a href="#/profile">My profile → Cloud sync link</a>. Share this link with classmates: <code>${esc(location.origin + location.pathname)}?sync=YOUR_URL</code> – opening it adds the link automatically.</li></ol>
+      <div class="row"><button class="btn pri" data-act="copy-script">${ic('file')} Copy script</button><a class="btn" href="sync/Code.gs" target="_blank" rel="noopener">${ic('ext')} View script</a></div><pre class="code" id="gsCode">Loading…</pre></div>`;
+  }
+
+  /* ------------------------------------------------------------------ PRINT / PDF VIEWS (v7.5) */
+  const PDFS = [
+    { k: 'OBG', f: 'pdf/OBG-full-notes.pdf', t: 'OBG I & II – Full notes', d: 'Every topic: PYQs with years, full exam answers, tables, diagrams, extra textbook points' },
+    { k: 'CHN', f: 'pdf/CHN-II-full-notes.pdf', t: 'CHN II – Full notes', d: 'Every topic with PYQs, full answers, tables, diagrams and quick facts' },
+    { k: 'NR', f: 'pdf/NRS-full-notes.pdf', t: 'NR&S – Full notes', d: 'Every topic with PYQs, full answers, formulas, tables and diagrams' },
+    { k: 'guide', f: 'pdf/Exam-guide.pdf', t: 'Full exam guide', d: 'Analysis, priority topics, predicted papers, model papers with answer keys, CHN facts, writing tips' },
+    { k: 'plan', f: 'pdf/Study-plan.pdf', t: 'Study plan', d: 'Day-by-day plan to the exams with topics, slots and exam timetable' }
+  ];
+  const pqHtml = (q, n) => (q || []).slice(0, n).map(x => `<li>${esc(x.t)}${(x.c || 1) > 1 ? ` <b>(×${x.c})</b>` : ''}<span class="pyr"> – ${esc((x.s || []).slice(0, 6).join(', '))}</span></li>`).join('');
+  function printTopic(id) {
+    const t = T(id); if (!t) return '';
+    const s = subjOf(id), tier = TIER[id];
+    let h = `<article class="pt-topic"><div class="pt-head"><span class="pt-subj">${esc(SHORT[s])} · ${esc(t.unit)}</span><h2>${esc(t.name)}</h2><div class="pt-meta">Asked ${t.n} times${t.dr ? ` · DRMGR ${t.dr}×` : ''}${tier ? ` · Priority: ${tier === 'vh' ? 'Very high' : tier === 'h' ? 'High' : 'Moderate'}` : ''}</div></div>`;
+    const qs = [['ESSAY', '15 marks'], ['SN', '5 marks'], ['SA', '2 marks']].map(([c, l]) => (t.q[c] || []).length ? `<div class="pt-q"><b>${l}:</b><ol>${pqHtml((t.q[c] || []).slice().sort((a, b) => (b.c || 1) - (a.c || 1)), c === 'SA' ? 6 : 5)}</ol></div>` : '').join('');
+    if (qs) h += `<section class="pt-box"><h4>Questions asked</h4>${qs}</section>`;
+    if (A[id]) {
+      h += dgKeys(id).map(dgFig).join('');
+      h += `<div class="pt-ans">${answerHtml(id)}</div>`;
+      const a = A[id];
+      if (a.recall && a.recall.length) h += `<section class="pt-box"><h4>Quick recall</h4><ol>${a.recall.map(r => `<li><b>${esc(r[0])}</b> – ${esc(r[1])}</li>`).join('')}</ol></section>`;
+      if (a.mcq && a.mcq.length) h += `<section class="pt-box"><h4>MCQs with answers</h4><ol>${a.mcq.map(m => `<li>${esc(m.q)}<div class="pt-opts">${(m.o || m.opts || []).map((o, i) => `<span class="${i === (m.a ?? m.ans) ? 'ok' : ''}">${'abcd'[i]}) ${esc(o)}</span>`).join('')}</div></li>`).join('')}</ol></section>`;
+    }
+    const ch = chapterList(id); if (ch.length) h += `<p class="pt-ref">Textbook: ${ch.map(c => esc(c[1] + ' – ' + c[2])).join('; ')}</p>`;
+    return h + '</article>';
+  }
+  function printPaper(p, title) {
+    return `<section class="pt-paper"><h3>${esc(title)}</h3>${p.map(sec => `<h4>${esc(sec.t)}${sec.m ? ` <span class="muted">(${esc(sec.m)})</span>` : ''}</h4><ol>${sec.items.map(it => `<li>${esc(it.q).replace(/\n/g, '<br>')}${it.opts ? `<div class="pt-opts">${it.opts.map((o, i) => `<span>${'abcd'[i]}) ${esc(o)}</span>`).join('')}</div>` : ''}${it.tid && T(it.tid) ? `<div class="pyr">Answer: ${it.opts ? 'option ' + 'abcd'[it.ans] + ' – ' : ''}see “${esc(shortName(T(it.tid).name))}”</div>` : ''}</li>`).join('')}</ol>`).join('')}</section>`;
+  }
+  function vPrint(kind) {
+    document.body.classList.add('printing');
+    const stamp = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (SUBJ.includes(kind)) {
+      const S0 = C.subjects[kind];
+      let h = `<section class="pt-cover s-${kind}"><div class="pt-logo">VII Sem Prep</div><h1>${esc(S0.name)}</h1><p class="pt-sub">Full exam notes · PYQs with years · full answers · diagrams</p><p>${esc((examList().find(e => e.s === kind && e.kind !== 'model') || {}).label || '')}</p><p class="muted">Generated ${esc(stamp)} · notmymeritbutbygracedevolpers.github.io/vii-sem-prep</p></section>`;
+      h += `<section class="pt-toc"><h2>Contents</h2>${S0.units.map(u => `<div class="pt-tu"><b>${esc(u.name)}</b><ol>${u.topics.map(id => `<li>${esc(T(id).name)}</li>`).join('')}</ol></div>`).join('')}</section>`;
+      S0.units.forEach(u => { h += `<h1 class="pt-unit">${esc(u.name)}</h1>` + u.topics.map(printTopic).join(''); });
+      if (kind === 'CHN' && window.CHNFACTS) h += `<h1 class="pt-unit">CHN quick facts</h1>` + factsBody('', 'all');
+      return `<div class="print-doc">${h}</div>`;
+    }
+    if (kind === 'plan') {
+      let h = `<section class="pt-cover"><div class="pt-logo">VII Sem Prep</div><h1>Study plan</h1><p class="pt-sub">Day-by-day plan with topics and time slots</p><p class="muted">Generated ${esc(stamp)}</p></section>`;
+      h += `<section class="pt-box"><h4>Exam timetable</h4><table class="tbl"><tr><th>Exam</th><th>Date</th><th>Time</th></tr>${examList().map(e => `<tr><td>${esc(e.label)}</td><td>${esc(fmt(e.date))}</td><td>${esc(e.time || '')}</td></tr>`).join('')}</table></section>`;
+      h += `<table class="tbl pt-plan"><tr><th>Date</th><th>Plan</th><th>Topics</th></tr>${C.plan.map(d => `<tr><td><b>${esc(fmt(d.date))}</b></td><td>${esc(d.title || d.kind || '')}</td><td>${(d.blocks || []).map(b => `<div><b>${esc(SHORT[b.subj] || b.subj || '')}${b.slot ? ' · ' + esc(b.slot) : ''}</b>: ${(b.topics || []).map(id => T(id) ? esc(shortName(T(id).name)) : '').filter(Boolean).join('; ')}</div>`).join('') || esc(d.note || '')}</td></tr>`).join('')}</table>`;
+      return `<div class="print-doc">${h}</div>`;
+    }
+    if (kind === 'guide') {
+      let h = `<section class="pt-cover"><div class="pt-logo">VII Sem Prep</div><h1>Full exam guide</h1><p class="pt-sub">CHN II · NR&S · OBG I & II</p><p class="muted">Generated ${esc(stamp)}</p></section>`;
+      h += `<section class="pt-box"><h4>How to write for full marks</h4><ul><li>15 marks: definition → introduction → 5–7 headings with points → one labelled diagram or table → conclusion. About 6–7 pages.</li><li>5 marks: definition + 4–5 headings with 2–3 points each + one small diagram or table. 1–1½ pages.</li><li>2 marks: definition + 3–4 points, no introduction. Half a page.</li><li>Underline key words, number your headings, leave space between sections and draw diagrams in pencil with labels.</li></ul></section>`;
+      SUBJ.forEach(s => {
+        const X0 = AN && AN.subjects[s]; if (!X0) return;
+        h += `<h1 class="pt-unit">${esc(C.subjects[s].name)}</h1>`;
+        if (X0.trends) h += `<section class="pt-box"><h4>What the papers show</h4><ul>${X0.trends.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
+        if (X0.units) h += `<section class="pt-box"><h4>Unit weightage</h4><table class="tbl"><tr><th>Unit</th><th>% of marks</th><th>Times asked</th></tr>${X0.units.map(u => `<tr><td>${esc(u[0])}</td><td>${esc(u[1])}%</td><td>${esc(u[3])}</td></tr>`).join('')}</table></section>`;
+        [['vh', 'Very high priority'], ['h', 'High priority'], ['m', 'Moderate priority']].forEach(([k, l]) => { const L = (X0.tiers || {})[k] || []; if (L.length) h += `<section class="pt-box"><h4>${l}</h4><ol>${L.map(x => `<li><b>${esc(x.q)}</b> <span class="muted">(${esc(x.fmt || '')})</span><div class="pyr">${esc(x.why || '')}</div></li>`).join('')}</ol></section>`; });
+        if (X0.must) h += `<section class="pt-box"><h4>Must revise the night before</h4><ul>${X0.must.map(m => `<li><b>${esc(T(m[0]) ? shortName(T(m[0]).name) : m[0])}</b> – ${esc(m[1])}</li>`).join('')}</ul></section>`;
+        if (X0.paper) h += printPaper(X0.paper, 'Predicted university paper – ' + SHORT[s]);
+        (window.MODELPAPERS || []).filter(p => p.s === s).forEach(p => { h += printPaper(p.secs, p.title); });
+      });
+      if (window.CHNFACTS) h += `<h1 class="pt-unit">CHN quick facts</h1>` + factsBody('', 'all');
+      return `<div class="print-doc">${h}</div>`;
+    }
+    return '<div class="card empty">Unknown document.</div>';
+  }
+  function vDownloads() {
+    let h = `<div class="card"><h1>${ic('download')} PDF notes</h1><p class="small muted">Big printable PDFs made from everything in the app. Read them here, save them, or open the copy in your Google Drive.</p></div>`;
+    h += `<div class="pdf-grid">${PDFS.map(p => `<div class="card pdfc"><div class="pdf-ic">${ic(p.k === 'plan' ? 'map' : p.k === 'guide' ? 'target' : 'book')}</div><div style="min-width:0"><h3>${esc(p.t)}</h3><p class="small muted">${esc(p.d)}</p><div class="row"><button class="btn sm pri" data-act="pdf-open" data-f="${esc(p.f)}" data-t="${esc(p.t)}">${ic('eye')} Read</button><a class="btn sm" href="${esc(p.f)}" download>${ic('download')} Download</a>${((window.PDFDRIVE || {})[p.k] || []).map((id, i, L) => `<a class="btn sm" href="https://drive.google.com/file/d/${esc(id)}/view" target="_blank" rel="noopener">${ic('ext')} Drive${L.length > 1 ? ' part ' + (i + 1) : ''}</a>`).join('')}</div></div></div>`).join('')}</div>`;
+    h += `<p class="small"><a href="https://drive.google.com/drive/folders/${esc((window.PDFDRIVE || {}).folder || '')}" target="_blank" rel="noopener">${ic('ext')} Open the PDF folder in Google Drive</a></p>`;
+    h += `<p class="tiny muted">The study plan PDF uses the default plan. To print your own adjusted plan, open Plan and use your browser's Print / Save as PDF.</p>`;
+    return h;
+  }
+  /* in-app PDF reader (pdf.js, works inside the Android app too) */
+  let pdfLib = null;
+  function loadPdfJs() {
+    if (pdfLib) return Promise.resolve(pdfLib);
+    return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'vendor/pdfjs/pdf.min.js'; sc.onload = () => { pdfLib = window.pdfjsLib; pdfLib.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs/pdf.worker.min.js'; res(pdfLib); }; sc.onerror = rej; document.head.appendChild(sc); });
+  }
+  async function openPdf(url, title) {
+    const m = document.createElement('div'); m.className = 'dgv pdfv';
+    m.innerHTML = `<div class="dgv-top"><b>${esc(title)}</b><div class="dgv-btns"><span class="tiny muted pv-pg"></span><button class="iconbtn sm" data-pz="-1" aria-label="Zoom out">−</button><button class="iconbtn sm" data-pz="1" aria-label="Zoom in">+</button><a class="iconbtn sm" href="${esc(url)}" download aria-label="Download">${ic('download')}</a><button class="iconbtn sm" data-act="closemodal" aria-label="Close">${ic('close')}</button></div></div><div class="dgv-body pv-body"><div class="pv-load">Opening… large notes take a few seconds.</div></div>`;
+    document.body.appendChild(m);
+    const body = m.querySelector('.pv-body'), pg = m.querySelector('.pv-pg');
+    let z = 1, doc = null, io = null;
+    const draw = async (cv) => { if (cv.dataset.done === String(z)) return; const p = await doc.getPage(+cv.dataset.n); const w = body.clientWidth - 24; const v0 = p.getViewport({ scale: 1 }); const sc = (w / v0.width) * z; const v = p.getViewport({ scale: sc * (window.devicePixelRatio || 1) }); cv.width = v.width; cv.height = v.height; cv.style.width = (v.width / (window.devicePixelRatio || 1)) + 'px'; await p.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise; cv.dataset.done = String(z); };
+    const layout = () => { body.querySelectorAll('canvas').forEach(cv => { cv.dataset.done = ''; cv.style.width = ((body.clientWidth - 24) * z) + 'px'; cv.style.height = ((body.clientWidth - 24) * z * 1.414) + 'px'; }); };
+    m.addEventListener('click', e => { const b = e.target.closest('[data-pz]'); if (!b) return; z = Math.min(3, Math.max(1, z + (+b.dataset.pz) * 0.5)); layout(); body.querySelectorAll('canvas').forEach(cv => { const r = cv.getBoundingClientRect(); if (r.bottom > 0 && r.top < innerHeight) draw(cv); }); });
+    try {
+      const lib = await loadPdfJs(); doc = await lib.getDocument({ url, disableRange: true }).promise;
+      body.innerHTML = Array.from({ length: doc.numPages }, (_, i) => `<canvas class="pv-page" data-n="${i + 1}"></canvas>`).join(''); layout();
+      io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting) draw(en.target); }), { root: body, rootMargin: '600px 0px' }); pg.textContent = '1 / ' + doc.numPages;
+      body.querySelectorAll('canvas').forEach(cv => io.observe(cv));
+      let st = null; body.addEventListener('scroll', () => { clearTimeout(st); st = setTimeout(() => { const top = body.getBoundingClientRect().top + 60; const c = [...body.querySelectorAll('canvas')].find(cv => cv.getBoundingClientRect().bottom > top); if (c) pg.textContent = c.dataset.n + ' / ' + doc.numPages; }, 120); }, { passive: true });
+    } catch (e) { body.innerHTML = `<div class="pv-load">Could not open the PDF here. <a href="${esc(url)}" download>Download it</a> instead.</div>`; }
   }
 
   /* ------------------------------------------------------------------ SYLLABUS */
@@ -1384,7 +1628,7 @@
         const catLbl = CATN[cat] || cat;
         const srcLbl = (x.s || []).slice(0, 3).join(' · ');
         return `<article class="qcard t${tr} ${on ? 'done' : ''}"><div class="top"><span class="ini">${esc(initials(x.topic))}</span><div style="min-width:0"><h4>${esc(x.t)}</h4><div class="row" style="margin-top:4px"><span class="rep">×${x.c} repeats</span>${x.d ? '<span class="chip dr">DRMGR</span>' : ''}${A[x.tid] ? '<span class="chip ok">✓ Answered</span>' : ''}</div></div></div>
-          <div class="yrs">${esc(x.s.join(' · '))}${x.m ? ' +' + x.m : ''}</div><div class="tiny muted">${esc(shortName(x.topic))}</div>
+          <div class="yrs">${srcLinks(x.tid, x.s, 8)}${x.m ? ' +' + x.m : ''}</div><div class="tiny muted">${esc(shortName(x.topic))}</div>
           ${A[x.tid] ? pyqQuickPreview(x.tid, { t: x.t }) : ''}
           <div class="act"><button class="btn sm pri" data-act="open-q-ans" data-tid="${x.tid}" data-q="${esc(x.t)}" data-cat="${esc(catLbl)}" data-src="${esc('Question Bank · ' + srcLbl)}">${ic('book')} Full Answer</button><a class="btn sm" href="#/topic/${x.tid}">Topic Hub</a><button class="btn sm ${on ? 'ok' : ''}" data-act="pyqdone" data-id="${x.id}" aria-pressed="${on}" aria-label="Mark ${esc(x.t.slice(0, 60))} complete">${ic('check')} ${on ? 'Practised' : 'Mark done'}</button></div></article>`;
       }).join('')}</div>${list.length > lim ? `<div style="margin:10px 0"><button class="btn sm" data-act="pyqshowall">Show all ${list.length} questions (currently showing ${lim})</button></div>` : ''}` : '<p class="small muted">Nothing matches this filter.</p>';
@@ -1471,7 +1715,7 @@
     if (!list.length) return `<div class="sticky">${subjSeg('archive', s)}</div><div class="card empty">No papers.</div>`;
     const sel = list.find(p => String(p.i) === String(idx)) || list[0];
     let h = `<div class="sticky">${subjSeg('archive', s)}<div class="years" id="years" role="tablist">${list.map(p => `<button class="ychip" role="tab" aria-selected="${p.i === sel.i}" data-go="#/archive/${s}/${p.i}"><b>${p.y || '—'}</b><span>${esc((p.m || '').toUpperCase())} ${esc(p.tag)}${p.t !== 'University' ? ' · ' + esc(p.t.slice(0, 4)) : ''}</span></button>`).join('')}</div></div>`;
-    h += `<div class="card"><div class="row"><span class="chip mono">${esc((sel.m ? sel.m + ' ' : '') + (sel.y || 'Year not printed'))}</span><span class="chip br">${esc(sel.u)}</span><span class="chip">${esc(sel.t)}</span>${sel.code ? `<span class="chip mono">${esc(sel.code)}</span>` : ''}</div><h2 style="margin:.5rem 0 0">${esc(C.subjects[s].name)} – ${esc(sel.t)} examination</h2>${sel.id ? `<a class="small" href="https://drive.google.com/file/d/${esc(sel.id)}/view" target="_blank" rel="noopener noreferrer">Open original paper in Drive ↗</a>` : sel.url ? `<a class="small" href="${esc(sel.url)}" target="_blank" rel="noopener noreferrer">${/youtube\.com|youtu\.be/.test(sel.url) ? 'Source video (YouTube) ↗' : 'Original paper on the university website ↗'}</a>` : ''}${sel.src ? `<p class="small muted" style="margin:6px 0 0">${esc(sel.src)}</p>` : ''}</div>`;
+    h += `<div class="card"><div class="row"><span class="chip mono">${esc((sel.m ? sel.m + ' ' : '') + (sel.y || 'Year not printed'))}</span><span class="chip br">${esc(sel.u)}</span><span class="chip">${esc(sel.t)}</span>${sel.code ? `<span class="chip mono">${esc(sel.code)}</span>` : ''}</div><h2 style="margin:.5rem 0 0">${esc(C.subjects[s].name)} – ${esc(sel.t)} examination</h2>${sel.id ? `<div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="preview" data-id="${esc(sel.id)}" data-title="${esc(sel.tag + ' ' + (sel.m || '') + ' ' + (sel.y || ''))}">${ic('eye')} Read original paper</button><a class="btn sm" href="https://drive.google.com/file/d/${esc(sel.id)}/view" target="_blank" rel="noopener noreferrer">${ic('ext')} Drive</a></div>` : sel.url ? `<a class="small" href="${esc(sel.url)}" target="_blank" rel="noopener noreferrer">${/youtube\.com|youtu\.be/.test(sel.url) ? 'Source video (YouTube) ↗' : 'Original paper on the university website ↗'}</a>` : ''}${sel.src ? `<p class="small muted" style="margin:6px 0 0">${esc(sel.src)}</p>` : ''}</div>`;
     const totalPaperQs = ['ESSAY', 'SN', 'SA', 'MCQ', 'UNK'].reduce((acc, c) => acc + (sel.secs[c] || []).length, 0);
     const ansPaperQs = ['ESSAY', 'SN', 'SA', 'MCQ', 'UNK'].reduce((acc, c) => acc + (sel.secs[c] || []).filter(q => q[1] && A[q[1]]).length, 0);
     h += `<div class="card" style="padding:10px 14px"><div class="row between"><span class="small"><b>Archive Paper Coverage:</b> ${ansPaperQs}/${totalPaperQs} questions linked to full structured exam answers</span><span class="chip ok">${totalPaperQs ? Math.round(ansPaperQs / totalPaperQs * 100) : 100}% Answered</span></div></div>`;
@@ -1655,6 +1899,7 @@
     const raw = location.hash.replace(/^#\/?/, '') || 'home';
     const [path, qs] = raw.split('?'); const p = path.split('/'); const params = new URLSearchParams(qs || '');
     let html, tab = 'home';
+    document.body.classList.remove('printing');
     switch (p[0]) {
       case 'home': html = vHome(); break;
       case 'level': html = vLevel(p[1]); break;
@@ -1676,6 +1921,11 @@
       case 'inc': html = vInc(p[1]); tab = 'syllabus'; break;
       case 'glossary': html = vGlossary(params.get('q')); tab = 'syllabus'; break;
       case 'diagrams': html = vDiagrams(); tab = 'syllabus'; break;
+      case 'facts': html = vFacts(params.get('q'), p[1]); tab = 'syllabus'; break;
+      case 'profile': html = vProfile(); tab = 'home'; break;
+      case 'downloads': html = vDownloads(); tab = 'home'; break;
+      case 'print': html = vPrint(p[1]); tab = 'home'; setTimeout(() => document.querySelectorAll('.print-doc details').forEach(d => { d.open = true; }), 0); break;
+      case 'syncsetup': html = vSyncSetup(); tab = 'home'; setTimeout(loadScript, 30); break;
       case 'revise': html = vRevise(); break;
       case 'model': html = vModel(p[1]); tab = 'practice'; break;
       case 'search': html = vSearch(params.get('q')); break;
@@ -1752,6 +2002,11 @@
       case 'sfilt': searchFilter = b.dataset.v; break;
       case 'closemodal': (b.closest('.modal') || b.closest('.dgv')).remove(); return;
       case 'term': openTerm(b.dataset.t); return;
+      case 'sync-now': syncNow(true); return;
+      case 'pdf-open': openPdf(b.dataset.f, b.dataset.t); return;
+      case 'prof-switch': switchProfile(b.dataset.id); return;
+      case 'prof-add': welcomeModal(true); return;
+      case 'copy-script': { const t = (document.getElementById('gsCode') || {}).textContent || ''; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Script copied'), () => toast('Select the text and copy')); else toast('Select the text and copy'); return; }
       case 'mk': S.mk = b.dataset.k; save(); break;
       case 'showmore': { const ol = b.previousElementSibling; if (ol) ol.classList.add('all'); b.remove(); return; }
       case 'why-goal': { const p = pace(); showAlarm('Why ' + p.goal + ' h today?', p.bind ? `About ${Math.round(p.need * 10) / 10} h a day finishes every remaining topic, MCQs and one timed paper before ${p.bind.label} (${fmt(p.bind.date)}).${p.over ? ' That is more than 10 h – do very-high and high priority topics first.' : ''} Change it in Timer → Daily target.` : 'All exams are complete.', [['Open timer', 'go-focus']]); return; }
@@ -1806,10 +2061,17 @@
     }
   });
   let inT;
+  document.addEventListener('submit', e => {
+    const fid = e.target.id;
+    if (fid === 'welcomeForm') { e.preventDefault(); submitWelcome(e.target); return; }
+    if (fid === 'pinForm') { e.preventDefault(); setPin(e.target); return; }
+    if (fid === 'syncUrlForm') { e.preventDefault(); const v = String(new FormData(e.target).get('url') || '').trim(); if (v && !/^https:\/\/script\.google(usercontent)?\.com\//.test(v)) { toast('That does not look like an Apps Script web-app link'); return; } sset('vii-sync-url', v); toast(v ? 'Sync link saved' : 'Sync link removed'); if (v) pullRemote(false).then(got => { if (!got) queueSync(500); }); rerender(); return; }
+  });
   document.addEventListener('submit', e => { if (e.target.id === 'mpForm') { e.preventDefault(); const v = (document.getElementById('mpIn').value || '').trim(); if (!v) return; MYP().push({ x: v.slice(0, 140), done: false }); save(); rerender(); setTimeout(() => { const i = document.getElementById('mpIn'); if (i) i.focus(); }, 30); } });
   document.addEventListener('input', e => {
     const el = e.target;
     if (el.dataset.remL) { clearTimeout(inT); inT = setTimeout(() => { const r = REM().find(x => x.id === el.dataset.remL); if (r) { r.l = el.value; save(); syncNativeReminders(); } }, 500); }
+    if (el.id === 'factq') { clearTimeout(inT); inT = setTimeout(() => { const fb = document.getElementById('factBody'); if (fb) fb.innerHTML = factsBody(el.value, fb.dataset.g); }, 200); }
     if (el.id === 'glsearch') { clearTimeout(inT); inT = setTimeout(() => { history.replaceState(null, '', '#/glossary?q=' + encodeURIComponent(el.value)); document.getElementById('glResults').innerHTML = glossResults(el.value); }, 200); }
     if (el.dataset.note) { clearTimeout(inT); inT = setTimeout(() => { S.notes[el.dataset.note] = el.value; save(); }, 400); }
     if (el.id === 'pyqSearch') { pyqUI.q = el.value; const p = location.hash.split('/'); const s = C.subjects[p[2]] ? p[2] : 'OBG', c = p[3] || 'ESSAY'; document.getElementById('pyqResults').innerHTML = pyqResults(pyqItems()[s][CATS.some(x => x[0] === c) ? c : 'ESSAY'], c); }
@@ -1818,7 +2080,12 @@
   if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', applyTheme); }
   function jumpSec() { const p = location.hash.replace(/^#\/?/, '').split('/'); if (p[0] !== 'topic' || p[3] == null) return false; const el = document.getElementById('sec-' + p[3]); if (!el) return false; const y = el.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({ top: y, behavior: 'instant' }); el.classList.add('flash'); return true; }
   window.addEventListener('hashchange', () => { route(); if (!jumpSec()) window.scrollTo({ top: 0, behavior: 'instant' }); main.focus({ preventScroll: true }); });
-  window.__closeActiveModal = function() { const m = document.querySelector('.modal'); if (m) { m.remove(); return true; } return false; };
+  window.__closeActiveModal = function() { const m = document.querySelector('.dgv,.modal'); if (m) { m.remove(); return true; } return false; };
   applyTheme(); route(); setTimeout(jumpSec, 50);
+  (() => { // cloud sync link shared by the class rep: ?sync=https://script.google.com/...
+    try { const q = new URLSearchParams(location.search), su = q.get('sync'); if (su && /^https:\/\/script\.google\.com\//.test(su)) { sset('vii-sync-url', su); history.replaceState(null, '', location.pathname + location.hash); setTimeout(() => toast('Cloud sync link added'), 800); } } catch (e) { }
+    if (!curProf()) setTimeout(() => { if (!location.hash.startsWith('#/print')) welcomeModal(); }, 600);
+    else setTimeout(() => pullRemote(true), 1500);
+  })();
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
 })();

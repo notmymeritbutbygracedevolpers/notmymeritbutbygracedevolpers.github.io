@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/6");
+        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/7");
         s.setCacheMode(isOnline() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
         CookieManager cm = CookieManager.getInstance();
@@ -71,6 +71,9 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(getApplicationContext()), "VIIApp");
         web.setWebChromeClient(new WebChromeClient());
+        web.setDownloadListener((url, ua, cd, mime, len) -> {
+            try { if (url != null && url.startsWith("http")) openOutside(Uri.parse(url)); } catch (Exception ignored) { }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -83,6 +86,12 @@ public class MainActivity extends Activity {
                     if (host.endsWith("google.com") || host.endsWith("googleusercontent.com") || host.endsWith("gstatic.com")) {
                         return false;
                     }
+                }
+
+                // PDF notes and other downloads open in the phone's browser / PDF app
+                if (path.toLowerCase().endsWith(".pdf") || path.toLowerCase().endsWith(".gs")) {
+                    openOutside(u);
+                    return true;
                 }
 
                 // Keep main-frame navigation within VII Sem Prep GitHub Pages
