@@ -1472,11 +1472,11 @@
     h += `<div class="card"><h3>${ic('gear')} Cloud sync link</h3><p class="small muted">Your class rep (or you) sets up the Google Sheet once and shares the link. Paste it here.</p><form id="syncUrlForm" class="row"><input class="inp" name="url" type="url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(sget('vii-sync-url') || '')}" style="flex:1;min-width:12rem"><button class="btn" type="submit">Save link</button></form><p class="tiny muted"><a href="#/syncsetup">How to set up the Google Sheet (one-time, 5 minutes) →</a></p></div>`;
     return h;
   }
-  function loadScript() { fetch('sync/Code.gs').then(r => r.text()).then(t => { const el = document.getElementById('gsCode'); if (el) el.textContent = t; }).catch(() => { const el = document.getElementById('gsCode'); if (el) el.textContent = 'Could not load – open sync/Code.gs'; }); }
+  function loadScript() { fetch('sync/Code.txt').then(r => r.text()).then(t => { const el = document.getElementById('gsCode'); if (el) el.textContent = t; }).catch(() => { const el = document.getElementById('gsCode'); if (el) el.textContent = 'Could not load – open sync/Code.txt'; }); }
   function vSyncSetup() {
     return `<div class="card"><h1>${ic('gear')} One-time Google Sheet setup</h1><p class="small muted">Do this once (class rep or you). Every student's progress then saves to one Google Sheet you own, and each student can only load their own.</p>
       <ol class="steps7"><li>Open the <b>VII Sem Prep – Class progress</b> Google Sheet in your Drive (or make a blank sheet).</li><li>Click <b>Extensions → Apps Script</b>. Delete what is there and paste the script below. Click <b>Save</b>.</li><li>Click <b>Deploy → New deployment</b> → type <b>Web app</b>. Set <i>Execute as: Me</i> and <i>Who has access: Anyone</i>. Click <b>Deploy</b> and allow access.</li><li>Copy the <b>Web app URL</b> (ends with <code>/exec</code>).</li><li>Paste it in <a href="#/profile">My profile → Cloud sync link</a>. Share this link with classmates: <code>${esc(location.origin + location.pathname)}?sync=YOUR_URL</code> – opening it adds the link automatically.</li></ol>
-      <div class="row"><button class="btn pri" data-act="copy-script">${ic('file')} Copy script</button><a class="btn" href="sync/Code.gs" target="_blank" rel="noopener">${ic('ext')} View script</a></div><pre class="code" id="gsCode">Loading…</pre></div>`;
+      <div class="row"><button class="btn pri" data-act="copy-script">${ic('file')} Copy script</button><a class="btn" href="sync/Code.txt" target="_blank" rel="noopener">${ic('ext')} View script</a></div><pre class="code" id="gsCode">Loading…</pre></div>`;
   }
 
   /* ------------------------------------------------------------------ PRINT / PDF VIEWS (v7.5) */
