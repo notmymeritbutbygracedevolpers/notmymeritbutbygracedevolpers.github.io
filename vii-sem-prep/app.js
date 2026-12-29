@@ -538,15 +538,16 @@
   function deckFor(key) {
     if (key.startsWith('t:')) return levelCards([key.slice(2)]);
     if (key === 'due') return levelCards(dueList().map(x => x[0]));
+    if (key === 'vh') return levelCards(Object.keys(TIER).filter(id => TIER[id] === 'vh' && A[id]));
     const d = C.plan[levelIdx(key)]; return d ? levelCards(dayTopics(d)) : [];
   }
   function vFlash(key) {
     const deck = deckFor(key);
     if (flashState.key !== key) flashState = { key, i: 0, flip: false };
-    if (!deck.length) return `<div class="card empty">No flashcards yet for these topics.</div>`;
-    const back = key.startsWith('t:') ? `#/topic/${key.slice(2)}/mem` : key === 'due' ? '#/revise' : `#/level/${key}`;
+    if (!deck.length) return key === 'due' ? `<div class="card empty">${ic('cards')}<p><b>Nothing due for revision yet.</b><br>Cards appear here 1, 3 and 7 days after you mark a topic learned.</p><a class="btn pri" href="#/flash/vh">${ic('play')} Practise very-high-priority cards</a></div>` : `<div class="card empty">No flashcards yet for these topics.</div>`;
+    const back = key.startsWith('t:') ? `#/topic/${key.slice(2)}/mem` : key === 'due' || key === 'vh' ? '#/revise' : `#/level/${key}`;
     if (flashState.i >= deck.length) {
-      const flagKey = key.startsWith('t:') || key === 'due' ? null : 'f:' + key;
+      const flagKey = key.startsWith('t:') || key === 'due' || key === 'vh' ? null : 'f:' + key;
       if (flagKey && !S.checks[flagKey]) { S.checks[flagKey] = 1; award('F:' + key, 15, true); save(); }
       const knew = deck.filter(c => S.flash[c.k] === 1).length;
       return `<div class="card" style="text-align:center"><div style="font-size:3rem">🎉</div><h2>Deck complete</h2><p class="muted">You knew ${knew} of ${deck.length} cards. Cards marked "Again" will feel easier tomorrow.</p><div class="row" style="justify-content:center"><button class="btn" data-act="flashrestart">${ic('repeat')} Go again</button><a class="btn pri" href="${back}">Back</a></div></div>`;
