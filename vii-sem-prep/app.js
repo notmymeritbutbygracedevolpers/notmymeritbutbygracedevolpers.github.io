@@ -770,7 +770,7 @@
       if (!any) h += `<div class="card empty">Not asked in the collected papers yet – it is in the syllabus, so study it once.</div>`;
       h += `<p class="tiny muted">Yellow = asked in DRMGR-ERI papers. ×N = number of papers that asked it. → links open the part of the answer that covers it.</p>`;
     }
-    if (tab === 'ans' || tab === 'pyq') h += answerDocsCard(id) + booksCard(id);
+    if (tab === 'ans' || tab === 'pyq') h += bookCard7(id) + answerDocsCard(id) + booksCard(id);
     h += `<div class="card"><h3>${ic('edit')} My notes</h3><textarea data-note="${id}" placeholder="Page numbers, extra points, your own mnemonics…" aria-label="My notes">${esc(S.notes[id] || '')}</textarea><div class="tiny muted">Saved automatically on this device.</div></div></div>`;
     return h;
   }
@@ -1234,6 +1234,16 @@
   const dgFig = k => window.DIAGRAMS && DIAGRAMS[k] ? `<figure class="dgm"><div style="max-width:720px;margin:0 auto">${DIAGRAMS[k].svg}</div><figcaption class="cap">${esc(DIAGRAMS[k].cap)}</figcaption></figure>` : '';
   const dgKeys = id => (window.DGMAP && DGMAP[id] || []).filter(k => window.DIAGRAMS && DIAGRAMS[k]);
   const dgCard = (id, n) => { const ks = dgKeys(id).slice(0, n || 9); return ks.length ? `<div class="ph-card"><div class="ph-k">${ic('map')} Diagram to draw${ks.length > 1 ? 's' : ''}</div>${ks.map(dgFig).join('')}<p class="tiny muted">Draw it neatly in pencil, label every part and give it a title – examiners give separate marks for it.</p></div>` : ''; };
+  const bookCard7 = id => { const b = window.BOOKS && BOOKS.t[id]; return b ? `<a class="card row book7" href="https://docs.google.com/document/d/${b[1]}/edit" target="_blank" rel="noopener"><span class="ti b">${ic('file')}</span><span style="flex:1;min-width:0"><b>Printable answer book · ${esc(b[0])}</b><br><span class="tiny muted">Google Doc in your Drive – same six steps, ready to print</span></span>${ic('ext')}</a>` : ''; };
+  function vDiagrams() {
+    const ks = Object.keys(window.DIAGRAMS || {}); const by = {};
+    const owner = {}; Object.entries(window.DGMAP || {}).forEach(([t, l]) => l.forEach(k => { if (!owner[k]) owner[k] = t; }));
+    Object.entries(A).forEach(([t, a]) => JSON.stringify(a).replace(/"k":"(\w+)"/g, (m, k) => { if (!owner[k]) owner[k] = t; return m; }));
+    ks.forEach(k => { const t = owner[k]; const s = t ? subjOf(t) : 'Other'; (by[s] = by[s] || []).push(k); });
+    let h = `<div class="card"><h1>${ic('map')} Diagrams</h1><p class="small muted">${ks.length} labelled diagrams. Tap any diagram to enlarge it; tap its topic to read the answer.</p></div>`;
+    ['OBG', 'CHN', 'NR', 'Other'].forEach(s => { if (!by[s]) return; h += `<div class="s-${s}"><h2 class="sec-h">${s === 'Other' ? 'Other' : subjChip(s)} <span class="cnt">${by[s].length}</span></h2>` + by[s].map(k => { const t = owner[k] && T(owner[k]); return `<div class="card">${dgFig(k)}${t ? `<a class="tiny" href="#/topic/${owner[k]}/ans">${esc(shortName(t.name))} →</a>` : ''}</div>`; }).join('') + '</div>'; });
+    return h;
+  }
   function phaseAnswer(id) {
     const a = A[id], f = FMK.fm[id], mk = S.mk || '15', d0 = (a.defs || [])[0];
     let h = `<div class="mk-seg" role="tablist">${[['15', '15 marks', 'Essay'], ['5', '5 marks', 'Short note'], ['2', '2 marks', 'Short answer']].map(([k, l, sub]) => `<button role="tab" aria-selected="${mk === k}" data-act="mk" data-k="${k}"><b>${l}</b><span>${sub}</span></button>`).join('')}</div>`;
@@ -1271,7 +1281,7 @@
 
   /* ---------- page titles & back button (app chrome) */
   const ROOTS = { home: 1, syllabus: 1, practice: 1, pyq: 1, sprint: 1 };
-  const TITLES = { home: 'VII Sem Prep', syllabus: 'Study', topic: 'Answer', inc: 'INC syllabus', glossary: 'Glossary', practice: 'Practice', mcq: 'MCQ practice', papers: 'Model papers', paper: 'Model paper', mocks: 'Mock papers', mock: 'Mock paper', model: "Teacher's questions", pyq: 'PYQ bank', predict: 'Predicted paper', archive: 'Year-wise papers', sprint: 'Plan', focus: 'Focus timer', level: "Today's level", flash: 'Flashcards', quiz: 'Quiz', revise: 'Revision', search: 'Search', settings: 'Settings', methods: 'How it works' };
+  const TITLES = { home: 'VII Sem Prep', syllabus: 'Study', topic: 'Answer', inc: 'INC syllabus', glossary: 'Glossary', diagrams: 'Diagrams', practice: 'Practice', mcq: 'MCQ practice', papers: 'Model papers', paper: 'Model paper', mocks: 'Mock papers', mock: 'Mock paper', model: "Teacher's questions", pyq: 'PYQ bank', predict: 'Predicted paper', archive: 'Year-wise papers', sprint: 'Plan', focus: 'Focus timer', level: "Today's level", flash: 'Flashcards', quiz: 'Quiz', revise: 'Revision', search: 'Search', settings: 'Settings', methods: 'How it works' };
   function chromeTitle(p0) {
     const tEl = document.querySelector('.logo .txt b'), sEl = document.querySelector('.logo .txt span'), mark = document.querySelector('.logo .mark');
     if (!tEl) return;
@@ -1305,8 +1315,9 @@
     const APPS = [['#/level/' + ((C.plan[currentLevel()] || {}).date || ''), 'map', 'Today', 'v'], ['#/focus', 'clock', 'Timer', 'o'], ['#/mcq', 'quiz', 'MCQs', 'g'], ['#/papers', 'edit', 'Model papers', 'p'],
       ['#/syllabus/' + ((ne && ne.s) || 'CHN'), 'book', 'Answers', 'b'], ['#/predict/' + ((ne && ne.s) || 'CHN'), 'target', 'Predicted', 'v'], ['#/pyq/' + ((ne && ne.s) || 'CHN') + '/ESSAY', 'file', 'PYQ bank', 'b'], ['#/model/' + ((ne && ne.s) || 'CHN'), 'list', "Teacher's Qs", 't'],
       ['#/flash/due', 'cards', 'Flashcards', 'p'], ['#/revise', 'repeat', 'Revision', 'g'], ['#/mocks', 'clock', 'Mocks', 'o'], ['#/archive/' + ((ne && ne.s) || 'CHN'), 'archive', 'Year papers', 't'],
-      ['#/inc/' + ((ne && ne.s) || 'CHN'), 'book', 'INC syllabus', 'g'], ['#/glossary', 'brain', 'Glossary', 'o'], ['#/sprint', 'bolt', 'Plan', 'v'], ['#/search', 'search', 'Search', 'b']];
-    h += `<section class="bt w2 apps7"><div class="bt-k">${ic('grid')} Everything</div><div class="apps">${APPS.map(([g, i, l, c]) => `<a class="app" href="${g}"><span class="ti ${c}">${ic(i)}</span><span>${l}</span></a>`).join('')}</div></section>`;
+      ['#/inc/' + ((ne && ne.s) || 'CHN'), 'book', 'INC syllabus', 'g'], ['#/glossary', 'brain', 'Glossary', 'o'], ['#/sprint', 'bolt', 'Plan', 'v'], ['#/search', 'search', 'Search', 'b'],
+      ['#/diagrams', 'eye', 'Diagrams', 'p'], ['https://drive.google.com/drive/folders/' + ((window.BOOKS || {}).folder || ''), 'file', 'Drive books', 't', 1], ['https://docs.google.com/spreadsheets/d/' + ((window.BOOKS || {}).sheet || '') + '/edit', 'checksq', 'Tracker sheet', 'g', 1], ['#/settings', 'gear', 'Settings', 'o']];
+    h += `<section class="bt w2 apps7"><div class="bt-k">${ic('grid')} Everything</div><div class="apps">${APPS.map(([g, i, l, c, ext]) => `<a class="app" href="${g}"${ext ? ' target="_blank" rel="noopener"' : ''}><span class="ti ${c}">${ic(i)}</span><span>${l}</span></a>`).join('')}</div></section>`;
     h += `<section class="bt w2"><div class="row between"><div class="bt-k">${ic('clock')} Exams</div><a class="tiny" href="#/sprint">Plan →</a></div><div class="ex7">${examList().map(e => `<div class="exc ${e.kind} ${e.date < today() ? 'done' : e.date === today() ? 'today' : ''}"><b>${parse(e.date).getDate()}</b><span>${esc(fmt(e.date, { month: 'short' }))}</span><i>${esc(e.short)}</i><em>${e.kind === 'model' ? 'Model' : 'Univ'}</em></div>`).join('')}</div></section>`;
     h += SUBJ.map(s => { const ids = coreTopics(s), l = ids.filter(learned).length, pc = ids.length ? Math.round(l / ids.length * 100) : 0; return `<a class="bt subj7 s-${s}" href="#/syllabus/${s}"><div class="row between"><b>${esc(SHORT[s])}</b><span class="mono">${pc}%</span></div><div class="bar"><i style="width:${pc}%;background:var(--c)"></i></div><span class="tiny muted">${l}/${ids.length} topics</span></a>`; }).join('');
     h += `<section class="bt avoid7"><div class="bt-k">${ic('eye')} Avoid</div><ul>${AVOID_SHORT.slice(new Date().getDate() % 7, new Date().getDate() % 7 + 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
@@ -1663,6 +1674,7 @@
       case 'focus': html = vFocus(); tab = 'sprint'; break;
       case 'inc': html = vInc(p[1]); tab = 'syllabus'; break;
       case 'glossary': html = vGlossary(params.get('q')); tab = 'syllabus'; break;
+      case 'diagrams': html = vDiagrams(); tab = 'syllabus'; break;
       case 'revise': html = vRevise(); break;
       case 'model': html = vModel(p[1]); tab = 'practice'; break;
       case 'search': html = vSearch(params.get('q')); break;

@@ -880,3 +880,6 @@ figure.dgm .cap::after{content:" · tap to enlarge";font-weight:500;opacity:.75}
 .dgv-btns .iconbtn{font-size:1.2rem;font-weight:800}
 .dgv-body{flex:1;overflow:auto;padding:14px;-webkit-overflow-scrolling:touch}
 .dgv-in svg{width:100%;height:auto;display:block;background:var(--card);border-radius:14px;padding:8px}
+.book7{gap:12px;align-items:center;color:var(--ink);text-decoration:none}
+.book7 .ti{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--brand-soft);color:var(--brand)}
+.sec-h{display:flex;align-items:center;gap:8px;font-size:1rem;margin:18px 4px 8px}
