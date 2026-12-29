@@ -25,14 +25,24 @@ public final class RTimetable {
         TextPaint pr = g.text(12, Gfx.a(Color.WHITE, 0.6f), Gfx.SEMI);
         float y = P + g.asc(pt);
         g.t(g.w < 200 ? "Exams" : "Exam timetable", P, y, pt);
-        if (g.w >= 170) g.tR(wide ? "FN · 10 AM – 1 PM" : "10 AM", g.W - P, y, pr);
+        WData.Exam nm0 = data.nextModel(now);
+        boolean modelFirst = nm0 != null && (n.phase != 0 || nm0.date.compareTo(n.date) <= 0);
+        if (g.w >= 170) g.tR(nm0 != null ? (wide ? "Model 1–3 PM · Univ 10–1" : "Model 1 PM") : (wide ? "FN · 10 AM – 1 PM" : "10 AM"), g.W - P, y, pr);
         float top = y + g.d(12);
 
         List<Row> rows = new ArrayList<>();
+        if (nm0 != null) for (WData.Exam e : data.model) {
+            Row r = new Row(); int dd = WData.days(today, e.date);
+            r.day = String.valueOf(WData.dom(e.date)); r.wd = WData.wd(e.date).toUpperCase();
+            r.name = "Model · " + data.shortOf(e.subj); r.shortName = "Model " + data.shortOf(e.subj);
+            r.meta = "Revision exam · 1–3 PM · all units"; r.next = modelFirst && e == nm0; r.done = !r.next && WData.days(today, e.date) < 0 || (dd == 0 && e != nm0);
+            r.chip = r.done ? "Done" : dd == 0 ? "Today" : dd == 1 ? (wide ? "Tomorrow" : "Tmrw") : (wide ? "in " + dd + " d" : dd + " d");
+            rows.add(r);
+        }
         for (WData.Exam e : data.exams) {
             Row r = new Row(); int dd = WData.days(today, e.date);
             r.day = String.valueOf(WData.dom(e.date)); r.wd = WData.wd(e.date).toUpperCase(); r.name = e.name; r.shortName = data.shortOf(e.subj);
-            r.meta = e.code; r.next = n.phase == 0 && n.exam == e; r.done = !r.next && dd <= 0;
+            r.meta = e.code; r.next = !modelFirst && n.phase == 0 && n.exam == e; r.done = !r.next && dd <= 0;
             r.chip = r.done ? "Done" : dd == 0 ? "Today" : dd == 1 ? (wide ? "Tomorrow" : "Tmrw") : (wide ? "in " + dd + " d" : dd + " d");
             rows.add(r);
         }

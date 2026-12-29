@@ -319,7 +319,7 @@ def resources():
     for wgt in ('Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold'):
         shutil.copy('/usr/share/fonts/opentype/inter/Inter-%s.otf' % wgt, os.path.join(r, 'Fonts'))
     shutil.copy('/usr/share/doc/fonts-inter/copyright', os.path.join(r, 'Fonts', 'LICENSE-Inter-OFL.txt'))
-    shutil.copy('/tmp/wd.json', os.path.join(r, 'widget-data.json'))
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'vii-sem-prep', 'data', 'widget-data.json'), os.path.join(r, 'widget-data.json'))
     with open(os.path.join(r, 'Settings.inc'), 'w', encoding='utf-16') as fh:
         fh.write('[Variables]\r\n; Widget size: 1 = normal. Right-click a widget to change it.\r\nScale=1\r\n')
     # a soft two-note chime for the focus timer
@@ -359,6 +359,6 @@ if __name__ == '__main__':
     resources()
     layout()
     with open(os.path.join(OUT, 'RMSKIN.ini'), 'w', encoding='utf-16') as fh:
-        fh.write('\r\n'.join(['[rmskin]', 'Name=VII Sem Prep', 'Author=VII Sem Prep', 'Version=1.1', 'MinimumRainmeter=4.5.0.0',
+        fh.write('\r\n'.join(['[rmskin]', 'Name=VII Sem Prep', 'Author=VII Sem Prep', 'Version=1.2', 'MinimumRainmeter=4.5.0.0',
                               'MinimumWindows=10.0', 'LoadType=Layout', 'Load=VII Sem Prep', 'VariableFiles=VIISemPrep\\@Resources\\Settings.inc', '']))
     print('ok')

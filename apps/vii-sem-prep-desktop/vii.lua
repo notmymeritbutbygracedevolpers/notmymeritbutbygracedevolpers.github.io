@@ -162,6 +162,16 @@ local function nextEvent()
   return n
 end
 
+local function nextModel()
+  if not D.model then return nil end
+  local today, m = todayIso(), minsNow()
+  for _, e in ipairs(D.model) do
+    local dd = days(today, e.date)
+    if dd > 0 or (dd == 0 and m < 900) then return e end
+  end
+  return nil
+end
+
 local function dayPlan(iso)
   for i, d in ipairs(D.plan) do if d.date == iso then return d, i end end
   local d = { date = iso, tasks = {} }
@@ -230,8 +240,14 @@ function W.countdown()
     if n.today then label = 'Practical exams'; hero = 'On now'; sub = dm(D.practical.from) .. ' – ' .. dm(D.practical.to)
     else label = 'Practicals in'; hero = n.days .. (n.days == 1 and ' day' or ' days'); sub = fmt(D.practical.from) end
   else label = 'Semester VII'; hero = 'All done'; sub = 'Theory and practicals complete' end
+  local nm, model = nextModel(), false
+  if nm and (n.phase ~= 0 or nm.date < n.date) then
+    local dmn = days(today, nm.date); model = true
+    if dmn == 0 then label = 'Model exam today'; hero = short(nm.subj); sub = '1:00 – 3:00 PM  ·  all units'
+    else label = 'Model exam · ' .. short(nm.subj) .. ' in'; hero = dmn .. (dmn == 1 and ' day' or ' days'); sub = fmt(nm.date) .. '  ·  1 PM' end
+  end
   txt('mLabel', label); txt('mHero', hero); txt('mSub', sub)
-  if n.phase ~= 2 and not n.today and n.days > 0 then
+  if not model and n.phase ~= 2 and not n.today and n.days > 0 then
     local wk = 0
     for i = 1, n.days - 1 do if weekday(addDays(today, i)) < 5 then wk = wk + 1 end end
     local r2 = 'Final stretch'
@@ -271,7 +287,16 @@ function W.countdown()
         for _, e in ipairs(D.exams) do if e.date == d then ex = e end end
         local prac = d >= D.practical.from and d <= D.practical.to
         local cmp = (d < today and -1) or (d == today and 0) or 1
-        if ex then
+        local mx
+        for _, e in ipairs(D.model or {}) do if e.date == d then mx = e end end
+        if mx and not ex then
+          opt('mDots', shp, ellipse(cx, cy, rad, rgba('#C4B5FD', cmp < 0 and 0.45 or 1)))
+          letter = letter + 1
+          if letter <= 7 then
+            local lm = 'mL' .. letter
+            txt(lm, 'M'); opt(lm, 'X', n2(cx)); opt(lm, 'Y', n2(cy)); opt(lm, 'FontColor', rgba('#3B0764', 1)); opt(lm, 'FontSize', string.format('%.2f', dot * 0.48 * 0.75 * S)); show(lm, true)
+          end
+        elseif ex then
           local done = cmp < 0 or (cmp == 0 and n.phase == 0 and ex.subj ~= n.exam.subj)
           opt('mDots', shp, ellipse(cx, cy, rad * 1.12, rgba('#FFD86B', done and 0.45 or 1)))
           letter = letter + 1
@@ -377,11 +402,24 @@ function W.timetable()
   local today = todayIso()
   local n = nextEvent()
   local rows = {}
+  local nm = nextModel()
+  local modelFirst = nm ~= nil and (n.phase ~= 0 or nm.date <= n.date)
+  if nm then
+    for _, e in ipairs(D.model) do
+      local dd = days(today, e.date)
+      if dd > 0 or (dd == 0 and minsNow() < 900) then
+        local r = { day = tostring(dom(e.date)), wd = string.upper(WD[weekday(e.date) + 1]), name = 'Model · ' .. short(e.subj), meta = 'Revision exam · 1–3 PM · all units' }
+        r.next = modelFirst and e == nm; r.done = false
+        r.chip = dd == 0 and 'Today' or (dd == 1 and 'Tomorrow' or ('in ' .. dd .. ' d'))
+        table.insert(rows, r)
+      end
+    end
+  end
   for _, e in ipairs(D.exams) do
     local dd = days(today, e.date)
     local NAMES = { CHN = 'Comm. Health Nursing II', NR = 'Nursing Research & Stats', OBG = 'Midwifery / OBG I & II' }
     local r = { day = tostring(dom(e.date)), wd = string.upper(WD[weekday(e.date) + 1]), name = NAMES[e.subj] or e.name, meta = e.code }
-    r.next = n.phase == 0 and n.exam == e
+    r.next = (not modelFirst) and n.phase == 0 and n.exam == e
     r.done = (not r.next) and dd <= 0
     r.chip = r.done and '✓ Done' or (dd == 0 and 'Today' or (dd == 1 and 'Tomorrow' or ('in ' .. dd .. ' d')))
     table.insert(rows, r)

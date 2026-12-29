@@ -21,6 +21,7 @@ public final class WData {
     public static final class Subj { public String name, shortName; public int topics; }
 
     public final List<Exam> exams = new ArrayList<>();
+    public final List<Exam> model = new ArrayList<>();   // revision (model) exams, 1–3 PM
     public final List<Day> plan = new ArrayList<>();
     public final List<Pyq> pyq = new ArrayList<>();
     public final List<Card> cards = new ArrayList<>();
@@ -38,6 +39,12 @@ public final class WData {
             JSONObject e = ex.getJSONObject(i); Exam x = new Exam();
             x.subj = e.optString("subj"); x.name = e.optString("name"); x.code = e.optString("code"); x.date = e.optString("date");
             w.exams.add(x);
+        }
+        JSONArray me = o.optJSONArray("model");
+        for (int i = 0; me != null && i < me.length(); i++) {
+            JSONObject e = me.getJSONObject(i); Exam x = new Exam();
+            x.subj = e.optString("subj"); x.name = e.optString("name"); x.code = e.optString("code"); x.date = e.optString("date");
+            w.model.add(x);
         }
         JSONObject pr = o.optJSONObject("practical");
         if (pr != null) { w.pFrom = pr.optString("from", w.pFrom); w.pTo = pr.optString("to", w.pTo); w.pName = pr.optString("name", w.pName); w.pCode = pr.optString("code", ""); }
@@ -167,6 +174,14 @@ public final class WData {
         n.phase = 2; n.title = "All done"; n.date = pTo;
         return n;
     }
+
+    /** Next model (revision) exam that is not over (they run 1–3 PM), else null. */
+    public Exam nextModel(Calendar now) {
+        String today = iso(now); int m = mins(now);
+        for (Exam e : model) { int dd = days(today, e.date); if (dd > 0 || (dd == 0 && m < 15 * 60)) return e; }
+        return null;
+    }
+    public boolean anyModelLeft(Calendar now) { return nextModel(now) != null; }
 
     /** Subject to focus on (next exam within 3 days), else null. */
     public String focusSubject(Calendar now) {

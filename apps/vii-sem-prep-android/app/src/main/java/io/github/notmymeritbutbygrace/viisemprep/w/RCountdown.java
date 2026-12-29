@@ -48,6 +48,12 @@ public final class RCountdown {
             if (n.today) { label = "Practical exams"; hero = "On now"; sub = WData.dm(data.pFrom) + " – " + WData.dm(data.pTo); }
             else { label = "Practicals in"; hero = n.days + (n.days == 1 ? " day" : " days"); sub = WData.fmt(data.pFrom); }
         } else { label = "Semester VII"; hero = "All done"; sub = "Theory and practicals complete"; }
+        WData.Exam nm = data.nextModel(now); boolean model = false;
+        if (nm != null && (n.phase != 0 || nm.date.compareTo(n.date) < 0)) {
+            int dm = WData.days(today, nm.date); model = true;
+            if (dm == 0) { label = "Model exam today"; hero = data.shortOf(nm.subj); sub = "1:00 – 3:00 PM · all units"; }
+            else { label = "Model exam · " + data.shortOf(nm.subj) + " in"; hero = dm + (dm == 1 ? " day" : " days"); sub = WData.fmt(nm.date) + "  ·  1 PM"; }
+        }
 
         TextPaint pl = g.text(g.w < 200 ? 14 : 15, Gfx.a(Color.WHITE, 0.88f), Gfx.MED);
         TextPaint ph = g.text(g.h < 150 ? 34 : 38, Color.WHITE, Gfx.BOLD);
@@ -55,7 +61,7 @@ public final class RCountdown {
 
         // right block: weekdays + weeks
         float rightW = 0;
-        if (wide && g.h >= 150 && n.phase != 2 && !n.today && n.days > 0) {
+        if (!model && wide && g.h >= 150 && n.phase != 2 && !n.today && n.days > 0) {
             int wk = 0;
             for (int i = 1; i < n.days; i++) if (WData.weekday(WData.addDays(today, i)) < 5) wk++;
             String r1 = wk + (wk == 1 ? " weekday" : " weekdays");
@@ -74,7 +80,7 @@ public final class RCountdown {
         y += g.d(8) + g.cap(ph);
         g.t(hero, P, y, ph);
         y += g.d(8) + g.asc(ps);
-        String subLine = sub + (n.phase == 0 && !n.today && wide ? "  ·  10 AM" : "");
+        String subLine = sub + (!model && n.phase == 0 && !n.today && wide ? "  ·  10 AM" : "");
         g.tFit(subLine, P, y, g.W - 2 * P, ps);
 
         if (!grid) { if (n.phase != 2 && g.h >= 140) chips(g, data, n, today, P); return; }
@@ -112,7 +118,14 @@ public final class RCountdown {
                 for (WData.Exam e : data.exams) if (e.date.equals(dIso)) examSubj = e.subj;
                 boolean prac = dIso.compareTo(data.pFrom) >= 0 && dIso.compareTo(data.pTo) <= 0;
                 int cmp = dIso.compareTo(today);
-                if (examSubj != null) {
+                boolean modelDay = false;
+                for (WData.Exam e : data.model) if (e.date.equals(dIso)) modelDay = true;
+                if (modelDay && examSubj == null) {
+                    int lav = Gfx.col("#C4B5FD");
+                    g.c.drawCircle(cx, cy, rad, g.fill(cmp < 0 ? Gfx.a(lav, 0.45f) : lav));
+                    TextPaint pmx = g.text(1, Gfx.col("#3B0764"), Gfx.BOLD); pmx.setTextSize(dot * 0.5f);
+                    g.tC("M", cx, cy + g.cap(pmx) / 2, pmx);
+                } else if (examSubj != null) {
                     boolean done = cmp < 0 || (cmp == 0 && n.phase == 0 && !examSubj.equals(n.exam.subj));
                     g.c.drawCircle(cx, cy, rad * 1.12f, g.fill(done ? Gfx.a(GOLD, 0.45f) : GOLD));
                     String ch = "CHN".equals(examSubj) ? "C" : "NR".equals(examSubj) ? "N" : "O";

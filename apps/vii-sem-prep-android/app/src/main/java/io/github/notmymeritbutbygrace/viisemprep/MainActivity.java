@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/4");
+        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/6");
         s.setCacheMode(isOnline() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
         CookieManager cm = CookieManager.getInstance();
@@ -105,6 +105,13 @@ public class MainActivity extends Activity {
                 }
             }
         });
+
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && !getPreferences(MODE_PRIVATE).getBoolean("askedNotif", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotif", true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        }
+        Reminders.schedule(getApplicationContext());
 
         if (state != null) web.restoreState(state);
         else {
@@ -179,7 +186,11 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public int widgetsVersion() { return 1; }
+        public int widgetsVersion() { return 2; }
+
+        /** Study alarms from the page → AlarmManager (ring even when the app is closed). */
+        @JavascriptInterface
+        public void setReminders(String json) { Reminders.save(ctx, json); }
     }
 
     @Override
