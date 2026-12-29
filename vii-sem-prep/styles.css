@@ -717,7 +717,7 @@ html[data-theme=dark] .coach-hero{background:linear-gradient(135deg,#272066 0%,#
 .intro{border-left:4px solid var(--brand)}
 
 /* ================= v7 · app-style chrome, bento home, six-phase answers ================= */
-html,body{overflow-x:hidden;overscroll-behavior-y:none}
+html{overscroll-behavior-y:none}
 main,.card,.bt,.ph-card,.t7{min-width:0}
 .card,.ph-card,.bt{overflow-wrap:anywhere}
 button,a.btn,.app,.act-b,.bt{-webkit-user-select:none;user-select:none}
