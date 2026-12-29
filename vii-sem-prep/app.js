@@ -64,6 +64,8 @@
   /* data/model.js – revision (model) exam timetable + teacher's important questions; data/planner.js – date-adjustable plan */
   const M = window.MODEL || { exams: [], tq: [], nr: [] }; const TQ = {}; (M.tq || []).forEach(x => { TQ[x.id] = x; });
   C.planOrig = C.plan.slice();
+  const AN = window.ANALYSIS || null;
+  const ILL = n => (window.ILLUS ? `<div class="ill-wrap" aria-hidden="false">${window.ILLUS.svg(n)}</div>` : '');
   // memory tricks may be stored as {title,x} or as plain text – normalise both
   Object.values(A).forEach(x => { if (x && typeof x.mnemonic === 'string') x.mnemonic = { title: 'Memory trick', x: x.mnemonic }; });
   const KEY = 'vii-prep-v2';
@@ -73,6 +75,8 @@
   /* ------------------------------------------------------------------ icons */
   const I = {
     home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    spark: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
     book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
     bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
@@ -359,7 +363,7 @@
   }
 
   /* ------------------------------------------------------------------ top bar + nav */
-  const TABS = [['home', 'Home', 'home'], ['syllabus', 'Syllabus', 'book'], ['pyq', 'PYQ Bank', 'file'], ['sprint', 'Sprint', 'bolt'], ['archive', 'Archive', 'archive']];
+  const TABS = [['home', 'Home', 'home'], ['syllabus', 'Study', 'book'], ['predict', 'Predict', 'target'], ['pyq', 'PYQs', 'file'], ['sprint', 'Plan', 'bolt']];
   function renderChrome(tab) {
     const dark = document.documentElement.dataset.theme === 'dark';
     document.getElementById('topActions').innerHTML =
@@ -415,7 +419,7 @@
   function vModel(s) {
     s = ['CHN', 'OBG', 'NR'].includes(s) ? s : 'CHN';
     const ex = (M.exams || []).find(e => e.subj === s), list = (M.tq || []).filter(x => x.s === s), pr = tqProgress(s), all = tqProgress();
-    let h = `<div class="card"><h1>${ic('edit')} Revision (model) exam</h1><p class="small muted" style="margin-top:0">${esc(M.note || '')}. Your teachers said these questions will come – learn them first. Each one is linked to its answer in the app and to the same question in past university papers.</p>
+    let h = `<div class="card"><div class="row" style="align-items:flex-start;flex-wrap:nowrap;gap:14px"><div style="flex:1;min-width:0"><h1>Revision (model) exam</h1><p class="small muted" style="margin-top:0">${esc(M.note || '')}. Your teachers said these questions will come – learn them first. Each one is linked to its answer in the app and to the same question in past university papers.</p></div><div style="width:min(120px,28vw);flex:none">${ILL('model')}</div></div>
       <div class="exrow">${(M.exams || []).map(e => examChip(e, today())).join('')}</div><div class="row between" style="margin-top:10px"><span class="small"><b>${all.done}/${all.total}</b> teacher's questions prepared</span><span class="small muted">${esc(M.time || '')} · all units</span></div><div class="bar" style="margin-top:6px"><i style="width:${all.total ? Math.round(all.done / all.total * 100) : 0}%"></i></div></div>`;
     h += `<div class="seg" role="tablist">${['CHN', 'OBG', 'NR'].map(x => `<button role="tab" aria-selected="${x === s}" data-go="#/model/${x}">${SHORT[x]}${(M.tq || []).some(q => q.s === x) ? ` · ${tqProgress(x).done}/${tqProgress(x).total}` : ''}</button>`).join('')}</div>`;
     if (ex) h += `<p class="small" style="margin:10px 2px">${subjChip(s)} <b>${esc(ex.name)}</b> · ${esc(ex.code)} · ${fmt(ex.date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${esc(M.time || '')}</p>`;
@@ -435,9 +439,9 @@
     const o = overall(), left = Math.max(0, diffDays(today(), examDate())), li = currentLevel(), day = C.plan[li];
     const lp = Math.round(levelPct(day) * 100), rk = rank();
     const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-    let h = `<section class="hero"><div class="hero-grid"><div class="ring">${ringSvg(o.pct, 128, 11)}<div class="val"><div><b>${o.pct}%</b><br><span>Prepared</span></div></div></div>
-      <div style="flex:1;min-width:210px"><div class="hi">${hi}! 👋</div><h1>Your revision vitals — ${left} days to exam</h1>${meNext() ? `<div class="small" style="font-weight:800;margin:-2px 0 4px">Model exam: ${esc(SHORT[meNext().subj])} ${diffDays(today(), meNext().date) === 0 ? 'today' : 'in ' + diffDays(today(), meNext().date) + ' day' + (diffDays(today(), meNext().date) === 1 ? '' : 's')} (${fmt(meNext().date)}, ${esc(M.time || '')})</div>` : ''}
-      <div class="small" style="opacity:.92">${o.learned} of ${o.total} syllabus topics learned · ${Object.keys(A).length} topic answers ready · ${AR.length} papers archived</div></div></div>
+    let h = `<section class="hero"><div class="hero-grid"><div class="ring">${ringSvg(o.pct, 128, 10)}<div class="val"><div><b>${o.pct}%</b><br><span>prepared</span></div></div></div>
+      <div style="flex:1;min-width:210px"><div class="hi">${hi}</div><h1>${left} days to your first university paper</h1>${meNext() ? `<div class="small" style="font-weight:800;margin:-2px 0 4px">Model exam: ${esc(SHORT[meNext().subj])} ${diffDays(today(), meNext().date) === 0 ? 'today' : 'in ' + diffDays(today(), meNext().date) + ' day' + (diffDays(today(), meNext().date) === 1 ? '' : 's')} (${fmt(meNext().date)}, ${esc(M.time || '')})</div>` : ''}
+      <div class="small muted">${o.learned} of ${o.total} syllabus topics learned · ${Object.keys(A).length} topic answers ready · ${AR.length} papers archived</div></div>${ILL('home')}</div>
       <div class="stats3"><div class="stat"><b>${o.learned}/${o.total}</b><span>Topics cleared</span></div><div class="stat"><b>${o.hyPct}%</b><span>High-yield done</span></div><div class="stat"><b>${rk.name}</b><span>${rk.xp} XP${rk.next ? ' · next ' + rk.next[0] : ''}</span></div></div></section>`;
     h += planCard();
     h += `<div class="today-card"><div class="lvl"><div><small>LEVEL</small>${li + 1}</div></div><div class="info"><div class="tiny muted" style="font-weight:800;text-transform:uppercase;letter-spacing:.04em">${today() < C.plan[0].date ? 'Starts ' + fmt(C.plan[0].date) : li === levelIdx(today()) ? 'Today · ' + fmt(day.date) : fmt(day.date)}</div>
@@ -447,7 +451,8 @@
     const due = dueList();
     const tp = tqProgress();
     h += `<div class="tiles">
-      <button class="tile hl" data-go="#/model/CHN"><span class="ti p">${ic('edit')}</span><b>Model exam questions</b><span>${tp.done}/${tp.total} teacher's questions prepared</span></button>
+      <button class="tile hl" data-go="#/predict/CHN"><span class="ti v">${ic('target')}</span><b>Predicted papers</b><span>Priority list, chapter weightage and a full predicted paper for each subject</span></button>
+      <button class="tile" data-go="#/model/CHN"><span class="ti p">${ic('edit')}</span><b>Model exam questions</b><span>${tp.done}/${tp.total} teacher's questions prepared</span></button>
       <button class="tile" data-go="#/revise"><span class="ti o">${ic('repeat')}</span><b>Revision due</b><span>${due.length} topic${due.length !== 1 ? 's' : ''} today (1-3-7 rule)</span></button>
       <button class="tile" data-go="#/pyq/OBG/ESSAY"><span class="ti p">${ic('file')}</span><b>PYQ Bank</b><span>${countGroups()} repeated questions · tiers</span></button>
       <button class="tile" data-go="#/syllabus/OBG"><span class="ti g">${ic('book')}</span><b>Syllabus & answers</b><span>Unit → topic → answer</span></button>
@@ -504,8 +509,8 @@
   function vLevel(date) {
     const i = levelIdx(date); if (i < 0) return `<div class="card empty">Level not found. <a href="#/home">Home</a></div>`;
     const d = C.plan[i], k = d.date, pc = Math.round(levelPct(d) * 100), tids = dayTopics(d), li = currentLevel();
-    let h = `<section class="lvl-hero"><div class="row between"><span class="chip" style="background:rgba(255,255,255,.2);color:#fff;border:0">Phase ${d.phase} · ${fmt(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="mono">${pc}%</span></div>
-      <h1 style="margin:.4rem 0 .2rem">Level ${i + 1} · ${esc(levelTitle(d))}</h1><div class="small" style="opacity:.92">${esc(levelSummary(d))}</div><div class="bar" style="margin-top:10px;background:rgba(255,255,255,.25)"><i style="width:${pc}%;background:#fff"></i></div></section>`;
+    let h = `<section class="lvl-hero"><div class="row between"><span class="chip">Phase ${d.phase} · ${fmt(d.date, { weekday: 'long', day: 'numeric', month: 'long' })}</span><span class="mono">${pc}%</span></div>
+      <h1 style="margin:.4rem 0 .2rem">Level ${i + 1} · ${esc(levelTitle(d))}</h1><div class="small muted">${esc(levelSummary(d))}</div><div class="bar" style="margin-top:12px"><i style="width:${pc}%"></i></div></section>`;
     if (i > li && !pc) h += `<div class="notice">${ic('lock')} This is an upcoming level. Finish <a href="#/level/${C.plan[li].date}">Level ${li + 1}</a> first – but you may peek ahead.</div>`;
     h += `<div class="steps">`;
     if (d.kind === 'study') {
@@ -766,8 +771,8 @@
     tab = tab || (a ? 'ans' : 'pyq');
     const planDay = C.plan.find(d => d.kind === 'study' && d.blocks.some(b => b.topics.includes(id)));
     let h = `<div class="s-${s}"><div class="row small" style="margin-bottom:8px"><a href="#/syllabus/${s}">${ic('arrowl')} ${esc(SHORT[s])} syllabus</a></div>
-      <section class="t-hero"><div class="row"><span class="chip">${esc(t.unit)}</span>${t.legacy ? '<span class="chip">Older syllabus</span>' : ''}</div><h1>${esc(t.name)}</h1><div class="row"><span class="stars" style="color:#fff">${t.star !== '·' ? t.star : ''}</span>${planDay ? `<a class="chip" href="#/level/${planDay.date}">Level ${levelIdx(planDay.date) + 1} · ${fmt(planDay.date)}</a>` : ''}</div>
-      <div class="kpis"><div class="kpi"><b>${t.n}</b><span>times asked</span></div><div class="kpi"><b>${t.e}</b><span>as essay</span></div><div class="kpi"><b>${t.sn}</b><span>short note</span></div><div class="kpi"><b>${t.sa + t.mcq}</b><span>SA / MCQ</span></div><div class="kpi"><b>${t.dr}</b><span>DRMGR</span></div></div></section>
+      <section class="t-hero"><div class="th"><div class="row"><span class="chip">${esc(t.unit)}</span>${t.legacy ? '<span class="chip">Older syllabus</span>' : ''}</div><h1>${esc(t.name)}</h1><div class="row"><span class="stars" style="color:#fff">${t.star !== '·' ? t.star : ''}</span>${planDay ? `<a class="chip" href="#/level/${planDay.date}">Level ${levelIdx(planDay.date) + 1} · ${fmt(planDay.date)}</a>` : ''}</div>
+      <div class="kpis"><div class="kpi"><b>${t.n}</b><span>times asked</span></div><div class="kpi"><b>${t.e}</b><span>as essay</span></div><div class="kpi"><b>${t.sn}</b><span>short note</span></div><div class="kpi"><b>${t.sa + t.mcq}</b><span>SA / MCQ</span></div><div class="kpi"><b>${t.dr}</b><span>DRMGR-ERI</span></div></div></div>${ILL(s)}</section>
       <div class="row" style="margin-bottom:6px">${st.learned ? `<button class="btn" data-act="unlearn" data-id="${id}">${ic('check')} Learned ${fmt(st.learned)} · undo</button>` : `<button class="btn pri" data-act="learn" data-id="${id}">${ic('check')} Mark learned (+20 XP)</button>`}
       <button class="btn ok" data-act="rev" data-id="${id}">${ic('repeat')} Revised today</button><span class="small muted">${(st.rev || []).length}/3 revisions${nd ? ' · next ' + fmt(nd) : ''}</span></div>
       <div class="tabs-in" role="tablist">${[['ans', 'Answer', 'book'], ['map', 'Mind map', 'map'], ['mem', 'Memorise', 'brain'], ['quiz', 'Quiz', 'quiz'], ['pyq', 'PYQs', 'file']].map(([k, l, icn]) => `<button role="tab" aria-selected="${tab === k}" data-go="#/topic/${id}/${k}">${ic(icn)} ${l}</button>`).join('')}</div>`;
@@ -803,8 +808,8 @@
   function vSyllabus(s) {
     s = C.subjects[s] ? s : 'OBG';
     const sj = C.subjects[s], ids = coreTopics(s), l = ids.filter(learned).length, ready = ids.filter(id => A[id]).length;
-    let h = `<div class="sticky">${subjSeg('syllabus', s)}</div><div class="card s-${s}" style="border-top:5px solid var(--c)"><div class="row between"><div><h1>${esc(sj.name)}</h1><div class="small muted">${esc(sj.code || '')} · INC 2021 syllabus · ${sj.papers} papers analysed · ${sj.nq} questions mapped</div></div>${subjChip(s)}</div>
-      <div class="row small" style="margin-top:8px"><span class="chip ok">${ready}/${ids.length} answers ready</span><span class="chip br">${l}/${ids.length} learned</span><a class="chip" href="#/archive/${s}">Year-wise papers →</a></div>${s === 'NR' ? `<p class="small muted" style="margin-bottom:0">DRMGR-ERI NR&S paper: Section A Nursing Research (55 marks: 2×15, 2×5, 3×2, 9 MCQ) + Section B Statistics (20 marks: 2×5, 3×2, 4 MCQ).</p>` : ''}</div>`;
+    let h = `<div class="sticky">${subjSeg('syllabus', s)}</div><div class="phead s-${s}"><div class="pt"><div class="eyebrow">${esc(sj.code || '')} · INC 2021 syllabus</div><h1>${esc(sj.name)}</h1><p class="small">${sj.papers} papers analysed · ${sj.nq} questions mapped to topics</p>
+      <div class="row small" style="margin-top:8px"><span class="chip ok">${ready}/${ids.length} answers ready</span><span class="chip br">${l}/${ids.length} learned</span><a class="chip" href="#/archive/${s}">Year-wise papers →</a><a class="chip br" href="#/predict/${s}">Predicted paper →</a></div>${s === 'NR' ? `<p class="small muted" style="margin:8px 0 0">DRMGR-ERI NR&S paper: Section A Nursing Research (55 marks: 2×15, 2×5, 3×2, 9 MCQ) + Section B Statistics (20 marks: 2×5, 3×2, 4 MCQ).</p>` : ''}</div>${ILL(s)}</div>`;
     sj.units.forEach(u => {
       if (u.name === 'Unclassified') return;
       const nq = u.topics.reduce((a, id) => a + T(id).n, 0), legacy = u.name.startsWith('Older');
@@ -940,7 +945,7 @@
     if (!list.length) return `<div class="sticky">${subjSeg('archive', s)}</div><div class="card empty">No papers.</div>`;
     const sel = list.find(p => String(p.i) === String(idx)) || list[0];
     let h = `<div class="sticky">${subjSeg('archive', s)}<div class="years" id="years" role="tablist">${list.map(p => `<button class="ychip" role="tab" aria-selected="${p.i === sel.i}" data-go="#/archive/${s}/${p.i}"><b>${p.y || '—'}</b><span>${esc((p.m || '').toUpperCase())} ${esc(p.tag)}${p.t !== 'University' ? ' · ' + esc(p.t.slice(0, 4)) : ''}</span></button>`).join('')}</div></div>`;
-    h += `<div class="card"><div class="row"><span class="chip mono">${esc((sel.m ? sel.m + ' ' : '') + (sel.y || 'Year not printed'))}</span><span class="chip br">${esc(sel.u)}</span><span class="chip">${esc(sel.t)}</span>${sel.code ? `<span class="chip mono">${esc(sel.code)}</span>` : ''}</div><h2 style="margin:.5rem 0 0">${esc(C.subjects[s].name)} – ${esc(sel.t)} examination</h2>${sel.id ? `<a class="small" href="https://drive.google.com/file/d/${esc(sel.id)}/view" target="_blank" rel="noopener noreferrer">Open original paper in Drive ↗</a>` : sel.url ? `<a class="small" href="${esc(sel.url)}" target="_blank" rel="noopener noreferrer">${/youtube\.com|youtu\.be/.test(sel.url) ? 'Source video (YouTube) ↗' : 'Original paper on the university website ↗'}</a>` : ''}</div>`;
+    h += `<div class="card"><div class="row"><span class="chip mono">${esc((sel.m ? sel.m + ' ' : '') + (sel.y || 'Year not printed'))}</span><span class="chip br">${esc(sel.u)}</span><span class="chip">${esc(sel.t)}</span>${sel.code ? `<span class="chip mono">${esc(sel.code)}</span>` : ''}</div><h2 style="margin:.5rem 0 0">${esc(C.subjects[s].name)} – ${esc(sel.t)} examination</h2>${sel.id ? `<a class="small" href="https://drive.google.com/file/d/${esc(sel.id)}/view" target="_blank" rel="noopener noreferrer">Open original paper in Drive ↗</a>` : sel.url ? `<a class="small" href="${esc(sel.url)}" target="_blank" rel="noopener noreferrer">${/youtube\.com|youtu\.be/.test(sel.url) ? 'Source video (YouTube) ↗' : 'Original paper on the university website ↗'}</a>` : ''}${sel.src ? `<p class="small muted" style="margin:6px 0 0">${esc(sel.src)}</p>` : ''}</div>`;
     const totalPaperQs = ['ESSAY', 'SN', 'SA', 'MCQ', 'UNK'].reduce((acc, c) => acc + (sel.secs[c] || []).length, 0);
     const ansPaperQs = ['ESSAY', 'SN', 'SA', 'MCQ', 'UNK'].reduce((acc, c) => acc + (sel.secs[c] || []).filter(q => q[1] && A[q[1]]).length, 0);
     h += `<div class="card" style="padding:10px 14px"><div class="row between"><span class="small"><b>Archive Paper Coverage:</b> ${ansPaperQs}/${totalPaperQs} questions linked to full structured exam answers</span><span class="chip ok">${totalPaperQs ? Math.round(ansPaperQs / totalPaperQs * 100) : 100}% Answered</span></div></div>`;
@@ -1018,6 +1023,57 @@
     }
     return searchIdx;
   }
+  /* ------------------------------------------------------------------ EXAM ANALYSIS & PREDICTED PAPERS (data/analysis.js) */
+  const predUI = { key: false };
+  const PRI = { vh: 'Very high', h: 'High', m: 'Moderate' };
+  const priChip = k => `<span class="pri-chip pri-${k}">${PRI[k]}</span>`;
+  function ansBtn(tid, q, label, cat) {
+    if (A[tid]) return `<button class="btn sm" data-act="open-q-ans" data-tid="${tid}" data-q="${esc(q)}" data-cat="${esc(cat || 'Predicted question')}" data-src="Exam analysis">${ic('book')} ${label || 'Answer'}</button>`;
+    return T(tid) ? `<a class="btn sm" href="#/topic/${tid}/pyq">${ic('file')} Topic & PYQs</a>` : '';
+  }
+  function vPredict(s, tab) {
+    if (!AN) return `<div class="card empty">The exam analysis could not be loaded. Refresh the page.</div>`;
+    s = AN.subjects[s] ? s : 'CHN'; tab = ['overview', 'priority', 'paper', 'must'].includes(tab) ? tab : 'overview';
+    const X = AN.subjects[s], dl = diffDays(today(), X.date);
+    const unis = X.byUni.slice(0, 4).map(([u, n]) => `${u} ${n}`).join(' · ');
+    let h = `<div class="s-${s}"><div class="sticky"><div class="seg" role="tablist">${['CHN', 'NR', 'OBG'].map(x => `<button role="tab" aria-selected="${x === s}" data-go="#/predict/${x}/${tab}">${esc(SHORT[x])}</button>`).join('')}</div></div>`;
+    h += `<section class="phead"><div class="pt"><div class="eyebrow">Exam analysis · ${fmt(X.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${esc(X.time)}${dl >= 0 ? ` · ${dl === 0 ? 'today' : 'in ' + dl + ' days'}` : ''}</div><h1>${esc(X.name)}</h1>
+      <p>${X.papers} past papers analysed (${X.span[0]}–${X.span[1]}: ${esc(unis)} and more), plus your Sessional I & II and the teachers' revision list. ${esc(X.code)} · ${X.marks} marks · ${esc(X.dur)}.</p>
+      <div class="an-legend">${priChip('vh')}${priChip('h')}${priChip('m')}</div></div>${ILL('predict')}</section>`;
+    h += `<div class="tabs-in" role="tablist">${[['overview', 'Overview', 'chart'], ['priority', 'Priority', 'target'], ['paper', 'Paper', 'edit'], ['must', 'Must-revise', 'check']].map(([k, l, icn]) => `<button role="tab" aria-selected="${tab === k}" data-go="#/predict/${s}/${k}">${ic(icn)} ${l}</button>`).join('')}</div>`;
+    if (tab === 'overview') {
+      const us = X.units.filter(u => !/^Unclassified/.test(u[0]) && (u[1] || u[2]));
+      const mx = Math.max(...us.map(u => Math.max(u[1], u[2])), 1);
+      h += `<div class="card"><h2>Chapter-wise weightage</h2><p class="small muted">Share of all marks asked from each unit. The bar is every university; the dark mark is DRMGR-ERI papers since 2024 (university + sessionals).</p><div class="wbars">${us.map(u => `<div class="wbar"><div class="wl"><b>${esc(u[0])}</b><span>${u[1]}% · DRMGR-ERI ${u[2]}%</span></div><div class="tr"><i style="width:${(u[1] / mx * 100).toFixed(1)}%"></i><u style="left:calc(${(u[2] / mx * 100).toFixed(1)}% - 1.5px)"></u></div></div>`).join('')}</div><div class="wkey"><span><i></i>All universities</span><span><u></u>DRMGR-ERI since 2024</span></div></div>`;
+      h += `<div class="card"><h2>Recent trends</h2>${X.trends.map((t, i) => `<div class="trend"><span class="tn">${i + 1}</span><div>${esc(t)}</div></div>`).join('')}</div>`;
+      h += `<div class="card"><div class="row between"><h2>Top 5 to start with</h2><a class="small" href="#/predict/${s}/priority">Full list →</a></div>${X.tiers.vh.slice(0, 5).map((x, i) => `<div class="pq vh"><span class="pn">${i + 1}</span><div class="pt">${esc(x.q)}</div><div class="pw"><b>${esc(x.fmt)}.</b> ${esc(x.why)}</div><div class="pa">${ansBtn(x.tid, x.q, 'Answer', 'Very high priority')}</div></div>`).join('')}</div>`;
+      h += `<details class="card"><summary style="cursor:pointer;font-weight:650">How these predictions were made</summary><ol class="method small" style="margin:10px 0 0;padding-left:1.2rem">${AN.method.map(m => `<li>${esc(m)}</li>`).join('')}</ol></details>`;
+    } else if (tab === 'priority') {
+      ['vh', 'h', 'm'].forEach(k => {
+        const L = X.tiers[k];
+        h += `<div class="sec-title"><h2>${priChip(k)} ${L.length} questions</h2><span class="small muted">${k === 'vh' ? 'Learn these fully – most likely to appear' : k === 'h' ? 'Learn next – good chance' : 'Learn the definitions and lists'}</span></div><div class="card">` +
+          L.map((x, i) => `<div class="pq ${k}"><span class="pn">${i + 1}</span><div class="pt">${esc(x.q)}</div><div class="pw"><b>${esc(x.fmt)}.</b> ${esc(x.why)}</div><div class="pa">${ansBtn(x.tid, x.q, 'Answer', PRI[k] + ' priority · ' + x.fmt)}${T(x.tid) ? `<a class="btn sm" href="#/topic/${x.tid}/pyq">${ic('file')} PYQs</a>` : ''}${T(x.tid) ? `<span class="chip">${esc(shortName(T(x.tid).name).slice(0, 38))}</span>` : ''}</div></div>`).join('') + `</div>`;
+      });
+    } else if (tab === 'paper') {
+      let n = 0;
+      h += `<div class="row between" style="margin:4px 2px 12px"><label class="switch"><input type="checkbox" id="predKey" ${predUI.key ? 'checked' : ''}> Show answer key & reasons</label><span class="small muted">Write it in 3 hours, then check.</span></div>`;
+      h += `<article class="paper"><header class="paper-head"><div class="uni">Dr. M.G.R. Educational and Research Institute · Faculty of Nursing</div><h2>${esc(X.name)}</h2><div class="small">Predicted university paper · B.Sc. Nursing VII Semester</div><div class="meta"><span>${esc(X.code)}</span><span>${esc(X.dur)}</span><span>Max. ${X.marks} marks</span><span>${fmt(X.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div></header>`;
+      X.paper.forEach(sec => {
+        h += `<section class="psec"><div class="psec-h"><h3>${esc(sec.t)}</h3><span class="mk">${esc(sec.m)}</span></div>`;
+        sec.items.forEach((it, i) => {
+          const opts = it.opts ? `<div class="opts">${it.opts.map((o, j) => `<span class="${predUI.key && j === it.ans ? 'ans' : ''}">${'abcd'[j]}) ${esc(o)}${predUI.key && j === it.ans ? ' ✓' : ''}</span>`).join('')}</div>` : '';
+          h += `<div class="pitem"><span class="no">${i + 1}.</span><div><div class="tx">${esc(it.q)}</div>${opts}${predUI.key && it.why ? `<div class="why">${ic('bulb')} ${esc(it.why)}</div>` : ''}${it.opts ? '' : `<div class="pa">${ansBtn(it.tid, it.q, 'Model answer', sec.t.replace(/^.*?·\s*/, ''))}</div>`}</div></div>`;
+        });
+        if (sec.backup) h += `<details class="tq-more" style="margin-top:6px"><summary>${ic('repeat')} If these essays don't come – next most likely</summary>${sec.backup.map(b => `<div class="qitem">${esc(b.q)} <span class="pa" style="display:inline-flex;margin-left:6px">${ansBtn(b.tid, b.q, 'Answer', 'Backup essay')}</span></div>`).join('')}</details>`;
+        h += `</section>`;
+      });
+      h += `</article>`;
+    } else {
+      h += `<div class="card"><h2>Must-revise – ${esc(SHORT[s])}</h2><p class="small muted">In this order. Tick a topic in the app when you can write it without looking.</p>${X.must.map(([tid, f], i) => `<div class="must"><span class="mi">${i + 1}</span><div class="mt">${T(tid) ? `<a href="#/topic/${tid}">${esc(shortName(T(tid).name))}</a>` : esc(tid)}${learned(tid) ? ' <span class="chip ok">learned</span>' : ''}<div>${esc(f)}</div></div></div>`).join('')}</div>`;
+      h += `<div class="card"><h2>Final list – all three papers</h2><p class="small muted">The 20 topics most worth your time, highest first.</p>${AN.final.filter(T).map((tid, i) => { const sj = subjOf(tid); return `<div class="must s-${sj}"><span class="mi">${i + 1}</span><div class="mt">${subjChip(sj)} <a href="#/topic/${tid}">${esc(shortName(T(tid).name))}</a>${learned(tid) ? ' <span class="chip ok">learned</span>' : ''}</div></div>`; }).join('')}</div>`;
+    }
+    return h + `</div>`;
+  }
   function vSearch(q) {
     const fts = [['all', 'All'], ['topic', 'Topics'], ['ans', 'Answer content'], ['q', 'PYQs'], ['book', 'Textbooks'], ['dgm', 'Diagrams']];
     return `<div class="card"><h1>Search everything</h1><div class="searchbox" style="margin-top:8px">${ic('search')}<input type="search" id="gsearch" placeholder="e.g. partograph, Pritchard, chi-square, ASHA, PPH, fetal skull" value="${esc(q || '')}" aria-label="Search everything"></div>
@@ -1084,7 +1140,8 @@
       case 'sprint': html = vSprint(); tab = 'sprint'; break;
       case 'mocks': html = vMocks(); tab = 'sprint'; break;
       case 'mock': html = vMock(p[1], p[2]); tab = 'sprint'; break;
-      case 'archive': html = vArchive(p[1], p[2]); tab = 'archive'; break;
+      case 'archive': html = vArchive(p[1], p[2]); tab = 'pyq'; break;
+      case 'predict': html = vPredict(p[1], p[2]); tab = 'predict'; break;
       case 'revise': html = vRevise(); break;
       case 'model': html = vModel(p[1]); tab = 'sprint'; break;
       case 'search': html = vSearch(params.get('q')); break;
@@ -1171,6 +1228,7 @@
     }
     if (el.dataset.mockscore) { const m = S.mocks[el.dataset.mockscore] = S.mocks[el.dataset.mockscore] || {}; m.score = el.value; save(); toast('Score saved'); return; }
     if (el.id === 'pyqHide') { pyqUI.hide = el.checked; rerender(); return; }
+    if (el.id === 'predKey') { predUI.key = el.checked; rerender(); return; }
     if (el.id === 'plan-start') { let v = el.value; if (!/^\d{4}-\d\d-\d\d$/.test(v)) return; if (v < PLAN_MIN) v = PLAN_MIN; if (v > PLAN_MAX) v = PLAN_MAX; planCfg().start = v; save(); rebuildPlan(); toast('Plan re-made from ' + fmt(v)); rerender(); return; }
     if (el.id === 'exd') { S.exam = el.value; save(); toast('Exam date saved'); return; }
     if (el.id === 'imp' && el.files[0]) {
