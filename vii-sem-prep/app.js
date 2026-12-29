@@ -1095,6 +1095,17 @@
       return part.replace(re, (m, pre, term) => { const g = GLMAP.get(term.toLowerCase()); if (!g || seen.has(g.t) || n >= (maxN || 60)) return m; if (term === term.toLowerCase() && g.t !== g.t.toLowerCase() && g.t.length <= 5) return m; seen.add(g.t); n++; return `${pre}<button class="term" data-act="term" data-t="${esc(g.t)}">${term}</button>`; });
     }).join('');
   }
+  function openDiagram(fig) {
+    const svgEl = fig.querySelector('svg'); if (!svgEl) return;
+    const cap = (fig.querySelector('.cap') || {}).textContent || 'Diagram';
+    const m = document.createElement('div'); m.className = 'dgv';
+    m.innerHTML = `<div class="dgv-top"><b>${esc(cap)}</b><div class="dgv-btns"><button class="iconbtn sm" data-z="-1" aria-label="Zoom out">−</button><button class="iconbtn sm" data-z="1" aria-label="Zoom in">+</button><button class="iconbtn sm" data-act="closemodal" aria-label="Close">${ic('close')}</button></div></div><div class="dgv-body"><div class="dgv-in" style="width:100%">${svgEl.outerHTML}</div></div>`;
+    let z = window.innerWidth < 700 ? 1.8 : 1;
+    const inn = m.querySelector('.dgv-in'); const setZ = () => { inn.style.width = (z * 100) + '%'; };
+    setZ();
+    m.addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) { z = Math.min(4, Math.max(1, z + (+b.dataset.z) * .5)); setZ(); } });
+    document.body.appendChild(m);
+  }
   function openTerm(t) {
     const g = GLMAP.get(String(t).toLowerCase()); if (!g) return;
     const m = document.createElement('div'); m.className = 'modal';
@@ -1203,7 +1214,7 @@
       });
       h += `</div>`;
     });
-    h += `</div></div><div class="ph-card"><div class="ph-k">${ic('map')} Mind map</div>${mindmap(id)}</div>`;
+    h += `</div></div><div class="ph-card"><div class="ph-k">${ic('map')} Mind map</div>${mindmap(id)}</div>` + dgCard(id);
     return h;
   }
   /* Phase 4 – exam pearls */
@@ -1220,15 +1231,18 @@
     return h || '<div class="card empty">No pearls yet.</div>';
   }
   /* Phase 5 – complete exam answer with 15 / 5 / 2-mark versions */
+  const dgFig = k => window.DIAGRAMS && DIAGRAMS[k] ? `<figure class="dgm"><div style="max-width:720px;margin:0 auto">${DIAGRAMS[k].svg}</div><figcaption class="cap">${esc(DIAGRAMS[k].cap)}</figcaption></figure>` : '';
+  const dgKeys = id => (window.DGMAP && DGMAP[id] || []).filter(k => window.DIAGRAMS && DIAGRAMS[k]);
+  const dgCard = (id, n) => { const ks = dgKeys(id).slice(0, n || 9); return ks.length ? `<div class="ph-card"><div class="ph-k">${ic('map')} Diagram to draw${ks.length > 1 ? 's' : ''}</div>${ks.map(dgFig).join('')}<p class="tiny muted">Draw it neatly in pencil, label every part and give it a title – examiners give separate marks for it.</p></div>` : ''; };
   function phaseAnswer(id) {
     const a = A[id], f = FMK.fm[id], mk = S.mk || '15', d0 = (a.defs || [])[0];
     let h = `<div class="mk-seg" role="tablist">${[['15', '15 marks', 'Essay'], ['5', '5 marks', 'Short note'], ['2', '2 marks', 'Short answer']].map(([k, l, sub]) => `<button role="tab" aria-selected="${mk === k}" data-act="mk" data-k="${k}"><b>${l}</b><span>${sub}</span></button>`).join('')}</div>`;
     if (mk === '2') {
       h += `<div class="ph-card ans2"><div class="ph-k">${ic('edit')} 2-mark answer · ½ page</div>${d0 ? `<p><b>Definition:</b> ${esc(d0.x)}</p>` : ''}<ul>${(a.recall || []).slice(0, 3).map(r => `<li>${esc(r[1])}</li>`).join('') || a.sections.slice(0, 3).map(sc => `<li><b>${esc(sc.h)}</b> – ${esc(short1((ptsOf(sc, 1)[0] || ''), 80))}</li>`).join('')}</ul><p class="tiny muted">Write the definition + 3–4 points. No introduction needed.</p></div>`;
     } else if (mk === '5') {
-      h += `<div class="ph-card ans5"><div class="ph-k">${ic('edit')} 5-mark answer · 1–1½ pages</div>${d0 ? `<p><b>Definition:</b> ${esc(d0.x)}</p>` : ''}${a.sections.slice(0, 5).map((sc, i) => `<div class="a5"><b>${i + 1}. ${esc(sc.h)}</b><ul>${ptsOf(sc, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}${f ? `<p><b>Draw:</b> ${esc(f.d)}</p><p><b>Conclusion:</b> ${esc(f.c)}</p>` : ''}<p class="tiny muted">Definition + 4–5 headings with 2–3 points each + one small diagram or table.</p></div>`;
+      h += `<div class="ph-card ans5"><div class="ph-k">${ic('edit')} 5-mark answer · 1–1½ pages</div>${d0 ? `<p><b>Definition:</b> ${esc(d0.x)}</p>` : ''}${a.sections.slice(0, 5).map((sc, i) => `<div class="a5"><b>${i + 1}. ${esc(sc.h)}</b><ul>${ptsOf(sc, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}${f ? `<p><b>Draw:</b> ${esc(f.d)}</p><p><b>Conclusion:</b> ${esc(f.c)}</p>` : ''}<p class="tiny muted">Definition + 4–5 headings with 2–3 points each + one small diagram or table.</p></div>` + dgCard(id, 1);
     } else {
-      h += fullMarkCard(id) + `<div class="card">${answerHtml(id)}</div>`;
+      h += fullMarkCard(id) + dgCard(id) + `<div class="card">${answerHtml(id)}</div>`;
     }
     return h;
   }
@@ -1675,6 +1689,7 @@
     const go = e.target.closest('[data-go]');
     if (go) { e.preventDefault(); const h = go.dataset.go; if (location.hash === h) rerender(); else location.hash = h; return; }
     if (e.target.classList && e.target.classList.contains('modal')) { e.target.remove(); return; }
+    if (!e.target.closest('[data-act],a,button,.dgv')) { const fg = e.target.closest('figure.dgm'); if (fg) { openDiagram(fg); return; } }
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act, id = b.dataset.id;
     switch (a) {
@@ -1722,7 +1737,7 @@
       case 'docpreview': openDocPreview(id, b.dataset.title || ''); return;
       case 'fullmap': openFullMindmap(id); return;
       case 'sfilt': searchFilter = b.dataset.v; break;
-      case 'closemodal': b.closest('.modal').remove(); return;
+      case 'closemodal': (b.closest('.modal') || b.closest('.dgv')).remove(); return;
       case 'term': openTerm(b.dataset.t); return;
       case 'mk': S.mk = b.dataset.k; save(); break;
       case 'showmore': { const ol = b.previousElementSibling; if (ol) ol.classList.add('all'); b.remove(); return; }
