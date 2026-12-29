@@ -75,6 +75,11 @@
 
   /* ------------------------------------------------------------------ icons */
   const I = {
+    chevd: '<path d="m6 9 6 6 6-6"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    arrowr: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>',
     home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
     spark: '<path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/>',
@@ -920,8 +925,8 @@
       <form class="row" id="mpForm" style="margin-top:8px;flex-wrap:nowrap"><input type="text" id="mpIn" placeholder="Add a task for today…" aria-label="New task" style="flex:1"><button class="btn sm pri" type="submit">Add</button></form></div>`;
   }
 
-  /* ---------- HOME (coach) */
-  function vHome() {
+  /* ---------- HOME (coach, v6 – replaced by the bento home in v7) */
+  function vHome6() {
     const o = overall(), p = pace(), ne = nextExam(), hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     const f = focusToday(), goalM = p.goal * 60, fp = Math.min(100, Math.round(f / goalM * 100)), ms = mstatToday(), tasks = coachTasks(), first = tasks[0];
     const run = ftRunning(), dz = (X('distract', {})[today()] || 0);
@@ -1121,8 +1126,6 @@
       <li><span class="fm-k">Headings</span><span class="fm-heads">${heads.map((x, i) => `<a href="#/topic/${id}/ans/${i}">${esc(x)}</a>`).join('')}${FMK.xtra[id] ? '<a href="#xtra">Extra textbook points</a>' : ''}</span></li>
       ${f && f.d ? `<li><span class="fm-k">Draw</span><span>${esc(f.d)}</span></li>` : ''}${f && f.k.length ? `<li><span class="fm-k">Underline</span><span class="fm-kw">${f.k.map(k => `<em>${esc(k)}</em>`).join('')}</span></li>` : ''}
       ${f ? `<li><span class="fm-k">End with</span><span>${esc(f.c)}</span></li>` : ''}</ol>
-      <details class="fm-more"><summary>5-mark version – what to write in one page</summary><p class="tiny muted" style="margin:6px 0">Definition + these headings with 2–3 points each + one small diagram or table.</p><ol class="small">${five}</ol></details>
-      ${two || d0 ? `<details class="fm-more"><summary>2-mark version – definition + key points</summary><ul class="small">${d0 ? `<li>${esc(d0.x)}</li>` : ''}${two}</ul></details>` : ''}
       <p class="tiny muted" style="margin:8px 0 0">Examiners give full marks for: correct definition with author · neat headings · enough points under each heading · a labelled diagram/table · a 2-line conclusion. Tap any <span class="term" style="pointer-events:none">highlighted word</span> for its meaning.</p></div>`;
   }
   function xtraHtml(id) {
@@ -1131,6 +1134,174 @@
   }
   function conclHtml(id) { const f = FMK.fm[id]; return f ? `<div class="concl"><b>Conclusion:</b> ${esc(f.c)}</div>` : ''; }
   function introHtml(id) { const f = FMK.fm[id]; return f ? `<div class="intro"><b>Introduction:</b> ${esc(f.i)}</div>` : ''; }
+
+  /* ================================================================== v7 · SIX-PHASE EXAM ANSWERS · BENTO HOME · APP CHROME */
+  const TBREF = (() => {
+    const K = 'Sandeep Kaur (CBS) Midwifery', MY = 'Myles 17e', CB = 'CBS Nursing Research & Statistics', SU = 'Suresh Sharma NR', CH = 'CBS Community Health Nursing II';
+    const m = {};
+    const put = (ids, ref) => ids.forEach(i => { (m[i] = m[i] || []).push(ref); });
+    put(['OBG-45'], K + ' · Unit 1'); put(['OBG-46', 'OBG-47', 'OBG-48', 'OBG-49', 'OBG-60'], K + ' · Unit 2'); put(['OBG-50', 'OBG-51', 'OBG-52'], K + ' · Unit 3');
+    put(['OBG-53', 'OBG-54', 'OBG-55', 'OBG-21'], K + ' · Unit 4'); put(['OBG-56', 'OBG-57'], K + ' · Unit 5'); put(['OBG-58'], K + ' · Unit 6');
+    put(['OBG-0', 'OBG-1', 'OBG-2', 'OBG-3', 'OBG-4', 'OBG-5', 'OBG-6', 'OBG-7', 'OBG-8', 'OBG-9', 'OBG-10', 'OBG-11', 'OBG-12', 'OBG-13', 'OBG-14'], K + ' · Unit 7');
+    put(['OBG-15', 'OBG-16', 'OBG-17', 'OBG-18', 'OBG-19', 'OBG-20', 'OBG-22', 'OBG-23'], K + ' · Unit 8'); put(['OBG-25', 'OBG-26', 'OBG-27', 'OBG-28'], K + ' · Unit 9');
+    put(['OBG-29', 'OBG-30', 'OBG-31', 'OBG-32', 'OBG-33', 'OBG-34', 'OBG-35'], K + ' · Unit 10'); put(['OBG-24'], K + ' · Unit 11'); put(['OBG-59'], K + ' · Unit 12');
+    put(['OBG-46'], MY + ' · Ch 3'); put(['OBG-48', 'OBG-49'], MY + ' · Ch 5'); put(['OBG-49', 'OBG-60'], MY + ' · Ch 6'); put(['OBG-47', 'OBG-49'], MY + ' · Ch 7'); put(['OBG-51'], MY + ' · Ch 10');
+    put(['OBG-50', 'OBG-52'], MY + ' · Ch 11'); put(['OBG-14'], MY + ' · Ch 13'); put(['OBG-0', 'OBG-1', 'OBG-2', 'OBG-3'], MY + ' · Ch 14'); put(['OBG-5', 'OBG-6', 'OBG-7', 'OBG-8'], MY + ' · Ch 15');
+    put(['OBG-11'], MY + ' · Ch 16'); put(['OBG-21'], MY + ' · Ch 17'); put(['OBG-53'], MY + ' · Ch 19'); put(['OBG-54'], MY + ' · Ch 20'); put(['OBG-55', 'OBG-19'], MY + ' · Ch 21');
+    put(['OBG-13', 'OBG-18', 'OBG-23'], MY + ' · Ch 22'); put(['OBG-16'], MY + ' · Ch 23'); put(['OBG-22'], MY + ' · Ch 24'); put(['OBG-20', 'OBG-19'], MY + ' · Ch 25'); put(['OBG-57'], MY + ' · Ch 27');
+    put(['OBG-56'], MY + ' · Ch 28'); put(['OBG-25', 'OBG-26', 'OBG-27'], MY + ' · Ch 29'); put(['OBG-28'], MY + ' · Ch 30'); put(['OBG-58'], MY + ' · Ch 32'); put(['OBG-30'], MY + ' · Ch 33');
+    put(['OBG-29'], MY + ' · Ch 34'); put(['OBG-33', 'OBG-34'], MY + ' · Ch 35'); put(['OBG-34'], MY + ' · Ch 36'); put(['OBG-31', 'OBG-32', 'OBG-33'], MY + ' · Ch 37');
+    [['NR-3', 1], ['NR-2', 1], ['NR-1', 2], ['NR-25', 2], ['NR-15', 3], ['NR-6', 4], ['NR-4', 5], ['NR-5', 5], ['NR-7', 6], ['NR-11', 7], ['NR-8', 8], ['NR-9', 8], ['NR-10', 8], ['NR-11', 8], ['NR-12', 9], ['NR-13', 10], ['NR-16', 10], ['NR-14', 11], ['NR-17', 12], ['NR-23', 13], ['NR-24', 13], ['NR-0', 13], ['NR-22', 14], ['NR-21', 14], ['NR-20', 15], ['NR-18', 16], ['NR-19', 16], ['NR-19', 17]].forEach(([i, c]) => put([i], CB + ' · Ch ' + c));
+    [['NR-3', '01'], ['NR-2', '01'], ['NR-1', '02'], ['NR-25', '02'], ['NR-6', '03'], ['NR-4', '04'], ['NR-5', '04'], ['NR-7', '05'], ['NR-11', '06'], ['NR-8', '07'], ['NR-9', '07'], ['NR-10', '07'], ['NR-12', '08'], ['NR-13', '09'], ['NR-14', '09'], ['NR-16', '09'], ['NR-17', '10'], ['NR-23', '11'], ['NR-24', '11'], ['NR-0', '11'], ['NR-20', '12'], ['NR-21', '12'], ['NR-22', '12'], ['NR-18', '13'], ['NR-19', '14']].forEach(([i, c]) => put([i], SU + ' · Ch ' + c));
+    [[12, [0, 1, 2, 3, 4, 5, 6]], [13, [7, 8, 9, 10, 11, 12, 13]], [14, [14, 15, 16, 17, 18]], [15, [19, 20, 21, 22, 23, 24]], [16, [25, 26]], [17, [27]], [18, [28]], [19, [29, 38]], [20, [30, 31, 32, 33, 34, 35, 37]], [21, [36]], [22, [39]], [23, [40]], [24, [41, 42]]].forEach(([c, ids]) => put(ids.map(i => 'CHN-' + i), CH + ' · Ch ' + c));
+    return m;
+  })();
+  const trunc = (x, n) => { x = String(x).replace(/\s+/g, ' ').trim(); return x.length > n ? x.slice(0, n - 1).replace(/\s\S*$/, '') + '…' : x; };
+  const short1 = (x, n) => { x = String(x).replace(/\s+/g, ' ').trim(); const c = x.split(/\s[–—-]\s|:\s|;\s/)[0]; const s = c.length >= 12 ? c : x; return s.length > (n || 90) ? s.slice(0, (n || 90) - 1).replace(/\s\S*$/, '') + '…' : s; };
+  const ptsOf = (sec, n) => sec.subs.flatMap(b => b.items.filter(i => i.t === 'pt' && !i.l).map(i => i.x)).slice(0, n);
+  const starRate = n => { const k = n >= 12 ? 5 : n >= 7 ? 4 : n >= 4 ? 3 : n >= 2 ? 2 : 1; return { k, s: '★'.repeat(k) + '☆'.repeat(5 - k), l: ['Rarely asked', 'Occasionally asked', 'Often asked', 'Frequently asked', 'Very frequently asked'][k - 1] }; };
+  const MKS = [['ESSAY', '15 marks', 'Essay'], ['SN', '5 marks', 'Short note'], ['SA', '2 marks', 'Short answer'], ['MCQ', '1 mark', 'MCQ']];
+
+  /* Phase 1 – question identification */
+  function phaseQuestions(id) {
+    const t = T(id), s = subjOf(id), r = starRate(t.n), tier = TIER[id];
+    let h = `<div class="ph-card"><div class="ph-k">${ic('target')} Question identification</div>
+      <div class="qid-grid"><div><span>Subject</span><b>${esc(SUBJ_NAME[s] || SHORT[s])}</b></div><div><span>Unit</span><b>${esc(t.unit)}</b></div><div><span>Asked</span><b>${t.n}×</b></div><div><span>DRMGR</span><b>${t.dr}×</b></div></div>
+      <div class="freq"><span class="stars-l">${r.s}</span><b>${r.l}</b>${tier ? `<span class="chip ${tier === 'vh' ? 'hot' : 'br'}">${tier === 'vh' ? 'Very high priority' : tier === 'h' ? 'High priority' : 'Moderate'}</span>` : ''}</div></div>`;
+    MKS.forEach(([c, m, l]) => {
+      const qs = (t.q[c] || []).slice().sort((a, b) => (b.c || 1) - (a.c || 1)); if (!qs.length) return;
+      h += `<div class="ph-card"><div class="row between"><div class="ph-k">${ic('file')} ${m} · ${l}</div><span class="cnt">${qs.length}</span></div><ol class="exactq">${qs.map((q, i) => `<li class="${i >= 6 ? 'more' : ''} ${q.d ? 'dr' : ''}"><span class="eq">“${esc(q.t)}”</span><span class="eqm">${(q.c || 1) > 1 ? `<b>×${q.c}</b> · ` : ''}${esc((q.s || []).slice(0, 4).join(' · '))}${(q.s || []).length > 4 ? ' +' + ((q.s || []).length - 4) : ''}</span></li>`).join('')}</ol>${qs.length > 6 ? `<button class="btn sm ghost" data-act="showmore">${ic('chevd')} Show all ${qs.length}</button>` : ''}</div>`;
+    });
+    const tq = (M.tq || []).filter(q => (q.tids || []).includes(id));
+    if (tq.length) h += `<div class="ph-card"><div class="ph-k">${ic('list')} Teacher's model-exam questions</div><ol class="exactq">${tq.map(q => `<li><span class="eq">“${esc(q.q)}”</span><span class="eqm">${q.cat === 'LA' ? '15 marks' : q.cat === 'SA' ? '5 marks' : '2 marks'} · teacher's list</span></li>`).join('')}</ol></div>`;
+    h += `<p class="tiny muted">Yellow = DRMGR-ERI paper. ×N = number of papers that asked it.</p>`;
+    return h;
+  }
+  /* Phase 2 – quick revision flow */
+  function phaseQuick(id) {
+    const a = A[id], f = FMK.fm[id], d0 = (a.defs || [])[0];
+    let h = `<div class="ph-card"><div class="ph-k">${ic('bolt')} Quick revision · 2-minute read</div><div class="flowq"><div class="fq main"><span>Main concept</span><b>${esc(shortName(T(id).name))}</b></div>`;
+    if (d0) h += `<div class="fq-ar">↓</div><div class="fq"><span>Definition</span>${esc(short1(d0.x, 220))}</div>`;
+    a.sections.slice(0, 8).forEach(sc => { const p = ptsOf(sc, 3).map(x => short1(x, 70)); h += `<div class="fq-ar">↓</div><div class="fq"><span>${esc(sc.h)}</span>${p.length ? `<ul>${p.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`; });
+    if (f) h += `<div class="fq-ar">↓</div><div class="fq out"><span>Outcome</span>${esc(f.c)}</div>`;
+    h += `</div></div>`;
+    if (a.mnemonic) h += `<div class="mnemo"><div class="tiny muted" style="font-weight:800">MEMORY TRICK</div><div class="w">${esc(a.mnemonic.title)}</div><p>${esc(a.mnemonic.x)}</p></div>`;
+    if ((a.recall || []).length) h += `<div class="ph-card"><div class="row between"><div class="ph-k">${ic('cards')} Recall – answer in your head, then tap</div><a class="btn sm" href="#/flash/t:${id}">${ic('cards')} Flashcards</a></div>${a.recall.slice(0, 10).map(r => `<details class="rc"><summary>${esc(r[0])}</summary><p>${esc(r[1])}</p></details>`).join('')}</div>`;
+    return h;
+  }
+  /* Phase 3 – memory outline + mind map */
+  const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV'];
+  function phaseOutline(id) {
+    const a = A[id];
+    let h = `<div class="ph-card"><div class="ph-k">${ic('list')} Complete memory outline – write these headings first</div><div class="mol">`;
+    a.sections.forEach((sc, i) => {
+      h += `<div class="mol-1"><b>${ROMAN[i] || i + 1}. ${esc(sc.h)}</b>`;
+      sc.subs.forEach(b => {
+        const its = b.items.filter(x => x.t === 'pt' && !x.l).slice(0, 6).map(x => short1(x.x, 60));
+        if (b.h) h += `<div class="mol-2">• ${esc(b.h)}${its.length ? `<div class="mol-3">${its.map(x => `<div>○ ${esc(x)}</div>`).join('')}</div>` : ''}</div>`;
+        else its.forEach(x => { h += `<div class="mol-2">• ${esc(x)}</div>`; });
+      });
+      h += `</div>`;
+    });
+    h += `</div></div><div class="ph-card"><div class="ph-k">${ic('map')} Mind map</div>${mindmap(id)}</div>`;
+    return h;
+  }
+  /* Phase 4 – exam pearls */
+  function phasePearls(id) {
+    const a = A[id], f = FMK.fm[id];
+    let h = '';
+    if ((a.defs || []).length) h += `<div class="ph-card"><div class="ph-k">${ic('book')} Definitions – learn word for word</div>${a.defs.map(d => `<div class="pearl def"><b>${/general/i.test(d.by) ? 'Definition' : esc(d.by)}</b><span>${esc(d.x)}</span></div>`).join('')}</div>`;
+    const nums = []; a.sections.forEach(sc => sc.subs.forEach(b => b.items.forEach(i => { if (i.t === 'pt' && /\d/.test(i.x) && i.x.length < 200 && nums.length < 14) nums.push([sc.h, i.x]); })));
+    if (nums.length) h += `<div class="ph-card"><div class="ph-k">${ic('star')} Exam pearls – numbers & facts examiners look for</div>${nums.map(([hh, x]) => `<div class="pearl"><span class="pk">★</span><span>${esc(x)}<em>${esc(hh)}</em></span></div>`).join('')}</div>`;
+    if (a.tip) h += `<div class="ph-card tipc"><div class="ph-k">${ic('bulb')} Examiner's tip</div><p>${esc(a.tip)}</p></div>`;
+    if (f && f.k.length) h += `<div class="ph-card"><div class="ph-k">${ic('edit')} Underline these key words</div><div class="fm-kw">${f.k.map(k => `<em>${esc(k)}</em>`).join('')}</div></div>`;
+    if (FMK.xtra[id]) h += `<div class="ph-card">${xtraHtml(id).replace('id="xtra"', '')}</div>`;
+    if (TBREF[id]) h += `<div class="ph-card"><div class="ph-k">${ic('book')} Read more in your textbooks</div><ul class="tbref">${TBREF[id].map(r => `<li>${esc(r)}</li>`).join('')}</ul><p class="tiny muted" style="margin:6px 0 0">Chapter PDFs are in your Drive folder.</p></div>`;
+    return h || '<div class="card empty">No pearls yet.</div>';
+  }
+  /* Phase 5 – complete exam answer with 15 / 5 / 2-mark versions */
+  function phaseAnswer(id) {
+    const a = A[id], f = FMK.fm[id], mk = S.mk || '15', d0 = (a.defs || [])[0];
+    let h = `<div class="mk-seg" role="tablist">${[['15', '15 marks', 'Essay'], ['5', '5 marks', 'Short note'], ['2', '2 marks', 'Short answer']].map(([k, l, sub]) => `<button role="tab" aria-selected="${mk === k}" data-act="mk" data-k="${k}"><b>${l}</b><span>${sub}</span></button>`).join('')}</div>`;
+    if (mk === '2') {
+      h += `<div class="ph-card ans2"><div class="ph-k">${ic('edit')} 2-mark answer · ½ page</div>${d0 ? `<p><b>Definition:</b> ${esc(d0.x)}</p>` : ''}<ul>${(a.recall || []).slice(0, 3).map(r => `<li>${esc(r[1])}</li>`).join('') || a.sections.slice(0, 3).map(sc => `<li><b>${esc(sc.h)}</b> – ${esc(short1((ptsOf(sc, 1)[0] || ''), 80))}</li>`).join('')}</ul><p class="tiny muted">Write the definition + 3–4 points. No introduction needed.</p></div>`;
+    } else if (mk === '5') {
+      h += `<div class="ph-card ans5"><div class="ph-k">${ic('edit')} 5-mark answer · 1–1½ pages</div>${d0 ? `<p><b>Definition:</b> ${esc(d0.x)}</p>` : ''}${a.sections.slice(0, 5).map((sc, i) => `<div class="a5"><b>${i + 1}. ${esc(sc.h)}</b><ul>${ptsOf(sc, 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}${f ? `<p><b>Draw:</b> ${esc(f.d)}</p><p><b>Conclusion:</b> ${esc(f.c)}</p>` : ''}<p class="tiny muted">Definition + 4–5 headings with 2–3 points each + one small diagram or table.</p></div>`;
+    } else {
+      h += fullMarkCard(id) + `<div class="card">${answerHtml(id)}</div>`;
+    }
+    return h;
+  }
+  const SUBJ_NAME = { CHN: 'Community Health Nursing II', NR: 'Nursing Research & Statistics', OBG: 'Midwifery / OBG Nursing I & II' };
+  function vTopic7(id, tab) {
+    const t = T(id); if (!t) return `<div class="card empty">Topic not found. <a href="#/syllabus/OBG">Study</a></div>`;
+    const s = subjOf(id), a = A[id], st = S.topics[id] || {}, nd = nextDue(id), r = starRate(t.n);
+    tab = { map: 'outline', mem: 'quick' }[tab] || tab || (a ? 'ans' : 'pyq');
+    let h = `<div class="s-${s}"><section class="t7"><div class="row" style="gap:6px">${subjChip(s)}<span class="chip">${esc(t.unit.replace(/^(OBG I+|CHN|NR)?\s*(Unit\s*[IVX]+)?\s*[–:-]?\s*/i, '').slice(0, 42) || t.unit)}</span></div><h1>${esc(t.name)}</h1>
+      <div class="t7-meta"><span class="stars-l">${r.s}</span><span>Asked ${t.n}×</span>${t.dr ? `<span class="chip dr">DRMGR ${t.dr}×</span>` : ''}${TIER[id] === 'vh' ? '<span class="chip hot">Very high</span>' : TIER[id] === 'h' ? '<span class="chip br">High</span>' : ''}</div>
+      <div class="t7-acts">${st.learned ? `<button class="act-b on" data-act="unlearn" data-id="${id}">${ic('check')}<span>Learned</span></button>` : `<button class="act-b" data-act="learn" data-id="${id}">${ic('check')}<span>Mark learned</span></button>`}<button class="act-b" data-act="rev" data-id="${id}">${ic('repeat')}<span>Revised ${(st.rev || []).length}/3</span></button><button class="act-b" data-act="ft-task" data-min="50" data-label="${esc('Learn: ' + shortName(t.name))}" data-go2="">${ic('play')}<span>50-min focus</span></button><a class="act-b" href="#/mcq/${s}/${T2Ui(id)}/mix">${ic('quiz')}<span>MCQs</span></a></div>
+      ${nd ? `<div class="tiny muted" style="margin-top:6px">Next revision ${fmt(nd)}</div>` : ''}</section>
+      <div class="tabs7" role="tablist">${[['ans', 'Answer', 'book'], ['quick', 'Quick', 'bolt'], ['outline', 'Outline', 'list'], ['pearls', 'Pearls', 'star'], ['pyq', 'Questions', 'file'], ['quiz', 'Quiz', 'quiz']].map(([k, l, icn]) => `<button role="tab" aria-selected="${tab === k}" data-go="#/topic/${id}/${k}">${ic(icn)}<span>${l}</span></button>`).join('')}</div>`;
+    if (!a && tab !== 'pyq') h += `<div class="notice">${ic('clock')} Answer coming in the next update – study the questions meanwhile.</div>`;
+    if (a && tab === 'ans') h += phaseAnswer(id);
+    if (a && tab === 'quick') h += phaseQuick(id);
+    if (a && tab === 'outline') h += phaseOutline(id);
+    if (a && tab === 'pearls') h += phasePearls(id);
+    if (tab === 'pyq') h += phaseQuestions(id);
+    if (a && tab === 'quiz') h += a.mcq.length ? `<div class="card"><h3>${ic('quiz')} Topic quiz</h3>${mcqHtml(a.mcq.map(m => Object.assign({ tid: id }, m)), 'T' + id)}<button class="btn sm" data-act="quizreset" data-q="T${id}">${ic('reset')} Reset</button></div><a class="card row" href="#/mcq/${s}/${T2Ui(id)}/mix" style="color:var(--ink)">${ic('quiz')} <b>Chapter MCQ bank →</b></a>` : '<div class="card empty">No quiz yet.</div>';
+    if (tab === 'ans' || tab === 'pyq') h += answerDocsCard(id) + booksCard(id);
+    h += `<details class="card notes7"><summary>${ic('edit')} My notes${S.notes[id] ? ' ·  saved' : ''}</summary><textarea data-note="${id}" placeholder="Page numbers, extra points, your own mnemonics…" aria-label="My notes">${esc(S.notes[id] || '')}</textarea></details></div>`;
+    return h;
+  }
+  const T2Ui = id => { const s = subjOf(id); const i = C.subjects[s].units.findIndex(u => u.topics.includes(id)); return i < 0 ? 'all' : i; };
+
+  /* ---------- page titles & back button (app chrome) */
+  const ROOTS = { home: 1, syllabus: 1, practice: 1, pyq: 1, sprint: 1 };
+  const TITLES = { home: 'VII Sem Prep', syllabus: 'Study', topic: 'Answer', inc: 'INC syllabus', glossary: 'Glossary', practice: 'Practice', mcq: 'MCQ practice', papers: 'Model papers', paper: 'Model paper', mocks: 'Mock papers', mock: 'Mock paper', model: "Teacher's questions", pyq: 'PYQ bank', predict: 'Predicted paper', archive: 'Year-wise papers', sprint: 'Plan', focus: 'Focus timer', level: "Today's level", flash: 'Flashcards', quiz: 'Quiz', revise: 'Revision', search: 'Search', settings: 'Settings', methods: 'How it works' };
+  function chromeTitle(p0) {
+    const tEl = document.querySelector('.logo .txt b'), sEl = document.querySelector('.logo .txt span'), mark = document.querySelector('.logo .mark');
+    if (!tEl) return;
+    const root = !p0 || !!ROOTS[p0];
+    tEl.textContent = TITLES[p0] || 'VII Sem Prep';
+    if (sEl) sEl.textContent = p0 === 'home' || !p0 ? 'CHN II · NR&S · OBG' : '';
+    document.querySelector('.logo').classList.toggle('back', !root);
+    if (mark) mark.innerHTML = root ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>' : ic('arrowl');
+    document.querySelector('.logo').setAttribute('aria-label', root ? 'Home' : 'Back');
+  }
+  document.addEventListener('click', e => {
+    const lg = e.target.closest('.logo.back'); if (!lg) return;
+    e.preventDefault(); e.stopPropagation();
+    if (history.length > 1) history.back(); else location.hash = '#/home';
+  }, true);
+
+  /* ---------- bento HOME */
+  const AVOID_SHORT = ['Phone in another room', 'No reels between blocks', 'Recall, don\'t re-read', 'Skip "moderate" topics till ★★★ done', 'No studying in bed', 'Mute group chats', 'Never skip diagram + conclusion', 'No all-nighters', 'Don\'t rewrite notes – test yourself', 'Don\'t compare with friends'];
+  function vHome() {
+    const o = overall(), p = pace(), ne = nextExam(), hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    const f = focusToday(), goalM = p.goal * 60, fp = Math.min(100, Math.round(f / goalM * 100)), ms = mstatToday(), tasks = coachTasks(), first = tasks[0];
+    const run = ftRunning(), c = ne ? cd(ne) : null;
+    let h = `<div class="bento">`;
+    h += `<section class="bt w2 hero7"><div class="h7-l"><div class="hi">${hi}</div>${ne ? `<div class="h7-cd"><b class="cd" data-cd="${ne.date}T${ne.t}">${esc(cdText(ne))}</b><span>to ${esc(ne.label)}</span></div><div class="h7-sub">${ic('clock')} ${fmt(ne.date, { weekday: 'short', day: 'numeric', month: 'short' })} · ${ne.kind === 'model' ? '1–3 PM' : '10 AM'}</div>` : '<div class="h7-cd"><b>Done 🎓</b></div>'}</div>
+      <div class="ring sm">${ringSvg(o.pct, 88, 9)}<div class="val"><div><b>${o.pct}%</b><br><span>ready</span></div></div></div></section>`;
+    h += `<a class="bt goal7" href="#/focus"><div class="bt-k">${ic('clock')} Today</div><div class="g7"><b>${hm(f)}</b><span>of ${p.goal} h</span></div><div class="bar"><i style="width:${fp}%"></i></div></a>`;
+    h += `<div class="bt stat7"><div class="bt-k">${ic('flame')} Streak</div><div class="g7"><b>${streak()}</b><span>days</span></div><div class="tiny muted">${ms.n} MCQs today · ${learnedToday()} learned</div></div>`;
+    if (run) { const ft = FT(); h += `<a class="bt w2 live7" href="#/focus"><span class="dot"></span><b data-ft>--:--</b><span>${esc(ft.mode === 'focus' ? short1(ft.label, 40) : 'Break')}</span>${ic('arrowr')}</a>`; }
+    if (first) h += `<section class="bt w2 now7"><div class="bt-k">${ic('play')} Start now</div><h2>${esc(trunc(first.t, 80))}</h2><div class="row" style="gap:8px;margin-top:10px"><button class="btn pri" data-act="ft-task" data-min="${first.min}" data-label="${esc(first.t)}" data-go2="${esc(first.go)}">${ic('play')} ${first.min} min</button><a class="btn" href="${first.go}">${ic('book')} Open</a></div></section>`;
+    h += `<section class="bt w2"><div class="row between"><div class="bt-k">${ic('list')} Up next</div><button class="iconbtn sm" data-act="why-goal" aria-label="Why this target">${ic('info')}</button></div><ul class="next7">${tasks.slice(1, 5).map(t => `<li><a href="${t.go}"><span class="n7i ${t.k}">${ic({ rev: 'repeat', learn: 'book', mcq: 'quiz', tq: 'file', paper: 'edit' }[t.k] || 'dot')}</span><span class="n7t">${esc(trunc(t.t, 70))}</span><span class="n7m">${t.min}m</span></a></li>`).join('')}</ul></section>`;
+    const APPS = [['#/level/' + ((C.plan[currentLevel()] || {}).date || ''), 'map', 'Today', 'v'], ['#/focus', 'clock', 'Timer', 'o'], ['#/mcq', 'quiz', 'MCQs', 'g'], ['#/papers', 'edit', 'Model papers', 'p'],
+      ['#/syllabus/' + ((ne && ne.s) || 'CHN'), 'book', 'Answers', 'b'], ['#/predict/' + ((ne && ne.s) || 'CHN'), 'target', 'Predicted', 'v'], ['#/pyq/' + ((ne && ne.s) || 'CHN') + '/ESSAY', 'file', 'PYQ bank', 'b'], ['#/model/' + ((ne && ne.s) || 'CHN'), 'list', "Teacher's Qs", 't'],
+      ['#/flash/due', 'cards', 'Flashcards', 'p'], ['#/revise', 'repeat', 'Revision', 'g'], ['#/mocks', 'clock', 'Mocks', 'o'], ['#/archive/' + ((ne && ne.s) || 'CHN'), 'archive', 'Year papers', 't'],
+      ['#/inc/' + ((ne && ne.s) || 'CHN'), 'book', 'INC syllabus', 'g'], ['#/glossary', 'brain', 'Glossary', 'o'], ['#/sprint', 'bolt', 'Plan', 'v'], ['#/search', 'search', 'Search', 'b']];
+    h += `<section class="bt w2 apps7"><div class="bt-k">${ic('grid')} Everything</div><div class="apps">${APPS.map(([g, i, l, c]) => `<a class="app" href="${g}"><span class="ti ${c}">${ic(i)}</span><span>${l}</span></a>`).join('')}</div></section>`;
+    h += `<section class="bt w2"><div class="row between"><div class="bt-k">${ic('clock')} Exams</div><a class="tiny" href="#/sprint">Plan →</a></div><div class="ex7">${examList().map(e => `<div class="exc ${e.kind} ${e.date < today() ? 'done' : e.date === today() ? 'today' : ''}"><b>${parse(e.date).getDate()}</b><span>${esc(fmt(e.date, { month: 'short' }))}</span><i>${esc(e.short)}</i><em>${e.kind === 'model' ? 'Model' : 'Univ'}</em></div>`).join('')}</div></section>`;
+    h += SUBJ.map(s => { const ids = coreTopics(s), l = ids.filter(learned).length, pc = ids.length ? Math.round(l / ids.length * 100) : 0; return `<a class="bt subj7 s-${s}" href="#/syllabus/${s}"><div class="row between"><b>${esc(SHORT[s])}</b><span class="mono">${pc}%</span></div><div class="bar"><i style="width:${pc}%;background:var(--c)"></i></div><span class="tiny muted">${l}/${ids.length} topics</span></a>`; }).join('');
+    h += `<section class="bt avoid7"><div class="bt-k">${ic('eye')} Avoid</div><ul>${AVOID_SHORT.slice(new Date().getDate() % 7, new Date().getDate() % 7 + 3).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
+    h += `</div>`;
+    h += myPlanCard();
+    h += `<p class="center tiny muted" style="margin:14px 0 4px"><a href="#/settings">${ic('gear')} Settings & backup</a></p>`;
+    if (!IN_APP && /Android/i.test(navigator.userAgent)) h += `<a class="card soft row" style="text-decoration:none;color:inherit;align-items:center" href="${APK}" rel="noopener">${ic('download')}<span style="flex:1"><b>Get the Android app</b><br><span class="small muted">Alarms · widgets · offline</span></span>${ic('arrowr')}</a>`;
+    return h;
+  }
 
   /* ------------------------------------------------------------------ SYLLABUS */
   function subjSeg(base, s, extra) { return `<div class="seg" role="tablist">${SUBJ.map(x => `<button role="tab" aria-selected="${x === s}" data-go="#/${base}/${x}${extra || ''}">${SHORT[x]}</button>`).join('')}</div>`; }
@@ -1463,7 +1634,7 @@
       case 'level': html = vLevel(p[1]); break;
       case 'quiz': html = vQuiz(p[1]); break;
       case 'flash': html = vFlash(decodeURIComponent(p[1] || '')); break;
-      case 'topic': html = vTopic(p[1], p[2]); tab = 'syllabus'; break;
+      case 'topic': html = vTopic7(p[1], p[2]); tab = 'syllabus'; break;
       case 'syllabus': html = vSyllabus(p[1]); tab = 'syllabus'; break;
       case 'pyq': html = vPyq(p[1], p[2]); tab = 'pyq'; break;
       case 'sprint': html = vSprint(); tab = 'sprint'; break;
@@ -1487,6 +1658,7 @@
     }
     main.innerHTML = html;
     renderChrome(tab);
+    chromeTitle(ROOTS[p[0]] ? p[0] : p[0]);
     if (p[0] === 'mock' && S.timers[`${p[1]}-${p[2]}`] && S.timers[`${p[1]}-${p[2]}`].run) startTick(`${p[1]}-${p[2]}`);
     const yc = document.querySelector('.ychip[aria-selected=true]'); if (yc && raw !== lastRoute) yc.scrollIntoView({ inline: 'center', block: 'nearest' });
     document.querySelectorAll('.seg [aria-selected=true]').forEach(b => { if (raw !== lastRoute) b.scrollIntoView({ inline: 'center', block: 'nearest' }); });
@@ -1552,6 +1724,10 @@
       case 'sfilt': searchFilter = b.dataset.v; break;
       case 'closemodal': b.closest('.modal').remove(); return;
       case 'term': openTerm(b.dataset.t); return;
+      case 'mk': S.mk = b.dataset.k; save(); break;
+      case 'showmore': { const ol = b.previousElementSibling; if (ol) ol.classList.add('all'); b.remove(); return; }
+      case 'why-goal': { const p = pace(); showAlarm('Why ' + p.goal + ' h today?', p.bind ? `About ${Math.round(p.need * 10) / 10} h a day finishes every remaining topic, MCQs and one timed paper before ${p.bind.label} (${fmt(p.bind.date)}).${p.over ? ' That is more than 10 h – do very-high and high priority topics first.' : ''} Change it in Timer → Daily target.` : 'All exams are complete.', [['Open timer', 'go-focus']]); return; }
+      case 'go-focus': document.querySelectorAll('.alarm').forEach(x => x.remove()); location.hash = '#/focus'; return;
       case 'ft-task': ftStart(Number(b.dataset.min) || 50, b.dataset.label, b.dataset.go2); if (b.dataset.go2) { location.hash = b.dataset.go2; return; } break;
       case 'ft-50': case 'ft-25': case 'ft-break': document.querySelectorAll('.alarm').forEach(x => x.remove()); if (a === 'ft-break') ftStart(10, 'Break', '', 'break'); else ftStart(a === 'ft-50' ? 50 : 25, 'Focus block', FT().go); break;
       case 'ft-preset': ftStart(Number(b.dataset.min), b.dataset.mode === 'break' ? 'Break' : (FT().label && FT().mode === 'focus' ? FT().label : 'Focus block'), FT().go, b.dataset.mode); break;
