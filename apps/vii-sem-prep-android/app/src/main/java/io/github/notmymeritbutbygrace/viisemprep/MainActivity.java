@@ -43,11 +43,11 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Window w = getWindow();
-        w.setStatusBarColor(Color.parseColor("#6D28D9"));
+        w.setStatusBarColor(Color.parseColor("#0A5C5A"));
         if (Build.VERSION.SDK_INT >= 27) w.setNavigationBarColor(Color.parseColor("#FFFFFF"));
 
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#F7F5FF"));
+        web.setBackgroundColor(Color.parseColor("#F1F5F3"));
         setContentView(web);
 
         WebSettings s = web.getSettings();
@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
-        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/7");
+        s.setUserAgentString(s.getUserAgentString() + " VIISemPrepApp/11");
         s.setCacheMode(isOnline() ? WebSettings.LOAD_DEFAULT : WebSettings.LOAD_CACHE_ELSE_NETWORK);
 
         CookieManager cm = CookieManager.getInstance();
@@ -81,12 +81,8 @@ public class MainActivity extends Activity {
                 String host = u.getHost() != null ? u.getHost() : "";
                 String path = u.getPath() != null ? u.getPath() : "";
 
-                // Keep in-app iframe previews (Google Drive PDF & Google Docs /preview) inside modal
-                if (!r.isForMainFrame()) {
-                    if (host.endsWith("google.com") || host.endsWith("googleusercontent.com") || host.endsWith("gstatic.com")) {
-                        return false;
-                    }
-                }
+                // Frames belong to the in-app viewer (Drive, Docs, Sheets, YouTube): let them load there
+                if (!r.isForMainFrame()) return false;
 
                 // PDF notes and other downloads open in the phone's browser / PDF app
                 if (path.toLowerCase().endsWith(".pdf") || path.toLowerCase().endsWith(".gs")) {
@@ -208,8 +204,8 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().flush();
     }
 
-    static final String OFFLINE = "<html><body style='font-family:sans-serif;padding:32px;background:#F7F5FF;color:#1E1B4B'>"
+    static final String OFFLINE = "<html><body style='font-family:sans-serif;padding:32px;background:#F1F5F3;color:#1E1B4B'>"
             + "<h2>You're offline</h2><p>Open the app once with internet so it can save everything for offline study. "
             + "After that it works without a connection.</p>"
-            + "<p><a href='" + START + "' style='color:#7C3AED;font-weight:bold'>Try again</a></p></body></html>";
+            + "<p><a href='" + START + "' style='color:#0A5C5A;font-weight:bold'>Try again</a></p></body></html>";
 }
