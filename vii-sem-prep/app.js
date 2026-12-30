@@ -216,7 +216,7 @@
   const CSH = { ESSAY: 'Essay', SN: 'Short note', SA: 'Short answer', MCQ: 'MCQ', UNK: 'Other' };
   function askedBadge(id, i) {
   const t = T(id), as = t && t.asked && t.asked[i]; if (!as) return '';
-  const nm = { ESSAY: ['essay', 'essays'], SN: ['short note', 'short notes'], SA: ['2-mark question', '2-mark questions'], MCQ: ['MCQ', 'MCQs'] }, ks = Object.keys(nm).filter(c => as[c]); if (!ks.length) return '';
+  const nm = { ESSAY: ['essay', 'essays'], SN: ['short note', 'short notes'], SA: ['short answer', 'short answers'], MCQ: ['MCQ', 'MCQs'] }, ks = Object.keys(nm).filter(c => as[c]); if (!ks.length) return '';
   return `<span class="asked">Asked in ${ks.map(c => `${as[c]} ${nm[c][as[c] > 1 ? 1 : 0]}`).join(', ')}</span>`;
 }
   function secLink(id, q) {

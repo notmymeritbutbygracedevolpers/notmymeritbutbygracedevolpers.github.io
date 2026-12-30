@@ -1,5 +1,5 @@
 // Offline-first shell with network refresh: content updates pushed to GitHub reach the app automatically.
-const CACHE = 'vii-prep-v11.0';
+const CACHE = 'vii-prep-v11.1';
 const KEEP = 'vii-prep-books-v11';
 const FILES = ['./', './index.html', './styles.css', './app.js', './data/core.js', './data/answers.js', './data/archive.js', './data/diagrams.js', './data/diagrams2.js', './data/diagrams3.js', './data/maps.js', './data/abbrevs.js', './data/pdfmap.js', './data/books.js', './data/chapters.js', './data/chnfacts.js', './data/updates.js', './data/sessional2.js', './data/model.js', './data/planner.js', './data/analysis.js', './data/illus.js', './data/syllabus.js', './data/mcqbank.js', './data/fullmarks.js', './data/modelpapers.js', './assets/fonts/bricolage.woff2', './assets/fonts/atkinson.woff2', './assets/fonts/atkinson-x.woff2', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
